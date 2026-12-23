@@ -1,10 +1,19 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { Page } from '@playwright/test';
+import { describe, expect, it, vi } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import { MANIFEST_CAPTURE_ATTEMPTS } from '../../scripts/lib/capture-runtime.mjs';
 import { PLAN_1570_CAPTURE_ENVIRONMENT } from '../../scripts/lib/plan-1570-shared.mjs';
 import { digestProductTreeFiles } from '../../scripts/lib/product-tree-provenance.mjs';
 
@@ -325,6 +334,23 @@ function rowFor(shot: Shot): CaptureRow {
   return row;
 }
 
+function shotFor(file: string): Shot {
+  const shot = SHOTS.find((candidate) => candidate.file === file);
+  if (shot === undefined) {
+    throw new Error(`missing shot definition: ${file}`);
+  }
+  return shot;
+}
+
+function functionSource(name: string): string {
+  const start = captureSource.indexOf(`async function ${name}(`);
+  if (start < 0) {
+    throw new Error(`missing capture function: ${name}`);
+  }
+  const end = captureSource.indexOf('\n}\n', start);
+  return captureSource.slice(start, end === -1 ? undefined : end + 3);
+}
+
 function section(text: string, heading: string): string {
   const start = text.indexOf(heading);
   if (start < 0) {
@@ -446,6 +472,196 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
       report.captures.map((row) => row.fileName).sort(),
       'capture rows match the committed PNG file set',
     ).toEqual(SHOTS.map((shot) => shot.file).sort());
+  });
+
+  it('resamples the duel screenshots from fresh pages without overwriting evidence on a miss', async () => {
+    const progress = shotFor('after-duel-progress-1440x1000.png');
+    const result = shotFor('after-duel-result-1440x1000.png');
+    const progressBytes = readFileSync(join(EVIDENCE_DIR, progress.file));
+    expect(createHash('sha256').update(progressBytes).digest('hex')).toBe(
+      progress.sha256,
+    );
+
+    // The resampler pins the committed sha256 values and replays each scene on
+    // a fresh page through the shared fresh-page helper, writing only to the
+    // temporary capture directory and never accepting new bytes on a miss.
+    expect(captureSource).toContain('captureManifestedScreenshot,');
+    expect(captureSource).toContain('MANIFEST_CAPTURE_ATTEMPTS,');
+    expect(captureSource).toContain(
+      `const DUEL_PROGRESS_SHA256 =\n  '${progress.sha256}';`,
+    );
+    expect(captureSource).toContain(
+      `const DUEL_RESULT_SHA256 =\n  '${result.sha256}';`,
+    );
+    const resampler = functionSource('resampleDuelScreenshot');
+    expect(resampler).toContain('await captureManifestedScreenshot({');
+    expect(resampler).toContain('expectedSha256,');
+    expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
+    expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
+    expect(resampler).toContain('preparePage = async (page) => {');
+    expect(resampler).toContain('closePage: (page) => page.context().close(),');
+    expect(captureSource).toContain('export async function resampleDuelScreenshot(');
+    expect(resampler).toContain('captureScreenshot(page, fileName, {');
+    expect(resampler).toContain('outputDir: TEMP_PATH,');
+    expect(resampler).toContain('capturedBytes: bytes,');
+    expect(resampler).not.toContain('outputDir: EVIDENCE_DIR,');
+    expect(resampler).not.toContain('outputDir: EVIDENCE_PATH,');
+    expect(resampler).not.toContain('allowNewBytes');
+    expect(resampler).not.toContain('EVIDENCE_PATH');
+    expect(resampler).not.toContain('writeReportAtomically');
+    expect(captureSource).not.toContain('allowNewBytes');
+    expect(functionSource('captureProgress')).toContain(
+      'expectedSha256: DUEL_PROGRESS_SHA256,',
+    );
+    expect(functionSource('captureProgress')).not.toContain('outputDir');
+    expect(functionSource('captureResult')).toContain(
+      'expectedSha256: DUEL_RESULT_SHA256,',
+    );
+    expect(functionSource('captureResult')).not.toContain('outputDir');
+    const mainSource = functionSource('main');
+    const afterCaptureIndex = mainSource.indexOf(
+      "await capturePhase(browser, 'after', AFTER_PATH, afterTree, captures, assertions);",
+    );
+    expect(afterCaptureIndex).toBeGreaterThanOrEqual(0);
+    expect(
+      mainSource.indexOf(
+        'renameSync(join(TEMP_PATH, row.fileName), join(EVIDENCE_PATH, row.fileName));',
+      ),
+    ).toBeGreaterThan(afterCaptureIndex);
+    expect(
+      mainSource.indexOf(
+        'writeReportAtomically(join(EVIDENCE_PATH, REPORT_NAME), report);',
+      ),
+    ).toBeGreaterThan(afterCaptureIndex);
+
+    const snapshotEvidence = (): Record<string, string> =>
+      Object.fromEntries(
+        readdirSync(EVIDENCE_DIR)
+          .sort()
+          .map((file) => {
+            const path = join(EVIDENCE_DIR, file);
+            const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+            return [file, `${String(statSync(path).mtimeMs)}:${digest}`] as const;
+          }),
+      );
+    const evidenceBefore = snapshotEvidence();
+    // Exercise the script's real TEMP_PATH write target, then clean it up.
+    const tempDir = join(ROOT, '.plan', 'plan-1694-captures');
+    const tempPath = join(tempDir, progress.file);
+    const captureModuleUrl = pathToFileURL(SCRIPT_PATH).href;
+    const { resampleDuelScreenshot } = (await import(captureModuleUrl)) as {
+      resampleDuelScreenshot: (
+        browser: unknown,
+        origin: string,
+        options: {
+          readonly fileName: string;
+          readonly expectedSha256: string;
+          readonly replay: (page: Page) => Promise<void>;
+        },
+        deps: {
+          readonly openPage: () => Promise<Page>;
+          readonly preparePage: (page: Page) => Promise<{
+            readonly probe: unknown;
+            readonly errors: unknown;
+          }>;
+        },
+      ) => Promise<{ readonly probe: unknown; readonly errors: unknown }>;
+    };
+    const fakePage = (
+      screenshot: () => Buffer,
+      contexts: Array<{ readonly close: ReturnType<typeof vi.fn> }>,
+    ): Page => {
+      const close = vi.fn(async () => {});
+      const context = { close };
+      contexts.push(context);
+      return {
+        context: () => context,
+        screenshot: vi.fn(async () => screenshot()),
+        viewportSize: () => ({ width: 1440, height: 1000 }),
+      } as unknown as Page;
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      rmSync(tempPath, { force: true });
+      const wrongBytes = Buffer.from('1-LSB raster variant');
+      const missContexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
+      const missPrepare = vi.fn(async () => ({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      }));
+      await expect(
+        resampleDuelScreenshot(
+          {},
+          'http://127.0.0.1:4831',
+          {
+            fileName: progress.file,
+            expectedSha256: progress.sha256,
+            replay: async () => {},
+          },
+          {
+            openPage: async () => fakePage(() => wrongBytes, missContexts),
+            preparePage: missPrepare,
+          },
+        ),
+      ).rejects.toThrow(/Nothing was written/);
+      expect(missPrepare).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
+      expect(missContexts).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
+      for (const context of missContexts) {
+        expect(context.close).toHaveBeenCalledTimes(1);
+      }
+      expect(existsSync(tempPath)).toBe(false);
+      expect(snapshotEvidence()).toEqual(evidenceBefore);
+
+      // A later fresh page that reproduces the committed bytes is the only
+      // sample written, and the script's own write path still targets the
+      // temporary directory instead of the evidence directory.
+      let samples = 0;
+      const matchContexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
+      const matchPrepare = vi.fn(async () => ({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      }));
+      const sample = await resampleDuelScreenshot(
+        {},
+        'http://127.0.0.1:4831',
+        {
+          fileName: progress.file,
+          expectedSha256: progress.sha256,
+          replay: async () => {},
+        },
+        {
+          openPage: async () => {
+            samples += 1;
+            return fakePage(
+              () => (samples === 1 ? wrongBytes : progressBytes),
+              matchContexts,
+            );
+          },
+          preparePage: matchPrepare,
+        },
+      );
+      expect(samples).toBe(2);
+      expect(sample).toEqual({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      });
+      expect(matchPrepare).toHaveBeenCalledTimes(2);
+      expect(matchContexts).toHaveLength(2);
+      for (const context of matchContexts) {
+        expect(context.close).toHaveBeenCalledTimes(1);
+      }
+      expect(existsSync(tempPath)).toBe(true);
+      expect(readFileSync(tempPath).equals(progressBytes)).toBe(true);
+      expect(snapshotEvidence()).toEqual(evidenceBefore);
+    } finally {
+      warn.mockRestore();
+      log.mockRestore();
+      rmSync(tempPath, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
+    }
   });
 
   it('pins the Before baseline and the After product tree in the report', () => {
@@ -717,6 +933,13 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(readme).toContain(String(AFTER_FILE_COUNT));
     expect(readme).toContain(CAPTURE_COMMAND);
     expect(readme).toContain('npm run deps:worktree');
+    expect(readme).toContain('captureManifestedScreenshot');
+    expect(readme).toContain('fresh page');
+    expect(readme).toContain('1-LSB');
+    expect(readme).toContain('MANIFEST_CAPTURE_ATTEMPTS');
+    expect(readme).toContain('不改动 `evidence/plan-1694/`');
+    expect(readme).toContain(shotFor('after-duel-progress-1440x1000.png').sha256);
+    expect(readme).toContain(shotFor('after-duel-result-1440x1000.png').sha256);
     expect(readme).toContain(`git archive ${BEFORE_COMMIT} | tar -x -C ${BEFORE_ROOT}`);
     expect(readme).toContain(`git archive ${AFTER_COMMIT} | tar -x -C ${AFTER_ROOT}`);
     expect(readme).toContain('1440×1000');

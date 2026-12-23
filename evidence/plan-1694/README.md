@@ -35,6 +35,17 @@ Before 与 After 的产品树差异只在 `src/games/snake/snake-view.ts` 与 `s
 - 视口：桌面 `1440×1000`（视口截图，PNG `1440×1000`）与窄屏 `320×640`（视口截图，PNG `320×640`）。两档都走固定容器的 `desktop` 目标（DPR 1），与既有证据的 320×640 窄屏对照口径一致。
 - 主题 / 动效 / 语言 / 时区：`colorScheme: dark`、`reducedMotion: reduce`、`locale: zh-CN`、`timezoneId: UTC`；页面读回 `prefers-color-scheme: dark`、`prefers-reduced-motion: reduce`、`navigator.language === 'zh-CN'` 与 `Intl` 时区 `UTC`。
 - 固定时钟：ready 页用 `page.clock.setFixedTime(2026-12-22T12:00:00Z)`；对局进行中与结算页用 Playwright fake clock，在页面加载完成后暂停，再确定性推进：暂停目标是 `FIXED_CLOCK` + 10 分钟（`2026-12-22T12:10:00Z`，由共享 `pauseCaptureClock` 计算），不读取页面内随真实时间前进的 `Date.now()`，避免 `pauseAt` 与伪时钟前进竞态（`Cannot fast-forward to the past`）。该偏移远大于有限的 goto / selector 等待；helper 要求传入的 `fixedClock` 与 `page.clock.install` 的安装时间一致，且页面加载耗时不超过偏移。开始层点击入口后 `runFor(480)` 推进到玩家 1 吃到开局果实后的运行态（两条蛇存活、分数 `10 / 0`）；结算层点击入口后立刻向玩家 2 发送 `W` 再 `runFor(2000)` 推进到「玩家 1 胜」。两页在截图时都停在确定性时钟，不依赖真实帧时序。
+- 光栅重采样：对局进行中与结算层的两张桌面 PNG 目标 sha256 分别固定为
+  `5f1215ab00b75f3dfad21cec238beb656173e902278568a288ff4e909031a78b` 与
+  `c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db`
+  （与已提交证据一致）。已观察到 Chromium 会把 HUD / 按钮边框以相差 1-LSB 的
+  稳定栅格变体绘制出来，同一页面连续截图无法消除；因此每个样本都新开独立
+  context / page 重放同一固定场景（固定 debug URL、seed、固定时钟与 480ms /
+  2000ms 推进），用共享 `captureManifestedScreenshot` 比对截图 sha256；只有
+  命中的样本才写入 `.plan/plan-1694-captures` 临时目录，最多
+  `MANIFEST_CAPTURE_ATTEMPTS`（20）个 fresh page，仍未命中则失败退出，且
+  不改动 `evidence/plan-1694/` 下已提交的 PNG、`capture-report.json` 或两份
+  product-tree manifest（Issue #1849）。
 - 固定环境：固定 Playwright 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内的真实 Chromium `156.0.8078.80`；采集入口 `npm run screenshots:container -- evidence/plan-1694/capture.mjs`。
 - 断言（写入 `capture-report.json` 的 `captures[].assertions`）：无 console error / pageerror；无横向滚动（`scrollWidth <= clientWidth`）；未写入 `playground:v1:snake.run`；Before 桌面与窄屏均无 `snake-duel-start`；After 桌面入口可见、文案「双人对战」、高 ≥44px、在视口内，窄屏入口 `display: none` 且不可见；双人进行中 `getDuelState()` 为 `running`、两条蛇存活且玩家 1 吃到果实后头部分别在 `(8,10)` / `(11,10)`、分数 `10 / 0`、HUD 可见且暂停按钮文案为「暂停」；结算态 `status: over`、`winner: player1`、玩家 2 已死亡、标题「玩家 1 胜」、两个按钮可见且高 ≥44px 并在视口内。
 
@@ -76,7 +87,7 @@ npm install --no-audit --no-fund   # 生成工作树里改用 npm run deps:workt
 npm run screenshots:container -- evidence/plan-1694/capture.mjs
 ```
 
-脚本会在构建前校验两棵树的产品树摘要与源文件哈希，漂移即拒绝采集；结束后原子写出 PNG、`capture-report.json` 与两份产品树清单。固定容器入口与固定依赖（生成工作树里通过 `npm run deps:worktree` 复用共享缓存）。
+采集脚本会在构建前校验两棵树的产品树摘要与源文件哈希，漂移即拒绝采集；对局进行中与结算两张桌面 PNG 在写入前用 fresh-page 重采样比对已提交 sha256，达到尝试上限仍未命中会在发布前失败且不改动 `evidence/plan-1694/` 下任何已提交文件。全部命中后原子写出 6 张 PNG、`capture-report.json` 与两份产品树清单。固定容器入口与固定依赖（生成工作树里通过 `npm run deps:worktree` 复用共享缓存）。
 
 ## 来源索引与守卫
 
