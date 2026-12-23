@@ -446,3 +446,332 @@
 .tetris-game[data-status="gameover"] .tetris-stage {
   z-index: 30;
 }
+
+/*
+ * Duel (two-player) view styles (Issue #1820/t2). The class names and
+ * data-testids come from duel-view-contract.ts, so the DOM wiring and this
+ * stylesheet cannot drift. The desktop-only entry is hidden on narrow screens
+ * and coarse pointers, the two player columns stay shrinkable down to 320px,
+ * and every duel control keeps a 44px touch target.
+ */
+.tetris-duel-entry {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 10px;
+}
+
+.tetris-duel-entry[hidden],
+.tetris-duel-start[hidden],
+[data-testid="tetris-duel-start"][hidden],
+.tetris-duel-hud[hidden],
+[data-testid="duel-hud"][hidden],
+.tetris-duel-overlay[hidden],
+[data-testid="duel-overlay"][hidden] {
+  display: none;
+}
+
+.tetris-duel-start,
+[data-testid="tetris-duel-start"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid rgba(240, 171, 252, 0.45);
+  border-radius: 999px;
+  background: rgba(240, 171, 252, 0.12);
+  color: var(--pink);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tetris-duel-hud,
+[data-testid="duel-hud"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+
+.tetris-duel-player,
+[data-testid="duel-player1"],
+[data-testid="duel-player2"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: rgba(6, 11, 19, 0.6);
+}
+
+/* Players differ by label text and border style as well as colour. */
+.tetris-duel-player--p1,
+[data-testid="duel-player1"] {
+  border-style: solid;
+  border-color: rgba(34, 211, 238, 0.42);
+}
+
+.tetris-duel-player--p2,
+[data-testid="duel-player2"] {
+  border-style: dashed;
+  border-color: rgba(240, 171, 252, 0.42);
+}
+
+/* Two 10x20 boards sit side by side in the two player columns and shrink
+   inside their column instead of forcing a horizontal scroll at 320px. */
+.tetris-duel-hud .tetris-stage,
+.tetris-duel-player .tetris-stage {
+  width: min(100%, clamp(180px, 30dvh, 320px));
+  max-width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.tetris-duel-player-label,
+[data-testid="duel-player1-label"],
+[data-testid="duel-player2-label"] {
+  display: block;
+  min-width: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.tetris-duel-player-score,
+[data-testid="duel-player1-score"],
+[data-testid="duel-player2-score"] {
+  display: block;
+  min-width: 0;
+  color: var(--text);
+  font-size: 1.24rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.tetris-duel-overlay,
+[data-testid="duel-overlay"] {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(
+    circle at 50% 38%,
+    rgba(10, 18, 32, 0.52),
+    rgba(4, 8, 16, 0.9)
+  );
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.tetris-duel-result,
+[data-testid="tetris-duel-result"] {
+  display: block;
+  width: min(380px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  padding: 26px 22px;
+  border: 1px solid rgba(240, 171, 252, 0.22);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(28, 20, 45, 0.96), rgba(8, 13, 24, 0.98));
+  box-shadow: 0 34px 70px -34px rgba(0, 0, 0, 0.95);
+  text-align: center;
+}
+
+.tetris-duel-result-title,
+[data-testid="tetris-duel-result-title"] {
+  display: block;
+  min-width: 0;
+  margin: 10px 0 8px;
+  color: var(--text);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.tetris-duel-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 18px;
+}
+
+.tetris-duel-play-again,
+.tetris-duel-back-to-lobby,
+[data-testid="duel-play-again"],
+[data-testid="duel-back-to-lobby"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tetris-duel-play-again,
+[data-testid="duel-play-again"] {
+  border: 1px solid transparent;
+  background: linear-gradient(120deg, var(--pink), #c084fc);
+  color: #1a0b24;
+}
+
+.tetris-duel-back-to-lobby,
+[data-testid="duel-back-to-lobby"] {
+  border: 1px solid var(--border-strong);
+  background: rgba(15, 26, 44, 0.5);
+  color: var(--text);
+}
+
+.tetris-duel-pause,
+.tetris-duel-restart,
+[data-testid="duel-pause"],
+[data-testid="duel-restart"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: rgba(15, 26, 44, 0.5);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .tetris-duel-entry,
+  .tetris-duel-start,
+  [data-testid="tetris-duel-start"] {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .tetris-duel-entry,
+  .tetris-duel-start,
+  [data-testid="tetris-duel-start"] {
+    display: none;
+  }
+
+  .tetris-duel-hud,
+  [data-testid="duel-hud"] {
+    gap: 6px;
+  }
+
+  .tetris-duel-player,
+  [data-testid="duel-player1"],
+  [data-testid="duel-player2"] {
+    padding: 8px;
+  }
+
+  .tetris-duel-player-label,
+  [data-testid="duel-player1-label"],
+  [data-testid="duel-player2-label"] {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+  }
+
+  .tetris-duel-player-score,
+  [data-testid="duel-player1-score"],
+  [data-testid="duel-player2-score"] {
+    font-size: 1.04rem;
+  }
+
+  .tetris-duel-overlay,
+  [data-testid="duel-overlay"] {
+    padding: 12px;
+  }
+
+  .tetris-duel-result,
+  [data-testid="tetris-duel-result"] {
+    padding: 20px 16px;
+  }
+
+  .tetris-duel-result-title,
+  [data-testid="tetris-duel-result-title"] {
+    font-size: 1.35rem;
+  }
+
+  .tetris-duel-actions {
+    gap: 8px;
+  }
+
+  .tetris-duel-actions .button,
+  .tetris-duel-play-again,
+  .tetris-duel-back-to-lobby,
+  [data-testid="duel-play-again"],
+  [data-testid="duel-back-to-lobby"] {
+    padding-inline: 10px;
+    font-size: 0.84rem;
+  }
+
+  .tetris-duel-pause,
+  .tetris-duel-restart,
+  [data-testid="duel-pause"],
+  [data-testid="duel-restart"] {
+    padding-inline: 8px;
+    font-size: 0.8rem;
+  }
+}
+
+/*
+ * Duel settlement reuses the single-player terminal convention: the overlay
+ * leaves the stage for a fixed, vertically scrollable viewport layer above the
+ * sticky header, and a short result card centres with margin auto.
+ */
+.tetris-game[data-status="gameover"] .tetris-duel-overlay:not([hidden]),
+.tetris-game[data-status="gameover"] [data-testid="duel-overlay"]:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tetris-game[data-status="gameover"] .tetris-duel-result,
+.tetris-game[data-status="gameover"] [data-testid="tetris-duel-result"] {
+  margin-block: auto;
+}
