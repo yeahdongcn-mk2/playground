@@ -1,0 +1,134 @@
+{
+  "title": "Snake hub card controls copy Before / After evidence (Issue #1808)",
+  "baselineCommit": "9dc73ec779a4b80cc7f59f660160fc88c41ab2b1",
+  "baselineShort": "9dc73ec7",
+  "afterCommit": "676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a",
+  "afterShort": "676f6ea5",
+  "provenance": {
+    "before": {
+      "commit": "9dc73ec779a4b80cc7f59f660160fc88c41ab2b1",
+      "indexSha256": "c30d2c947a6a9151d28b0fcbf180b64d15480242b7bbecd82e236628e666364d"
+    },
+    "after": {
+      "commit": "676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a",
+      "indexSha256": "054bc3662dc0e9e69e5e114aa9ea5622046da0a870df3a988ea78fc71da50805"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1808/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/",
+  "cardTopOffset": 96,
+  "beforePort": 4706,
+  "afterPort": 4705,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "expectedCardGenre": {
+    "before": "街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向",
+    "after": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD"
+  },
+  "records": [
+    {
+      "name": "before-hub-snake-card-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b2d4cd9bc3db756047cb6aaa8f5a90d2e0eb80509c20d94275b6e0d6101c7d77",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/snake",
+        "cardGenre": "街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向",
+        "cardText": "Canvas 2D 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 633.328125,
+          "left": 24,
+          "right": 358.5,
+          "width": 334.5,
+          "height": 537.140625
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-snake-card-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "883962074c1e8d4a0846c7fffee7e7a521e240660d3179344d40f5a104ff5901",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/snake",
+        "cardGenre": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD",
+        "cardText": "Canvas 2D 街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 656.375,
+          "left": 24,
+          "right": 358.5,
+          "width": 334.5,
+          "height": 560.1875
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    }
+  ]
+}
