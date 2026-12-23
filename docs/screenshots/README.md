@@ -199,6 +199,15 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1821/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1821.test.ts` 只读校验 6 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、capture.mjs 的固定 commit、README 的 Before / After 分组与 `pr-evidence-links` 契约、复采命令与来源链接、以及本节来源索引的不可变链接，并确认旧 `evidence/plan-1838/` 与旧守卫已移除；不启动浏览器或容器。
 
+## 俄罗斯方块大厅卡片 controls 文案 Before/After 来源（Issue #1822 / 子任务 t1）
+
+- 目的：记录俄罗斯方块大厅卡片 `meta.controls` 补齐双人同屏操作提示后的真实 Before / After 证据：Before 基线卡片只列单人键盘与触屏文案；After 产品树保留原有文案并追加「双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开」。
+- 证据入口与逐图说明：[`evidence/plan-1822/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1822/README.md)（仓库内相对入口 [`evidence/plan-1822/`](../../evidence/plan-1822/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json` 与 **2 张 PNG**（桌面 `1440×1000` 大厅俄罗斯方块卡片 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `cc2bd9e90da9578d7a02f84bc80d9543cc86f069`（`cc2bd9e9`）；源码固定链接：[Before `tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/cc2bd9e90da9578d7a02f84bc80d9543cc86f069/src/games/tetris/index.ts)。After：产品提交 `820733e056e133eb4f53fa4218b34d5aeae5161b`（`820733e0`）；源码固定链接：[After `tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/820733e056e133eb4f53fa4218b34d5aeae5161b/src/games/tetris/index.ts)、[`src/app/hub.ts`](https://github.com/yeahdongcn-mk2/playground/blob/820733e056e133eb4f53fa4218b34d5aeae5161b/src/app/hub.ts)。后续文档 / 测试 / 证据提交不改变该产品提交中的 `src/games/tetris/index.ts`。
+- 场景与口径：固定大厅 hash `#/`；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；桌面 `1440×1000` 视口截图走固定容器 desktop 目标（DPR 1）；把 `[data-testid="game-card-tetris"]` 顶部滚动到视口顶部下方 96 CSS px，截图前等待字体与绘制落定。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1822/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1822.test.ts` 只读校验 2 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、capture.mjs 的固定 commit、README 的 Before / After 分组与 `pr-evidence-links` 契约、复采命令与来源链接、以及本节来源索引的不可变链接；不启动浏览器或容器。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。
