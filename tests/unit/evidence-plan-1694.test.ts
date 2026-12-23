@@ -499,6 +499,7 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
     expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
     expect(resampler).toContain('preparePage = async (page) => {');
+    expect(resampler).toContain('await replay(page);');
     expect(resampler).toContain('closePage: (page) => page.context().close(),');
     expect(captureSource).toContain('export async function resampleDuelScreenshot(');
     expect(resampler).toContain('captureScreenshot(page, fileName, {');
@@ -513,9 +514,15 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(functionSource('captureProgress')).toContain(
       'expectedSha256: DUEL_PROGRESS_SHA256,',
     );
+    expect(functionSource('captureProgress')).toContain(
+      'replay: async (page) => {',
+    );
     expect(functionSource('captureProgress')).not.toContain('outputDir');
     expect(functionSource('captureResult')).toContain(
       'expectedSha256: DUEL_RESULT_SHA256,',
+    );
+    expect(functionSource('captureResult')).toContain(
+      'replay: async (page) => {',
     );
     expect(functionSource('captureResult')).not.toContain('outputDir');
     const mainSource = functionSource('main');
