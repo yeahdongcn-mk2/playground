@@ -31,10 +31,14 @@ const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
 const FRAMEWORK_PATH = 'docs/framework.md';
 const FRAMEWORK = read(FRAMEWORK_PATH);
+const README_PATH = 'README.md';
+const README = read(README_PATH);
 const SERVICES_HEADING = '## 9. 共享服务';
 const KEYBOARD_HEADING =
   '### 键盘与读屏契约（`src/share/keyboard-controls.ts` 与六款游戏视图）';
 const DUEL_HEADING = '### 双人同屏共享约定';
+const README_SNAKE_HEADING = '## 贪食蛇玩法';
+const README_DUEL_HEADING = '### 双人同屏';
 
 const E2E_SPECS = [
   {
@@ -68,8 +72,14 @@ const REQUIRED_FACTS = [
   '不依赖渲染、存储或网络',
   '只接收纯数据选项并返回可序列化的 `SnakeDuelSnapshot`',
   '`snapshot()` 返回防御性副本',
+  '视图渲染路径 `renderDuel()`',
+  '`duel-scene.ts` 的绘制 / `snapshot()` 直接使用 `duel.snapshot()` 返回的未冻结防御性副本',
+  '只有调试接缝 `readDuelSnapshot()` 再调用 `freezeDuelSnapshot()`',
   '逐层 `Object.freeze` 成只读快照',
-  '`duel-scene.ts` 只负责 Canvas 2D 绘制与键位路由',
+  '`duel-scene.ts` 负责 Canvas 2D 绘制与键位路由',
+  '`update()` 推进 tick（含 `requestFixedTicks()` 固定 tick 接缝）',
+  '暂停状态（`paused` / `setPaused()` / P 与 Escape 切换）',
+  '重开时 `resetRunState()` 重置瞬态并暴露只读 `snapshot()`',
   '`src/games/snake/duel-view-contract.ts`',
   '`DUEL_KEY_BINDINGS`',
   '`resolveDuelKeyAction()`',
@@ -133,6 +143,36 @@ const WEAKENED_FACTS = [
     label: '防御性快照',
     from: '`snapshot()` 返回防御性副本',
     to: '`snapshot()` 直接返回实时蛇身引用',
+  },
+  {
+    label: '仅调试接缝冻结快照',
+    from: '只有调试接缝 `readDuelSnapshot()` 再调用 `freezeDuelSnapshot()`',
+    to: '视图与调试接缝再用 `freezeDuelSnapshot()`',
+  },
+  {
+    label: '渲染路径使用未冻结副本',
+    from: '直接使用 `duel.snapshot()` 返回的未冻结防御性副本',
+    to: '直接使用 `duel.snapshot()` 返回的冻结只读快照',
+  },
+  {
+    label: 'duel-scene 职责不缩减',
+    from: '`duel-scene.ts` 负责 Canvas 2D 绘制与键位路由',
+    to: '`duel-scene.ts` 只负责 Canvas 2D 绘制与键位路由',
+  },
+  {
+    label: 'tick 推进职责',
+    from: '`update()` 推进 tick（含 `requestFixedTicks()` 固定 tick 接缝）',
+    to: '`update()` 只绘制画面',
+  },
+  {
+    label: '暂停状态职责',
+    from: '暂停状态（`paused` / `setPaused()` / P 与 Escape 切换）',
+    to: '不负责暂停状态',
+  },
+  {
+    label: '重开瞬态与只读快照',
+    from: '重开时 `resetRunState()` 重置瞬态并暴露只读 `snapshot()`',
+    to: '重开时不重置瞬态也不暴露只读快照',
   },
   {
     label: '只读调试快照',
@@ -351,6 +391,28 @@ function collectProblems(framework: string): string[] {
   return problems;
 }
 
+/** Collect structural problems in README's nested two-player duel section. */
+function readmeDuelProblems(readme: string): string[] {
+  const problems: string[] = [];
+  const snake = sectionBody(readme, README_SNAKE_HEADING);
+  if (snake === null) {
+    problems.push('README.md 缺少「## 贪食蛇玩法」小节');
+    return problems;
+  }
+  if (
+    !snake
+      .split(/\r?\n/u)
+      .some((line) => line.trim() === README_DUEL_HEADING)
+  ) {
+    problems.push('README.md「## 贪食蛇玩法」小节缺少「### 双人同屏」小节');
+    return problems;
+  }
+  if ((sectionBody(readme, README_DUEL_HEADING) ?? '').length === 0) {
+    problems.push('README.md「### 双人同屏」小节正文为空');
+  }
+  return problems;
+}
+
 describe('framework snake duel docs guard', () => {
   it('documents the complete shared duel contract in section 9', () => {
     expect(collectProblems(FRAMEWORK)).toEqual([]);
@@ -410,7 +472,9 @@ describe('framework snake duel docs guard', () => {
     expect(snakeView).toContain("debugParams().get('seed')");
     expect(snakeView).toContain("debugParams().get('food')");
     expect(snakeView).toContain("debugParams().get('ticks')");
-    expect(snakeView).toContain('freezeDuelSnapshot(snapshot)');
+    expect(snakeView).toContain(
+      'return snapshot === null ? null : freezeDuelSnapshot(snapshot);',
+    );
     for (const phrase of ['`?debug=1`', '`?seed=n`', '`?food=`', '`?ticks=`']) {
       expect(body, `debug parameter ${phrase}`).toContain(phrase);
     }
@@ -422,6 +486,34 @@ describe('framework snake duel docs guard', () => {
     expect(read('src/games/snake/snake-view.test.ts')).toContain(
       "describe('snake duel view', () => {",
     );
+  });
+
+  it('documents only the debug seam freezing snapshots and the full duel-scene role', () => {
+    const snakeView = read('src/games/snake/snake-view.ts');
+    const readDuelAt = snakeView.indexOf('function readDuelSnapshot');
+    const renderDuelAt = snakeView.indexOf('function renderDuel');
+    const togglePauseAt = snakeView.indexOf('function toggleDuelPause');
+    expect(readDuelAt).toBeGreaterThanOrEqual(0);
+    expect(renderDuelAt).toBeGreaterThan(readDuelAt);
+    expect(togglePauseAt).toBeGreaterThan(renderDuelAt);
+    expect(snakeView.slice(readDuelAt, renderDuelAt)).toContain(
+      'freezeDuelSnapshot(snapshot)',
+    );
+    expect(snakeView.slice(renderDuelAt, togglePauseAt)).toContain(
+      'const state = duel.snapshot();',
+    );
+    expect(snakeView.slice(renderDuelAt, togglePauseAt)).not.toContain(
+      'freezeDuelSnapshot',
+    );
+
+    const duelScene = read('src/games/snake/duel-scene.ts');
+    expect(duelScene).toContain('get paused(): boolean');
+    expect(duelScene).toContain('setPaused(paused: boolean): void');
+    expect(duelScene).toContain('resetRunState(): void');
+    expect(duelScene).toContain('requestFixedTicks(ticks: number): void');
+    expect(duelScene).toContain('snapshot(): SnakeDuelSnapshot | null');
+    expect(duelScene).toContain('update(time: number, delta: number): void');
+    expect(duelScene).not.toContain('freezeDuelSnapshot');
   });
 
   it('wires the shared duel e2e module on three entries with no new skip', () => {
@@ -447,8 +539,32 @@ describe('framework snake duel docs guard', () => {
     expect(body).toContain('[README.md](../README.md)');
     expect(body).toContain('[docs/snake-design.md](./snake-design.md)');
     expect(body).toContain('「双人同屏」');
-    expect(read('README.md')).toContain('双人同屏');
+    expect(readmeDuelProblems(README)).toEqual([]);
+    expect(sectionBody(README, README_SNAKE_HEADING)).toContain(
+      `\n${README_DUEL_HEADING}\n`,
+    );
     expect(read('docs/snake-design.md')).toContain('\n## 双人同屏\n');
+  });
+
+  it('fails when README loses the two-player section under the snake section', () => {
+    const withoutHeading = README.replace(
+      `\n${README_DUEL_HEADING}\n`,
+      '\n### 双人同屏（已移除）\n',
+    );
+    expect(withoutHeading).not.toBe(README);
+    expect(readmeDuelProblems(withoutHeading)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('缺少「### 双人同屏」小节'),
+      ]),
+    );
+
+    const movedOutside = `${withoutHeading}\n\n## 附录\n\n${README_DUEL_HEADING}\n\n只保留在贪食蛇玩法之外。\n`;
+    expect(movedOutside).not.toBe(README);
+    expect(readmeDuelProblems(movedOutside)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('缺少「### 双人同屏」小节'),
+      ]),
+    );
   });
 
   it('fails when the subsection heading is removed', () => {

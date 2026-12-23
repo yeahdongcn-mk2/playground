@@ -631,7 +631,7 @@ const vector = directions.vector(); // 对角线已归一化
 
 贪食蛇双人同屏是桌面键盘限定的同屏对战；用户视角的入口与存储边界见 [README.md](../README.md) 的「双人同屏」说明，规则细节、状态机与测试计划见 [docs/snake-design.md](./snake-design.md) 的「双人同屏」小节。本节固定它与共享框架之间的边界：
 
-- **规则边界**：双人规则只在 `src/games/snake/duel.ts`，是框架无关的纯规则引擎：只依赖 `engine.ts` 的方向、默认配置与 RNG，不依赖渲染、存储或网络，只接收纯数据选项并返回可序列化的 `SnakeDuelSnapshot`。`snapshot()` 返回防御性副本（逐格复制蛇身与果实），视图与调试接缝再用 `freezeDuelSnapshot()` 逐层 `Object.freeze` 成只读快照，外部改动不会影响实时规则状态；`duel-scene.ts` 只负责 Canvas 2D 绘制与键位路由。
+- **规则边界**：双人规则只在 `src/games/snake/duel.ts`，是框架无关的纯规则引擎：只依赖 `engine.ts` 的方向、默认配置与 RNG，不依赖渲染、存储或网络，只接收纯数据选项并返回可序列化的 `SnakeDuelSnapshot`。`snapshot()` 返回防御性副本（逐格复制蛇身与果实）；视图渲染路径 `renderDuel()` 与 `duel-scene.ts` 的绘制 / `snapshot()` 直接使用 `duel.snapshot()` 返回的未冻结防御性副本，只有调试接缝 `readDuelSnapshot()` 再调用 `freezeDuelSnapshot()` 逐层 `Object.freeze` 成只读快照，外部改动不会影响实时规则状态。`duel-scene.ts` 负责 Canvas 2D 绘制与键位路由，还负责 `update()` 推进 tick（含 `requestFixedTicks()` 固定 tick 接缝）、暂停状态（`paused` / `setPaused()` / P 与 Escape 切换）、重开时 `resetRunState()` 重置瞬态并暴露只读 `snapshot()`。
 - **输入映射**：`src/games/snake/duel-view-contract.ts` 的 `DUEL_KEY_BINDINGS` 与 `resolveDuelKeyAction()` 是唯一双人键盘契约，按下表按物理 `KeyboardEvent.code` 映射（不受 Caps Lock 或键盘布局影响）；未映射键返回 `null` 并被忽略。焦点位于输入框等可编辑目标时忽略双人键位；反向转向由 `SnakeDuel.turn()` 拒绝，场景用 `WeakSet<KeyboardEvent>` 去重。
 
 | `KeyboardEvent.code` | 双人动作 |
