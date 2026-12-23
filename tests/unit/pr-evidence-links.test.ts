@@ -54,6 +54,7 @@ const PURE_RULE_PATHS = [
   'src/games/snake/fixed-ticks.ts',
   'src/games/snake/run-state.ts',
   'src/games/tetris/difficulty.ts',
+  'src/games/tetris/duel.ts',
   'src/games/tetris/engine.ts',
   'src/games/tetris/run-state.ts',
   'src/games/zhen-sha/bosses.ts',
@@ -317,6 +318,13 @@ describe('classifyPrEvidenceChangedFile', () => {
     for (const file of testPaths) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
     }
+  });
+
+  it('classifies src/games/tetris/duel.ts as pure-rule and requires no evidence', () => {
+    const duel = 'src/games/tetris/duel.ts';
+
+    expect(classifyPrEvidenceChangedFile(duel)).toBe('pure-rule');
+    expect(requiresPrEvidenceForChangedFiles([duel])).toBe(false);
   });
 
   it('classifies test files anywhere in the tree as test and never requires evidence', () => {

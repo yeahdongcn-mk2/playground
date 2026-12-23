@@ -156,6 +156,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/games/snake/fixed-ticks.ts',
   'src/games/snake/run-state.ts',
   'src/games/tetris/difficulty.ts',
+  'src/games/tetris/duel.ts',
   'src/games/tetris/engine.ts',
   'src/games/tetris/run-state.ts',
   'src/games/zhen-sha/bosses.ts',
