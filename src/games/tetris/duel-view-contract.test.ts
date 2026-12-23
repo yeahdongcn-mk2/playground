@@ -81,7 +81,9 @@ const EDITABLE_TARGETS: readonly (readonly [
   FocusTargetDescriptor,
 ])[] = [
   ['input', { tagName: 'INPUT' }],
+  ['input lowercase with whitespace', { tagName: ' input ' }],
   ['textarea', { tagName: 'TEXTAREA' }],
+  ['select mixed case', { tagName: 'SeLeCt' }],
   ['select', { tagName: 'SELECT' }],
   ['input role=button', { tagName: 'INPUT', role: 'button' }],
   ['contenteditable', { tagName: 'DIV', isContentEditable: true }],
@@ -94,7 +96,9 @@ const INTERACTIVE_ACTIVATION_TARGETS: readonly (readonly [
   FocusTargetDescriptor,
 ])[] = [
   ['a[href]', { tagName: 'A', href: '#/games' }],
+  ['a[href] mixed case with whitespace', { tagName: ' a ', href: '#/games' }],
   ['button', { tagName: 'BUTTON' }],
+  ['button lowercase', { tagName: 'button' }],
   ['div[role=button]', { tagName: 'DIV', role: 'button' }],
   ['div[role=" BUTTON checkbox "]', { tagName: 'DIV', role: ' BUTTON checkbox ' }],
   ['div[role=menuitemradio]', { tagName: 'DIV', role: 'menuitemradio' }],
