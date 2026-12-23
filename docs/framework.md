@@ -627,6 +627,32 @@ const vector = directions.vector(); // 对角线已归一化
 - **扫雷**：方向键 ↔ 移动棋盘焦点（指针侧对应目标格）；Enter / Space ↔ 左键点击或触屏轻点，翻开当前格（焦点在原生格子按钮上时由焦点规则保留原生激活）；KeyF ↔ 右键或触屏长按约 0.5 秒，切换插旗。
 - **镇煞**：Space / Enter 的 `press` / `release` ↔ 指针 / 触屏的按下 / 松开：按下格挡并开始蓄势，按住达到 220 毫秒后蓄势，松开时蓄势后棍击，短按只格挡；Space 与 Enter 语义完全相同。
 
+### 双人同屏共享约定
+
+贪食蛇双人同屏是桌面键盘限定的同屏对战；用户视角的入口与存储边界见 [README.md](../README.md) 的「双人同屏」说明，规则细节、状态机与测试计划见 [docs/snake-design.md](./snake-design.md) 的「双人同屏」小节。本节固定它与共享框架之间的边界：
+
+- **规则边界**：双人规则只在 `src/games/snake/duel.ts`，是框架无关的纯规则引擎：只依赖 `engine.ts` 的方向、默认配置与 RNG，不依赖渲染、存储或网络，只接收纯数据选项并返回可序列化的 `SnakeDuelSnapshot`。`snapshot()` 返回防御性副本（逐格复制蛇身与果实），视图与调试接缝再用 `freezeDuelSnapshot()` 逐层 `Object.freeze` 成只读快照，外部改动不会影响实时规则状态；`duel-scene.ts` 只负责 Canvas 2D 绘制与键位路由。
+- **输入映射**：`src/games/snake/duel-view-contract.ts` 的 `DUEL_KEY_BINDINGS` 与 `resolveDuelKeyAction()` 是唯一双人键盘契约，按下表按物理 `KeyboardEvent.code` 映射（不受 Caps Lock 或键盘布局影响）；未映射键返回 `null` 并被忽略。焦点位于输入框等可编辑目标时忽略双人键位；反向转向由 `SnakeDuel.turn()` 拒绝，场景用 `WeakSet<KeyboardEvent>` 去重。
+
+| `KeyboardEvent.code` | 双人动作 |
+| --- | --- |
+| `ArrowUp` | 玩家 1 向上转向 |
+| `ArrowDown` | 玩家 1 向下转向 |
+| `ArrowLeft` | 玩家 1 向左转向 |
+| `ArrowRight` | 玩家 1 向右转向 |
+| `KeyW` | 玩家 2 向上转向 |
+| `KeyA` | 玩家 2 向左转向 |
+| `KeyS` | 玩家 2 向下转向 |
+| `KeyD` | 玩家 2 向右转向 |
+| `KeyP` | 暂停 / 继续 |
+| `Escape` | 暂停 / 继续 |
+| `KeyR` | 重开 |
+
+- **调试接缝**：生产构建默认不安装 `window.__playground`，只有带 `?debug=1` 时才安装并暴露只读的 `getDuelState()`（开发服务器同样启用调试面）：双人局激活时返回冻结的 `SnakeDuelSnapshot`，未进入或销毁后返回 `null`，不改变单人 `getState()` 的语义。`?seed=n` 固定双人开局种子（重开另取新种子）；`?food=` 与 `?ticks=` 是单人接缝，不作用于双人局。
+- **存储边界**：双人局不读写单人续玩 `snake.run`、分档最高分 `snake.best.*` 与旧键 `snake.highscore`、难度偏好 `snake.difficulty`、战绩 `report.history`、成就 `achievement.progress`、每日 `daily.history`、挑战 `ghost.history`；进入、结算、重开与返回大厅都不改 localStorage，也不发起 fetch / XHR / WebSocket。
+- **平台限制**：双人同屏桌面键盘限定（两名玩家共用一套键盘，无触屏、联机或观战）；入口 `snake-duel-start` 在桌面显示，在手机 / 窄屏（`max-width: 560px`）与粗指针设备隐藏，320×640 无横向溢出。
+- **测试覆盖**：双人单测由 `src/games/snake/duel.test.ts`、`duel-view-contract.test.ts`、`duel-view-copy.test.ts`、`duel-view-css.test.ts`、`duel-scene.test.ts` 与 `snake-view.test.ts` 的 `snake duel view` 组覆盖；端到端共享模块 `tests/e2e/snake-duel-cases.ts` 的 `defineSnakeDuelDesktopCases()` 在桌面 Chromium、`defineSnakeDuelMobileCases()` 在 Chromium 手机与 WebKit 手机三端接线（`tests/e2e/snake.spec.ts`、`tests/e2e/snake.mobile.spec.ts`、`tests/e2e/snake.mobile.webkit.spec.ts`），无新增 skip。本小节由 `tests/unit/framework-snake-duel-docs.test.ts` 守卫。
+
 ## 10. 新增一个 2D 游戏
 
 以新建 `my-game` 为例：
