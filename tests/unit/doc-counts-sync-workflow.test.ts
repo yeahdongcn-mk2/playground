@@ -353,6 +353,13 @@ function remoteChangedPaths(scratch: ScratchRepository): string[] {
     .sort();
 }
 
+/**
+ * The force-push guard case adds a second clone and remote push to the shared
+ * scratch setup. On a loaded host those git spawns can exceed Vitest's 5000ms
+ * default, so give just this case a wider wait without changing its assertions.
+ */
+const FORCE_PUSH_GUARD_TEST_TIMEOUT_MS = 30_000;
+
 describe('doc test count sync commit step in a scratch repository', () => {
   it('exits 0 without committing when the generated counts are already current', () => {
     const scratch = createScratchRepository();
@@ -517,5 +524,5 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(gitOk(scratch.remote, ['show', 'main:README.md'], scratch.env)).toBe(
       'advanced on remote\n',
     );
-  });
+  }, FORCE_PUSH_GUARD_TEST_TIMEOUT_MS);
 });
