@@ -1601,6 +1601,41 @@ describe('minesweeper touch click suppression', () => {
     expect(cell(root, 2, 2).dataset.revealed).toBe('true');
   });
 
+  it('cancels a hold when the scroll offset moved before the timer even without a scroll event', async () => {
+    const { services } = createServices();
+    const scrollY = vi.spyOn(window, 'scrollY', 'get');
+    scrollY.mockReturnValue(0);
+    try {
+      const root = await mount(services);
+
+      // The page moves before the hold completes, but the window scroll event
+      // is delayed (or in this case never delivered at all). The timer must
+      // still notice the changed offset and cancel instead of flagging.
+      startTouchPress(root, MINE_ROW, MINE_COL);
+      scrollY.mockReturnValue(160);
+      vi.advanceTimersByTime(LONG_PRESS_DELAY_MS);
+
+      expect(snapshotCell(MINE_ROW, MINE_COL).flagged).toBe(false);
+      expect(cell(root, MINE_ROW, MINE_COL).dataset.state).toBe('hidden');
+      expect(statusOf(root)).toBe('ready');
+
+      // The cancelled gesture's release click stays suppressed, and the next
+      // tap is not swallowed.
+      endTouchPress(root, MINE_ROW, MINE_COL);
+      clickRelease(root, MINE_ROW, MINE_COL);
+      expect(cell(root, MINE_ROW, MINE_COL).dataset.revealed).toBeUndefined();
+      expect(statusOf(root)).toBe('ready');
+
+      startTouchPress(root, 0, 1, SECOND_TAP_POINTER_ID);
+      endTouchPress(root, 0, 1, SECOND_TAP_POINTER_ID);
+      clickRelease(root, 0, 1);
+      expect(cell(root, 0, 1).dataset.revealed).toBe('true');
+      expect(statusOf(root)).toBe('playing');
+    } finally {
+      scrollY.mockRestore();
+    }
+  });
+
   it('drops a cancelled gesture token before a later tap with another pointer id', async () => {
     const { services } = createServices();
     const root = await mount(services);
