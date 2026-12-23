@@ -356,6 +356,66 @@ export function attachPageErrorCollectors(page) {
 }
 
 /**
+ * Fixed lead time between the installed capture clock and the pause target.
+ *
+ * It has to outlast the bounded goto / selector waits that precede the pause
+ * (30s goto plus three 20s waits in the Tetris duel capture); ten minutes
+ * keeps the target ahead of the running fake clock with a wide margin. A page
+ * stalled in an unbounded wait (for example `document.fonts.ready`) past that
+ * lead can still pass a target that is already in the past.
+ */
+export const CAPTURE_CLOCK_PAUSE_OFFSET_MS = 10 * 60 * 1000;
+
+function clockTimeMs(value) {
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  if (typeof value === 'number') {
+    return value;
+  }
+  return typeof value === 'string' ? Date.parse(value) : Number.NaN;
+}
+
+/**
+ * Pause a Playwright fake clock at a fixed target derived from the installed
+ * time, never from a value read out of the page.
+ *
+ * `page.clock.install({ time })` keeps fake time advancing in real time while
+ * the page loads. Reading `Date.now()` from the page and handing it straight
+ * back to `pauseAt` races that advance: a single 1ms tick during the round
+ * trip makes Playwright throw `Cannot fast-forward to the past`. A target far
+ * beyond any plausible load time cannot fall behind the running fake clock;
+ * `pauseAt` fast-forwards (firing each due timer at most once) and freezes the
+ * clock so the later `runFor` steps stay deterministic.
+ *
+ * Precondition: `fixedClock` must be the same instant passed to
+ * `page.clock.install({ time })`, and `offsetMs` must exceed the time elapsed
+ * before pausing. The default ten-minute lead is far above the capture's
+ * bounded load waits; a page stalled longer than that can still pass a target
+ * that is already in the past.
+ *
+ * Returns the target Date handed to `pauseAt`.
+ */
+export async function pauseCaptureClock(
+  page,
+  fixedClock,
+  offsetMs = CAPTURE_CLOCK_PAUSE_OFFSET_MS,
+) {
+  const installedAt = clockTimeMs(fixedClock);
+  check(
+    Number.isFinite(installedAt),
+    `pauseCaptureClock needs a valid fixedClock, got ${JSON.stringify(fixedClock)}`,
+  );
+  check(
+    Number.isFinite(offsetMs) && offsetMs > 0,
+    `pauseCaptureClock needs a positive offsetMs, got ${String(offsetMs)}`,
+  );
+  const target = new Date(installedAt + offsetMs);
+  await page.clock.pauseAt(target);
+  return target;
+}
+
+/**
  * Capture both viewports of one fixed archive tree through the shared loop.
  *
  * The loop owns the preview lifecycle, desktop contexts, console / pageerror

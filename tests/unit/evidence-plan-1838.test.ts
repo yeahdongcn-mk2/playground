@@ -930,7 +930,13 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
     expect(captureSource).toContain('isPrintCaptureTargetsRequested');
     expect(captureSource).toContain('printCaptureTargets');
     expect(captureSource).toContain('page.clock.install');
-    expect(captureSource).toContain('page.clock.pauseAt');
+    expect(captureSource).toContain('pauseCaptureClock(page, FIXED_CLOCK)');
+    // The pause target must come from the installed fixed clock, not from a
+    // Date.now() read that races the still-advancing fake clock.
+    expect(captureSource).not.toContain('page.clock.pauseAt');
+    expect(captureSource).not.toMatch(
+      /page\.evaluate\(\(\)\s*=>\s*Date\.now\(\)\)/,
+    );
     expect(captureSource).toContain('page.clock.runFor(PROGRESS_ADVANCE_MS)');
     expect(captureSource).toContain('page.clock.runFor(RESULT_ADVANCE_MS)');
     expect(captureSource).toContain('const PROGRESS_ADVANCE_MS = 50;');

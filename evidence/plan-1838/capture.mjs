@@ -60,6 +60,7 @@ import {
   buildTree,
   check,
   createAssertionRecorder,
+  pauseCaptureClock,
   prepareTree,
   screenshotSize,
   startPreview,
@@ -592,8 +593,10 @@ async function openClockDuelPage(browser, origin, hash) {
     { timeout: 20_000 },
   );
   await page.evaluate(() => document.fonts.ready);
-  const pausedAt = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(pausedAt);
+  // Pause at a fixed target derived from FIXED_CLOCK; reading Date.now() from
+  // the running fake clock and passing it back to pauseAt races the clock's
+  // own advance (`Cannot fast-forward to the past`).
+  await pauseCaptureClock(page, FIXED_CLOCK);
   return { context, page, errors, viewport };
 }
 

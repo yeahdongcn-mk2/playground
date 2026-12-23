@@ -186,6 +186,21 @@ export function screenshotSize(buffer: Buffer | Uint8Array): {
 /** Attach console-error / pageerror collectors to a page. */
 export function attachPageErrorCollectors(page: Page): string[];
 
+/** Fixed lead time between the installed capture clock and the pause target. */
+export const CAPTURE_CLOCK_PAUSE_OFFSET_MS: number;
+
+/**
+ * Pause a Playwright fake clock at a fixed target derived from the installed
+ * time, never from a value read out of the page; returns the pause target.
+ * `fixedClock` must match the time passed to `page.clock.install({ time })`,
+ * and `offsetMs` must exceed the time elapsed before pausing.
+ */
+export function pauseCaptureClock(
+  page: Page,
+  fixedClock: Date | number | string,
+  offsetMs?: number,
+): Promise<Date>;
+
 /** Re-export of the shared assertion recorder factory. */
 export function createAssertionRecorder(
   label: string,

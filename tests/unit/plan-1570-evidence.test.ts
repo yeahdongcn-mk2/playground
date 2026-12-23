@@ -26,6 +26,7 @@ import {
   createAssertionRecorder as createSharedAssertionRecorder,
 } from '../../scripts/lib/plan-1570-shared.mjs';
 import {
+  CAPTURE_CLOCK_PAUSE_OFFSET_MS,
   DEFAULT_CAPTURE_SETTINGS,
   Plan1570EvidenceError,
   attachPageErrorCollectors,
@@ -35,6 +36,7 @@ import {
   createAssertionRecorder,
   displayRoot,
   linkSharedDependencies,
+  pauseCaptureClock,
   prepareTree,
   screenshotSize,
   startPreview,
@@ -900,5 +902,97 @@ describe('plan-1570 atomic report writing', () => {
     );
     expect(caught).toBe(failure);
     expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+describe('plan-1570 deterministic capture clock pause', () => {
+  it('pauses at a fixed target derived from the installed clock without reading the page', async () => {
+    const paused: Array<Date | number | string> = [];
+    const evaluate = vi.fn(async () => {
+      throw new Error('a page clock read would race pauseAt');
+    });
+    const page = {
+      evaluate,
+      clock: {
+        pauseAt: vi.fn(async (time: Date | number | string) => {
+          paused.push(time);
+        }),
+      },
+    } as unknown as Page;
+    const fixedClock = '2026-12-23T12:00:00Z';
+    const target = await pauseCaptureClock(page, fixedClock);
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(paused).toEqual([target]);
+    expect(target).toBeInstanceOf(Date);
+    expect(target.getTime()).toBe(
+      Date.parse(fixedClock) + CAPTURE_CLOCK_PAUSE_OFFSET_MS,
+    );
+    // The bounded pre-pause waits in openClockDuelPage total ~90s (30s goto
+    // plus three 20s waits); keep a wide margin above that worst case. The
+    // unbounded fonts.ready wait is covered by the helper's precondition.
+    expect(CAPTURE_CLOCK_PAUSE_OFFSET_MS).toBeGreaterThanOrEqual(120_000);
+  });
+
+  it('pauses ahead of a fake clock that has advanced during page load and the round trip', async () => {
+    // Mirror Playwright's fake clock: it keeps advancing in real time while
+    // the page loads and during the pauseAt RPC. A target read out of the page
+    // can already be in the past; the fixed target stays far ahead.
+    const startedAt = Date.parse('2026-12-23T12:00:00Z');
+    let now = startedAt + 5_000;
+    const paused: Array<Date | number | string> = [];
+    const page = {
+      evaluate: vi.fn(async () => {
+        throw new Error('the helper must not read the advancing page clock');
+      }),
+      clock: {
+        pauseAt: vi.fn(async (time: Date | number | string) => {
+          paused.push(time);
+          now += 1;
+          const targetMs =
+            time instanceof Date
+              ? time.getTime()
+              : typeof time === 'number'
+                ? time
+                : Date.parse(time);
+          if (targetMs < now) {
+            throw new Error('clock.pauseAt: Error: Cannot fast-forward to the past');
+          }
+          now = targetMs;
+        }),
+      },
+    } as unknown as Page;
+    const target = await pauseCaptureClock(page, '2026-12-23T12:00:00Z');
+    expect(target.getTime()).toBe(
+      startedAt + CAPTURE_CLOCK_PAUSE_OFFSET_MS,
+    );
+    expect(target.getTime()).toBeGreaterThan(now - 1);
+    expect(paused).toEqual([target]);
+    expect(now).toBe(target.getTime());
+  });
+
+  it('accepts Date and numeric clocks and rejects an invalid clock or offset', async () => {
+    const paused: Array<Date | number | string> = [];
+    const page = {
+      clock: {
+        pauseAt: vi.fn(async (time: Date | number | string) => {
+          paused.push(time);
+        }),
+      },
+    } as unknown as Page;
+    const fixed = new Date('2026-12-23T12:00:00Z');
+    const fromDate = await pauseCaptureClock(page, fixed, 60_000);
+    const fromNumber = await pauseCaptureClock(page, fixed.getTime(), 60_000);
+    expect(fromDate.getTime()).toBe(fixed.getTime() + 60_000);
+    expect(fromNumber.getTime()).toBe(fromDate.getTime());
+    expect(paused).toHaveLength(2);
+    await expect(pauseCaptureClock(page, 'not-a-date')).rejects.toThrow(
+      /pauseCaptureClock needs a valid fixedClock/,
+    );
+    for (const offsetMs of [0, -1, Number.NaN]) {
+      await expect(
+        pauseCaptureClock(page, '2026-12-23T12:00:00Z', offsetMs),
+      ).rejects.toThrow(/pauseCaptureClock needs a positive offsetMs/);
+    }
+    expect(paused).toHaveLength(2);
   });
 });
