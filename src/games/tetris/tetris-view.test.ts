@@ -4655,6 +4655,14 @@ describe('tetris duel view', () => {
     return element;
   }
 
+  function duelEntry(root: HTMLElement): HTMLElement {
+    const element = root.querySelector<HTMLElement>(`.${DUEL_CLASS_NAMES.entry}`);
+    if (!element) {
+      throw new Error('the duel entry should exist');
+    }
+    return element;
+  }
+
   function keyDown(code: string, init: KeyboardEventInit = {}): void {
     sceneState.config?.onKeyDown?.(
       new KeyboardEvent('keydown', {
@@ -4886,13 +4894,15 @@ describe('tetris duel view', () => {
     ).toBe(true);
     expect(state.player1.active?.type).toBe('O');
     expect(state.player2).toEqual(beforeHardDrop.player2);
+    const player1AfterHardDrop = state.player1;
     keyDown('Enter');
     state = duelState();
     expect(
       state.player2.board.some((row) => row.includes('T')),
     ).toBe(true);
     expect(state.player2.active?.type).toBe('I');
-    expect(state.player1).toEqual(duelState().player1);
+    expect(state.player1).toEqual(player1AfterHardDrop);
+    expect(state.player1).not.toEqual(beforeHardDrop.player1);
     expect(textOf(view.root, 'duel-player1-next')).toBe(state.player1.next);
     expect(textOf(view.root, 'duel-player2-next')).toBe(state.player2.next);
   });
@@ -5418,6 +5428,7 @@ describe('tetris duel view', () => {
       .click();
     expect(textOf(running.root, 'status')).toBe('进行中');
     expect(runningEntry.hidden).toBe(true);
+    expect(duelEntry(running.root).hidden).toBe(true);
     runningEntry.click();
     expect(playground().getDuelState()).toBeNull();
     expect(textOf(running.root, 'status')).toBe('进行中');
@@ -5432,6 +5443,8 @@ describe('tetris duel view', () => {
       .click();
     button(paused.root, 'pause-button').click();
     expect(textOf(paused.root, 'status')).toBe('已暂停');
+    expect(pausedEntry.hidden).toBe(true);
+    expect(duelEntry(paused.root).hidden).toBe(true);
     pausedEntry.click();
     expect(playground().getDuelState()).toBeNull();
     expect(textOf(paused.root, 'status')).toBe('已暂停');
@@ -5440,6 +5453,8 @@ describe('tetris duel view', () => {
     const finished = await mountView(fullBoardHash());
     const finishedEntry = button(finished.root, DUEL_TEST_IDS.start);
     expect(textOf(finished.root, 'status')).toBe('已结束');
+    expect(finishedEntry.hidden).toBe(true);
+    expect(duelEntry(finished.root).hidden).toBe(true);
     finishedEntry.click();
     expect(playground().getDuelState()).toBeNull();
     expect(textOf(finished.root, 'status')).toBe('已结束');
@@ -5554,12 +5569,35 @@ describe('tetris duel view', () => {
     expect(duelState()).toEqual(opening);
   });
 
-  it('does not arm the fixed-tick seam without debug=1', async () => {
+  it('does not arm the fixed-tick seam or apply duel debug options without debug=1', async () => {
     vi.stubEnv('DEV', false);
-    const view = await mountView('#/games/tetris?seed=37&ticks=50');
+    const random = vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(37));
+    const expectedOpening = duelOpening(37);
+    const pinned = new TetrisDuel({
+      seed: 37,
+      initialPiece: { player1: 'O', player2: 'T' },
+    });
+    pinned.start();
+    const pinnedOpening = pinned.snapshot();
+    const startedDuels: TetrisDuel[] = [];
+    const originalStart = TetrisDuel.prototype.start;
+    vi.spyOn(TetrisDuel.prototype, 'start').mockImplementation(function (
+      this: TetrisDuel,
+    ) {
+      originalStart.call(this);
+      startedDuels.push(this);
+    });
+    const view = await mountView(
+      '#/games/tetris?seed=37&ticks=50&p1Piece=O&p2Piece=T',
+    );
     const runtime = sceneState.runtime!;
     runtime.resume.mockClear();
     startDuel(view);
+    // Both the single-player mount and the duel opening ignore `seed=`.
+    expect(random).toHaveBeenCalledTimes(2);
+    expect(startedDuels).toHaveLength(1);
+    expect(startedDuels[0]!.snapshot()).toEqual(expectedOpening);
+    expect(startedDuels[0]!.snapshot()).not.toEqual(pinnedOpening);
     expect(runtime.resume).not.toHaveBeenCalled();
     expect(gameRoot(view.root).dataset.debugTicks).toBeUndefined();
 
@@ -5609,6 +5647,22 @@ describe('tetris duel view', () => {
         query: `p1Board=${narrowBoard}&p2Board=${p2Board}`,
         options: { initialBoard: { player2: p2Cells } },
       },
+      {
+        query: 'p1Next=O&p2Next=T,X',
+        options: { nextQueue: { player1: ['O'] } },
+      },
+      {
+        query: 'p1Piece=T&p2Piece=?',
+        options: { initialPiece: { player1: 'T' } },
+      },
+      {
+        query: `p1Board=${p2Board}&p2Board=${emptyRow()}`,
+        options: { initialBoard: { player1: p2Cells } },
+      },
+      {
+        query: `p1Board=${p2Board}&p2Board=${narrowBoard}`,
+        options: { initialBoard: { player1: p2Cells } },
+      },
     ];
 
     for (const item of cases) {
@@ -5648,6 +5702,29 @@ describe('tetris duel view', () => {
         '[data-testid="overlay"] [data-action="primary"]',
       ),
     );
+  });
+
+  it('destroys the duel scene and removes its blur listener on exit and destroy', async () => {
+    const windowAdd = vi.spyOn(window, 'addEventListener');
+    const windowRemove = vi.spyOn(window, 'removeEventListener');
+    const baseline = listenerCount(windowAdd, windowRemove, 'blur');
+
+    const view = await mountView(DUEL_HASH);
+    expect(listenerCount(windowAdd, windowRemove, 'blur') - baseline).toBe(1);
+    startDuel(view);
+    expect(listenerCount(windowAdd, windowRemove, 'blur') - baseline).toBe(2);
+    button(view.root, DUEL_TEST_IDS.backToLobby).click();
+    expect(listenerCount(windowAdd, windowRemove, 'blur') - baseline).toBe(1);
+    expect(playground().getDuelState()).toBeNull();
+    closeMounted();
+    expect(listenerCount(windowAdd, windowRemove, 'blur')).toBe(baseline);
+
+    const active = await mountView(DUEL_HASH);
+    startDuel(active);
+    expect(listenerCount(windowAdd, windowRemove, 'blur') - baseline).toBe(2);
+    active.handle.destroy();
+    expect(listenerCount(windowAdd, windowRemove, 'blur')).toBe(baseline);
+    closeMounted();
   });
 
   it('hides the duel entry for challenge/daily starts and keeps single play intact', async () => {
