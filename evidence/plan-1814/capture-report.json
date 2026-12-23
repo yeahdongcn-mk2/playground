@@ -1,0 +1,838 @@
+{
+  "title": "Minesweeper long-press scroll-offset cancellation Before / After evidence (Issue #1814 t1 / PR #1813)",
+  "issue": 1814,
+  "subtask": "t1",
+  "pullRequest": 1813,
+  "baselineCommit": "a1bf544222577a64829cd31b96c8f68772921a2f",
+  "baselineShort": "a1bf5442",
+  "afterCommit": "7a44336a38b3ba86b3d07ac910e0c6931af6d7ab",
+  "afterShort": "7a44336a",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1814-before",
+      "commit": "a1bf544222577a64829cd31b96c8f68772921a2f",
+      "short": "a1bf5442",
+      "productTreeSha256": "14773b5d15bc6a12c87baa1063c6226ea666bd3b180ff10b0fc1c4e8756117ff",
+      "fileCount": 171,
+      "viewSha256": "b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de"
+    },
+    "after": {
+      "root": ".plan/plan-1814-after",
+      "commit": "7a44336a38b3ba86b3d07ac910e0c6931af6d7ab",
+      "short": "7a44336a",
+      "productTreeSha256": "f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa",
+      "fileCount": 171,
+      "viewSha256": "998e2f7bc41f7eed290ef2bc8f6f6864eba74a97d82447696f6931ce07780add"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1814/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "device": "Pixel 7",
+  "target": "mobile-touch",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+  "scenario": {
+    "mineCell": {
+      "row": 0,
+      "col": 0
+    },
+    "safeCell": {
+      "row": 7,
+      "col": 4
+    },
+    "scrollDistance": 160,
+    "holdWaitMs": 650,
+    "longPressMs": 500,
+    "scrollEventBlocker": "capture-phase window listener with stopImmediatePropagation"
+  },
+  "records": [
+    {
+      "name": "before-held-412x839.png",
+      "phase": "before",
+      "scene": "held",
+      "viewport": "mobile-touch-412x839",
+      "viewportCss": {
+        "width": 412,
+        "height": 839
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 1082,
+        "height": 2202
+      },
+      "bytes": 480658,
+      "sha256": "a224e29543dc28ea08fc8c1189912fc3efb7c31934ee63d4fa3613145cf0fe55",
+      "state": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 1,
+        "remainingMines": 9,
+        "flagCountText": "1",
+        "remainingMinesText": "9",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "flagged",
+          "revealed": false,
+          "text": "⚑",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": true,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "assertions": {
+        "scrollOffsetChanged": true,
+        "scrollEventObservedAtWindow": true,
+        "scrollEventBlockedFromView": true,
+        "status": "ready",
+        "mineFlagged": true,
+        "mineHidden": false,
+        "mineCellInViewport": true,
+        "safeCellInViewport": true,
+        "safeRevealed": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-next-tap-412x839.png",
+      "phase": "before",
+      "scene": "next-tap",
+      "viewport": "mobile-touch-412x839",
+      "viewportCss": {
+        "width": 412,
+        "height": 839
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 1082,
+        "height": 2202
+      },
+      "bytes": 427475,
+      "sha256": "d23cd72dcb92f6465eb0000ae785d3735a32c401d55dfef152a749c8e0c6aba3",
+      "state": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "playing",
+        "statusText": "进行中",
+        "flaggedCount": 1,
+        "remainingMines": 9,
+        "flagCountText": "1",
+        "remainingMinesText": "9",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "flagged",
+          "revealed": false,
+          "text": "⚑",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "revealed",
+          "revealed": true,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": true,
+        "mineRevealed": false,
+        "safeRevealed": true,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "assertions": {
+        "scrollOffsetChanged": true,
+        "scrollEventObservedAtWindow": true,
+        "scrollEventBlockedFromView": true,
+        "status": "playing",
+        "mineFlagged": true,
+        "mineHidden": false,
+        "mineCellInViewport": true,
+        "safeCellInViewport": true,
+        "safeRevealed": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-held-412x839.png",
+      "phase": "after",
+      "scene": "held",
+      "viewport": "mobile-touch-412x839",
+      "viewportCss": {
+        "width": 412,
+        "height": 839
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 1082,
+        "height": 2202
+      },
+      "bytes": 480235,
+      "sha256": "866a49717977da0830a25ae8bc5f1c8c0caa8e1b36a1e01c0eff122be38d25ff",
+      "state": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "assertions": {
+        "scrollOffsetChanged": true,
+        "scrollEventObservedAtWindow": true,
+        "scrollEventBlockedFromView": true,
+        "status": "ready",
+        "mineFlagged": false,
+        "mineHidden": true,
+        "mineCellInViewport": true,
+        "safeCellInViewport": true,
+        "safeRevealed": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-next-tap-412x839.png",
+      "phase": "after",
+      "scene": "next-tap",
+      "viewport": "mobile-touch-412x839",
+      "viewportCss": {
+        "width": 412,
+        "height": 839
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 1082,
+        "height": 2202
+      },
+      "bytes": 426726,
+      "sha256": "bd729b74cccc8a133af40bbaeeb74d07c108549076f1efd121cd5f92c2d66785",
+      "state": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "playing",
+        "statusText": "进行中",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "revealed",
+          "revealed": true,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": true,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "assertions": {
+        "scrollOffsetChanged": true,
+        "scrollEventObservedAtWindow": true,
+        "scrollEventBlockedFromView": true,
+        "status": "playing",
+        "mineFlagged": false,
+        "mineHidden": true,
+        "mineCellInViewport": true,
+        "safeCellInViewport": true,
+        "safeRevealed": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    }
+  ],
+  "phases": {
+    "before": {
+      "initial": {
+        "scrollX": 0,
+        "scrollY": 0,
+        "scrollEvents": 0,
+        "blockedScrollEvents": 0,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 244.40625,
+            "right": 60.328125,
+            "bottom": 283.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 533.734375,
+            "right": 225.65625,
+            "bottom": 573.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "held": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 1,
+        "remainingMines": 9,
+        "flagCountText": "1",
+        "remainingMinesText": "9",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "flagged",
+          "revealed": false,
+          "text": "⚑",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": true,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "released": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 1,
+        "remainingMines": 9,
+        "flagCountText": "1",
+        "remainingMinesText": "9",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "flagged",
+          "revealed": false,
+          "text": "⚑",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": true,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "nextTap": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "playing",
+        "statusText": "进行中",
+        "flaggedCount": 1,
+        "remainingMines": 9,
+        "flagCountText": "1",
+        "remainingMinesText": "9",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "flagged",
+          "revealed": false,
+          "text": "⚑",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "revealed",
+          "revealed": true,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": true,
+        "mineRevealed": false,
+        "safeRevealed": true,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "files": [
+        "before-held-412x839.png",
+        "before-next-tap-412x839.png"
+      ],
+      "productTree": {
+        "root": ".plan/plan-1814-before",
+        "commit": "a1bf544222577a64829cd31b96c8f68772921a2f",
+        "short": "a1bf5442",
+        "productTreeSha256": "14773b5d15bc6a12c87baa1063c6226ea666bd3b180ff10b0fc1c4e8756117ff",
+        "fileCount": 171
+      }
+    },
+    "after": {
+      "initial": {
+        "scrollX": 0,
+        "scrollY": 0,
+        "scrollEvents": 0,
+        "blockedScrollEvents": 0,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 244.40625,
+            "right": 60.328125,
+            "bottom": 283.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 533.734375,
+            "right": 225.65625,
+            "bottom": 573.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "held": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "released": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": false,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "nextTap": {
+        "scrollX": 0,
+        "scrollY": 160,
+        "scrollEvents": 1,
+        "blockedScrollEvents": 1,
+        "status": "playing",
+        "statusText": "进行中",
+        "flaggedCount": 0,
+        "remainingMines": 10,
+        "flagCountText": "0",
+        "remainingMinesText": "10",
+        "timerText": "0:00",
+        "mineCell": {
+          "state": "hidden",
+          "revealed": false,
+          "text": "",
+          "rect": {
+            "left": 21,
+            "top": 84.40625,
+            "right": 60.328125,
+            "bottom": 123.734375,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "safeCell": {
+          "state": "revealed",
+          "revealed": true,
+          "text": "",
+          "rect": {
+            "left": 186.328125,
+            "top": 373.734375,
+            "right": 225.65625,
+            "bottom": 413.0625,
+            "width": 39.328125,
+            "height": 39.328125
+          },
+          "inViewport": true
+        },
+        "mineFlagged": false,
+        "mineRevealed": false,
+        "safeRevealed": true,
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "devicePixelRatio": 2.625
+      },
+      "files": [
+        "after-held-412x839.png",
+        "after-next-tap-412x839.png"
+      ],
+      "productTree": {
+        "root": ".plan/plan-1814-after",
+        "commit": "7a44336a38b3ba86b3d07ac910e0c6931af6d7ab",
+        "short": "7a44336a",
+        "productTreeSha256": "f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa",
+        "fileCount": 171
+      }
+    }
+  }
+}
