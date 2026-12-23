@@ -54,6 +54,7 @@ const PURE_RULE_PATHS = [
   'src/games/snake/fixed-ticks.ts',
   'src/games/snake/run-state.ts',
   'src/games/tetris/difficulty.ts',
+  'src/games/tetris/duel-view-contract.ts',
   'src/games/tetris/duel.ts',
   'src/games/tetris/engine.ts',
   'src/games/tetris/run-state.ts',
@@ -468,6 +469,58 @@ describe('classifyPrEvidenceChangedFile', () => {
       [contract, 'src/games/snake/snake-view.ts'],
       [contract, 'src/games/snake/scene.ts'],
       [contract, 'src/games/snake/snake.css'],
+    ]) {
+      const label = changedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', { changedFiles });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
+  it('classifies the tetris duel view contract as pure-rule while its copy module and real UI still require evidence', () => {
+    const contract = 'src/games/tetris/duel-view-contract.ts';
+    const contractTest = 'src/games/tetris/duel-view-contract.test.ts';
+    const copy = 'src/games/tetris/duel-view-copy.ts';
+
+    expect(classifyPrEvidenceChangedFile(contract)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(contractTest)).toBe('test');
+    expect(classifyPrEvidenceChangedFile(copy)).toBe('ui');
+    for (const uiPath of [
+      'src/games/tetris/tetris-view.ts',
+      'src/games/tetris/scene.ts',
+      'src/games/tetris/tetris.css',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+    }
+
+    expect(
+      requiresPrEvidenceForChangedFiles([contract, contractTest]),
+    ).toBe(false);
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [contract, contractTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const changedFiles of [
+      [copy],
+      ['src/games/tetris/tetris-view.ts'],
+      ['src/games/tetris/scene.ts'],
+      ['src/games/tetris/tetris.css'],
+      [contract, copy],
+      [contract, 'src/games/tetris/tetris-view.ts'],
+      [contract, 'src/games/tetris/scene.ts'],
+      [contract, 'src/games/tetris/tetris.css'],
     ]) {
       const label = changedFiles.join(', ');
       expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(true);
