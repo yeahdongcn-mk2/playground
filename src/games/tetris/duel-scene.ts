@@ -141,6 +141,14 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
   private handledKeyEvents = new WeakSet<KeyboardEvent>();
   private handledKeyUpEvents = new WeakSet<KeyboardEvent>();
 
+  private readonly handleWindowBlur = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    this.duel.setSoftDrop('player1', false);
+    this.duel.setSoftDrop('player2', false);
+  };
+
   constructor(
     duel: TetrisDuel,
     callbacks: TetrisDuelSceneCallbacks,
@@ -179,6 +187,7 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
         height: Math.max(1, runtime.height),
       };
     }
+    window.addEventListener('blur', this.handleWindowBlur);
     this.draw(this.duel.snapshot());
   }
 
@@ -358,6 +367,7 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
     this.disposed = true;
     this.runtime = null;
     this.fixedTicks = null;
+    window.removeEventListener('blur', this.handleWindowBlur);
     this.handledKeyEvents = new WeakSet<KeyboardEvent>();
     this.handledKeyUpEvents = new WeakSet<KeyboardEvent>();
   }

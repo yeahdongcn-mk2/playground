@@ -16,6 +16,7 @@ import {
   type DuelBoard,
   type DuelBoardCell,
   type DuelStepResult,
+  type TetrisDuelOptions,
 } from './duel';
 import type { TetrominoType } from './engine';
 import { DUEL_PLAYER_LABELS, DUEL_RESULT_LABELS } from './duel-view-copy';
@@ -699,6 +700,263 @@ describe('TetrisDuelScene input routing', () => {
     expect(scene.snapshot()).toBeNull();
     scene.keyDown(keydown('ArrowLeft'));
     expect(spies.onAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('TetrisDuelScene runtime controls', () => {
+  function runningScene(seed: number) {
+    const duel = new TetrisDuel({ seed });
+    duel.start();
+    const { calls, api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new TetrisDuelScene(duel, callbacks);
+    scene.attach(api);
+    return { duel, calls, api, callbacks, spies, scene };
+  }
+
+  it('pauses and resumes a running duel through setPaused', () => {
+    const { duel, scene } = runningScene(41);
+
+    scene.setPaused(true);
+    expect(duel.snapshot().status).toBe('paused');
+    expect(scene.paused).toBe(true);
+
+    scene.setPaused(false);
+    expect(duel.snapshot().status).toBe('running');
+    expect(scene.paused).toBe(false);
+  });
+
+  it('leaves ready and finished duels untouched by setPaused', () => {
+    const readyDuel = new TetrisDuel({ seed: 42 });
+    const readyScene = new TetrisDuelScene(
+      readyDuel,
+      createCallbacks().callbacks,
+    );
+    readyScene.setPaused(true);
+    expect(readyDuel.snapshot().status).toBe('ready');
+    readyScene.setPaused(false);
+    expect(readyDuel.snapshot().status).toBe('ready');
+
+    const overDuel = new TetrisDuel({
+      seed: 43,
+      initialBoard: {
+        player1: fullBoard() as DuelBoard,
+        player2: emptyBoard() as DuelBoard,
+      },
+    });
+    expect(overDuel.snapshot().status).toBe('over');
+    const overScene = new TetrisDuelScene(
+      overDuel,
+      createCallbacks().callbacks,
+    );
+    overScene.setPaused(true);
+    expect(overDuel.snapshot().status).toBe('over');
+    overScene.setPaused(false);
+    expect(overDuel.snapshot().status).toBe('over');
+  });
+
+  it('ignores setPaused after destroy', () => {
+    const { duel, scene } = runningScene(44);
+    scene.destroy();
+
+    expect(() => scene.setPaused(true)).not.toThrow();
+    expect(duel.snapshot().status).toBe('running');
+    expect(scene.paused).toBe(false);
+    expect(() => scene.setPaused(false)).not.toThrow();
+    expect(duel.snapshot().status).toBe('running');
+  });
+
+  it('clears pending fixed ticks when resetRunState is called', () => {
+    const { duel, spies, scene } = runningScene(45);
+    const before = duel.snapshot();
+    scene.requestFixedTicks(3);
+
+    scene.resetRunState();
+    scene.update(0, 16);
+
+    expect(spies.onFixedTicks).not.toHaveBeenCalled();
+    expect(spies.onStep).not.toHaveBeenCalled();
+    expect(duel.snapshot()).toEqual(before);
+  });
+
+  it('unfreezes a fixed capture and resumes normal updates after resetRunState', () => {
+    const { calls, duel, spies, scene } = runningScene(46);
+    scene.requestFixedTicks(2);
+    scene.update(0, 16);
+    expect(spies.onFixedTicks).toHaveBeenCalledWith(2);
+    expect(spies.onStep).toHaveBeenCalledTimes(2);
+
+    const frozen = duel.snapshot();
+    calls.clear.length = 0;
+    scene.resetRunState();
+    scene.update(0, DEFAULT_DUEL_TICK_MS);
+
+    expect(spies.onStep).toHaveBeenCalledTimes(3);
+    expect(duel.snapshot()).not.toEqual(frozen);
+    expect(calls.clear.length).toBeGreaterThan(0);
+  });
+
+  it('clears accumulated frame time when resetRunState is called', () => {
+    const { spies, scene } = runningScene(47);
+    scene.update(0, 10);
+    expect(spies.onStep).not.toHaveBeenCalled();
+
+    scene.resetRunState();
+    scene.update(0, 10);
+    expect(spies.onStep).not.toHaveBeenCalled();
+  });
+
+  it('releases both players soft drop on window blur and removes the listener on destroy', () => {
+    const duel = new TetrisDuel({ seed: 48 });
+    duel.start();
+    const { api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new TetrisDuelScene(duel, callbacks);
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    scene.attach(api);
+
+    const blurCall = addSpy.mock.calls.find(([type]) => type === 'blur');
+    expect(blurCall).toBeDefined();
+    const handler = blurCall?.[1];
+    expect(typeof handler).toBe('function');
+
+    scene.keyDown(keydown('ArrowDown'));
+    scene.keyDown(keydown('KeyS'));
+    expect(duel.snapshot().player1.softDropHeld).toBe(true);
+    expect(duel.snapshot().player2.softDropHeld).toBe(true);
+    const actionCount = spies.onAction.mock.calls.length;
+
+    window.dispatchEvent(new Event('blur'));
+    expect(duel.snapshot().player1.softDropHeld).toBe(false);
+    expect(duel.snapshot().player2.softDropHeld).toBe(false);
+    expect(spies.onAction).toHaveBeenCalledTimes(actionCount);
+
+    scene.keyDown(keydown('ArrowDown'));
+    expect(duel.snapshot().player1.softDropHeld).toBe(true);
+    scene.destroy();
+    expect(removeSpy).toHaveBeenCalledWith('blur', handler);
+    window.dispatchEvent(new Event('blur'));
+    expect(duel.snapshot().player1.softDropHeld).toBe(true);
+  });
+});
+
+describe('TetrisDuelScene repeat guards', () => {
+  function repeatScene(seed: number, options: TetrisDuelOptions = {}) {
+    const duel = new TetrisDuel({ seed, ...options });
+    duel.start();
+    const { api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new TetrisDuelScene(duel, callbacks);
+    scene.attach(api);
+    return { duel, spies, scene };
+  }
+
+  it('ignores repeated rotate presses', () => {
+    const { duel, spies, scene } = repeatScene(61, {
+      initialPiece: { player1: { type: 'T', x: 4, y: 5 } },
+    });
+    const before = duel.snapshot();
+
+    scene.keyDown(keydown('ArrowUp', { repeat: true }));
+
+    expect(duel.snapshot()).toEqual(before);
+    expect(spies.onAction).not.toHaveBeenCalled();
+  });
+
+  it('ignores repeated soft drop presses', () => {
+    const { duel, spies, scene } = repeatScene(62);
+    const before = duel.snapshot();
+
+    scene.keyDown(keydown('ArrowDown', { repeat: true }));
+    scene.keyDown(keydown('KeyS', { repeat: true }));
+
+    expect(duel.snapshot()).toEqual(before);
+    expect(duel.snapshot().player1.softDropHeld).toBe(false);
+    expect(duel.snapshot().player2.softDropHeld).toBe(false);
+    expect(spies.onAction).not.toHaveBeenCalled();
+  });
+
+  it('ignores repeated hard drop presses', () => {
+    const { duel, spies, scene } = repeatScene(63);
+    const before = duel.snapshot();
+
+    scene.keyDown(keydown('Space', { repeat: true }));
+    scene.keyDown(keydown('Enter', { repeat: true }));
+
+    expect(duel.snapshot()).toEqual(before);
+    expect(spies.onAction).not.toHaveBeenCalled();
+  });
+
+  it('ignores repeated restart presses', () => {
+    const { duel, spies, scene } = repeatScene(64);
+    scene.keyDown(keydown('Space'));
+    const before = duel.snapshot();
+    const actionCount = spies.onAction.mock.calls.length;
+
+    scene.keyDown(keydown('KeyR', { repeat: true }));
+
+    expect(duel.snapshot()).toEqual(before);
+    expect(spies.onAction).toHaveBeenCalledTimes(actionCount);
+  });
+});
+
+describe('TetrisDuelScene frame stepping', () => {
+  function frameScene(seed: number) {
+    const duel = new TetrisDuel({ seed });
+    duel.start();
+    const { api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new TetrisDuelScene(duel, callbacks);
+    scene.attach(api);
+    return { duel, spies, scene };
+  }
+
+  it('caps a single frame at eight ticks and clamps delta to 250ms', () => {
+    const big = frameScene(71);
+    big.scene.update(0, 1000);
+    expect(big.spies.onStep).toHaveBeenCalledTimes(8);
+    expect(big.duel.snapshot().status).toBe('running');
+
+    const clamped = frameScene(71);
+    clamped.scene.update(0, 250);
+    expect(clamped.spies.onStep).toHaveBeenCalledTimes(8);
+    expect(big.duel.snapshot()).toEqual(clamped.duel.snapshot());
+
+    // Both frames must leave the same sub-tick remainder for the next frame.
+    big.scene.update(0, 0);
+    clamped.scene.update(0, 0);
+    expect(big.spies.onStep.mock.calls.length).toBe(
+      clamped.spies.onStep.mock.calls.length,
+    );
+    expect(big.duel.snapshot()).toEqual(clamped.duel.snapshot());
+  });
+
+  it('ignores negative and non-finite frame deltas without poisoning later frames', () => {
+    const { duel, spies, scene } = frameScene(72);
+    const before = duel.snapshot();
+
+    scene.update(0, -1000);
+    scene.update(0, Number.NaN);
+    scene.update(0, Number.POSITIVE_INFINITY);
+    expect(duel.snapshot()).toEqual(before);
+    expect(spies.onStep).not.toHaveBeenCalled();
+
+    scene.update(0, DEFAULT_DUEL_TICK_MS);
+    expect(spies.onStep).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps sub-tick remainder across frames without double stepping', () => {
+    const { spies, scene } = frameScene(73);
+
+    scene.update(0, DEFAULT_DUEL_TICK_MS * 0.6);
+    expect(spies.onStep).not.toHaveBeenCalled();
+
+    scene.update(0, DEFAULT_DUEL_TICK_MS * 0.6);
+    expect(spies.onStep).toHaveBeenCalledTimes(1);
+
+    scene.update(0, 0);
+    expect(spies.onStep).toHaveBeenCalledTimes(1);
   });
 });
 
