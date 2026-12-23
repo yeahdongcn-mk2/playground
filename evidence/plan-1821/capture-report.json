@@ -1,36 +1,36 @@
 {
-  "script": "evidence/plan-1838/capture.mjs",
-  "issue": 1838,
-  "subtask": "t1",
-  "title": "俄罗斯方块双人视图真实 Before / After 证据（Issue #1838 / 子任务 t1）",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1838/capture.mjs",
-  "baselineCommit": "ba2d5b252e072a1cc2cd243b3c8847a8036c23ce",
-  "baselineShort": "ba2d5b25",
-  "afterCommit": "79f3e67e776679e94e0f174b1d1e8215cd3b9a73",
-  "afterShort": "79f3e67e",
+  "script": "evidence/plan-1821/capture.mjs",
+  "issue": 1821,
+  "subtask": "t2",
+  "title": "俄罗斯方块双人视图真实 Before / After 证据（Issue #1821 / 子任务 t2）",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1821/capture.mjs",
+  "baselineCommit": "b1883c982ffe52b93d087fa48c1b5eb57a013f84",
+  "baselineShort": "b1883c98",
+  "afterCommit": "9c65177b6a26c4c1b54fccd2e3e6f16c955c4263",
+  "afterShort": "9c65177b",
   "provenance": {
     "before": {
-      "root": ".plan/plan-1838-before",
-      "commit": "ba2d5b252e072a1cc2cd243b3c8847a8036c23ce",
-      "short": "ba2d5b25",
-      "productTreeSha256": "737bfa31b00a0dd0486d864c78ee66c000cab09eecaf94ae77c7a8c69671f179",
-      "fileCount": 175,
+      "root": ".plan/plan-1821-before",
+      "commit": "b1883c982ffe52b93d087fa48c1b5eb57a013f84",
+      "short": "b1883c98",
+      "productTreeSha256": "f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa",
+      "fileCount": 171,
       "manifest": "before-product-tree.json",
       "sources": {
         "src/games/tetris/tetris-view.ts": "ae817e36cd89683d1c1518ff98853fe48857cc7b89b89eea2e14b75d045671ae",
-        "src/games/tetris/tetris.css": "0ae67d2b01df2790b57dd37a1c37f403dc6cc43a5fca41ea582aa4705580e9f1",
-        "src/games/tetris/duel.ts": "fd3ce0f01ecd2dbe61c52636534855f3902fa87110acc689674314e96a964d2d",
-        "src/games/tetris/duel-scene.ts": "3d960970470926471609fdfc7558eac539c5bb4daa2bbeb63d3d825899be67d0",
-        "src/games/tetris/duel-view-contract.ts": "f00244c00b60e79a58bb9782a3c5fd726ba0f60481b98aa82720db0605cc5196",
-        "src/games/tetris/duel-view-copy.ts": "bdad245c71e26477605cb8312e41554eeb8b566c4e2bc09a12766b0871dd72c4"
+        "src/games/tetris/tetris.css": "20b00674f47646155ce84a68fc9bb12c91d14f26b6c1f9b436ba6048e8e60d05",
+        "src/games/tetris/duel.ts": null,
+        "src/games/tetris/duel-scene.ts": null,
+        "src/games/tetris/duel-view-contract.ts": null,
+        "src/games/tetris/duel-view-copy.ts": null
       }
     },
     "after": {
-      "root": ".plan/plan-1838-after",
-      "commit": "79f3e67e776679e94e0f174b1d1e8215cd3b9a73",
-      "short": "79f3e67e",
-      "productTreeSha256": "25dbe803ef584b73d7c5900f5d5f5193c90b96ab9c2221ebea21378e4854abf5",
-      "fileCount": 175,
+      "root": ".plan/plan-1821-after",
+      "commit": "9c65177b6a26c4c1b54fccd2e3e6f16c955c4263",
+      "short": "9c65177b",
+      "productTreeSha256": "033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92",
+      "fileCount": 176,
       "manifest": "after-product-tree.json",
       "sources": {
         "src/games/tetris/tetris-view.ts": "1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d",
@@ -58,7 +58,7 @@
     "locale": "zh-CN",
     "timezone": "UTC"
   },
-  "clock": "2026-12-23T12:00:00Z",
+  "clock": "2026-12-24T12:00:00Z",
   "seed": 37,
   "page": "#/games/tetris?debug=1&seed=37",
   "viewports": [
@@ -99,7 +99,7 @@
     {
       "scene": "duel-progress",
       "name": "双人对局进行中",
-      "url": "#/games/tetris?debug=1&seed=37&p1Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../IIIIIIII..&p2Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../..........&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J",
+      "url": "#/games/tetris?debug=1&seed=37&p1Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../IIIIIIII../IIIIIIII..&p2Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../..........&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J",
       "phases": [
         "after"
       ],
@@ -116,8 +116,8 @@
       ],
       "steps": [
         "固定 debug URL 钉住双方开局棋盘、棋子与下一块队列，点击 tetris-duel-start 进入双人局",
-        "向玩家 1 发送 ArrowRight ×4 与 Space 硬降，填满并消除底行；Playwright clock.runFor(50) 推进一帧",
-        "玩家 1 得分 100、消行 1；HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」"
+        "向玩家 1 发送 ArrowRight ×4 与 Space 硬降，填满并同时消除底部两行；Playwright clock.runFor(50) 推进一帧",
+        "玩家 1 得分 300、消行 2 并向玩家 2 发送 1 行垃圾行（底行 9 个实心垃圾格 + 1 个空洞）；HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」"
       ]
     },
     {
@@ -141,7 +141,7 @@
   "captures": [
     {
       "fileName": "before-ready-1440x1000.png",
-      "file": "evidence/plan-1838/before-ready-1440x1000.png",
+      "file": "evidence/plan-1821/before-ready-1440x1000.png",
       "phase": "before",
       "scene": "ready",
       "viewport": "1440x1000",
@@ -217,7 +217,7 @@
     },
     {
       "fileName": "before-ready-320x640.png",
-      "file": "evidence/plan-1838/before-ready-320x640.png",
+      "file": "evidence/plan-1821/before-ready-320x640.png",
       "phase": "before",
       "scene": "ready",
       "viewport": "320x640",
@@ -293,7 +293,7 @@
     },
     {
       "fileName": "after-ready-1440x1000.png",
-      "file": "evidence/plan-1838/after-ready-1440x1000.png",
+      "file": "evidence/plan-1821/after-ready-1440x1000.png",
       "phase": "after",
       "scene": "ready",
       "viewport": "1440x1000",
@@ -460,7 +460,7 @@
     },
     {
       "fileName": "after-ready-320x640.png",
-      "file": "evidence/plan-1838/after-ready-320x640.png",
+      "file": "evidence/plan-1821/after-ready-320x640.png",
       "phase": "after",
       "scene": "ready",
       "viewport": "320x640",
@@ -623,7 +623,7 @@
     },
     {
       "fileName": "after-duel-progress-1440x1000.png",
-      "file": "evidence/plan-1838/after-duel-progress-1440x1000.png",
+      "file": "evidence/plan-1821/after-duel-progress-1440x1000.png",
       "phase": "after",
       "scene": "duel-progress",
       "viewport": "1440x1000",
@@ -643,11 +643,11 @@
       ],
       "width": 1440,
       "height": 1000,
-      "bytes": 237930,
-      "sha256": "78af0bcf269530fdf869e5a45f05fd9b4db8569ee98e426b98b800d8f8c56463",
+      "bytes": 240980,
+      "sha256": "2498d6a2da08695aa3e9799092607a7b4d88cf43ec2f6db0bf358a97a36f3179",
       "probe": {
         "title": "俄罗斯方块 · Playground Arcade",
-        "hash": "#/games/tetris?debug=1&seed=37&p1Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../IIIIIIII..&p2Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../..........&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J",
+        "hash": "#/games/tetris?debug=1&seed=37&p1Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../IIIIIIII../IIIIIIII..&p2Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../..........&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J",
         "gameStatus": "running",
         "readyOverlay": {
           "hidden": true,
@@ -683,9 +683,9 @@
           },
           "player1Label": "玩家 1",
           "player2Label": "玩家 2",
-          "player1Score": "100",
+          "player1Score": "300",
           "player2Score": "0",
-          "player1Lines": "1",
+          "player1Lines": "2",
           "player2Lines": "0",
           "player1Next": "O",
           "player2Next": "Z",
@@ -751,12 +751,37 @@
           "status": "running",
           "winner": null,
           "player1": {
-            "score": 100,
-            "lines": 1,
+            "score": 300,
+            "lines": 2,
             "level": 1,
             "alive": true,
             "next": "O",
-            "activeType": "T"
+            "activeType": "T",
+            "pendingGarbage": 0,
+            "garbageRows": 0,
+            "garbageCells": 0,
+            "board": [
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              ".........."
+            ]
           },
           "player2": {
             "score": 0,
@@ -764,7 +789,32 @@
             "level": 1,
             "alive": true,
             "next": "Z",
-            "activeType": "T"
+            "activeType": "T",
+            "pendingGarbage": 0,
+            "garbageRows": 1,
+            "garbageCells": 9,
+            "board": [
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "ggggg.gggg"
+            ]
           }
         },
         "single": {
@@ -806,6 +856,7 @@
         "game-status-running",
         "duel-snapshot-running",
         "duel-score-and-lines",
+        "duel-garbage-sent-to-player2",
         "duel-hud-visible",
         "duel-entry-hidden-during-duel",
         "duel-result-hidden",
@@ -814,7 +865,7 @@
     },
     {
       "fileName": "after-duel-result-1440x1000.png",
-      "file": "evidence/plan-1838/after-duel-result-1440x1000.png",
+      "file": "evidence/plan-1821/after-duel-result-1440x1000.png",
       "phase": "after",
       "scene": "duel-result",
       "viewport": "1440x1000",
@@ -940,7 +991,32 @@
             "level": 1,
             "alive": true,
             "next": "O",
-            "activeType": "L"
+            "activeType": "L",
+            "pendingGarbage": 0,
+            "garbageRows": 0,
+            "garbageCells": 0,
+            "board": [
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              "..........",
+              ".........."
+            ]
           },
           "player2": {
             "score": 0,
@@ -948,7 +1024,32 @@
             "level": 1,
             "alive": false,
             "next": "T",
-            "activeType": null
+            "activeType": null,
+            "pendingGarbage": 0,
+            "garbageRows": 0,
+            "garbageCells": 0,
+            "board": [
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT",
+              "TTTTTTTTTT"
+            ]
           }
         },
         "single": {
@@ -1085,6 +1186,7 @@
       "game-status-running",
       "duel-snapshot-running",
       "duel-score-and-lines",
+      "duel-garbage-sent-to-player2",
       "duel-hud-visible",
       "duel-entry-hidden-during-duel",
       "duel-result-hidden",
