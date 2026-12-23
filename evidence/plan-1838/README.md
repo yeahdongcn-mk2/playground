@@ -65,10 +65,16 @@ Before 与 After 的产品树差异只在 `src/games/tetris/tetris-view.ts`（�
   `prefers-reduced-motion: reduce`、`navigator.language === 'zh-CN'` 与 `Intl`
   时区 `UTC`。
 - 固定时钟：ready 页用 `page.clock.setFixedTime(2026-12-23T12:00:00Z)`；对局
-  进行中与结算页用 Playwright fake clock 在页面加载后暂停，再确定性推进：
-  开始层点击入口后发送 `ArrowRight` ×4 与 `Space` 硬降消除底行，随后
-  `runFor(50)` 推进一帧；结算层用 `p2Board` 满盘钉住玩家 2 开局顶出，点击入口后
-  `runFor(50)` 推进一帧。两页在截图时都停在确定性时钟，不依赖真实帧时序。
+  进行中与结算页用 Playwright fake clock，在页面加载完成后暂停，再确定性推进：
+  暂停目标是 `FIXED_CLOCK` + 10 分钟（`2026-12-23T12:10:00Z`，由共享
+  `pauseCaptureClock` 计算），不读取页面内随真实时间前进的 `Date.now()`，
+  避免 `pauseAt` 与伪时钟前进竞态（`Cannot fast-forward to the past`）。该
+  偏移远大于有限的 goto / selector 等待（约 90 秒）；helper 要求传入的
+  `fixedClock` 与 `page.clock.install` 的安装时间一致，且页面加载耗时不超过
+  偏移。开始层点击入口后发送 `ArrowRight` ×4 与 `Space` 硬降消除底行，随后
+  `runFor(50)` 推进一帧；结算层用 `p2Board` 满盘钉住玩家 2 开局顶出，点击
+  入口后 `runFor(50)` 推进一帧。两页在截图时都停在确定性时钟，不依赖真实帧
+  时序。
 - 固定环境：固定 Playwright 镜像
   `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`）内的真实 Chromium `156.0.8078.80`；采集入口
