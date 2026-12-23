@@ -512,6 +512,13 @@ describe('framework snake duel docs guard', () => {
     expect(duelScene).toContain('resetRunState(): void');
     expect(duelScene).toContain('requestFixedTicks(ticks: number): void');
     expect(duelScene).toContain('snapshot(): SnakeDuelSnapshot | null');
+    const snapshotAt = duelScene.indexOf('snapshot(): SnakeDuelSnapshot | null {');
+    expect(snapshotAt).toBeGreaterThanOrEqual(0);
+    const snapshotEnd = duelScene.indexOf('\n  }', snapshotAt);
+    expect(snapshotEnd).toBeGreaterThan(snapshotAt);
+    const snapshotBody = duelScene.slice(snapshotAt, snapshotEnd);
+    expect(snapshotBody).toContain('return this.duel.snapshot();');
+    expect(snapshotBody).not.toMatch(/Object\.freeze|freezeDuelSnapshot/u);
     expect(duelScene).toContain('update(time: number, delta: number): void');
     expect(duelScene).not.toContain('freezeDuelSnapshot');
   });
