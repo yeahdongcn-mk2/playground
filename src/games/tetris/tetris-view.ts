@@ -536,8 +536,6 @@ export async function mountTetris(
   let duelActive = false;
   let duel: TetrisDuel | null = null;
   let duelScene: TetrisDuelScene | null = null;
-  /** Set while a debug fixed-tick duel is frozen, so focus/visibility cannot wake it. */
-  let debugTicksPaused = false;
   const fixedDuelTickCount = debugTicksFromHash();
   /**
    * The settlement actions created for the current finished round. They are
@@ -1491,7 +1489,6 @@ export async function mountTetris(
     if (fixedDuelTickCount === undefined || duelScene === null) {
       return;
     }
-    debugTicksPaused = true;
     activeRuntime.resume();
     duelScene.requestFixedTicks(fixedDuelTickCount);
   }
@@ -1559,7 +1556,6 @@ export async function mountTetris(
     duelScene = null;
     duel = null;
     duelActive = false;
-    debugTicksPaused = false;
     duelHud.hidden = true;
     duelOverlay.hidden = true;
     touchControls.hidden = false;
@@ -1631,7 +1627,7 @@ export async function mountTetris(
   );
 
   const onVisibilityChange = (): void => {
-    if (debugTicksPaused || duelActive) {
+    if (duelActive) {
       return;
     }
     if (document.hidden) {
@@ -1658,7 +1654,7 @@ export async function mountTetris(
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   const onWindowBlur = (): void => {
-    if (debugTicksPaused || duelActive) {
+    if (duelActive) {
       return;
     }
     if (engine.currentStatus === 'running') {
@@ -1669,7 +1665,7 @@ export async function mountTetris(
   window.addEventListener('blur', onWindowBlur);
 
   const onPageHide = (): void => {
-    if (debugTicksPaused || duelActive) {
+    if (duelActive) {
       return;
     }
     // last-moment refresh for tab close / navigation; the same snapshot is
@@ -1714,7 +1710,6 @@ export async function mountTetris(
         delete debug.__playground;
       }
       duelActive = false;
-      debugTicksPaused = false;
       duelScene?.destroy();
       duelScene = null;
       duel = null;
