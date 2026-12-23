@@ -388,9 +388,12 @@ function effectiveDisplay(
       if (specificity === null) {
         continue;
       }
-      const display = rule.declarations.find(
-        ([property]) => property === 'display',
-      )?.[1];
+      let display: string | undefined;
+      for (const [property, value] of rule.declarations) {
+        if (property === 'display') {
+          display = value;
+        }
+      }
       if (display === undefined) {
         continue;
       }
@@ -591,6 +594,99 @@ describe('tetris duel CSS contract', () => {
         declarationsAt(selector, DESKTOP).get('min-width'),
         `${selector} min-width`,
       ).toBe('0');
+    }
+  });
+
+  it('keeps the duel HUD as a grid and both player columns as flex', () => {
+    const hudSelectors = [
+      `.${DUEL_CLASS_NAMES.hud}`,
+      `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+    ];
+    const playerSelectors = [
+      `.${DUEL_CLASS_NAMES.player}`,
+      `[data-testid="${DUEL_TEST_IDS.player1}"]`,
+      `[data-testid="${DUEL_TEST_IDS.player2}"]`,
+    ];
+    const contexts: ReadonlyArray<readonly [string, MediaContext]> = [
+      ['desktop', DESKTOP],
+      ['phone', PHONE],
+      [
+        'coarse touch',
+        { width: 412, height: 915, hover: 'none', pointer: 'coarse' },
+      ],
+    ];
+    for (const [label, context] of contexts) {
+      for (const selector of hudSelectors) {
+        expect(
+          declarationsAt(selector, context).get('display'),
+          `${selector} ${label} display`,
+        ).toBe('grid');
+      }
+      for (const selector of playerSelectors) {
+        expect(
+          declarationsAt(selector, context).get('display'),
+          `${selector} ${label} display`,
+        ).toBe('flex');
+      }
+    }
+
+    for (const [label, context] of contexts) {
+      const hud: TestElement = {
+        classes: [DUEL_CLASS_NAMES.hud],
+        attributes: { 'data-testid': DUEL_TEST_IDS.hud },
+        ancestors: [
+          {
+            classes: ['tetris-game'],
+            attributes: { 'data-status': 'running' },
+            ancestors: [],
+          },
+        ],
+      };
+      expect(
+        effectiveDisplay(hud, context),
+        `${label} running duel HUD display`,
+      ).toBe('grid');
+      expect(
+        effectiveDisplay(
+          {
+            ...hud,
+            attributes: { ...hud.attributes, hidden: true },
+          },
+          context,
+        ),
+        `${label} hidden duel HUD display`,
+      ).toBe('none');
+      expect(
+        effectiveDisplay(
+          {
+            classes: [DUEL_CLASS_NAMES.player, DUEL_CLASS_NAMES.player1],
+            attributes: { 'data-testid': DUEL_TEST_IDS.player1 },
+            ancestors: [hud],
+          },
+          context,
+        ),
+        `${label} duel player display`,
+      ).toBe('flex');
+    }
+  });
+
+  it('only lets the contract parse HUD and player display selectors', () => {
+    const hudOrPlayerSelectors = RULES.flatMap((rule) =>
+      rule.declarations.some(([property]) => property === 'display')
+        ? rule.selectors.filter((selector) =>
+            /duel-(?:hud|player)/.test(selector),
+          )
+        : [],
+    );
+    expect(hudOrPlayerSelectors.length).toBeGreaterThan(0);
+    for (const selector of hudOrPlayerSelectors) {
+      expect(
+        selector
+          .trim()
+          .split(/\s+/)
+          .every((part) => parseCompoundSelector(part) !== null),
+        `unsupported selector syntax in ${selector}`,
+      ).toBe(true);
     }
   });
 
