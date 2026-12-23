@@ -37,6 +37,7 @@ const PURE_RULE_PATHS = [
   'src/games/breakout/fixed-steps.ts',
   'src/games/challenge-start.ts',
   'src/games/daily-start.ts',
+  'src/games/duel-view-css-helpers.ts',
   'src/games/ghost-start.ts',
   'src/games/minesweeper/debug.ts',
   'src/games/minesweeper/engine.ts',
@@ -482,6 +483,49 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies the shared duel view CSS helpers as pure-rule while real game views and CSS still require evidence', () => {
+    const helpers = 'src/games/duel-view-css-helpers.ts';
+    const helpersTest = 'src/games/duel-view-css-helpers.test.ts';
+
+    expect(PURE_RULE_PATHS).toContain(helpers);
+    expect(classifyPrEvidenceChangedFile(helpers)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(helpersTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([helpers, helpersTest])).toBe(
+      false,
+    );
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [helpers, helpersTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const uiPath of [
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/snake.css',
+      'src/games/tetris/tetris-view.ts',
+      'src/games/tetris/tetris.css',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [helpers, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
   it('classifies the tetris duel view contract as pure-rule while its copy module and real UI still require evidence', () => {
     const contract = 'src/games/tetris/duel-view-contract.ts';
     const contractTest = 'src/games/tetris/duel-view-contract.test.ts';
@@ -813,6 +857,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
+        'src/games/duel-view-css-helpers.ts',
+        'src/games/duel-view-css-helpers.test.ts',
         'src/games/snake/duel-view-contract.ts',
         'src/games/snake/duel-view-contract.test.ts',
         'src/games/snake/duel.ts',
@@ -1117,6 +1163,8 @@ describe('validatePrEvidenceLinks', () => {
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
+        'src/games/duel-view-css-helpers.ts',
+        'src/games/duel-view-css-helpers.test.ts',
         'src/games/snake/duel-view-contract.ts',
         'src/games/snake/duel-view-contract.test.ts',
         'src/games/snake/duel.ts',
