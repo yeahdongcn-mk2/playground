@@ -2,12 +2,16 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
+  mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
@@ -31,11 +35,13 @@ import {
  * `tetris-duel-start` entry, duel HUD or settlement layer); After is the final
  * product tree 9c65177b (desktop `tetris-duel-start`, two boards with both
  * players' labels and scores, the garbage row sent to player 2 in progress,
- * and the「玩家 1 胜」settlement layer). This suite never runs the capture or a
- * browser: it re-reads the committed bytes and fails when the file list, PNG
- * sizes, byte counts, sha256 values, report provenance, capture-script pins,
- * the README Before / After groups or immutable links drift, or when the
- * superseded plan-1838 evidence is still present.
+ * and the「玩家 1 胜」settlement layer). This suite never launches the real
+ * capture browser or a container: it re-reads the committed bytes, exercises
+ * the capture module's real defaults against fake browser/page/DOM doubles, and
+ * fails when the file list, PNG sizes, byte counts, sha256 values, report
+ * provenance, capture-script pins, the README Before / After groups or
+ * immutable links drift, or when the superseded plan-1838 evidence is still
+ * present.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -61,6 +67,8 @@ const AFTER_PRODUCT_TREE_SHA256 =
   '033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92';
 const BEFORE_FILE_COUNT = 171;
 const AFTER_FILE_COUNT = 176;
+const DUEL_PROGRESS_ALT_SHA256 =
+  '9bc760fc20935c61c03c6fee25d6e7c3e441f159f4b29f8fde1f82fb13a97453';
 const BEFORE_ROOT = '.plan/plan-1821-before';
 const AFTER_ROOT = '.plan/plan-1821-after';
 const PREVIEW_PORT = 4842;
@@ -341,6 +349,7 @@ interface CaptureReport {
   readonly scenarios: readonly ScenarioReport[];
   readonly captures: readonly CaptureRow[];
   readonly assertions: Readonly<Record<string, readonly string[]>>;
+  readonly rasterVariants: Readonly<Record<string, readonly string[]>>;
 }
 
 interface ProductTreeManifest {
@@ -452,6 +461,401 @@ function inViewport(rectangle: Rect | null, viewport: Probe['viewport']): boolea
 
 const screenshotSection = section(screenshotsReadme, SCREENSHOTS_INDEX_HEADING);
 
+
+type DuelScene = 'progress' | 'result';
+
+interface DuelBox {
+  readonly top: number;
+  readonly left: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+class DuelDomElement {
+  hidden: boolean;
+  status: string | null = null;
+  textContent: string;
+  readonly box: DuelBox;
+  clicks = 0;
+  onClick: (() => void) | null;
+
+  constructor({
+    hidden = false,
+    textContent = '',
+    width = 200,
+    height = 48,
+    onClick = null,
+  }: {
+    readonly hidden?: boolean;
+    readonly textContent?: string;
+    readonly width?: number;
+    readonly height?: number;
+    readonly onClick?: (() => void) | null;
+  } = {}) {
+    this.hidden = hidden;
+    this.textContent = textContent;
+    this.onClick = onClick;
+    this.box = {
+      top: 100,
+      left: 100,
+      right: 100 + width,
+      bottom: 100 + height,
+      width,
+      height,
+    };
+  }
+
+  hasAttribute(name: string): boolean {
+    return name === 'hidden' ? this.hidden : false;
+  }
+
+  getAttribute(name: string): string | null {
+    return name === 'data-status' ? this.status : null;
+  }
+
+  getBoundingClientRect(): DuelBox {
+    return this.box;
+  }
+
+  get dataset(): { readonly status: string } {
+    return { status: this.status ?? '' };
+  }
+
+  click(): void {
+    if (this.hidden) {
+      throw new Error('cannot click a hidden element');
+    }
+    this.clicks += 1;
+    this.onClick?.();
+  }
+}
+
+interface DuelDom {
+  readonly document: Record<string, unknown>;
+  readonly window: Record<string, unknown>;
+  readonly navigator: Record<string, unknown>;
+  readonly elements: {
+    readonly start: DuelDomElement;
+    readonly resultTitle: DuelDomElement;
+    readonly playAgain: DuelDomElement;
+    readonly backToLobby: DuelDomElement;
+  };
+  reset(): void;
+  state(): 'ready' | 'progress' | 'result';
+}
+
+function createDuelDom(scene: DuelScene, hash: string): DuelDom {
+  let state: 'ready' | 'progress' | 'result' = 'ready';
+  const root = new DuelDomElement();
+  root.status = 'ready';
+  const overlay = new DuelDomElement();
+  const start = new DuelDomElement({ width: 160 });
+  const hud = new DuelDomElement({ hidden: true });
+  const duelOverlay = new DuelDomElement({ hidden: true });
+  const resultTitle = new DuelDomElement({ textContent: '玩家 1 胜' });
+  const playAgain = new DuelDomElement({ textContent: '再来一局', width: 120 });
+  const backToLobby = new DuelDomElement({ textContent: '返回大厅', width: 120 });
+  const player1Score = new DuelDomElement({ textContent: '0' });
+  const player2Score = new DuelDomElement({ textContent: '0' });
+  const player1Lines = new DuelDomElement({ textContent: '0' });
+  const player2Lines = new DuelDomElement({ textContent: '0' });
+  const player1Next = new DuelDomElement({ textContent: 'T' });
+  const player2Next = new DuelDomElement({ textContent: 'Z' });
+  const setHud = (score1: string, lines1: string) => {
+    player1Score.textContent = score1;
+    player2Score.textContent = '0';
+    player1Lines.textContent = lines1;
+    player2Lines.textContent = '0';
+    player1Next.textContent = 'T';
+    player2Next.textContent = 'Z';
+  };
+  start.onClick = () => {
+    state = scene;
+    start.hidden = true;
+    overlay.hidden = true;
+    root.status = scene === 'result' ? 'gameover' : 'running';
+    hud.hidden = false;
+    setHud(scene === 'progress' ? '300' : '0', scene === 'progress' ? '2' : '0');
+    if (scene === 'result') {
+      duelOverlay.hidden = false;
+    }
+  };
+  // Each simulated fresh page gets a fresh ready DOM; click counts stay
+  // cumulative so tests can assert how many replay samples ran.
+  const reset = () => {
+    state = 'ready';
+    root.status = 'ready';
+    overlay.hidden = false;
+    start.hidden = false;
+    hud.hidden = true;
+    duelOverlay.hidden = true;
+    setHud('0', '0');
+  };
+  const byTestId = new Map<string, DuelDomElement | null>([
+    ['tetris-game', root],
+    ['overlay', overlay],
+    ['overlay-kicker', new DuelDomElement({ textContent: '准备开始' })],
+    ['overlay-title', new DuelDomElement({ textContent: '俄罗斯方块' })],
+    ['tetris-duel-start', start],
+    ['duel-hud', hud],
+    ['duel-overlay', duelOverlay],
+    ['tetris-duel-result-title', resultTitle],
+    ['duel-play-again', playAgain],
+    ['duel-back-to-lobby', backToLobby],
+    ['duel-player1-label', new DuelDomElement({ textContent: '玩家 1' })],
+    ['duel-player2-label', new DuelDomElement({ textContent: '玩家 2' })],
+    ['duel-player1-score', player1Score],
+    ['duel-player2-score', player2Score],
+    ['duel-player1-lines', player1Lines],
+    ['duel-player2-lines', player2Lines],
+    ['duel-player1-next', player1Next],
+    ['duel-player2-next', player2Next],
+    ['duel-pause', new DuelDomElement({ textContent: '暂停' })],
+    ['duel-restart', new DuelDomElement({ textContent: '重开' })],
+  ]);
+  const board = (garbage: boolean) =>
+    Array.from({ length: 20 }, (_, y) =>
+      Array.from({ length: 10 }, (_, x) =>
+        garbage && y === 19 && x < 9 ? 'garbage' : null,
+      ),
+    );
+  const player = ({
+    garbage,
+    score,
+    lines,
+    alive,
+    next,
+  }: {
+    readonly garbage: boolean;
+    readonly score: number;
+    readonly lines: number;
+    readonly alive: boolean;
+    readonly next: string;
+  }) => ({
+    score,
+    lines,
+    level: 1,
+    alive,
+    next,
+    active: { type: 'O' },
+    pendingGarbage: 0,
+    board: board(garbage),
+  });
+  const duelState = () => {
+    if (state === 'result') {
+      return {
+        width: 10,
+        height: 20,
+        status: 'over',
+        winner: 'player1',
+        player1: player({
+          garbage: false,
+          score: 0,
+          lines: 0,
+          alive: true,
+          next: 'T',
+        }),
+        player2: player({
+          garbage: false,
+          score: 0,
+          lines: 0,
+          alive: false,
+          next: 'Z',
+        }),
+      };
+    }
+    const progress = state === 'progress';
+    return {
+      width: 10,
+      height: 20,
+      status: state === 'ready' ? 'ready' : 'running',
+      winner: null,
+      player1: player({
+        garbage: false,
+        score: progress ? 300 : 0,
+        lines: progress ? 2 : 0,
+        alive: true,
+        next: 'T',
+      }),
+      player2: player({
+        garbage: progress,
+        score: 0,
+        lines: 0,
+        alive: true,
+        next: 'Z',
+      }),
+    };
+  };
+  const document = {
+    title: 'Playground',
+    querySelector: (selector: string) => {
+      const match = /^\[data-testid="([^"]+)"\]$/.exec(selector);
+      return match === null ? null : (byTestId.get(match[1] ?? '') ?? null);
+    },
+    documentElement: {
+      scrollWidth: 1440,
+      clientWidth: 1440,
+      scrollHeight: 1000,
+      clientHeight: 1000,
+    },
+    fonts: { ready: Promise.resolve() },
+  };
+  const window = {
+    location: { hash },
+    innerWidth: 1440,
+    innerHeight: 1000,
+    localStorage: { length: 0, key: () => null },
+    __playground: { getDuelState: duelState, getState: () => null },
+    matchMedia: () => ({ matches: true }),
+  };
+  return {
+    document,
+    window,
+    navigator: { language: 'zh-CN' },
+    elements: { start, resultTitle, playAgain, backToLobby },
+    reset,
+    state: () => state,
+  };
+}
+
+interface DuelPageDouble {
+  readonly page: Page;
+  readonly context: { readonly close: ReturnType<typeof vi.fn> };
+  readonly clock: {
+    readonly install: ReturnType<typeof vi.fn>;
+    readonly pauseAt: ReturnType<typeof vi.fn>;
+    readonly runFor: ReturnType<typeof vi.fn>;
+  };
+  readonly goto: ReturnType<typeof vi.fn>;
+  readonly waitForSelector: ReturnType<typeof vi.fn>;
+  readonly waitForFunction: ReturnType<typeof vi.fn>;
+  readonly evaluate: ReturnType<typeof vi.fn>;
+  readonly press: ReturnType<typeof vi.fn>;
+  readonly screenshot: ReturnType<typeof vi.fn>;
+  readonly on: ReturnType<typeof vi.fn>;
+}
+
+function createDuelPageDouble(
+  context: { readonly close: ReturnType<typeof vi.fn> },
+  dom: DuelDom,
+  screenshots: Buffer[],
+): DuelPageDouble {
+  const clock = {
+    install: vi.fn(async () => {}),
+    pauseAt: vi.fn(async () => {}),
+    runFor: vi.fn(async () => {}),
+  };
+  const goto = vi.fn(async (url: string) => {
+    const fragment = url.indexOf('#');
+    dom.window.location = {
+      hash: fragment === -1 ? '' : url.slice(fragment),
+    };
+  });
+  const waitForSelector = vi.fn(async () => {});
+  const waitForFunction = vi.fn(
+    async (callback: (arg?: unknown) => unknown, arg?: unknown) => {
+      const ready = await callback(arg);
+      if (!ready) {
+        throw new Error('fake waitForFunction did not become truthy');
+      }
+    },
+  );
+  const evaluate = vi.fn(
+    async (callback: (arg?: unknown) => unknown, arg?: unknown) =>
+      await callback(arg),
+  );
+  const press = vi.fn(async () => {});
+  const screenshot = vi.fn(async () => screenshots.shift() ?? Buffer.alloc(0));
+  const on = vi.fn(async () => {});
+  const page = {
+    context: () => context,
+    on,
+    clock,
+    goto,
+    waitForSelector,
+    waitForFunction,
+    evaluate,
+    keyboard: { press },
+    viewportSize: () => ({ width: 1440, height: 1000 }),
+    screenshot,
+  } as unknown as Page;
+  return {
+    page,
+    context,
+    clock,
+    goto,
+    waitForSelector,
+    waitForFunction,
+    evaluate,
+    press,
+    screenshot,
+    on,
+  };
+}
+
+interface DuelContextDouble {
+  readonly options: Record<string, unknown>;
+  readonly context: {
+    readonly close: ReturnType<typeof vi.fn>;
+    readonly newPage: ReturnType<typeof vi.fn>;
+  };
+  page?: DuelPageDouble;
+}
+
+function createDuelBrowserDouble(
+  dom: DuelDom,
+  screenshots: Buffer[],
+): {
+  readonly browser: {
+    readonly version: () => string;
+    readonly newContext: ReturnType<typeof vi.fn>;
+  };
+  readonly contexts: DuelContextDouble[];
+} {
+  const contexts: DuelContextDouble[] = [];
+  const browser = {
+    version: () => '156.0.8078.80',
+    newContext: vi.fn(async (options: Record<string, unknown>) => {
+      const context: DuelContextDouble['context'] = {
+        close: vi.fn(async () => {}),
+        newPage: vi.fn(),
+      };
+      const entry: DuelContextDouble = { options, context };
+      context.newPage.mockImplementation(async () => {
+        dom.reset();
+        const double = createDuelPageDouble(context, dom, screenshots);
+        entry.page = double;
+        return double.page;
+      });
+      contexts.push(entry);
+      return context;
+    }),
+  };
+  return { browser, contexts };
+}
+
+function installDuelDom(dom: DuelDom): void {
+  vi.stubGlobal('document', dom.document);
+  vi.stubGlobal('window', dom.window);
+  vi.stubGlobal('navigator', dom.navigator);
+  vi.stubGlobal('HTMLElement', DuelDomElement);
+  vi.stubGlobal('getComputedStyle', () => ({ display: 'block' }));
+}
+
+function snapshotEvidenceDirectory(): Record<string, string> {
+  return Object.fromEntries(
+    readdirSync(EVIDENCE_DIR)
+      .sort()
+      .map((file) => {
+        const path = join(EVIDENCE_DIR, file);
+        const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+        return [file, `${String(statSync(path).mtimeMs)}:${digest}`] as const;
+      }),
+  );
+}
+
 describe('evidence/plan-1821 Tetris duel evidence guard', () => {
   it('commits README, capture script, report, both manifests and exactly 6 PNGs', () => {
     for (const file of EXPECTED_FILES) {
@@ -533,25 +937,34 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
       progress.sha256,
     );
 
-    // The resampler pins the committed sha256 values and replays each scene on
-    // a fresh page through the shared fresh-page helper, writing only to the
-    // temporary capture directory and never accepting new bytes on a miss.
-    expect(captureSource).toContain('captureManifestedScreenshot,');
+    // The resampler pins the committed sha256 values plus the documented
+    // byte-stable equivalent variant, and replays each scene on an independent
+    // fresh context / page, writing only canonical bytes to the temporary
+    // capture directory and keeping committed evidence on an equivalent hit.
     expect(captureSource).toContain('MANIFEST_CAPTURE_ATTEMPTS,');
+    expect(captureSource).not.toContain('captureManifestedScreenshot');
     expect(captureSource).toContain(
       `const DUEL_PROGRESS_SHA256 =\n  '${progress.sha256}';`,
     );
     expect(captureSource).toContain(
+      `const DUEL_PROGRESS_EQUIVALENT_SHA256S = Object.freeze([\n  '${DUEL_PROGRESS_ALT_SHA256}',\n]);`,
+    );
+    expect(captureSource).toContain(
       `const DUEL_RESULT_SHA256 =\n  '${result.sha256}';`,
     );
+    expect(captureSource).toContain(
+      'const DUEL_RESULT_EQUIVALENT_SHA256S = Object.freeze([]);',
+    );
+    expect(report.rasterVariants).toEqual({
+      'after-duel-progress-1440x1000.png': [progress.sha256, DUEL_PROGRESS_ALT_SHA256],
+      'after-duel-result-1440x1000.png': [result.sha256],
+    });
     const resampler = functionSource('resampleDuelScreenshot');
-    expect(resampler).toContain('await captureManifestedScreenshot({');
-    expect(resampler).toContain('expectedSha256,');
-    expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
+    expect(captureSource).toContain('export async function resampleDuelScreenshot(');
     expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
     expect(resampler).toContain('preparePage = async (page) => {');
-    expect(resampler).toContain('closePage: (page) => page.context().close(),');
-    expect(captureSource).toContain('export async function resampleDuelScreenshot(');
+    expect(resampler).toContain('await page.context().close();');
+    expect(resampler).toContain('if (equivalents.has(actualSha256)) {');
     expect(resampler).toContain('captureScreenshot(page, fileName, {');
     expect(resampler).toContain('outputDir: TEMP_PATH,');
     expect(resampler).toContain('capturedBytes: bytes,');
@@ -564,9 +977,18 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     expect(functionSource('captureProgress')).toContain(
       'expectedSha256: DUEL_PROGRESS_SHA256,',
     );
+    expect(functionSource('captureProgress')).toContain(
+      'equivalentSha256s: DUEL_PROGRESS_EQUIVALENT_SHA256S,',
+    );
+    expect(functionSource('captureProgress')).toContain(
+      'readDuelCaptureBytes(fileName, DUEL_PROGRESS_SHA256)',
+    );
     expect(functionSource('captureProgress')).not.toContain('outputDir');
     expect(functionSource('captureResult')).toContain(
       'expectedSha256: DUEL_RESULT_SHA256,',
+    );
+    expect(functionSource('captureResult')).toContain(
+      'readDuelCaptureBytes(fileName, DUEL_RESULT_SHA256)',
     );
     expect(functionSource('captureResult')).not.toContain('outputDir');
     const mainSource = functionSource('main');
@@ -575,32 +997,34 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     );
     expect(afterCaptureIndex).toBeGreaterThanOrEqual(0);
     expect(
+      mainSource.indexOf('const sampled = join(TEMP_PATH, row.fileName);'),
+    ).toBeGreaterThan(afterCaptureIndex);
+    expect(
+      mainSource.indexOf('if (existsSync(sampled)) {'),
+    ).toBeGreaterThan(afterCaptureIndex);
+    expect(
       mainSource.indexOf(
-        'renameSync(join(TEMP_PATH, row.fileName), join(EVIDENCE_PATH, row.fileName));',
+        'renameSync(sampled, join(EVIDENCE_PATH, row.fileName));',
       ),
     ).toBeGreaterThan(afterCaptureIndex);
     expect(
       mainSource.indexOf(
-        'writeReportAtomically(join(EVIDENCE_PATH, REPORT_NAME), report);',
+        'writeReportIfChanged(join(EVIDENCE_PATH, REPORT_NAME), report);',
       ),
     ).toBeGreaterThan(afterCaptureIndex);
+    expect(mainSource).toContain('rasterVariants: {');
+    expect(mainSource).toContain("'after-duel-progress-1440x1000.png': [");
+    expect(mainSource).toContain('...DUEL_PROGRESS_EQUIVALENT_SHA256S,');
+    expect(mainSource).toContain('...DUEL_RESULT_EQUIVALENT_SHA256S,');
 
-    const snapshotEvidence = (): Record<string, string> =>
-      Object.fromEntries(
-        readdirSync(EVIDENCE_DIR)
-          .sort()
-          .map((file) => {
-            const path = join(EVIDENCE_DIR, file);
-            const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
-            return [file, `${String(statSync(path).mtimeMs)}:${digest}`] as const;
-          }),
-      );
-    const evidenceBefore = snapshotEvidence();
+    const evidenceBefore = snapshotEvidenceDirectory();
     // Exercise the script's real TEMP_PATH write target, then clean it up.
     const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
     const tempPath = join(tempDir, progress.file);
     const captureModuleUrl = pathToFileURL(SCRIPT_PATH).href;
-    const { resampleDuelScreenshot } = (await import(captureModuleUrl)) as {
+    const { resampleDuelScreenshot, readDuelCaptureBytes } = (await import(
+      captureModuleUrl
+    )) as {
       resampleDuelScreenshot: (
         browser: unknown,
         origin: string,
@@ -609,6 +1033,7 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
           readonly expectedSha256: string;
           readonly hash: string;
           readonly replay: (page: Page) => Promise<void>;
+          readonly equivalentSha256s?: readonly string[];
         },
         deps: {
           readonly openPage: () => Promise<Page>;
@@ -616,8 +1041,10 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
             readonly probe: unknown;
             readonly errors: unknown;
           }>;
+          readonly writeScreenshot?: (page: Page, bytes: Buffer) => Promise<void>;
         },
       ) => Promise<{ readonly probe: unknown; readonly errors: unknown }>;
+      readDuelCaptureBytes: (fileName: string, expectedSha256: string) => Buffer;
     };
     const fakePage = (
       screenshot: () => Buffer,
@@ -636,7 +1063,7 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       rmSync(tempPath, { force: true });
-      const wrongBytes = Buffer.from('1-LSB raster variant');
+      const wrongBytes = Buffer.from('transient raster variant');
       const missContexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
       const missPrepare = vi.fn(async () => ({
         probe: { gameStatus: 'running' },
@@ -657,14 +1084,14 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
             preparePage: missPrepare,
           },
         ),
-      ).rejects.toThrow(/Nothing was written/);
+      ).rejects.toThrow(/No evidence file was written/);
       expect(missPrepare).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
       expect(missContexts).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
       for (const context of missContexts) {
         expect(context.close).toHaveBeenCalledTimes(1);
       }
       expect(existsSync(tempPath)).toBe(false);
-      expect(snapshotEvidence()).toEqual(evidenceBefore);
+      expect(snapshotEvidenceDirectory()).toEqual(evidenceBefore);
 
       // A later fresh page that reproduces the committed bytes is the only
       // sample written, and the script's own write path still targets the
@@ -707,11 +1134,547 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
       }
       expect(existsSync(tempPath)).toBe(true);
       expect(readFileSync(tempPath).equals(progressBytes)).toBe(true);
-      expect(snapshotEvidence()).toEqual(evidenceBefore);
+      expect(snapshotEvidenceDirectory()).toEqual(evidenceBefore);
+
+      // An accepted byte-stable equivalent variant is a valid sample but does
+      // not replace the committed canonical PNG: the writer is skipped, the
+      // temporary file is absent, and the canonical bytes stay untouched.
+      rmSync(tempPath, { force: true });
+      const equivalentBytes = Buffer.from('byte-stable equivalent raster');
+      const equivalentSha256 = createHash('sha256')
+        .update(equivalentBytes)
+        .digest('hex');
+      const equivalentContexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
+      const equivalentWrite = vi.fn(async () => {});
+      const equivalentSample = await resampleDuelScreenshot(
+        {},
+        'http://127.0.0.1:4842',
+        {
+          fileName: progress.file,
+          expectedSha256: progress.sha256,
+          equivalentSha256s: [equivalentSha256],
+          hash: '#/games/tetris?debug=1&seed=37',
+          replay: async () => {},
+        },
+        {
+          openPage: async () =>
+            fakePage(() => equivalentBytes, equivalentContexts),
+          preparePage: async () => ({
+            probe: { gameStatus: 'running' },
+            errors: { console: [], pageErrors: [] },
+          }),
+          writeScreenshot: equivalentWrite,
+        },
+      );
+      expect(equivalentSample).toEqual({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      });
+      expect(equivalentContexts).toHaveLength(1);
+      expect(equivalentContexts[0]?.close).toHaveBeenCalledTimes(1);
+      expect(equivalentWrite).not.toHaveBeenCalled();
+      expect(existsSync(tempPath)).toBe(false);
+      expect(snapshotEvidenceDirectory()).toEqual(evidenceBefore);
+      expect(
+        readDuelCaptureBytes(progress.file, progress.sha256).equals(progressBytes),
+      ).toBe(true);
     } finally {
       warn.mockRestore();
       log.mockRestore();
       rmSync(tempPath, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
+    }
+  });
+
+  it('drives the real default resampler through fresh contexts, clock prep, progress replay, probe and canonical write', async () => {
+    const progress = shotFor('after-duel-progress-1440x1000.png');
+    const progressBytes = readFileSync(join(EVIDENCE_DIR, progress.file));
+    const dom = createDuelDom('progress', TETRIS_HASH);
+    const wrongBytes = Buffer.from('transient raster variant');
+    const { browser, contexts } = createDuelBrowserDouble(dom, [
+      wrongBytes,
+      progressBytes,
+    ]);
+    const captureModule = (await import(pathToFileURL(SCRIPT_PATH).href)) as unknown as {
+      resampleDuelScreenshot: (
+        browser: unknown,
+        origin: string,
+        options: {
+          readonly fileName: string;
+          readonly expectedSha256: string;
+          readonly equivalentSha256s?: readonly string[];
+          readonly hash: string;
+          readonly replay: (page: Page) => Promise<void>;
+        },
+      ) => Promise<{ readonly probe: Probe; readonly errors: string[] }>;
+      readDuelCaptureBytes: (fileName: string, expectedSha256: string) => Buffer;
+      replayProgressDuelScene: (page: Page) => Promise<void>;
+    };
+    const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
+    const tempPath = join(tempDir, progress.file);
+    const before = snapshotEvidenceDirectory();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      vi.stubEnv('CAPTURE_CONTAINER', '');
+      installDuelDom(dom);
+      rmSync(tempPath, { force: true });
+      const sample = await captureModule.resampleDuelScreenshot(
+        browser,
+        'http://127.0.0.1:4842',
+        {
+          fileName: progress.file,
+          expectedSha256: progress.sha256,
+          equivalentSha256s:
+            report.rasterVariants['after-duel-progress-1440x1000.png']?.slice(1) ?? [],
+          hash: TETRIS_HASH,
+          replay: captureModule.replayProgressDuelScene,
+        },
+      );
+
+      expect(contexts).toHaveLength(2);
+      for (const created of contexts) {
+        expect(created.options).toEqual({
+          viewport: { width: 1440, height: 1000 },
+          deviceScaleFactor: 1,
+          colorScheme: 'dark',
+          reducedMotion: 'reduce',
+          locale: 'zh-CN',
+          timezoneId: 'UTC',
+        });
+        expect(created.context.newPage).toHaveBeenCalledTimes(1);
+        expect(created.context.close).toHaveBeenCalledTimes(1);
+      }
+      expect(contexts[0]?.page).not.toBe(contexts[1]?.page);
+      const page = contexts[1]?.page;
+      if (page === undefined) {
+        throw new Error('the second fresh context did not create a page');
+      }
+      expect(page.clock.install).toHaveBeenCalledWith({ time: new Date(FIXED_CLOCK) });
+      expect(page.clock.pauseAt).toHaveBeenCalledWith(
+        new Date(Date.parse(FIXED_CLOCK) + 10 * 60 * 1000),
+      );
+      expect(page.goto).toHaveBeenCalledWith(
+        `http://127.0.0.1:4842/${TETRIS_HASH}`,
+        { waitUntil: 'networkidle' },
+      );
+      expect(page.waitForSelector).toHaveBeenNthCalledWith(
+        1,
+        '[data-testid="tetris-duel-start"]',
+        { timeout: 20_000 },
+      );
+      expect(page.waitForSelector).toHaveBeenNthCalledWith(
+        2,
+        '[data-testid="overlay"]:not([hidden])',
+        { timeout: 20_000 },
+      );
+      expect(page.waitForFunction).toHaveBeenCalledTimes(1);
+      expect(
+        page.evaluate.mock.calls.some(
+          (call) => (call[0] as { readonly name?: string }).name === 'tetrisProbe',
+        ),
+        'the default probe ran inside page.evaluate',
+      ).toBe(true);
+      // Both fresh-page samples run the full default replay: the transient
+      // miss is discarded and only the second sample's canonical bytes match.
+      expect(dom.elements.start.clicks).toBe(2);
+      expect(dom.state()).toBe('progress');
+      expect(page.press.mock.calls.map((call) => call[0])).toEqual([
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowRight',
+        'Space',
+      ]);
+      expect(page.clock.runFor).toHaveBeenCalledWith(50);
+      expect(sample.errors).toEqual([]);
+      expect(sample.probe.gameStatus).toBe('running');
+      expect(sample.probe.duel?.status).toBe('running');
+      expect(sample.probe.duel?.player1.score).toBe(300);
+      expect(sample.probe.duel?.player1.next).toBe('T');
+      expect(sample.probe.duel?.player2.score).toBe(0);
+      expect(sample.probe.duel?.player2.lines).toBe(0);
+      expect(sample.probe.duel?.player2.garbageCells).toBe(9);
+      expect(sample.probe.hud?.player1Score).toBe('300');
+      expect(sample.probe.hud?.player2Score).toBe('0');
+      expect(sample.probe.environment.dark).toBe(true);
+      expect(existsSync(tempPath)).toBe(true);
+      expect(readFileSync(tempPath).equals(progressBytes)).toBe(true);
+      expect(
+        captureModule.readDuelCaptureBytes(progress.file, progress.sha256).equals(
+          progressBytes,
+        ),
+      ).toBe(true);
+      expect(snapshotEvidenceDirectory()).toEqual(before);
+    } finally {
+      warn.mockRestore();
+      log.mockRestore();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      rmSync(tempPath, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
+    }
+  });
+
+  it('drives the default result replay and keeps committed evidence on an equivalent variant', async () => {
+    const progress = shotFor('after-duel-progress-1440x1000.png');
+    const progressBytes = readFileSync(join(EVIDENCE_DIR, progress.file));
+    const result = shotFor('after-duel-result-1440x1000.png');
+    const resultBytes = readFileSync(join(EVIDENCE_DIR, result.file));
+    const captureModule = (await import(pathToFileURL(SCRIPT_PATH).href)) as unknown as {
+      resampleDuelScreenshot: (
+        browser: unknown,
+        origin: string,
+        options: {
+          readonly fileName: string;
+          readonly expectedSha256: string;
+          readonly equivalentSha256s?: readonly string[];
+          readonly hash: string;
+          readonly replay: (page: Page) => Promise<void>;
+        },
+      ) => Promise<{ readonly probe: Probe; readonly errors: string[] }>;
+      readDuelCaptureBytes: (fileName: string, expectedSha256: string) => Buffer;
+      replayProgressDuelScene: (page: Page) => Promise<void>;
+      replayResultDuelScene: (page: Page) => Promise<void>;
+    };
+    const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
+    const progressTemp = join(tempDir, progress.file);
+    const resultTemp = join(tempDir, result.file);
+    const before = snapshotEvidenceDirectory();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      vi.stubEnv('CAPTURE_CONTAINER', '');
+      rmSync(resultTemp, { force: true });
+
+      // Default result replay: clock-prepared fresh context, click entry, one
+      // frame advance, real probe and canonical temp write.
+      const resultDom = createDuelDom('result', TETRIS_HASH);
+      const resultBrowser = createDuelBrowserDouble(resultDom, [resultBytes]);
+      installDuelDom(resultDom);
+      const resultSample = await captureModule.resampleDuelScreenshot(
+        resultBrowser.browser,
+        'http://127.0.0.1:4842',
+        {
+          fileName: result.file,
+          expectedSha256: result.sha256,
+          equivalentSha256s:
+            report.rasterVariants['after-duel-result-1440x1000.png']?.slice(1) ?? [],
+          hash: TETRIS_HASH,
+          replay: captureModule.replayResultDuelScene,
+        },
+      );
+      expect(resultBrowser.contexts).toHaveLength(1);
+      const resultPage = resultBrowser.contexts[0]?.page;
+      if (resultPage === undefined) {
+        throw new Error('the result resample did not create a page');
+      }
+      expect(resultPage.press).not.toHaveBeenCalled();
+      expect(resultPage.clock.runFor).toHaveBeenCalledWith(50);
+      expect(resultPage.evaluate.mock.calls.some(
+        (call) => (call[0] as { readonly name?: string }).name === 'tetrisProbe',
+      )).toBe(true);
+      expect(resultDom.elements.start.clicks).toBe(1);
+      expect(resultSample.errors).toEqual([]);
+      expect(resultSample.probe.gameStatus).toBe('gameover');
+      expect(resultSample.probe.duel?.status).toBe('over');
+      expect(resultSample.probe.duel?.winner).toBe('player1');
+      expect(resultSample.probe.result?.visible).toBe(true);
+      expect(resultSample.probe.result?.title).toBe('玩家 1 胜');
+      expect(existsSync(resultTemp)).toBe(true);
+      expect(readFileSync(resultTemp).equals(resultBytes)).toBe(true);
+      expect(snapshotEvidenceDirectory()).toEqual(before);
+
+      // Default progress replay with an accepted equivalent variant: the
+      // fresh context/page, prepare, replay and probe still run, but nothing
+      // is written and the committed canonical bytes stay in place.
+      vi.unstubAllGlobals();
+      const equivalentBytes = Buffer.from('byte-stable equivalent raster');
+      const equivalentSha256 = createHash('sha256')
+        .update(equivalentBytes)
+        .digest('hex');
+      const progressDom = createDuelDom('progress', TETRIS_HASH);
+      const progressBrowser = createDuelBrowserDouble(progressDom, [equivalentBytes]);
+      installDuelDom(progressDom);
+      rmSync(progressTemp, { force: true });
+      const equivalentSample = await captureModule.resampleDuelScreenshot(
+        progressBrowser.browser,
+        'http://127.0.0.1:4842',
+        {
+          fileName: progress.file,
+          expectedSha256: progress.sha256,
+          equivalentSha256s: [equivalentSha256],
+          hash: TETRIS_HASH,
+          replay: captureModule.replayProgressDuelScene,
+        },
+      );
+      expect(progressBrowser.contexts).toHaveLength(1);
+      const progressPage = progressBrowser.contexts[0]?.page;
+      if (progressPage === undefined) {
+        throw new Error('the equivalent resample did not create a page');
+      }
+      expect(progressDom.state()).toBe('progress');
+      expect(progressPage.press.mock.calls.map((call) => call[0])).toEqual([
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowRight',
+        'Space',
+      ]);
+      expect(progressPage.clock.runFor).toHaveBeenCalledWith(50);
+      expect(progressPage.evaluate.mock.calls.some(
+        (call) => (call[0] as { readonly name?: string }).name === 'tetrisProbe',
+      )).toBe(true);
+      expect(equivalentSample.errors).toEqual([]);
+      expect(equivalentSample.probe.gameStatus).toBe('running');
+      expect(existsSync(progressTemp)).toBe(false);
+      expect(snapshotEvidenceDirectory()).toEqual(before);
+      expect(
+        captureModule.readDuelCaptureBytes(progress.file, progress.sha256).equals(
+          progressBytes,
+        ),
+      ).toBe(true);
+    } finally {
+      warn.mockRestore();
+      log.mockRestore();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      rmSync(progressTemp, { force: true });
+      rmSync(resultTemp, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
+    }
+  });
+
+  it('fails after the default fresh-page budget on an unlisted variant without touching evidence', async () => {
+    const progress = shotFor('after-duel-progress-1440x1000.png');
+    const dom = createDuelDom('progress', TETRIS_HASH);
+    const unlisted = Array.from({ length: 20 }, (_, index) =>
+      Buffer.from(`unlisted raster variant ${String(index)}`),
+    );
+    const { browser, contexts } = createDuelBrowserDouble(dom, unlisted);
+    const captureModule = (await import(pathToFileURL(SCRIPT_PATH).href)) as unknown as {
+      resampleDuelScreenshot: (
+        browser: unknown,
+        origin: string,
+        options: {
+          readonly fileName: string;
+          readonly expectedSha256: string;
+          readonly equivalentSha256s?: readonly string[];
+          readonly hash: string;
+          readonly replay: (page: Page) => Promise<void>;
+        },
+      ) => Promise<unknown>;
+      replayProgressDuelScene: (page: Page) => Promise<void>;
+    };
+    const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
+    const tempPath = join(tempDir, progress.file);
+    const before = snapshotEvidenceDirectory();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      vi.stubEnv('CAPTURE_CONTAINER', '');
+      installDuelDom(dom);
+      rmSync(tempPath, { force: true });
+      await expect(
+        captureModule.resampleDuelScreenshot(
+          browser,
+          'http://127.0.0.1:4842',
+          {
+            fileName: progress.file,
+            expectedSha256: progress.sha256,
+            equivalentSha256s:
+              report.rasterVariants['after-duel-progress-1440x1000.png']?.slice(1) ?? [],
+            hash: TETRIS_HASH,
+            replay: captureModule.replayProgressDuelScene,
+          },
+        ),
+      ).rejects.toThrow(
+        /did not reproduce the recorded after-duel-progress-1440x1000\.png/,
+      );
+      expect(contexts).toHaveLength(20);
+      for (const created of contexts) {
+        expect(created.context.newPage).toHaveBeenCalledTimes(1);
+        expect(created.context.close).toHaveBeenCalledTimes(1);
+      }
+      expect(dom.elements.start.clicks).toBe(20);
+      const lastPage = contexts[19]?.page;
+      if (lastPage === undefined) {
+        throw new Error('the last fresh context did not create a page');
+      }
+      expect(lastPage.press.mock.calls.map((call) => call[0])).toEqual([
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowRight',
+        'Space',
+      ]);
+      expect(lastPage.clock.runFor).toHaveBeenCalledWith(50);
+      expect(lastPage.evaluate.mock.calls.some(
+        (call) => (call[0] as { readonly name?: string }).name === 'tetrisProbe',
+      )).toBe(true);
+      expect(existsSync(tempPath)).toBe(false);
+      expect(snapshotEvidenceDirectory()).toEqual(before);
+    } finally {
+      warn.mockRestore();
+      log.mockRestore();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      rmSync(tempPath, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
+    }
+  });
+
+  it('skips rewriting unchanged report and manifest files', async () => {
+    const captureModule = (await import(pathToFileURL(SCRIPT_PATH).href)) as unknown as {
+      writeReportIfChanged: (filePath: string, report: unknown) => boolean;
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'plan-1821-report-'));
+    const filePath = join(dir, 'capture-report.json');
+    try {
+      expect(captureModule.writeReportIfChanged(filePath, { issue: 1848 })).toBe(true);
+      const contents = readFileSync(filePath, 'utf8');
+      const mtime = statSync(filePath).mtimeMs;
+      expect(captureModule.writeReportIfChanged(filePath, { issue: 1848 })).toBe(false);
+      expect(statSync(filePath).mtimeMs).toBe(mtime);
+      expect(readFileSync(filePath, 'utf8')).toBe(contents);
+      expect(captureModule.writeReportIfChanged(filePath, { issue: 1849 })).toBe(true);
+      expect(JSON.parse(readFileSync(filePath, 'utf8'))).toEqual({ issue: 1849 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('retries an unstable screenshot and tolerates a context close failure', async () => {
+    const progress = shotFor('after-duel-progress-1440x1000.png');
+    const progressBytes = readFileSync(join(EVIDENCE_DIR, progress.file));
+    const captureModule = (await import(pathToFileURL(SCRIPT_PATH).href)) as unknown as {
+      resampleDuelScreenshot: (
+        browser: unknown,
+        origin: string,
+        options: {
+          readonly fileName: string;
+          readonly expectedSha256: string;
+          readonly equivalentSha256s?: readonly string[];
+          readonly hash: string;
+          readonly replay: (page: Page) => Promise<void>;
+        },
+        deps: {
+          readonly openPage: () => Promise<Page>;
+          readonly preparePage: (page: Page) => Promise<{
+            readonly probe: unknown;
+            readonly errors: unknown;
+          }>;
+        },
+      ) => Promise<{ readonly probe: unknown; readonly errors: unknown }>;
+    };
+    const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
+    const tempPath = join(tempDir, progress.file);
+    const before = snapshotEvidenceDirectory();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      vi.stubEnv('CAPTURE_CONTAINER', '');
+      rmSync(tempPath, { force: true });
+      let attempts = 0;
+      const contexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
+      const openPage = vi.fn(async () => {
+        attempts += 1;
+        const close =
+          attempts === 1
+            ? vi.fn(async () => {
+                throw new Error('context close failed');
+              })
+            : vi.fn(async () => {});
+        const context = { close };
+        contexts.push(context);
+        return {
+          context: () => context,
+          viewportSize: () => ({ width: 1440, height: 1000 }),
+          screenshot:
+            attempts === 1
+              ? vi.fn(async () => {
+                  throw new Error('frame gate timed out');
+                })
+              : vi.fn(async () => progressBytes),
+        } as unknown as Page;
+      });
+      const preparePage = vi.fn(async () => ({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      }));
+      const sample = await captureModule.resampleDuelScreenshot(
+        {},
+        'http://127.0.0.1:4842',
+        {
+          fileName: progress.file,
+          expectedSha256: progress.sha256,
+          equivalentSha256s: [],
+          hash: '#/games/tetris?debug=1&seed=37',
+          replay: async () => {},
+        },
+        { openPage, preparePage },
+      );
+      expect(openPage).toHaveBeenCalledTimes(2);
+      expect(preparePage).toHaveBeenCalledTimes(2);
+      expect(contexts).toHaveLength(2);
+      expect(contexts[0]?.close).toHaveBeenCalledTimes(1);
+      expect(contexts[1]?.close).toHaveBeenCalledTimes(1);
+      expect(
+        warn.mock.calls.some(([message]) =>
+          String(message).includes('did not produce a stable frame'),
+        ),
+      ).toBe(true);
+      expect(
+        warn.mock.calls.some(([message]) =>
+          String(message).includes('could not close the sampled page'),
+        ),
+      ).toBe(true);
+      expect(sample).toEqual({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      });
+      expect(existsSync(tempPath)).toBe(true);
+      expect(readFileSync(tempPath).equals(progressBytes)).toBe(true);
+      expect(snapshotEvidenceDirectory()).toEqual(before);
+    } finally {
+      warn.mockRestore();
+      log.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(tempPath, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
+    }
+  });
+
+  it('rejects a corrupt temp sample and a missing committed evidence file', async () => {
+    const captureModule = (await import(pathToFileURL(SCRIPT_PATH).href)) as unknown as {
+      readDuelCaptureBytes: (fileName: string, expectedSha256: string) => Buffer;
+    };
+    const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
+    const corruptTemp = join(tempDir, 'corrupt-sample.png');
+    const before = snapshotEvidenceDirectory();
+    try {
+      rmSync(corruptTemp, { force: true });
+      expect(() => captureModule.readDuelCaptureBytes('missing-sample.png', '0'.repeat(64))).toThrow(
+        /committed evidence file is missing/,
+      );
+      mkdirSync(tempDir, { recursive: true });
+      writeFileSync(corruptTemp, Buffer.from('not the expected raster bytes'));
+      expect(() => captureModule.readDuelCaptureBytes('corrupt-sample.png', '0'.repeat(64))).toThrow(
+        /fresh-page sample did not match the committed sha256/,
+      );
+      expect(snapshotEvidenceDirectory()).toEqual(before);
+    } finally {
+      rmSync(corruptTemp, { force: true });
       if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
         rmdirSync(tempDir);
       }
@@ -1089,7 +2052,8 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     expect(readme).toContain('tetris-duel-result');
     expect(readme).toContain(CAPTURE_COMMAND);
     expect(readme).toContain('npm run deps:worktree');
-    expect(readme).toContain('captureManifestedScreenshot');
+    expect(readme).toContain('rasterVariants');
+    expect(readme).toContain(DUEL_PROGRESS_ALT_SHA256);
     expect(readme).toContain('fresh page');
     expect(readme).toContain('不改动 `evidence/plan-1821/`');
     expect(readme).toContain(shotFor('after-duel-progress-1440x1000.png').sha256);
