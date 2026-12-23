@@ -2,25 +2,20 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DUEL_CLASS_NAMES, DUEL_TEST_IDS } from './duel-view-contract';
+import {
+  declarationsAt,
+  effectiveDisplay,
+  mediaMatches,
+  parseCssRules,
+  type MediaContext,
+  type TestElement,
+} from '../duel-view-css-helpers';
 
 /** Comments removed, so prose cannot satisfy a declaration assertion. */
 const DUEL_CSS = readFileSync(
   join(process.cwd(), 'src', 'games', 'snake', 'snake.css'),
   'utf8',
 ).replace(/\/\*[\s\S]*?\*\//g, '');
-
-interface MediaContext {
-  readonly width: number;
-  readonly height: number;
-  readonly hover: 'hover' | 'none';
-  readonly pointer: 'fine' | 'coarse';
-}
-
-interface CssRule {
-  readonly media: string | null;
-  readonly selectors: string[];
-  readonly declarations: ReadonlyArray<readonly [string, string]>;
-}
 
 const DESKTOP: MediaContext = {
   width: 1440,
@@ -65,138 +60,7 @@ const NARROW_LAYOUT_SELECTORS = [
   `.${DUEL_CLASS_NAMES.restart}`,
 ] as const;
 
-function normalizeSelector(selector: string): string {
-  return selector.replace(/\s+/g, ' ').trim();
-}
-
-function normalizeQuery(query: string): string {
-  return query.replace(/\s+/g, ' ').trim();
-}
-
-function parseDeclarations(body: string): Array<readonly [string, string]> {
-  const declarations: Array<readonly [string, string]> = [];
-  for (const part of body.split(';')) {
-    const trimmed = part.trim();
-    if (trimmed === '') {
-      continue;
-    }
-    const colon = trimmed.indexOf(':');
-    if (colon <= 0) {
-      continue;
-    }
-    declarations.push([
-      trimmed.slice(0, colon).trim().toLowerCase(),
-      trimmed.slice(colon + 1).trim(),
-    ]);
-  }
-  return declarations;
-}
-
-/** Flatten top-level rules and @media blocks, keeping each rule's query. */
-function parseCssRules(css: string, media: string | null = null): CssRule[] {
-  const rules: CssRule[] = [];
-  let cursor = 0;
-  while (cursor < css.length) {
-    const open = css.indexOf('{', cursor);
-    if (open < 0) {
-      break;
-    }
-    const prelude = css.slice(cursor, open).trim();
-    let depth = 1;
-    let index = open + 1;
-    while (index < css.length && depth > 0) {
-      if (css[index] === '{') {
-        depth += 1;
-      } else if (css[index] === '}') {
-        depth -= 1;
-      }
-      index += 1;
-    }
-    const body = css.slice(open + 1, index - 1);
-    if (prelude.startsWith('@media')) {
-      rules.push(
-        ...parseCssRules(
-          body,
-          normalizeQuery(prelude.slice('@media'.length)),
-        ),
-      );
-    } else if (!prelude.startsWith('@')) {
-      rules.push({
-        media,
-        selectors: prelude.split(',').map(normalizeSelector),
-        declarations: parseDeclarations(body),
-      });
-    }
-    cursor = index;
-  }
-  return rules;
-}
-
-function mediaMatches(query: string, context: MediaContext): boolean {
-  return query.split(',').some((clause) =>
-    clause
-      .trim()
-      .split(/\s+and\s+/i)
-      .every((condition) => {
-        const trimmed = condition.trim();
-        if (trimmed === '' || trimmed === 'all' || trimmed === 'screen') {
-          return true;
-        }
-        if (trimmed === 'print') {
-          return false;
-        }
-        const size =
-          /^\(\s*(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px\s*\)$/i.exec(
-            trimmed,
-          );
-        if (size !== null) {
-          const bound = size[1]?.toLowerCase();
-          const axis = size[2]?.toLowerCase();
-          const limit = Number(size[3]);
-          const actual = axis === 'width' ? context.width : context.height;
-          if (!Number.isFinite(limit)) {
-            return false;
-          }
-          return bound === 'max' ? actual <= limit : actual >= limit;
-        }
-        const feature =
-          /^\(\s*(hover|pointer)\s*:\s*(hover|none|fine|coarse)\s*\)$/i.exec(
-            trimmed,
-          );
-        if (feature !== null) {
-          const key = feature[1]?.toLowerCase();
-          const value = feature[2]?.toLowerCase();
-          return key === 'hover'
-            ? context.hover === value
-            : context.pointer === value;
-        }
-        return false;
-      }),
-  );
-}
-
 const RULES = parseCssRules(DUEL_CSS);
-
-/** Declarations for one exact selector in source order at a media context. */
-function declarationsAt(
-  selector: string,
-  context: MediaContext,
-): Map<string, string> {
-  const declarations = new Map<string, string>();
-  const wanted = normalizeSelector(selector);
-  for (const rule of RULES) {
-    if (rule.media !== null && !mediaMatches(rule.media, context)) {
-      continue;
-    }
-    if (!rule.selectors.includes(wanted)) {
-      continue;
-    }
-    for (const [property, value] of rule.declarations) {
-      declarations.set(property, value);
-    }
-  }
-  return declarations;
-}
 
 function isDuelSelector(selector: string): boolean {
   return (
@@ -204,194 +68,6 @@ function isDuelSelector(selector: string): boolean {
     selector.startsWith('[data-testid="duel-') ||
     selector === `[data-testid="${DUEL_TEST_IDS.start}"]`
   );
-}
-
-interface TestElement {
-  readonly classes: readonly string[];
-  readonly attributes: Readonly<Record<string, string | true>>;
-  readonly ancestors: readonly TestElement[];
-}
-
-interface CompoundSelector {
-  readonly classes: readonly string[];
-  readonly attributes: ReadonlyArray<readonly [string, string | null]>;
-  readonly excludedAttributes: ReadonlyArray<readonly [string, string | null]>;
-}
-
-function parseAttributeSelector(
-  source: string,
-): readonly [string, string | null] | null {
-  const match = /^\[([A-Za-z0-9_-]+)(?:="([^"]*)")?\]$/.exec(source);
-  if (match === null) {
-    return null;
-  }
-  const name = match[1];
-  if (name === undefined) {
-    return null;
-  }
-  return [name, match[2] ?? null];
-}
-
-function parseCompoundSelector(source: string): CompoundSelector | null {
-  const classes: string[] = [];
-  const attributes: Array<readonly [string, string | null]> = [];
-  const excludedAttributes: Array<readonly [string, string | null]> = [];
-  let rest = source;
-  while (rest.length > 0) {
-    if (rest.startsWith('.')) {
-      const match = /^\.([A-Za-z0-9_-]+)/.exec(rest);
-      if (match === null) {
-        return null;
-      }
-      const name = match[1];
-      if (name === undefined) {
-        return null;
-      }
-      classes.push(name);
-      rest = rest.slice(match[0].length);
-      continue;
-    }
-    if (rest.startsWith(':not(')) {
-      const end = rest.indexOf(')');
-      if (end < 0) {
-        return null;
-      }
-      const attribute = parseAttributeSelector(
-        rest.slice(':not('.length, end),
-      );
-      if (attribute === null) {
-        return null;
-      }
-      excludedAttributes.push(attribute);
-      rest = rest.slice(end + 1);
-      continue;
-    }
-    if (rest.startsWith('[')) {
-      const end = rest.indexOf(']');
-      if (end < 0) {
-        return null;
-      }
-      const attribute = parseAttributeSelector(rest.slice(0, end + 1));
-      if (attribute === null) {
-        return null;
-      }
-      attributes.push(attribute);
-      rest = rest.slice(end + 1);
-      continue;
-    }
-    return null;
-  }
-  return { classes, attributes, excludedAttributes };
-}
-
-function attributeMatches(
-  element: TestElement,
-  [name, value]: readonly [string, string | null],
-): boolean {
-  if (!Object.hasOwn(element.attributes, name)) {
-    return false;
-  }
-  const actual = element.attributes[name];
-  return value === null ? actual !== undefined : actual === value;
-}
-
-function compoundMatches(
-  element: TestElement,
-  compound: CompoundSelector,
-): boolean {
-  return (
-    compound.classes.every((name) => element.classes.includes(name)) &&
-    compound.attributes.every((attribute) =>
-      attributeMatches(element, attribute),
-    ) &&
-    compound.excludedAttributes.every(
-      (attribute) => !attributeMatches(element, attribute),
-    )
-  );
-}
-
-/**
- * A miniature descendant-combinator matcher for the selectors this file
- * exercises. Returns the selector specificity when it matches, or null when it
- * does not match or uses syntax outside this guard's scope.
- */
-function selectorMatchesElement(
-  selector: string,
-  element: TestElement,
-): number | null {
-  const parts = selector.trim().split(/\s+/);
-  const compounds: CompoundSelector[] = [];
-  for (const part of parts) {
-    const parsed = parseCompoundSelector(part);
-    if (parsed === null) {
-      return null;
-    }
-    compounds.push(parsed);
-  }
-  const target = compounds[compounds.length - 1];
-  if (target === undefined || !compoundMatches(element, target)) {
-    return null;
-  }
-  let ancestors = element.ancestors;
-  for (let index = compounds.length - 2; index >= 0; index -= 1) {
-    const compound = compounds[index];
-    if (compound === undefined) {
-      return null;
-    }
-    let matched: TestElement | null = null;
-    for (const ancestor of ancestors) {
-      if (compoundMatches(ancestor, compound)) {
-        matched = ancestor;
-        break;
-      }
-    }
-    if (matched === null) {
-      return null;
-    }
-    ancestors = matched.ancestors;
-  }
-  return compounds.reduce(
-    (total, compound) =>
-      total +
-      compound.classes.length +
-      compound.attributes.length +
-      compound.excludedAttributes.length,
-    0,
-  );
-}
-
-/** Resolve the winning `display` value for a concrete element and cascade. */
-function effectiveDisplay(
-  element: TestElement,
-  context: MediaContext,
-): string | null {
-  let winner: { specificity: number; order: number; value: string } | null =
-    null;
-  for (const [index, rule] of RULES.entries()) {
-    if (rule.media !== null && !mediaMatches(rule.media, context)) {
-      continue;
-    }
-    for (const selector of rule.selectors) {
-      const specificity = selectorMatchesElement(selector, element);
-      if (specificity === null) {
-        continue;
-      }
-      const display = rule.declarations.find(
-        ([property]) => property === 'display',
-      )?.[1];
-      if (display === undefined) {
-        continue;
-      }
-      if (
-        winner === null ||
-        specificity > winner.specificity ||
-        (specificity === winner.specificity && index >= winner.order)
-      ) {
-        winner = { specificity, order: index, value: display };
-      }
-    }
-  }
-  return winner?.value ?? null;
 }
 
 describe('snake duel CSS contract', () => {
@@ -416,7 +92,7 @@ describe('snake duel CSS contract', () => {
   it('shows the duel entry on desktop but hides it on narrow and coarse pointers', () => {
     for (const selector of ENTRY_SELECTORS) {
       expect(
-        declarationsAt(selector, DESKTOP).get('display'),
+        declarationsAt(selector, DESKTOP, RULES).get('display'),
         `${selector} desktop`,
       ).not.toBe('none');
     }
@@ -440,7 +116,7 @@ describe('snake duel CSS contract', () => {
     for (const [label, context] of hiddenContexts) {
       for (const selector of ENTRY_SELECTORS) {
         expect(
-          declarationsAt(selector, context).get('display'),
+          declarationsAt(selector, context, RULES).get('display'),
           `${selector} ${label}`,
         ).toBe('none');
       }
@@ -462,7 +138,7 @@ describe('snake duel CSS contract', () => {
   it('keeps the duel entry, settlement and pause controls at least 44px tall', () => {
     for (const className of TOUCH_TARGET_CLASSES) {
       const selector = `.${className}`;
-      const value = declarationsAt(selector, DESKTOP).get('min-height');
+      const value = declarationsAt(selector, DESKTOP, RULES).get('min-height');
       const match = /^(\d+(?:\.\d+)?)px$/.exec(value ?? '');
       expect(match, `${selector} min-height (${String(value)})`).not.toBeNull();
       expect(Number(match?.[1]), selector).toBeGreaterThanOrEqual(44);
@@ -476,7 +152,7 @@ describe('snake duel CSS contract', () => {
       `[data-testid="${DUEL_TEST_IDS.player2Label}"]`,
     ];
     for (const selector of labelSelectors) {
-      const declarations = declarationsAt(selector, DESKTOP);
+      const declarations = declarationsAt(selector, DESKTOP, RULES);
       expect(declarations.get('display'), `${selector} display`).toBe('block');
       expect(declarations.get('min-width'), `${selector} min-width`).toBe('0');
     }
@@ -486,7 +162,7 @@ describe('snake duel CSS contract', () => {
       `[data-testid="${DUEL_TEST_IDS.player2Score}"]`,
     ];
     for (const selector of scoreSelectors) {
-      const declarations = declarationsAt(selector, DESKTOP);
+      const declarations = declarationsAt(selector, DESKTOP, RULES);
       expect(declarations.get('display'), `${selector} display`).toBe('block');
       expect(declarations.get('min-width'), `${selector} min-width`).toBe('0');
       expect(
@@ -517,13 +193,13 @@ describe('snake duel CSS contract', () => {
     for (const [label, context] of contexts) {
       for (const selector of hudSelectors) {
         expect(
-          declarationsAt(selector, context).get('display'),
+          declarationsAt(selector, context, RULES).get('display'),
           `${selector} ${label} display`,
         ).toBe('grid');
       }
       for (const selector of playerSelectors) {
         expect(
-          declarationsAt(selector, context).get('display'),
+          declarationsAt(selector, context, RULES).get('display'),
           `${selector} ${label} display`,
         ).toBe('flex');
       }
@@ -543,7 +219,7 @@ describe('snake duel CSS contract', () => {
           ],
         };
         expect(
-          effectiveDisplay(hud, context),
+          effectiveDisplay(hud, context, RULES),
           `${label} ${status} duel HUD display`,
         ).toBe('grid');
         expect(
@@ -553,6 +229,7 @@ describe('snake duel CSS contract', () => {
               attributes: { ...hud.attributes, hidden: true },
             },
             context,
+            RULES,
           ),
           `${label} ${status} hidden duel HUD display`,
         ).toBe('none');
@@ -564,6 +241,7 @@ describe('snake duel CSS contract', () => {
               ancestors: [hud],
             },
             context,
+            RULES,
           ),
           `${label} ${status} duel player1 display`,
         ).toBe('flex');
@@ -575,6 +253,7 @@ describe('snake duel CSS contract', () => {
               ancestors: [hud],
             },
             context,
+            RULES,
           ),
           `${label} ${status} duel player2 display`,
         ).toBe('flex');
@@ -585,22 +264,22 @@ describe('snake duel CSS contract', () => {
   it('keeps the duel layout shrinkable and width-bounded at 320px', () => {
     for (const selector of NARROW_LAYOUT_SELECTORS) {
       expect(
-        declarationsAt(selector, PHONE).get('min-width'),
+        declarationsAt(selector, PHONE, RULES).get('min-width'),
         `${selector} min-width`,
       ).toBe('0');
     }
     expect(
-      declarationsAt(`.${DUEL_CLASS_NAMES.hud}`, PHONE).get(
+      declarationsAt(`.${DUEL_CLASS_NAMES.hud}`, PHONE, RULES).get(
         'grid-template-columns',
       ),
     ).toContain('minmax(0, 1fr)');
     expect(
-      declarationsAt(`.${DUEL_CLASS_NAMES.actions}`, PHONE).get(
+      declarationsAt(`.${DUEL_CLASS_NAMES.actions}`, PHONE, RULES).get(
         'grid-template-columns',
       ),
     ).toContain('minmax(0, 1fr)');
 
-    const result = declarationsAt(`.${DUEL_CLASS_NAMES.result}`, PHONE);
+    const result = declarationsAt(`.${DUEL_CLASS_NAMES.result}`, PHONE, RULES);
     expect(result.get('max-width')).toBe('100%');
     const width = result.get('width') ?? '';
     const widthMatch = /^min\((\d+(?:\.\d+)?)px,\s*100%\)$/.exec(width);
@@ -697,7 +376,7 @@ describe('snake duel CSS contract', () => {
     ];
     for (const { selectors, uses } of expectations) {
       for (const selector of selectors) {
-        const declarations = declarationsAt(selector, DESKTOP);
+        const declarations = declarationsAt(selector, DESKTOP, RULES);
         for (const [property, variable] of uses) {
           const value = declarations.get(property);
           expect(
@@ -710,7 +389,7 @@ describe('snake duel CSS contract', () => {
   });
 
   it('reuses the single-player terminal fixed scroll layer for duel settlement', () => {
-    const base = declarationsAt(`.${DUEL_CLASS_NAMES.overlay}`, DESKTOP);
+    const base = declarationsAt(`.${DUEL_CLASS_NAMES.overlay}`, DESKTOP, RULES);
     expect(base.get('position')).toBe('absolute');
     expect(base.get('inset')).toBe('0');
     expect(base.get('z-index')).toBe('3');
@@ -722,7 +401,7 @@ describe('snake duel CSS contract', () => {
       '.snake-game[data-status="won"] [data-testid="duel-overlay"]:not([hidden])',
     ];
     for (const selector of overlaySelectors) {
-      const declarations = declarationsAt(selector, DESKTOP);
+      const declarations = declarationsAt(selector, DESKTOP, RULES);
       expect(declarations.get('position'), `${selector} position`).toBe(
         'fixed',
       );
@@ -760,6 +439,7 @@ describe('snake duel CSS contract', () => {
         declarationsAt(
           `.snake-game[data-status="${status}"] .snake-duel-result`,
           DESKTOP,
+          RULES,
         ).get('margin-block'),
       ).toBe('auto');
     }
@@ -781,7 +461,7 @@ describe('snake duel CSS contract', () => {
       `.${DUEL_CLASS_NAMES.overlay}[hidden]`,
     ]) {
       expect(
-        declarationsAt(selector, DESKTOP).get('display'),
+        declarationsAt(selector, DESKTOP, RULES).get('display'),
         selector,
       ).toBe('none');
     }
@@ -803,7 +483,7 @@ describe('snake duel CSS contract', () => {
           ],
         };
         expect(
-          effectiveDisplay(overlay, DESKTOP),
+          effectiveDisplay(overlay, DESKTOP, RULES),
           `duel overlay hidden=${hidden} status=${status}`,
         ).toBe(hidden ? 'none' : 'flex');
       }
