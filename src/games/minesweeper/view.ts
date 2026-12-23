@@ -800,6 +800,8 @@ export async function mountMinesweeper(
     readonly col: number;
     readonly startX: number;
     readonly startY: number;
+    readonly startScrollX: number;
+    readonly startScrollY: number;
     timer: number | null;
     longPressed: boolean;
   }
@@ -1749,12 +1751,25 @@ export async function mountMinesweeper(
         col: cell.col,
         startX: event.clientX,
         startY: event.clientY,
+        startScrollX: window.scrollX,
+        startScrollY: window.scrollY,
         timer: null,
         longPressed: false,
       };
       gesture.timer = window.setTimeout(() => {
         gesture.timer = null;
         if (touchGesture !== gesture || gesture.longPressed) {
+          return;
+        }
+        // The scroll event is dispatched asynchronously and can arrive after
+        // this timer under load. The offset is the source of truth: a scroll
+        // that moved the page before the hold completed cancels the flag even
+        // if its event has not been delivered yet.
+        if (
+          window.scrollX !== gesture.startScrollX ||
+          window.scrollY !== gesture.startScrollY
+        ) {
+          cancelTouchGesture();
           return;
         }
         gesture.longPressed = true;

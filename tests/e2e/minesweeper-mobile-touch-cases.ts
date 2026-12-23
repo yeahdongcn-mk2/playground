@@ -339,6 +339,17 @@ export function defineMinesweeperMobileTouchCases(): void {
     });
 
     test('cancelled presses never toggle a flag and do not swallow the next tap', async ({ page }) => {
+      // The scroll-cancellation case below changes the offset before the 500 ms
+      // timer without relying on a real scroll event: under load the event can
+      // arrive after the timer. Block the window scroll listener so only the
+      // view's timer-time offset check can cancel that hold.
+      await page.addInitScript(() => {
+        window.addEventListener(
+          'scroll',
+          (event) => event.stopImmediatePropagation(),
+          { capture: true },
+        );
+      });
       await openMinesweeper(page, { mines: LOSS_MINES });
       const mine = cellLocator(page, LOSS_MINE_CLICK.row, LOSS_MINE_CLICK.col);
 
@@ -378,10 +389,19 @@ export function defineMinesweeperMobileTouchCases(): void {
       await expect(mine).toHaveAttribute('data-state', 'hidden');
       expect(await readStatus(page)).toBe('ready');
 
-      // Scrolling the page cancels the pending press.
+      // Scrolling the page cancels the pending press. Scroll from the board's
+      // pointerdown bubble handler, after the view has recorded its starting
+      // offset, so the offset change happens in the same task as the press and
+      // cannot lose a race with the 500 ms timer. No scroll event reaches the
+      // view here; the timer must detect the changed offset itself.
+      await page.evaluate(() => {
+        const board = document.querySelector('[data-testid="minesweeper-board"]');
+        board?.addEventListener('pointerdown', () => window.scrollBy(0, 160), {
+          once: true,
+        });
+      });
       const scrolled = await startCellPress(page, LOSS_MINE_CLICK.row, LOSS_MINE_CLICK.col);
-      await page.waitForTimeout(120);
-      await page.evaluate(() => window.scrollBy(0, 160));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       await page.waitForTimeout(600);
       await endCellPress(scrolled);
       await expect(mine).toHaveAttribute('data-state', 'hidden');
