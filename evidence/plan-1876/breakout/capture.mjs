@@ -5,10 +5,12 @@
  * - before: baseline `main` 66247d67. A standard gamepad is injected through
  *   `navigator.getGamepads`, but this Breakout view has no gamepad input yet,
  *   so pressing A / Start does nothing and no `gamepad-hint` element exists.
- * - after: current runtime tree ea5d8849feecca8ffc0e424c99074cec3229eb0a (the
- *   rebased Breakout implementation with the merged-main budget sync). The view consumes the shared
- *   `GamepadRuntime` through `GameServices.gamepad`, starts from READY with A,
- *   pauses with Start and renders exactly one `data-testid="gamepad-hint"` from
+ * - after: main-reachable squash merge 8b03f8b0. Its product tree is
+ *   byte-identical to the historical PR branch commit ea5d8849 (the rebased
+ *   Breakout implementation with the merged-main budget sync), which stays
+ *   only as provenance. The view consumes the shared `GamepadRuntime` through
+ *   `GameServices.gamepad`, starts from READY with A, pauses with Start and
+ *   renders exactly one `data-testid="gamepad-hint"` from
  *   `gamepadHintFor('breakout')` inside the existing operation panel.
  *
  * Both trees are prepared from git archives on the host, pinned by the sha256
@@ -23,7 +25,7 @@
  *
  *   mkdir -p .plan/plan-1876-breakout-before .plan/plan-1876-breakout-after
  *   git archive 66247d67693a92673e99701f32f1ce1f3ed90a95 | tar -x -C .plan/plan-1876-breakout-before
- *   git archive ea5d8849feecca8ffc0e424c99074cec3229eb0a | tar -x -C .plan/plan-1876-breakout-after
+ *   git archive 8b03f8b052cdb38e944f19c94abe497be98a453b | tar -x -C .plan/plan-1876-breakout-after
  *
  * Then run through the container entry:
  *
@@ -72,7 +74,7 @@ const TEMP_DIR = '.plan/plan-1876-breakout-captures';
 const BEFORE_ROOT = '.plan/plan-1876-breakout-before';
 const AFTER_ROOT = '.plan/plan-1876-breakout-after';
 const BEFORE_COMMIT = '66247d67693a92673e99701f32f1ce1f3ed90a95';
-const AFTER_COMMIT = 'ea5d8849feecca8ffc0e424c99074cec3229eb0a';
+const AFTER_COMMIT = '8b03f8b052cdb38e944f19c94abe497be98a453b';
 const BEFORE_VIEW_SHA256 =
   'f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339';
 const AFTER_VIEW_SHA256 =

@@ -5,24 +5,28 @@ Before / After 证据：同一个调试球场、同一个视口与主题下，�
 标准手柄（`navigator.getGamepads` 返回 index 0、`mapping: "standard"` 的手柄），
 比较 `main` 基线与本分支变更后页面的可见结果。
 
-- **Before 基线**：`66247d67693a92673e99701f32f1ce1f3ed90a95`（当前 `main`）。打砖块尚未
+- **Before 基线**：`66247d67693a92673e99701f32f1ce1f3ed90a95`（`origin/main` 可达历史提交）。打砖块尚未
   订阅 `GameServices.gamepad`：注入标准手柄后页面没有 `data-testid="gamepad-hint"`；
   在 READY 按 A（开始）与 Start（暂停）都被忽略，界面仍是「待开始」，分数 0。
-- **After 变更**：`ea5d8849feecca8ffc0e424c99074cec3229eb0a`（合并当前 `main` 后的本子任务实现与预算同步提交；与产品实现提交在 `src/` 下逐字节相同）。
-  打砖块通过共享 `GamepadRuntime` 消费手柄动作：READY 下 A 开始并发球，Start 进入
-  暂停；连接期间在既有操作面板内渲染唯一一处 `data-testid="gamepad-hint"`，文案
-  来自 `gamepadHintFor('breakout')`：
+- **After 变更**：`8b03f8b052cdb38e944f19c94abe497be98a453b`（`origin/main` 上的
+  squash 合并提交）。其产品树与历史 PR 分支提交 `ea5d8849feecca8ffc0e424c99074cec3229eb0a`
+  （合并当时 `main` 后的本子任务实现与预算同步提交）逐字节相同；历史提交只保留为
+  provenance 说明，不再作为复现 pin。打砖块通过共享 `GamepadRuntime` 消费手柄动作：
+  READY 下 A 开始并发球，Start 进入暂停；连接期间在既有操作面板内渲染唯一一处
+  `data-testid="gamepad-hint"`，文案来自 `gamepadHintFor('breakout')`：
   「方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始」。
   断开后该元素移除，未连接手柄时不存在（由 `src/games/breakout/gamepad.test.ts`
   与 `src/games/breakout/view.test.ts` 覆盖）。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs`
 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按实际决定输入与提示的
-源码 sha256 钉住两棵树，漂移即拒绝采集。
+源码 sha256 钉住两棵树，漂移即拒绝采集。After 归档提交 `8b03f8b0` 与历史
+`ea5d8849` 的产品树摘要均为
+`1c9fd1c9f15169cc70770b3c8bd3bf9e4ec44573dca5f74f3678c101568733bf`（178 个产品文件）。
 
 ## 源码钉住（构建前校验 sha256）
 
-| 文件 | Before（`66247d67`） | After（`ea5d8849`） |
+| 文件 | Before（`66247d67`） | After（`8b03f8b0`） |
 | --- | --- | --- |
 | `src/games/breakout/view.ts` | `f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339` | `ce5a5b96292516e9292030c6e3ef67594128469221cd43159b4ec029c30ee9d0` |
 | `src/games/breakout/scene.ts` | `aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a` | `55f3d78878c19b42823dbbb818782cb14f7cfba2ac41cf3ca81a7166d49ecb69` |
@@ -79,9 +83,12 @@ Before / After 证据：同一个调试球场、同一个视口与主题下，�
 ```bash
 mkdir -p .plan/plan-1876-breakout-before .plan/plan-1876-breakout-after
 git archive 66247d67693a92673e99701f32f1ce1f3ed90a95 | tar -x -C .plan/plan-1876-breakout-before
-git archive ea5d8849feecca8ffc0e424c99074cec3229eb0a | tar -x -C .plan/plan-1876-breakout-after
+git archive 8b03f8b052cdb38e944f19c94abe497be98a453b | tar -x -C .plan/plan-1876-breakout-after
 npm run screenshots:container -- evidence/plan-1876/breakout/capture.mjs
 ```
+
+两棵归档树都由 `origin/main` 可达的提交展开，仅含 `origin/main` 的干净克隆即可复现；
+历史提交 `ea5d8849` 只保留为 provenance 说明，不出现在复现命令中。
 
 采集脚本：`evidence/plan-1876/breakout/capture.mjs`；默认 preview 端口为 `4870` / `4871`，
 可用 `PREVIEW_PORT` 覆盖。采集脚本会在构建前校验上表全部源码 sha256，并校验
