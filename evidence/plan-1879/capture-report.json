@@ -2,11 +2,15 @@
   "title": "Six hub game card gamepad controls Before / After evidence (Issue #1879 / t1)",
   "baselineCommit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
   "baselineShort": "dac430ba",
-  "afterCommit": "b21ce77827baa6f12bf594f139aa4c7e561336fd",
-  "afterShort": "b21ce778",
+  "afterCommit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+  "afterShort": "dac430ba",
+  "afterPatch": "evidence/plan-1879/after-product.patch",
+  "afterPatchSha256": "7e2913e086e83d972ee2582f9545aad08b6dcb39a91e7481e7acad89ca934827",
   "provenance": {
     "before": {
       "commit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+      "productTreeSha256": "65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047",
+      "fileCount": 178,
       "indices": {
         "2048": "6629292aae0b2d3c879f8d9368f5c7ac698a42506a9487cbea92a5a6cae6de4f",
         "snake": "054bc3662dc0e9e69e5e114aa9ea5622046da0a870df3a988ea78fc71da50805",
@@ -19,7 +23,9 @@
       "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119"
     },
     "after": {
-      "commit": "b21ce77827baa6f12bf594f139aa4c7e561336fd",
+      "commit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+      "productTreeSha256": "2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02",
+      "fileCount": 178,
       "indices": {
         "2048": "20df570b766677ce552407a88148c0b6499815203848efc5d8101fb24d0b89ee",
         "snake": "358ea5e2d0a35aebf6d718a5c652b7973ca907a159008670506d00d22556ad2d",

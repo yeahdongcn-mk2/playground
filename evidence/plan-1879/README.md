@@ -1,39 +1,47 @@
 # 六款游戏卡手柄提示 Before / After 证据（Issue #1879 / 子任务 t1）
 
-本目录是 Issue #1879 子任务 t1 的真实浏览器视觉证据：产品提交在六款完整游戏的
+本目录是 Issue #1879 子任务 t1 的真实浏览器视觉证据：产品改动在六款完整游戏的
 `meta.controls` 末尾各追加一条 `手柄：...` 提示后，大厅 `#/` 中六张游戏卡
 （`[data-testid="game-card-<id>"]` 的 `.game-card-genre`）的 Before / After 对比。
-两棵产品树都由宿主 `git archive` 固定取出，在固定 Playwright 容器内各自执行真实
-`vite build` + `generate-pwa.mjs`，再由 `vite preview` 提供页面；截图由真实 Chromium
-从同一桌面视口裁出目标卡片，不是 mockup。
+两棵产品树都由宿主 `git archive` 从 main 可达基线 `dac430ba` 固定取出（After 再应用
+仓库内补丁 [`after-product.patch`](./after-product.patch)），在固定 Playwright 容器内
+各自执行真实 `vite build` + `generate-pwa.mjs`，再由 `vite preview` 提供页面；截图由
+真实 Chromium 从同一桌面视口裁出目标卡片，不是 mockup。
 
-- **Before 基线**：`dac430ba0d6582d9d1f5a31579eb0f542fdca607`（`dac430ba`，本次实现前的 `main`）。六张卡片只显示原有 controls 文案，不含手柄提示。
-- **After 产品提交**：`b21ce77827baa6f12bf594f139aa4c7e561336fd`（`b21ce778`，本次产品 / 预算文档 / 单测提交）。六张卡片保留原有 controls 文案，并在末尾追加一条与 `GAMEPAD_HINTS` 一致的 `手柄：...` 提示。
-- **不可变源码链接**：
+- **Before 基线**：`dac430ba0d6582d9d1f5a31579eb0f542fdca607`（`dac430ba`，`origin/main` 可达）。六张卡片只显示原有 controls 文案，不含手柄提示。
+- **After 变更**：`dac430ba0d6582d9d1f5a31579eb0f542fdca607`（`origin/main` 可达基线）加仓库内补丁 [`after-product.patch`](./after-product.patch)，重建历史 PR 分支产品提交 `b21ce77827baa6f12bf594f139aa4c7e561336fd`（`b21ce778`）的同一产品树。六张卡片保留原有 controls 文案，并在末尾追加一条与 `GAMEPAD_HINTS` 一致的 `手柄：...` 提示。
+- **历史提交说明**：`b21ce778` 是本 PR 分支的产品 / 预算文档 / 单测提交，不是 `origin/main` 的祖先；按 Issue #1908 约定只保留为 provenance 说明，不再作为 `git archive` 复现 pin 或源码链接来源。
+- **不可变源码链接**（均指向 `origin/main` 可达基线 `dac430ba`）：
   - Before [`src/games/snake/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/snake/index.ts)
   - Before [`src/games/tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/tetris/index.ts)
   - Before [`src/games/2048/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/2048/index.ts)
   - Before [`src/games/breakout/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/breakout/index.ts)
   - Before [`src/games/minesweeper/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/minesweeper/index.ts)
   - Before [`src/games/zhen-sha/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/zhen-sha/index.ts)
-  - After [`src/games/snake/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/games/snake/index.ts)
-  - After [`src/games/tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/games/tetris/index.ts)
-  - After [`src/games/2048/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/games/2048/index.ts)
-  - After [`src/games/breakout/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/games/breakout/index.ts)
-  - After [`src/games/minesweeper/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/games/minesweeper/index.ts)
-  - After [`src/games/zhen-sha/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/games/zhen-sha/index.ts)
-  - 卡片渲染 [`src/app/hub.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/app/hub.ts)
-  - 共享手柄契约 [`src/share/gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b21ce77827baa6f12bf594f139aa4c7e561336fd/src/share/gamepad-controls.ts)
+  - 卡片渲染 [`src/app/hub.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/app/hub.ts)
+  - 共享手柄契约 [`src/share/gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/share/gamepad-controls.ts)
+  - After 的六款游戏 `index.ts` 与三款已有 `index.test.ts` 变更见仓库内零上下文补丁 [`after-product.patch`](./after-product.patch)；`src/app/hub.ts` 与 `src/share/gamepad-controls.ts` 两棵树内容一致，未在补丁中改动。
+
+`origin/main` 上没有产品树与 `b21ce778` 完全相同的 squash 合并提交，因此按 #1908
+约定，After 改为 main 可达基线 `dac430ba` 加仓库内可复现补丁 `after-product.patch`
+（sha256 `7e2913e086e83d972ee2582f9545aad08b6dcb39a91e7481e7acad89ca934827`，
+包含六款游戏的 `src/games/<id>/index.ts` 与贪食蛇 / 俄罗斯方块 / 2048 的
+`src/games/<id>/index.test.ts` 的零上下文 unified diff，应用时带 `--unidiff-zero`）；
+应用后产品树摘要为
+`2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02`（178 个产品文件），
+与历史 `b21ce778` 的产品树逐字节一致。历史提交只保留为 provenance 说明，不再作为
+复现 pin。已提交 PNG 的字节、尺寸与 sha256 未变。
 
 ## 固定产品树与 provenance
 
 `capture.mjs` 在构建前按六款游戏的 `index.ts`、`src/app/hub.ts` 与
-`src/share/gamepad-controls.ts` 的 sha256 钉住两棵归档树，漂移即拒绝采集：
+`src/share/gamepad-controls.ts` 的 sha256 钉住两棵归档树，并校验 `after-product.patch`
+的 sha256 与两棵产品树的确定性摘要（[`scripts/lib/product-tree-provenance.mjs`](../../scripts/lib/product-tree-provenance.mjs)，178 个产品文件）：Before `65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047`，After `2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02`（与历史 `b21ce778` 相同），漂移即拒绝采集：
 
-| 阶段 | 产品 commit | 归档根目录 |
-| --- | --- | --- |
-| Before | `dac430ba0d6582d9d1f5a31579eb0f542fdca607` | `.plan/plan-1879-before` |
-| After | `b21ce77827baa6f12bf594f139aa4c7e561336fd` | `.plan/plan-1879-after` |
+| 阶段 | 产品基线 | 补丁 | 归档根目录 |
+| --- | --- | --- | --- |
+| Before | `dac430ba0d6582d9d1f5a31579eb0f542fdca607` | — | `.plan/plan-1879-before` |
+| After | `dac430ba0d6582d9d1f5a31579eb0f542fdca607` | `evidence/plan-1879/after-product.patch` | `.plan/plan-1879-after` |
 
 | 游戏 | Before `index.ts` sha256 | After `index.ts` sha256 |
 | --- | --- | --- |
@@ -68,7 +76,7 @@
 - 主题 / 动效 / 语言 / 时区：`colorScheme: dark`、`prefers-reduced-motion: reduce`、`locale: zh-CN`、`timezoneId: UTC`
 - 视口：桌面 Chromium `1440×1000`（DPR 1）
 - 引擎：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 的 Chromium `156.0.8078.80`
-- 断言：卡片可见且完整位于视口内、`href="#/games/<id>"`、无横向溢出、0 个页面错误；Before 的 `.game-card-genre` 精确等于原 controls 文案且不含 `手柄：`，After 精确等于原 controls 文案加一条与 `GAMEPAD_HINTS` 一致的 `手柄：...`，且卡片文本同时包含原有 controls 与手柄提示；每张 PNG 的实际尺寸、字节数、sha256、裁切框与页面探测状态都写入 [`capture-report.json`](capture-report.json)。
+- 断言：卡片可见且完整位于视口内、`href="#/games/<id>"`、无横向溢出、0 个页面错误；Before 的 `.game-card-genre` 精确等于原 controls 文案且不含 `手柄：`，After 精确等于原 controls 文案加一条与 `GAMEPAD_HINTS` 一致的 `手柄：...`，且卡片文本同时包含原有 controls 与手柄提示；report 中的 `controlsBefore` / `controlsAfter` / `gamepadHintBefore` / `gamepadHintAfter` 均由实际探测到的 `state.cardGenre` / `state.cardText` 派生，不是由阶段常量直接赋值；每张 PNG 的实际尺寸、字节数、sha256、裁切框与页面探测状态都写入 [`capture-report.json`](capture-report.json)。
 
 ## 截图清单
 
@@ -96,10 +104,15 @@
 rm -rf .plan/plan-1879-before .plan/plan-1879-after
 mkdir -p .plan/plan-1879-before .plan/plan-1879-after
 git archive dac430ba0d6582d9d1f5a31579eb0f542fdca607 | tar -x -C .plan/plan-1879-before
-git archive b21ce77827baa6f12bf594f139aa4c7e561336fd | tar -x -C .plan/plan-1879-after
+git archive dac430ba0d6582d9d1f5a31579eb0f542fdca607 | tar -x -C .plan/plan-1879-after
+git apply --unidiff-zero --directory=.plan/plan-1879-after evidence/plan-1879/after-product.patch
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1879/capture.mjs
 ```
+
+两棵归档树都由 `origin/main` 可达的 `dac430ba` 展开，仅含 `origin/main` 的干净克隆
+即可复现；After 再应用仓库内补丁 `after-product.patch` 重建历史 `b21ce778` 的同一
+产品树。历史提交只保留为 provenance 说明，不出现在复现命令中。
 
 守卫单测：[`tests/unit/evidence-plan-1879.test.ts`](../../tests/unit/evidence-plan-1879.test.ts)。
 
@@ -111,7 +124,7 @@ Before（`dac430ba`，无手柄提示）：
 
 ![Before 贪食蛇卡片](before-hub-snake-card-desktop-1440x1000.png)
 
-After（`b21ce778`，追加手柄提示）：
+After（`dac430ba` + `after-product.patch`，追加手柄提示）：
 
 ![After 贪食蛇卡片](after-hub-snake-card-desktop-1440x1000.png)
 
@@ -121,7 +134,7 @@ Before（`dac430ba`，无手柄提示）：
 
 ![Before 俄罗斯方块卡片](before-hub-tetris-card-desktop-1440x1000.png)
 
-After（`b21ce778`，追加手柄提示）：
+After（`dac430ba` + `after-product.patch`，追加手柄提示）：
 
 ![After 俄罗斯方块卡片](after-hub-tetris-card-desktop-1440x1000.png)
 
@@ -131,7 +144,7 @@ Before（`dac430ba`，无手柄提示）：
 
 ![Before 2048 卡片](before-hub-2048-card-desktop-1440x1000.png)
 
-After（`b21ce778`，追加手柄提示）：
+After（`dac430ba` + `after-product.patch`，追加手柄提示）：
 
 ![After 2048 卡片](after-hub-2048-card-desktop-1440x1000.png)
 
@@ -141,7 +154,7 @@ Before（`dac430ba`，无手柄提示）：
 
 ![Before 打砖块卡片](before-hub-breakout-card-desktop-1440x1000.png)
 
-After（`b21ce778`，追加手柄提示）：
+After（`dac430ba` + `after-product.patch`，追加手柄提示）：
 
 ![After 打砖块卡片](after-hub-breakout-card-desktop-1440x1000.png)
 
@@ -151,7 +164,7 @@ Before（`dac430ba`，无手柄提示）：
 
 ![Before 扫雷卡片](before-hub-minesweeper-card-desktop-1440x1000.png)
 
-After（`b21ce778`，追加手柄提示）：
+After（`dac430ba` + `after-product.patch`，追加手柄提示）：
 
 ![After 扫雷卡片](after-hub-minesweeper-card-desktop-1440x1000.png)
 
@@ -161,6 +174,6 @@ Before（`dac430ba`，无手柄提示）：
 
 ![Before 镇煞卡片](before-hub-zhen-sha-card-desktop-1440x1000.png)
 
-After（`b21ce778`，追加手柄提示）：
+After（`dac430ba` + `after-product.patch`，追加手柄提示）：
 
 ![After 镇煞卡片](after-hub-zhen-sha-card-desktop-1440x1000.png)

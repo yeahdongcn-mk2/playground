@@ -1,5 +1,14 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -7,15 +16,26 @@ import {
   GAMEPAD_GAME_IDS,
   GAMEPAD_HINTS,
 } from '../../src/share/gamepad-controls';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structural guard for the six hub game card gamepad-hint Before / After
  * evidence under `evidence/plan-1879/`.
  *
- * It pins the product commits, source provenance hashes, the 12 PNG files
- * (dimensions, bytes, sha256, clip and page assertions), the evidence README
- * links and recapture commands. The PNGs stay under `evidence/plan-1879/` and
- * are not copied into docs/screenshots or added to the capture manifests.
+ * The historical PR branch product commit b21ce778 is not reachable from
+ * origin/main after the squash merge, so the After tree is rebuilt from the
+ * main-reachable baseline dac430ba plus the committed after-product.patch. This
+ * suite pins that patch and its product-tree digest, checks README
+ * reproduction pins are reachable from origin/main, and pins the source
+ * provenance hashes, the 12 PNG files (dimensions, bytes, sha256, clip and
+ * page assertions), the evidence README links and recapture commands. The PNGs
+ * stay under `evidence/plan-1879/` and are not copied into docs/screenshots or
+ * added to the capture manifests.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -26,7 +46,20 @@ const EVIDENCE_DIR = 'evidence/plan-1879';
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-1879/capture.mjs';
 const BASELINE_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
-const AFTER_COMMIT = 'b21ce77827baa6f12bf594f139aa4c7e561336fd';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
+/** Historical PR branch After commit; same product tree, never a pin. */
+const HISTORICAL_AFTER_COMMIT = 'b21ce77827baa6f12bf594f139aa4c7e561336fd';
+const AFTER_PATCH_FILE = 'after-product.patch';
+const AFTER_PATCH = `${EVIDENCE_DIR}/${AFTER_PATCH_FILE}`;
+const AFTER_PATCH_SHA256 =
+  '7e2913e086e83d972ee2582f9545aad08b6dcb39a91e7481e7acad89ca934827';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047';
+/** Same digest as the historical PR branch product commit b21ce778. */
+const AFTER_PRODUCT_TREE_SHA256 =
+  '2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02';
+const PRODUCT_FILE_COUNT = 178;
 const HUB_SHA256 =
   'e06db95bf058052ff7bf414d73c94ce13c4ab63136e7f3c4ecaf7361cdf3c78a';
 const GAMEPAD_CONTROLS_SHA256 =
@@ -192,6 +225,7 @@ const EXPECTED_PNGS = [
 
 const EVIDENCE_FILES = [
   'README.md',
+  AFTER_PATCH_FILE,
   'capture-report.json',
   'capture.mjs',
   ...EXPECTED_PNGS.map((png) => png.name),
@@ -205,15 +239,21 @@ const REPORT = JSON.parse(read(`${EVIDENCE_DIR}/capture-report.json`)) as {
   baselineShort: string;
   afterCommit: string;
   afterShort: string;
+  afterPatch: string;
+  afterPatchSha256: string;
   provenance: {
     before: {
       commit: string;
+      productTreeSha256: string;
+      fileCount: number;
       indices: Record<string, string>;
       hubSha256: string;
       gamepadControlsSha256: string;
     };
     after: {
       commit: string;
+      productTreeSha256: string;
+      fileCount: number;
       indices: Record<string, string>;
       hubSha256: string;
       gamepadControlsSha256: string;
@@ -330,9 +370,37 @@ function expectImmutableGithubLinks(markdown: string): void {
       ref === 'main' || /^[0-9a-f]{7,40}$/u.test(ref),
       `non-immutable evidence ref ${ref} in ${url}`,
     ).toBe(true);
+    expect(
+      url.includes(HISTORICAL_AFTER_COMMIT),
+      `historical After commit must not be a source link: ${url}`,
+    ).toBe(false);
+    if (ref === 'main') {
+      continue;
+    }
+    expect(
+      checkEvidenceReproPin(ref, { root: ROOT }).status,
+      `README link commit ${ref}`,
+    ).not.toBe('unreachable');
   }
   expect(markdown).not.toContain('blob/agent/');
 }
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    }).status === 0
+  );
+}
+
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  checkEvidenceReproPin(BASELINE_COMMIT, { root: ROOT }).status === 'reachable' &&
+  gitSucceeds(['cat-file', '-e', `${BASELINE_COMMIT}^{commit}`]) &&
+  gitSucceeds(['archive', '--format=tar', BASELINE_COMMIT]);
 
 describe('evidence/plan-1879 inventory and provenance', () => {
   it('keeps the complete evidence directory and no copied screenshots', () => {
@@ -358,13 +426,37 @@ describe('evidence/plan-1879 inventory and provenance', () => {
     }
   });
 
+  it('commits the reproducible After patch with its recorded sha256', () => {
+    const bytes = readFileSync(join(ROOT, AFTER_PATCH));
+    expect(
+      createHash('sha256').update(bytes).digest('hex'),
+      `${AFTER_PATCH_FILE} sha256`,
+    ).toBe(AFTER_PATCH_SHA256);
+    expect(README, 'README documents the patch path').toContain(AFTER_PATCH);
+    expect(README, 'README documents the patch sha256').toContain(
+      AFTER_PATCH_SHA256,
+    );
+    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PATCH}'`);
+    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PATCH_SHA256}'`);
+  });
+
   it('pins the fixed Before and After commits and every source hash', () => {
     expect(REPORT.baselineCommit).toBe(BASELINE_COMMIT);
     expect(REPORT.baselineShort).toBe(BASELINE_COMMIT.slice(0, 8));
     expect(REPORT.afterCommit).toBe(AFTER_COMMIT);
     expect(REPORT.afterShort).toBe(AFTER_COMMIT.slice(0, 8));
+    expect(REPORT.afterPatch).toBe(AFTER_PATCH);
+    expect(REPORT.afterPatchSha256).toBe(AFTER_PATCH_SHA256);
     expect(REPORT.provenance.before.commit).toBe(BASELINE_COMMIT);
     expect(REPORT.provenance.after.commit).toBe(AFTER_COMMIT);
+    expect(REPORT.provenance.before.productTreeSha256).toBe(
+      BEFORE_PRODUCT_TREE_SHA256,
+    );
+    expect(REPORT.provenance.after.productTreeSha256).toBe(
+      AFTER_PRODUCT_TREE_SHA256,
+    );
+    expect(REPORT.provenance.before.fileCount).toBe(PRODUCT_FILE_COUNT);
+    expect(REPORT.provenance.after.fileCount).toBe(PRODUCT_FILE_COUNT);
     expect(REPORT.provenance.before.indices).toEqual(INDEX_SHA256.before);
     expect(REPORT.provenance.after.indices).toEqual(INDEX_SHA256.after);
     expect(REPORT.provenance.before.hubSha256).toBe(HUB_SHA256);
@@ -377,8 +469,25 @@ describe('evidence/plan-1879 inventory and provenance', () => {
     );
     expect(CAPTURE_SOURCE).toContain(`'${BASELINE_COMMIT}'`);
     expect(CAPTURE_SOURCE).toContain(`'${AFTER_COMMIT}'`);
+    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PATCH}'`);
+    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PATCH_SHA256}'`);
+    expect(CAPTURE_SOURCE).toContain(`'${BEFORE_PRODUCT_TREE_SHA256}'`);
+    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PRODUCT_TREE_SHA256}'`);
+    expect(CAPTURE_SOURCE).toContain(`${PRODUCT_FILE_COUNT}`);
     expect(CAPTURE_SOURCE).toContain(`'${HUB_SHA256}'`);
     expect(CAPTURE_SOURCE).toContain(`'${GAMEPAD_CONTROLS_SHA256}'`);
+    expect(CAPTURE_SOURCE).not.toContain(
+      `const AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}';`,
+    );
+    expect(CAPTURE_SOURCE).not.toContain(
+      `git archive ${HISTORICAL_AFTER_COMMIT}`,
+    );
+    expect(CAPTURE_SOURCE).toContain(
+      `git apply --unidiff-zero --directory=.plan/plan-1879-after ${AFTER_PATCH}`,
+    );
+    expect(CAPTURE_SOURCE).toContain(
+      'git apply --unidiff-zero --directory=${root} ${AFTER_PATCH}',
+    );
     for (const hash of Object.values(INDEX_SHA256.before)) {
       expect(CAPTURE_SOURCE).toContain(hash);
     }
@@ -387,6 +496,11 @@ describe('evidence/plan-1879 inventory and provenance', () => {
     }
     expect(README).toContain(BASELINE_COMMIT);
     expect(README).toContain(AFTER_COMMIT);
+    expect(README).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(README).toContain(AFTER_PATCH);
+    expect(README).toContain(AFTER_PATCH_SHA256);
+    expect(README).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(README).toContain(AFTER_PRODUCT_TREE_SHA256);
     for (const hash of Object.values(INDEX_SHA256.before)) {
       expect(README).toContain(hash);
     }
@@ -396,6 +510,64 @@ describe('evidence/plan-1879 inventory and provenance', () => {
     expect(README).toContain(HUB_SHA256);
     expect(README).toContain(GAMEPAD_CONTROLS_SHA256);
   });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(README);
+    expect(pins.map((pin) => pin.commit)).toEqual([BASELINE_COMMIT]);
+    expect(README).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(README).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    expect(README).not.toContain(`--after-commit=${HISTORICAL_AFTER_COMMIT}`);
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  }, 20_000);
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'applies after-product.patch to the pinned baseline and reproduces the historical product tree',
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-1879-'));
+      try {
+        const extracted = spawnSync(
+          'sh',
+          [
+            '-c',
+            `git archive ${BASELINE_COMMIT} | tar -x -C ${JSON.stringify(temp)}`,
+          ],
+          { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+        );
+        expect(extracted.status, extracted.stderr).toBe(0);
+        const beforeDigest = computeProductTreeDigest(temp);
+        expect(beforeDigest.sha256).toBe(BEFORE_PRODUCT_TREE_SHA256);
+        expect(Object.keys(beforeDigest.files)).toHaveLength(
+          PRODUCT_FILE_COUNT,
+        );
+        const applied = spawnSync(
+          'git',
+          ['apply', '--unidiff-zero', join(ROOT, AFTER_PATCH)],
+          { cwd: temp, encoding: 'utf8', timeout: 120_000 },
+        );
+        expect(applied.status, applied.stderr).toBe(0);
+        const digest = computeProductTreeDigest(temp);
+        expect(digest.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+        expect(Object.keys(digest.files)).toHaveLength(PRODUCT_FILE_COUNT);
+        for (const [gameId, expected] of Object.entries(INDEX_SHA256.after)) {
+          expect(
+            createHash('sha256')
+              .update(readFileSync(join(temp, 'src', 'games', gameId, 'index.ts')))
+              .digest('hex'),
+            `${gameId} patched index.ts sha256`,
+          ).toBe(expected);
+        }
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 
   it('uses the same hub scene and shared gamepad hints for all six games', () => {
     expect(REPORT.page).toBe('#/');
@@ -532,6 +704,40 @@ describe('evidence/plan-1879 PNGs and page assertions', () => {
     }
   });
 
+  it('derives card assertion flags from probed state instead of phase constants', () => {
+    for (const record of REPORT.records) {
+      const game = REPORT.games.find((candidate) => candidate.id === record.game);
+      expect(game, `report game ${record.game}`).toBeDefined();
+      if (game === undefined) continue;
+      const hint = GAMEPAD_HINTS[record.game as keyof typeof GAMEPAD_HINTS];
+      expect(
+        record.assertions.controlsBefore,
+        `${record.name} controlsBefore`,
+      ).toBe(record.state.cardGenre === game.expectedCardGenre.before);
+      expect(record.assertions.controlsAfter, `${record.name} controlsAfter`).toBe(
+        record.state.cardGenre === game.expectedCardGenre.after,
+      );
+      expect(
+        record.assertions.gamepadHintBefore,
+        `${record.name} gamepadHintBefore`,
+      ).toBe(
+        !record.state.cardGenre.includes('手柄：') &&
+          !record.state.cardText.includes('手柄：'),
+      );
+      expect(
+        record.assertions.gamepadHintAfter,
+        `${record.name} gamepadHintAfter`,
+      ).toBe(
+        record.state.cardGenre.includes(`手柄：${hint}`) &&
+          record.state.cardText.includes(`手柄：${hint}`),
+      );
+    }
+    expect(CAPTURE_SOURCE).not.toMatch(/controlsBefore:\s*phase\s*===/u);
+    expect(CAPTURE_SOURCE).not.toMatch(/controlsAfter:\s*phase\s*===/u);
+    expect(CAPTURE_SOURCE).not.toMatch(/gamepadHintBefore:\s*phase\s*===/u);
+    expect(CAPTURE_SOURCE).not.toMatch(/gamepadHintAfter:\s*phase\s*===/u);
+  });
+
   it('keeps README image links resolvable and source links immutable', () => {
     const imageTargets = [
       ...README.matchAll(/!\[[^\]]*\]\(([^)]+)\)/gu),
@@ -543,7 +749,11 @@ describe('evidence/plan-1879 PNGs and page assertions', () => {
       expect(exists(`${EVIDENCE_DIR}/${target}`)).toBe(true);
     }
     expect(exists(`${EVIDENCE_DIR}/capture-report.json`)).toBe(true);
+    expect(exists(AFTER_PATCH)).toBe(true);
     expect(README).toContain('../../tests/unit/evidence-plan-1879.test.ts');
+    expect(README).toContain(`./${AFTER_PATCH_FILE}`);
+    expect(README).toContain(AFTER_PATCH);
+    expect(README).not.toContain(`blob/${HISTORICAL_AFTER_COMMIT}`);
     expectImmutableGithubLinks(README);
     for (const gameId of GAMEPAD_GAME_IDS) {
       const file = `src/games/${gameId}/index.ts`;

@@ -4,20 +4,26 @@
  * (Issue #1879 / subtask t1).
  *
  * Before: baseline main, whose six complete game cards have no gamepad copy.
- * After:  the product commit, whose cards append one `手柄：...` hint line
- *         equal to the shared `GAMEPAD_HINTS` entry for that game.
+ * After:  the same main-reachable baseline plus the in-repo patch
+ *         evidence/plan-1879/after-product.patch, which reconstructs the
+ *         historical PR branch product commit b21ce778's product tree; the
+ *         cards append one `手柄：...` hint line equal to the shared
+ *         `GAMEPAD_HINTS` entry for that game. The historical commit only
+ *         explains provenance and is never a reproduction pin.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of every game index, the hub and the shared gamepad contract before
- * any Vite build runs. The same hub scene is rendered by real Chromium in the
- * fixed Playwright container at desktop 1440x1000 (DPR 1), dark theme,
- * reduced motion, zh-CN, after scrolling each game card to the same top offset.
+ * any Vite build runs. The After tree must also carry the pinned after-product
+ * patch. The same hub scene is rendered by real Chromium in the fixed
+ * Playwright container at desktop 1440x1000 (DPR 1), dark theme, reduced
+ * motion, zh-CN, after scrolling each game card to the same top offset.
  *
  * Prepare the archive trees on the host (the container does not see git):
  *
  *   mkdir -p .plan/plan-1879-before .plan/plan-1879-after
- *   git archive <before> | tar -x -C .plan/plan-1879-before
- *   git archive <after> | tar -x -C .plan/plan-1879-after
+ *   git archive <baseline> | tar -x -C .plan/plan-1879-before
+ *   git archive <baseline> | tar -x -C .plan/plan-1879-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1879-after evidence/plan-1879/after-product.patch
  *
  * Then run through the container entry:
  *
@@ -54,6 +60,7 @@ import {
   assertPortAvailable,
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1879/capture.mjs';
@@ -64,7 +71,17 @@ const TEMP_DIR = '.plan/plan-1879-captures';
 const BEFORE_ROOT = '.plan/plan-1879-before';
 const AFTER_ROOT = '.plan/plan-1879-after';
 const BEFORE_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
-const AFTER_COMMIT = 'b21ce77827baa6f12bf594f139aa4c7e561336fd';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
+const AFTER_PATCH = 'evidence/plan-1879/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '7e2913e086e83d972ee2582f9545aad08b6dcb39a91e7481e7acad89ca934827';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047';
+/** Same digest as the historical PR branch product commit b21ce778. */
+const AFTER_PRODUCT_TREE_SHA256 =
+  '2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02';
+const PRODUCT_FILE_COUNT = 178;
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
@@ -213,10 +230,14 @@ function linkSharedDependencies(root) {
 function prepareTree(root, phase, expectedCommit) {
   const absolute = absoluteRoot(root);
   if (!existsSync(join(absolute, 'package.json'))) {
+    const patchCommand =
+      phase === 'after'
+        ? `\n  git apply --unidiff-zero --directory=${root} ${AFTER_PATCH}`
+        : '';
     throw new Error(
       `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
         `  mkdir -p ${root}\n` +
-        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}`,
+        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}${patchCommand}`,
     );
   }
   const expectedIndices =
@@ -241,6 +262,31 @@ function prepareTree(root, phase, expectedCommit) {
     sha256File(gamepadPath) === GAMEPAD_CONTROLS_SHA256,
     `${phase} tree ${root} gamepad-controls.ts drifted`,
   );
+  if (phase === 'after') {
+    const patchPath = join(CAPTURE_REPO_ROOT, AFTER_PATCH);
+    check(
+      existsSync(patchPath),
+      `missing after-product patch ${AFTER_PATCH}; the After tree cannot be reproduced`,
+    );
+    const patchSha256 = sha256File(patchPath);
+    check(
+      patchSha256 === AFTER_PATCH_SHA256,
+      `${AFTER_PATCH} sha256 ${patchSha256} does not match ${AFTER_PATCH_SHA256}`,
+    );
+  }
+  const expectedProductTree =
+    phase === 'before' ? BEFORE_PRODUCT_TREE_SHA256 : AFTER_PRODUCT_TREE_SHA256;
+  const digest = computeProductTreeDigest(absolute);
+  const fileCount = Object.keys(digest.files).length;
+  check(
+    digest.sha256 === expectedProductTree,
+    `${phase} tree ${root} product tree sha256 ${digest.sha256}; ` +
+      `expected ${expectedProductTree}. Refusing to capture a drifted tree.`,
+  );
+  check(
+    fileCount === PRODUCT_FILE_COUNT,
+    `${phase} tree ${root} has ${fileCount} product files; expected ${PRODUCT_FILE_COUNT}`,
+  );
   linkSharedDependencies(absolute);
   return {
     root,
@@ -249,6 +295,8 @@ function prepareTree(root, phase, expectedCommit) {
     indices,
     hubSha256: HUB_SHA256,
     gamepadControlsSha256: GAMEPAD_CONTROLS_SHA256,
+    productTreeSha256: digest.sha256,
+    fileCount,
   };
 }
 
@@ -466,6 +514,9 @@ async function capturePhase(browser, origin, phase, viewport, records) {
           `${phase}/${game.id}: unexpected PNG size ${png.width}x${png.height}, ` +
             `expected clip ${clip.width}x${clip.height}`,
         );
+        const hintLine = `手柄：${game.hint}`;
+        const cardGenreHasHint = state.cardGenre.includes('手柄：');
+        const cardTextHasHint = state.cardText.includes('手柄：');
         records.push({
           name,
           phase,
@@ -488,10 +539,13 @@ async function capturePhase(browser, origin, phase, viewport, records) {
               state.cardRect !== null &&
               state.cardRect.top >= 0 &&
               state.cardRect.bottom <= state.viewport.height + 1,
-            controlsBefore: phase === 'before',
-            controlsAfter: phase === 'after',
-            gamepadHintBefore: phase === 'before',
-            gamepadHintAfter: phase === 'after',
+            controlsBefore:
+              state.cardGenre === expectedGenre('before', game),
+            controlsAfter: state.cardGenre === expectedGenre('after', game),
+            gamepadHintBefore: !cardGenreHasHint && !cardTextHasHint,
+            gamepadHintAfter:
+              state.cardGenre.includes(hintLine) &&
+              state.cardText.includes(hintLine),
             noHorizontalOverflow:
               state.overflow.scrollWidth <= state.overflow.clientWidth + 1,
             pageErrors: errors.length,
@@ -563,15 +617,21 @@ try {
     baselineShort: BEFORE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
+    afterPatchSha256: AFTER_PATCH_SHA256,
     provenance: {
       before: {
         commit: BEFORE_COMMIT,
+        productTreeSha256: beforeTree.productTreeSha256,
+        fileCount: beforeTree.fileCount,
         indices: beforeTree.indices,
         hubSha256: beforeTree.hubSha256,
         gamepadControlsSha256: beforeTree.gamepadControlsSha256,
       },
       after: {
         commit: AFTER_COMMIT,
+        productTreeSha256: afterTree.productTreeSha256,
+        fileCount: afterTree.fileCount,
         indices: afterTree.indices,
         hubSha256: afterTree.hubSha256,
         gamepadControlsSha256: afterTree.gamepadControlsSha256,
