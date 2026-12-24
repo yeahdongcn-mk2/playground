@@ -914,17 +914,18 @@ describe('browser coverage documentation', () => {
         ).not.toMatch(/\btest\s*[.(]/u);
       }
     }
-    // The shared keyboard closed loops run every case on all three projects;
-    // no new test-level or describe-level skip, only or fixme may hide part of
-    // that coverage.
-    for (const sharedKeyboardCases of [
+    // The shared keyboard and gamepad closed loops run every case on all three
+    // projects; no new test-level or describe-level skip, only or fixme may
+    // hide part of that coverage.
+    for (const sharedClosedLoops of [
       'tests/e2e/minesweeper-keyboard-cases.ts',
       'tests/e2e/zhen-sha-keyboard-cases.ts',
       'tests/e2e/classic-keyboard-cases.ts',
+      'tests/e2e/gamepad-cases.ts',
     ]) {
       expect(
-        read(sharedKeyboardCases),
-        `${sharedKeyboardCases} must not add skips`,
+        read(sharedClosedLoops),
+        `${sharedClosedLoops} must not add skips`,
       ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
     }
     // Every classic game keyboard loop is wired through the one shared module
