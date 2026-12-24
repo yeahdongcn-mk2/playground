@@ -253,19 +253,28 @@ export function expectedCaptureSha256(
 /** Fresh pages the manifest-resample capture may sample before failing. */
 export const MANIFEST_CAPTURE_ATTEMPTS: number;
 
-export interface CaptureManifestedScreenshotOptions {
+export interface CaptureManifestedLog {
+  warn: (message: string) => void;
+  log?: (message: string) => void;
+}
+
+export interface CaptureManifestedScreenshotOptions<Sample = unknown> {
   name: string;
   engine: CaptureEngine;
   fullPage?: boolean;
   /** Return one fresh page for this sample. */
   openPage: () => Promise<Page>;
-  /** Set up the target state and run its paint seams on the sampled page. */
-  prepare: (page: Page) => Promise<void> | void;
+  /**
+   * Set up the target state and run its paint seams on the sampled page. The
+   * returned value is the sample payload (for example `{ probe, errors }`) the
+   * helper returns for the accepted sample.
+   */
+  prepare: (page: Page) => Promise<Sample> | Sample;
   /** Capture the sample's bytes; defaults to a single screenshot. */
   captureBytes?: (page: Page) => Promise<Buffer | Uint8Array>;
   /** Run once on the first sample, before `prepare`; use for the environment preflight. */
   checkEnvironment?: (page: Page) => Promise<void> | void;
-  /** Write a matched sample; defaults to `captureScreenshot` with `capturedBytes`. */
+  /** Write a canonical match; defaults to `captureScreenshot` with `capturedBytes`. */
   write?: (page: Page, bytes: Buffer) => Promise<void> | void;
   /** Close one sampled page; defaults to `page.close()`. */
   closePage?: (page: Page) => Promise<void> | void;
@@ -278,16 +287,24 @@ export interface CaptureManifestedScreenshotOptions {
    * `--allow-new-bytes` or manifest updates; omitting it keeps that default.
    */
   missHint?: string;
-  log?: { warn: (message: string) => void };
+  /**
+   * Additional sha256 values accepted as byte-stable equivalent rasters. A
+   * sample matching one of these is returned without calling `write`, so the
+   * committed canonical bytes stay untouched.
+   */
+  equivalentSha256s?: readonly string[];
+  log?: CaptureManifestedLog;
 }
 
 /**
- * Sample fresh pages until the screenshot bytes equal the manifest sha256,
- * then write the matched bytes; throw without writing when no sample matches.
+ * Sample fresh pages until the screenshot bytes equal the manifest sha256
+ * (which calls `write`) or a listed equivalent sha256 (which skips `write`),
+ * then return the accepted sample returned by `prepare`; throw without writing
+ * when no sample matches.
  */
-export function captureManifestedScreenshot(
-  options: CaptureManifestedScreenshotOptions,
-): Promise<void>;
+export function captureManifestedScreenshot<Sample = void>(
+  options: CaptureManifestedScreenshotOptions<Sample>,
+): Promise<Sample>;
 
 /** Consecutive whole-image frames the WebKit READY capture must repeat. */
 export const READY_CAPTURE_STABLE_FRAMES: number;

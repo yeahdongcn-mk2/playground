@@ -821,14 +821,23 @@ const DEFAULT_MANIFEST_MISS_HINT =
  * replacing the recorded evidence.
  *
  * `openPage` returns one fresh page per sample; `prepare` sets up the target
- * state and runs its paint seams. `captureBytes` defaults to a single
- * screenshot, which is required for a state with a live clock (the minesweeper
- * playing timer); states that keep a two-frame gate pass either the
- * settle-based {@link captureStableBytes} or the interval-based
- * {@link captureStableFramesBytes} (the minesweeper WebKit READY).
+ * state and runs its paint seams, and its return value is the sample payload
+ * (for example `{ probe, errors }`) the helper returns for the accepted sample.
+ * `captureBytes` defaults to a single screenshot, which is required for a state
+ * with a live clock (the minesweeper playing timer); states that keep a
+ * two-frame gate pass either the settle-based {@link captureStableBytes} or
+ * the interval-based {@link captureStableFramesBytes} (the minesweeper WebKit
+ * READY).
  * `checkEnvironment` runs once on the first sample,
  * before the state is prepared, so a host / wrong-image run fails with the
  * write guard's own explanation instead of exhausting the sample budget.
+ *
+ * A canonical sha256 match calls `write` and returns the sample. A sha256
+ * listed in `equivalentSha256s` is a byte-stable but accepted variant: the
+ * helper returns the sample without calling `write`, so the committed
+ * canonical evidence stays untouched (the duel evidence scripts use this for
+ * documented 1-LSB raster variants). A run that matches neither fails after the
+ * sample budget without writing.
  *
  * A file not recorded in the manifest samples once and writes normally, which
  * keeps trimmed checkouts and new evidence on the previous path. Pass
@@ -839,6 +848,8 @@ const DEFAULT_MANIFEST_MISS_HINT =
  * observed hashes, and says nothing was written. Its closing advice defaults
  * to the `--allow-new-bytes` / manifest-update flow; a caller whose capture
  * flow cannot follow that advice passes `missHint` to replace only that tail.
+ *
+ * @returns {Promise<unknown>} the accepted sample returned by `prepare`.
  */
 export async function captureManifestedScreenshot({
   name,
@@ -856,6 +867,7 @@ export async function captureManifestedScreenshot({
   allowNewBytes = false,
   expectedSha256 = expectedCaptureSha256(name),
   missHint,
+  equivalentSha256s = [],
   log = console,
 }) {
   if (typeof openPage !== 'function') {
@@ -872,14 +884,16 @@ export async function captureManifestedScreenshot({
 
   const expected = allowNewBytes ? null : expectedSha256;
   const limit = expected === null ? 1 : attempts;
+  const equivalents = new Set(equivalentSha256s ?? []);
   const observed = [];
+  const logInfo = typeof log?.log === 'function' ? log.log.bind(log) : null;
   for (let attempt = 1; attempt <= limit; attempt += 1) {
     const page = await openPage();
     try {
       if (attempt === 1 && checkEnvironment !== undefined) {
         await checkEnvironment(page);
       }
-      await prepare(page);
+      const sample = await prepare(page);
       let bytes;
       try {
         bytes = normalizeScreenshotBytes(await captureBytes(page));
@@ -898,7 +912,14 @@ export async function captureManifestedScreenshot({
       const actualSha256 = createHash('sha256').update(bytes).digest('hex');
       if (expected === null || actualSha256 === expected) {
         await write(page, bytes);
-        return;
+        return sample;
+      }
+      if (equivalents.has(actualSha256)) {
+        logInfo?.(
+          `${name}: accepted byte-stable equivalent raster ${actualSha256}; ` +
+            `keeping the recorded evidence ${expected}.`,
+        );
+        return sample;
       }
       observed.push(actualSha256);
       log.warn(
@@ -920,8 +941,12 @@ export async function captureManifestedScreenshot({
     }
   }
 
+  const acceptedNote =
+    equivalents.size === 0
+      ? ''
+      : ` or accepted equivalent ${[...equivalents].join(', ')}`;
   throw new Error(
-    `The capture did not reproduce the recorded ${name} sha256 ${expected} in ` +
+    `The capture did not reproduce the recorded ${name} sha256 ${expected}${acceptedNote} in ` +
       `${limit} fresh page${limit === 1 ? '' : 's'} ` +
       `(observed: ${observed.join(', ') || 'none'}). Nothing was written. ` +
       (missHint ?? DEFAULT_MANIFEST_MISS_HINT),
