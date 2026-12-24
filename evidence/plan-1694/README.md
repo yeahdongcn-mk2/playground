@@ -45,7 +45,27 @@ Before 与 After 的产品树差异只在 `src/games/snake/snake-view.ts` 与 `s
   命中的样本才写入 `.plan/plan-1694-captures` 临时目录，最多
   `MANIFEST_CAPTURE_ATTEMPTS`（20）个 fresh page，仍未命中则失败退出，且
   不改动 `evidence/plan-1694/` 下已提交的 PNG、`capture-report.json` 或两份
-  product-tree manifest（Issue #1849）。
+  product-tree manifest（Issue #1849）。未命中错误会给出本目录专用的下一步
+  提示（Issue #1860）：先按「复采步骤」重跑一次，确认不是宿主负载导致的
+  瞬时变体；若页面确实有意变化，则按以下步骤更新证据：
+  1. 用「复采步骤」的完整采集命令重跑。未命中时脚本只把样本写入
+     `.plan/plan-1694-captures` 暂存目录、随后在 `finally` 中删除该目录，并在
+     报错中列出 `observed:` sha256，已提交的 `evidence/plan-1694/` 保持不变；
+     因此暂存目录不能作为手工复制的来源。把报错中观测到的 sha256 写入
+     `evidence/plan-1694/capture.mjs` 的
+     `DUEL_PROGRESS_SHA256` / `DUEL_RESULT_SHA256` 常量（两张图都变化时先改
+     第一张并重跑，读取第二张的 `observed:` 后再改第二个常量）；
+  2. 再次运行完整采集命令
+     `npm run screenshots:container -- evidence/plan-1694/capture.mjs`。两个
+     常量都命中后，脚本会自动把新 PNG 从暂存目录 `renameSync` 进
+     `evidence/plan-1694/`，重写 `evidence/plan-1694/capture-report.json` 与两份
+     product-tree manifest，然后删除暂存目录；
+  3. 用 `sha256sum` / `stat` 读取已写入 PNG 的字节数与 sha256，更新本 README
+     的「字节与 sha256」表和 `tests/unit/evidence-plan-1694.test.ts` 中
+     `SHOTS` 记录的字节 / sha256；
+  4. 最后再运行一次完整采集命令，确认新常量命中且 6 张 PNG、报告与两份产品树
+     清单全部写出、没有未命中错误；再运行相关单测确认守卫通过，并提交两张新
+     PNG、报告与上述文本更新。
 - 固定环境：固定 Playwright 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内的真实 Chromium `156.0.8078.80`；采集入口 `npm run screenshots:container -- evidence/plan-1694/capture.mjs`。
 - 断言（写入 `capture-report.json` 的 `captures[].assertions`）：无 console error / pageerror；无横向滚动（`scrollWidth <= clientWidth`）；未写入 `playground:v1:snake.run`；Before 桌面与窄屏均无 `snake-duel-start`；After 桌面入口可见、文案「双人对战」、高 ≥44px、在视口内，窄屏入口 `display: none` 且不可见；双人进行中 `getDuelState()` 为 `running`、两条蛇存活且玩家 1 吃到果实后头部分别在 `(8,10)` / `(11,10)`、分数 `10 / 0`、HUD 可见且暂停按钮文案为「暂停」；结算态 `status: over`、`winner: player1`、玩家 2 已死亡、标题「玩家 1 胜」、两个按钮可见且高 ≥44px 并在视口内。
 
