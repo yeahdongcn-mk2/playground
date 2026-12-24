@@ -24,6 +24,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const README_PATH = join(ROOT, 'README.md');
 const README_TEXT = readFileSync(README_PATH, 'utf8');
 
+/**
+ * The fragment-mutation case rewrites every required fragment and rescans the
+ * README; on a loaded host it exceeds Vitest's 5000ms default.
+ */
+const FRAGMENT_MUTATION_TEST_TIMEOUT_MS = 60_000;
+
 const RECORDS_HEADING = '## 战绩册与本地记录';
 const BROWSER_COVERAGE_HEADING = '### 浏览器覆盖范围';
 const SNAKE_HEADING = '## 贪食蛇玩法';
@@ -457,7 +463,7 @@ describe('README 本机最高分与战绩册/存档 e2e 文档守卫', () => {
         );
       }
     }
-  });
+  }, FRAGMENT_MUTATION_TEST_TIMEOUT_MS);
 
   it('把必需事实移到错误小节后守卫失败', () => {
     const moved = replaceSectionBody(README_TEXT, RECORDS_HEADING, (body) =>

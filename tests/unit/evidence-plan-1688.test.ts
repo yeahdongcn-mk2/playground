@@ -42,6 +42,14 @@ const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 
+/**
+ * Explicit Vitest budgets for the git-backed guards so a loaded host does not
+ * trip Vitest's 5000ms default: the README pin guard spawns several git
+ * commands, and the archive rebuild runs two children that each allow 120s.
+ */
+const PROVENANCE_PIN_TEST_TIMEOUT_MS = 30_000;
+const ARCHIVE_REBUILD_TEST_TIMEOUT_MS = 180_000;
+
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
 const AFTER_COMMIT = '3a3f4e7176f06a837404ced44a5667964bab6ec3';
@@ -451,7 +459,7 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
         `README link commit ${ref}`,
       ).not.toBe('unreachable');
     }
-  }, 20_000);
+  }, PROVENANCE_PIN_TEST_TIMEOUT_MS);
 
   it.skipIf(
     process.platform === 'win32' ||
@@ -485,7 +493,7 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
-  });
+  }, ARCHIVE_REBUILD_TEST_TIMEOUT_MS);
 
   it('keeps every committed PNG at its recorded dimensions and sha256', () => {
     expect(report.viewports).toEqual(VIEWPORTS);
