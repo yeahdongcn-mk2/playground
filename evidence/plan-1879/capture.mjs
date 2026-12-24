@@ -71,7 +71,7 @@ const TEMP_DIR = '.plan/plan-1879-captures';
 const BEFORE_ROOT = '.plan/plan-1879-before';
 const AFTER_ROOT = '.plan/plan-1879-after';
 const BEFORE_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
-/** Main-reachable baseline the After tree starts from; the patch restores it. */
+/** Main-reachable baseline the After tree starts from; the patch transforms it into the historical After product tree. */
 const AFTER_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
 const AFTER_PATCH = 'evidence/plan-1879/after-product.patch';
 const AFTER_PATCH_SHA256 =
@@ -242,6 +242,8 @@ function prepareTree(root, phase, expectedCommit) {
   }
   const expectedIndices =
     phase === 'before' ? BEFORE_INDEX_SHA256 : AFTER_INDEX_SHA256;
+  const expectedSource =
+    phase === 'before' ? expectedCommit : `${expectedCommit} + ${AFTER_PATCH}`;
   const indices = {};
   for (const game of GAMES) {
     const indexPath = join(absolute, 'src', 'games', game.id, 'index.ts');
@@ -251,7 +253,7 @@ function prepareTree(root, phase, expectedCommit) {
     check(
       actual === expected,
       `${phase} tree ${root} has ${game.id}/index.ts sha256 ${actual}; ` +
-        `expected ${expected} for ${expectedCommit}. Refusing to capture a drifted tree.`,
+        `expected ${expected} for ${expectedSource}. Refusing to capture a drifted tree.`,
     );
     indices[game.id] = actual;
   }

@@ -19,6 +19,7 @@ import {
 import {
   assertEvidenceReproPinsReachable,
   checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
   extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
@@ -46,7 +47,7 @@ const EVIDENCE_DIR = 'evidence/plan-1879';
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-1879/capture.mjs';
 const BASELINE_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
-/** Main-reachable baseline the After tree starts from; the patch restores it. */
+/** Main-reachable baseline the After tree starts from; the patch transforms it into the historical After product tree. */
 const AFTER_COMMIT = 'dac430ba0d6582d9d1f5a31579eb0f542fdca607';
 /** Historical PR branch After commit; same product tree, never a pin. */
 const HISTORICAL_AFTER_COMMIT = 'b21ce77827baa6f12bf594f139aa4c7e561336fd';
@@ -469,8 +470,6 @@ describe('evidence/plan-1879 inventory and provenance', () => {
     );
     expect(CAPTURE_SOURCE).toContain(`'${BASELINE_COMMIT}'`);
     expect(CAPTURE_SOURCE).toContain(`'${AFTER_COMMIT}'`);
-    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PATCH}'`);
-    expect(CAPTURE_SOURCE).toContain(`'${AFTER_PATCH_SHA256}'`);
     expect(CAPTURE_SOURCE).toContain(`'${BEFORE_PRODUCT_TREE_SHA256}'`);
     expect(CAPTURE_SOURCE).toContain(`'${AFTER_PRODUCT_TREE_SHA256}'`);
     expect(CAPTURE_SOURCE).toContain(`${PRODUCT_FILE_COUNT}`);
@@ -497,8 +496,6 @@ describe('evidence/plan-1879 inventory and provenance', () => {
     expect(README).toContain(BASELINE_COMMIT);
     expect(README).toContain(AFTER_COMMIT);
     expect(README).toContain(HISTORICAL_AFTER_COMMIT);
-    expect(README).toContain(AFTER_PATCH);
-    expect(README).toContain(AFTER_PATCH_SHA256);
     expect(README).toContain(BEFORE_PRODUCT_TREE_SHA256);
     expect(README).toContain(AFTER_PRODUCT_TREE_SHA256);
     for (const hash of Object.values(INDEX_SHA256.before)) {
@@ -512,11 +509,17 @@ describe('evidence/plan-1879 inventory and provenance', () => {
   });
 
   it('keeps every README reproduction pin reachable from origin/main', () => {
-    const pins = extractEvidenceReproPins(README);
+    const archivePins = extractEvidenceReproPins(README);
+    expect(archivePins.map((pin) => pin.commit)).toEqual([BASELINE_COMMIT]);
+    const pins = extractAllEvidenceReproPins(README);
     expect(pins.map((pin) => pin.commit)).toEqual([BASELINE_COMMIT]);
+    expect(pins.every((pin) => pin.kind === 'git-archive')).toBe(true);
     expect(README).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
     expect(README).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
     expect(README).not.toContain(`--after-commit=${HISTORICAL_AFTER_COMMIT}`);
+    expect(README).toContain(
+      `git apply --unidiff-zero --directory=.plan/plan-1879-after ${AFTER_PATCH}`,
+    );
     // `unknown` (shallow / missing history) is skipped; an unreachable pin
     // throws inside the helper and fails this guard.
     const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
@@ -749,19 +752,28 @@ describe('evidence/plan-1879 PNGs and page assertions', () => {
       expect(exists(`${EVIDENCE_DIR}/${target}`)).toBe(true);
     }
     expect(exists(`${EVIDENCE_DIR}/capture-report.json`)).toBe(true);
-    expect(exists(AFTER_PATCH)).toBe(true);
     expect(README).toContain('../../tests/unit/evidence-plan-1879.test.ts');
     expect(README).toContain(`./${AFTER_PATCH_FILE}`);
     expect(README).toContain(AFTER_PATCH);
     expect(README).not.toContain(`blob/${HISTORICAL_AFTER_COMMIT}`);
     expectImmutableGithubLinks(README);
+    for (const match of README.matchAll(/\]\(([^)]+)\)/gu)) {
+      const target = match[1] ?? '';
+      if (/^[a-z][a-z0-9+.-]*:/iu.test(target) || target.startsWith('#')) {
+        continue;
+      }
+      const path = target.split('#')[0] ?? '';
+      if (path.length === 0) {
+        continue;
+      }
+      expect(
+        existsSync(resolve(ROOT, EVIDENCE_DIR, path)),
+        `README link ${target}`,
+      ).toBe(true);
+    }
     for (const gameId of GAMEPAD_GAME_IDS) {
-      const file = `src/games/${gameId}/index.ts`;
       expect(README).toContain(
-        `https://github.com/yeahdongcn-mk2/playground/blob/${BASELINE_COMMIT}/${file}`,
-      );
-      expect(README).toContain(
-        `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/${file}`,
+        `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/games/${gameId}/index.ts`,
       );
     }
     expect(README).toContain(
