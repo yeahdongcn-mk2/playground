@@ -1,0 +1,313 @@
+{
+  "title": "Minesweeper gamepad connection hint Before / After evidence (Issue #1877 / t1 / PR #1891)",
+  "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+  "baselineShort": "3d82e8f6",
+  "afterCommit": "093f85339140fe66647b375d790fc35afb26b1be",
+  "afterShort": "093f8533",
+  "provenance": {
+    "before": {
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+      "hashes": {
+        "view": "998e2f7bc41f7eed290ef2bc8f6f6864eba74a97d82447696f6931ce07780add",
+        "css": "f7c800b343d0b51ad10920308d88a969f0d679dccd9da71bb7e56b3b4a0ef756",
+        "appCss": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+        "keyboard": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a",
+        "gamepadControls": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+        "gamepad": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c"
+      }
+    },
+    "after": {
+      "commit": "093f85339140fe66647b375d790fc35afb26b1be",
+      "hashes": {
+        "view": "338daa8ca138e697c8f208e5edde90b60e1772b3fafaef86252e7e91d4e2f640",
+        "css": "f7c800b343d0b51ad10920308d88a969f0d679dccd9da71bb7e56b3b4a0ef756",
+        "appCss": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+        "keyboard": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a",
+        "gamepadControls": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+        "gamepad": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c"
+      }
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1877/t1/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/games/minesweeper?debug=1",
+  "beforePort": 4696,
+  "afterPort": 4695,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    {
+      "kind": "touch-mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 2.625
+    }
+  ],
+  "records": [
+    {
+      "name": "before-minesweeper-gamepad-hint-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 2104
+      },
+      "sha256": "8dd4b2b2e4f0d1a11de1fcdcfffc74537193afd23778857beba1796ec73d9cb8",
+      "state": {
+        "status": "待开始",
+        "h1": "扫雷 Minesweeper",
+        "controlsHeading": "操作",
+        "controlsText": "左键 翻开格子 右键插旗 / 取消旗 触屏轻点翻开 / 长按插旗 按钮重开 / 返回大厅",
+        "controlsRows": 4,
+        "keyboardHelpText": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+        "keyboardHelpBox": {
+          "x": 880,
+          "y": 494.453125,
+          "width": 258,
+          "height": 185.75
+        },
+        "controlsBox": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 509.0625
+        },
+        "gamepadHints": [],
+        "gamepadHintInsideControls": false,
+        "gamepadHintBox": null,
+        "boardCells": 81,
+        "boardBox": {
+          "x": 324,
+          "y": 205.140625,
+          "width": 474,
+          "height": 474
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "controlsCount": 4,
+        "keyboardHelp": true,
+        "gamepadHintsCount": 0,
+        "gamepadHintText": null,
+        "gamepadHintInsideControls": false,
+        "boardCells": 81,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-minesweeper-gamepad-hint-mobile-320x640.png",
+      "phase": "before",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 840,
+        "height": 6736
+      },
+      "sha256": "8c705d83369c6336d5e69c3d1699d02c814551221aa161021ea3a93353d2360b",
+      "state": {
+        "status": "待开始",
+        "h1": "扫雷 Minesweeper",
+        "controlsHeading": "操作",
+        "controlsText": "左键 翻开格子 右键插旗 / 取消旗 触屏轻点翻开 / 长按插旗 按钮重开 / 返回大厅",
+        "controlsRows": 4,
+        "keyboardHelpText": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+        "keyboardHelpBox": {
+          "x": 19,
+          "y": 930.828125,
+          "width": 282,
+          "height": 185.75
+        },
+        "controlsBox": {
+          "x": 0,
+          "y": 630.515625,
+          "width": 320,
+          "height": 505.0625
+        },
+        "gamepadHints": [],
+        "gamepadHintInsideControls": false,
+        "gamepadHintBox": null,
+        "boardCells": 81,
+        "boardBox": {
+          "x": 2,
+          "y": 202.78125,
+          "width": 316,
+          "height": 316
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "controlsCount": 4,
+        "keyboardHelp": true,
+        "gamepadHintsCount": 0,
+        "gamepadHintText": null,
+        "gamepadHintInsideControls": false,
+        "boardCells": 81,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-minesweeper-gamepad-hint-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 2157
+      },
+      "sha256": "7b564bce2b058abb6804841b6f1a5e1fb1f8001b5b786a4576edbf0915514925",
+      "state": {
+        "status": "待开始",
+        "h1": "扫雷 Minesweeper",
+        "controlsHeading": "操作",
+        "controlsText": "左键 翻开格子 右键插旗 / 取消旗 触屏轻点翻开 / 长按插旗 按钮重开 / 返回大厅",
+        "controlsRows": 4,
+        "keyboardHelpText": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+        "keyboardHelpBox": {
+          "x": 880,
+          "y": 494.453125,
+          "width": 258,
+          "height": 185.75
+        },
+        "controlsBox": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 562.25
+        },
+        "gamepadHints": [
+          "方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始"
+        ],
+        "gamepadHintInsideControls": true,
+        "gamepadHintBox": {
+          "x": 880,
+          "y": 692.203125,
+          "width": 258,
+          "height": 41.1875
+        },
+        "boardCells": 81,
+        "boardBox": {
+          "x": 324,
+          "y": 205.140625,
+          "width": 474,
+          "height": 474
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "controlsCount": 4,
+        "keyboardHelp": true,
+        "gamepadHintsCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始",
+        "gamepadHintInsideControls": true,
+        "boardCells": 81,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-minesweeper-gamepad-hint-mobile-320x640.png",
+      "phase": "after",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 840,
+        "height": 6878
+      },
+      "sha256": "5ea1ec4f558567f1ab94569049fd51e64b64d2ca97b04fc49918bf398ba62528",
+      "state": {
+        "status": "待开始",
+        "h1": "扫雷 Minesweeper",
+        "controlsHeading": "操作",
+        "controlsText": "左键 翻开格子 右键插旗 / 取消旗 触屏轻点翻开 / 长按插旗 按钮重开 / 返回大厅",
+        "controlsRows": 4,
+        "keyboardHelpText": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+        "keyboardHelpBox": {
+          "x": 19,
+          "y": 930.828125,
+          "width": 282,
+          "height": 185.75
+        },
+        "controlsBox": {
+          "x": 0,
+          "y": 630.515625,
+          "width": 320,
+          "height": 558.25
+        },
+        "gamepadHints": [
+          "方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始"
+        ],
+        "gamepadHintInsideControls": true,
+        "gamepadHintBox": {
+          "x": 19,
+          "y": 1128.578125,
+          "width": 282,
+          "height": 41.1875
+        },
+        "boardCells": 81,
+        "boardBox": {
+          "x": 2,
+          "y": 202.78125,
+          "width": 316,
+          "height": 316
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "controlsCount": 4,
+        "keyboardHelp": true,
+        "gamepadHintsCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始",
+        "gamepadHintInsideControls": true,
+        "boardCells": 81,
+        "pageErrors": 0
+      }
+    }
+  ]
+}
