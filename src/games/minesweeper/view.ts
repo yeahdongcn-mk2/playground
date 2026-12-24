@@ -1,6 +1,8 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type { GamepadEvent } from '../../core/gamepad';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
+import { gamepadHintFor, type GamepadAction } from '../../share/gamepad-controls';
 import {
   hasRecordedAchievementProgress,
   readAchievementProgressSnapshot,
@@ -724,6 +726,7 @@ export async function mountMinesweeper(
   const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
   const boardSummary = query<HTMLElement>(root, '[data-testid="board-summary"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const controlsCard = query<HTMLElement>(root, '.minesweeper-panel .panel-card');
   const presetButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
   );
@@ -2058,11 +2061,117 @@ export async function mountMinesweeper(
   window.addEventListener('pagehide', onPageHide);
 
   let destroyed = false;
+  let gamepadActive = false;
+  let unsubscribeGamepad: (() => void) | null = null;
+  let gamepadHintElement: HTMLElement | null = null;
+  /** Press edges already handled, so a runtime's paired tap cannot repeat them. */
+  const handledGamepadPresses = new Set<string>();
+
+  function cleanupGamepad(): void {
+    gamepadActive = false;
+    unsubscribeGamepad?.();
+    unsubscribeGamepad = null;
+    handledGamepadPresses.clear();
+    gamepadHintElement?.remove();
+    gamepadHintElement = null;
+  }
+
+  function syncGamepadHint(connected: boolean): void {
+    if (!connected) {
+      gamepadHintElement?.remove();
+      gamepadHintElement = null;
+      return;
+    }
+    const hintText = gamepadHintFor('minesweeper');
+    if (gamepadHintElement !== null || hintText === null) {
+      return;
+    }
+    const hint = document.createElement('p');
+    hint.className = 'minesweeper-hint';
+    hint.dataset.testid = 'gamepad-hint';
+    hint.textContent = hintText;
+    controlsCard.append(hint);
+    gamepadHintElement = hint;
+  }
+
+  function applyGamepadAction(action: GamepadAction): void {
+    if (resumePending) {
+      return;
+    }
+    if (
+      action === 'up' ||
+      action === 'down' ||
+      action === 'left' ||
+      action === 'right'
+    ) {
+      // Like the keyboard arrows, navigation belongs to the board: a finished
+      // round keeps focus on the overlay instead of moving it behind it.
+      if (engine.currentStatus !== 'ready' && engine.currentStatus !== 'playing') {
+        return;
+      }
+      const rowDelta = action === 'up' ? -1 : action === 'down' ? 1 : 0;
+      const colDelta = action === 'left' ? -1 : action === 'right' ? 1 : 0;
+      moveBoardFocus(focusRow, focusCol, rowDelta, colDelta);
+      return;
+    }
+    switch (action) {
+      case 'primary':
+        reveal(focusRow, focusCol);
+        return;
+      case 'flag':
+        toggleFlag(focusRow, focusCol);
+        return;
+      case 'restart':
+        restart();
+        return;
+      default:
+        return;
+    }
+  }
+
+  function onGamepadEvent(event: GamepadEvent): void {
+    if (destroyed || !gamepadActive) {
+      return;
+    }
+    if (event.type === 'connection') {
+      syncGamepadHint(event.connectedIndices.length > 0);
+      return;
+    }
+    const key = `${event.index}:${event.action}`;
+    if (event.phase === 'release') {
+      handledGamepadPresses.delete(key);
+      return;
+    }
+    if (event.phase === 'tap' && handledGamepadPresses.has(key)) {
+      return;
+    }
+    if (event.phase === 'press') {
+      if (handledGamepadPresses.has(key)) {
+        return;
+      }
+      handledGamepadPresses.add(key);
+    }
+    applyGamepadAction(event.action);
+  }
+
+  const gamepad = services.gamepad;
+  if (gamepad !== undefined) {
+    gamepadActive = true;
+    unsubscribeGamepad = gamepad.subscribe(onGamepadEvent, {
+      gameId: 'minesweeper',
+    });
+    syncGamepadHint(gamepad.connectedIndices().length > 0);
+    // Route teardown aborts the listener signal before (or alongside) destroy,
+    // so the controller subscription ends on both paths.
+    listenerSignal.addEventListener('abort', cleanupGamepad, { once: true });
+  }
+
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
+    cleanupGamepad();
     // Leaving the route flushes the latest elapsed state; settled, ready and
     // prompt-blocked rounds are no-ops inside persistRun.
     persistRun();
