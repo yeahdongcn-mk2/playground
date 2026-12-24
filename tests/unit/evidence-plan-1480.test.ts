@@ -3,7 +3,19 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+/**
+ * Explicit timeout for the capture-script declaration guard.
+ *
+ * The case spawns the real Node CLI, whose module imports can exceed Vitest's
+ * 5000ms default on a loaded host. The case budget stays above the existing
+ * 60s subprocess timeout so a hung child reports its own failure, and the
+ * file-level default raises every remaining guard above the 5000ms default.
+ */
+const CAPTURE_SPAWN_TIMEOUT_MS = 60_000;
+const CAPTURE_CASE_TIMEOUT_MS = CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
+vi.setConfig({ testTimeout: 30_000 });
 
 type Phase = 'before' | 'after';
 
@@ -969,7 +981,7 @@ describe('evidence/plan-1480 capture script guards', () => {
     const result = spawnSync(
       process.execPath,
       [SCRIPT_PATH, '--print-capture-targets'],
-      { encoding: 'utf8', timeout: 60_000 },
+      { encoding: 'utf8', timeout: CAPTURE_SPAWN_TIMEOUT_MS },
     );
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout.trim())).toEqual({
@@ -977,7 +989,7 @@ describe('evidence/plan-1480 capture script guards', () => {
       targets: ['desktop'],
       previewPort: 4674,
     });
-  });
+  }, CAPTURE_CASE_TIMEOUT_MS);
 
   it('pins both product trees and uses real fixed builds without mocking', () => {
     const source = readFileSync(SCRIPT_PATH, 'utf8');
