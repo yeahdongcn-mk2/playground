@@ -25,11 +25,13 @@ import {
   PRODUCT_TREE_ROOTS,
   assertPhaseMarkers,
   assertProductTrees,
+  computeProductTreeDigest,
   digestProductTreeFiles,
 } from '../../evidence/plan-1316-records/provenance.mjs';
 import { readProductTreeManifest } from '../../scripts/lib/product-tree-provenance.mjs';
 import {
   assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
   extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 
@@ -252,6 +254,27 @@ const PROVENANCE_PATH = join(EVIDENCE_DIR, 'provenance.mjs');
 const DOCS_SCREENSHOTS_DIR = join(ROOT, 'docs', 'screenshots');
 const DOCS_SCREENSHOTS_README_PATH = join(DOCS_SCREENSHOTS_DIR, 'README.md');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+function archiveIsLocal(commit: string): boolean {
+  if (process.platform === 'win32') return false;
+  if (checkEvidenceReproPin(commit, { root: ROOT }).status !== 'reachable') {
+    return false;
+  }
+  return (
+    spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0 &&
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const SOURCE_INDEX_HEADING =
   '## 战绩册本机最高分区 Before/After 来源（Issue #1316 / 子任务 1）';
@@ -1106,6 +1129,43 @@ describe('evidence/plan-1316-records README reproduction pins', () => {
       expect(verdict.status).toBe('unknown');
     }
   });
+
+  it.skipIf(
+    !archiveIsLocal(BEFORE_PRODUCT_COMMIT) ||
+      !archiveIsLocal(AFTER_PRODUCT_COMMIT),
+  )(
+    'digests the pinned archives against the recorded Before and After manifests',
+    () => {
+      for (const [lane, commit, expected, expectedFiles] of [
+        [
+          'before',
+          BEFORE_PRODUCT_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          BEFORE_FILE_COUNT,
+        ],
+        [
+          'after',
+          AFTER_PRODUCT_COMMIT,
+          AFTER_PRODUCT_TREE_SHA256,
+          AFTER_FILE_COUNT,
+        ],
+      ] as const) {
+        const root = temporaryDirectory(`plan-1316-${lane}-archive-`);
+        const extracted = spawnSync(
+          'sh',
+          ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+          { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+        );
+        expect(extracted.status, extracted.stderr).toBe(0);
+        const tree = computeProductTreeDigest(root);
+        expect(tree.sha256, lane).toBe(expected);
+        expect(Object.keys(tree.files), `${lane} file count`).toHaveLength(
+          expectedFiles,
+        );
+      }
+    },
+    180_000,
+  );
 });
 
 describe('evidence/plan-1316-records capture script guards', () => {

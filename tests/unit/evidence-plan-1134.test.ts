@@ -1,6 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +21,7 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const T1_DIR = join(ROOT, 'evidence/plan-1134');
+const T1_SCRIPT_PATH = join(T1_DIR, 'capture.mjs');
 const T0_DIR = join(T1_DIR, 't0-first-screen');
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
@@ -269,6 +277,33 @@ function assertReachablePins(
   }
 }
 
+function writeMinimalProductTree(root: string): void {
+  mkdirSync(join(root, 'public'), { recursive: true });
+  mkdirSync(join(root, 'src'), { recursive: true });
+  writeFileSync(join(root, 'index.html'), '<!doctype html>\n');
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: 'drifted-tree', private: true, type: 'module' }),
+  );
+  writeFileSync(join(root, 'package-lock.json'), '{}\n');
+  writeFileSync(join(root, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(root, 'vite.config.ts'), 'export default {};\n');
+  writeFileSync(join(root, 'public/placeholder.txt'), 'drift\n');
+  writeFileSync(join(root, 'src/placeholder.ts'), 'export {};\n');
+}
+
+function writeOriginMarker(root: string, commit: string): void {
+  writeFileSync(join(root, '.origin-commit'), `${commit}\n`);
+}
+
+function spawnT1Capture(args: readonly string[], timeout = 120_000) {
+  return spawnSync(process.execPath, [T1_SCRIPT_PATH, ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout,
+  });
+}
+
 describe('evidence/plan-1134 t1 main-reachable evidence guard', () => {
   it('commits only the expected files and the reproducible After patch', () => {
     expect(readdirSync(T1_DIR).sort()).toEqual(T1_FILES);
@@ -390,6 +425,108 @@ describe('evidence/plan-1134 t0-first-screen main-reachable evidence guard', () 
       expect(t0Readme).toContain(shot.sha256);
     }
   });
+});
+
+describe('evidence/plan-1134 t1 capture runtime guards', () => {
+  it(
+    'rejects a missing, malformed or different --after-commit before preparing trees',
+    () => {
+      const missing = spawnT1Capture([]);
+      expect(missing.status, missing.stderr).not.toBe(0);
+      expect(missing.stderr).toContain('--after-commit <40-hex sha> is mandatory');
+      expect(missing.stderr).toContain('main-reachable');
+
+      const malformed = spawnT1Capture(['--after-commit', 'deadbeef']);
+      expect(malformed.status, malformed.stderr).not.toBe(0);
+      expect(malformed.stderr).toContain('--after-commit <40-hex sha> is mandatory');
+
+      for (const wrong of [T1_HISTORICAL_AFTER_COMMIT, '1'.repeat(40)]) {
+        const result = spawnT1Capture(['--after-commit', wrong]);
+        expect(result.status, result.stderr).not.toBe(0);
+        expect(result.stderr).toContain(
+          `--after-commit must equal the main-reachable After baseline ${T1_BEFORE_COMMIT}`,
+        );
+        expect(result.stderr).toContain(wrong);
+        expect(result.stderr).toContain('is not a reachable product pin');
+      }
+    },
+    120_000,
+  );
+
+  it(
+    'rejects a drifted Before tree with the product-tree digest error',
+    () => {
+      const beforeRoot = mkdtempSync(join(tmpdir(), 'plan-1134-drift-before-'));
+      const afterRoot = mkdtempSync(join(tmpdir(), 'plan-1134-drift-after-'));
+      try {
+        writeMinimalProductTree(beforeRoot);
+        writeOriginMarker(beforeRoot, T1_BEFORE_COMMIT);
+        const result = spawnT1Capture([
+          '--after-commit',
+          T1_BEFORE_COMMIT,
+          '--before-root',
+          beforeRoot,
+          '--after-root',
+          afterRoot,
+        ]);
+        expect(result.status, result.stderr).not.toBe(0);
+        expect(result.stderr).toContain(
+          `Before tree ${beforeRoot} product tree digest`,
+        );
+        expect(result.stderr).toContain(T1_BEFORE_TREE_SHA256);
+        expect(result.stderr).toContain('re-extract the pinned archive.');
+      } finally {
+        rmSync(beforeRoot, { recursive: true, force: true });
+        rmSync(afterRoot, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
+  it.skipIf(!archiveIsLocal(T1_BEFORE_COMMIT))(
+    'rejects an unpatched After tree and names the patch command',
+    () => {
+      const beforeRoot = mkdtempSync(join(tmpdir(), 'plan-1134-valid-before-'));
+      const afterRoot = mkdtempSync(join(tmpdir(), 'plan-1134-drift-after-'));
+      try {
+        const extracted = spawnSync(
+          'sh',
+          [
+            '-c',
+            `git archive ${T1_BEFORE_COMMIT} | tar -x -C ${JSON.stringify(beforeRoot)}`,
+          ],
+          { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+        );
+        expect(extracted.status, extracted.stderr).toBe(0);
+        writeOriginMarker(beforeRoot, T1_BEFORE_COMMIT);
+        writeMinimalProductTree(afterRoot);
+        writeOriginMarker(afterRoot, T1_AFTER_COMMIT);
+        const result = spawnT1Capture(
+          [
+            '--after-commit',
+            T1_AFTER_COMMIT,
+            '--before-root',
+            beforeRoot,
+            '--after-root',
+            afterRoot,
+          ],
+          180_000,
+        );
+        expect(result.status, result.stderr).not.toBe(0);
+        expect(result.stderr).toContain(
+          `After tree ${afterRoot} product tree digest`,
+        );
+        expect(result.stderr).toContain(T1_AFTER_TREE_SHA256);
+        expect(result.stderr).toContain(
+          `apply ${T1_AFTER_PATCH} to the ${T1_BEFORE_COMMIT.slice(0, 8)} archive.`,
+        );
+      } finally {
+        rmSync(beforeRoot, { recursive: true, force: true });
+        rmSync(afterRoot, { recursive: true, force: true });
+      }
+    },
+    180_000,
+  );
 });
 
 const ARCHIVE_PREPARABLE =

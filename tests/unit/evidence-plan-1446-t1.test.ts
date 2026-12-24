@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -14,10 +16,13 @@ import {
   BEFORE_PRODUCT_COMMIT,
   BEFORE_PRODUCT_SHORT,
   BEFORE_PRODUCT_TREE_SHA256,
+  assertAfterProductTree,
+  computeProductTreeDigest,
   digestProductTreeFiles,
 } from '../../evidence/plan-1446-t1/provenance.mjs';
 import {
   assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
   extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 
@@ -740,6 +745,28 @@ describe('evidence/plan-1446-t1 settlement mask layout evidence', () => {
   });
 });
 
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+function archiveIsLocal(commit: string): boolean {
+  if (process.platform === 'win32') return false;
+  if (checkEvidenceReproPin(commit, { root: ROOT }).status !== 'reachable') {
+    return false;
+  }
+  return (
+    spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0 &&
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
 describe('evidence/plan-1446-t1 reproducible After patch and README pins', () => {
   it('commits the reproducible After patch with its recorded sha256', () => {
     const patchPath = join(EVIDENCE_DIR, 'after-product.patch');
@@ -767,6 +794,69 @@ describe('evidence/plan-1446-t1 reproducible After patch and README pins', () =>
       expect(verdict.status).toBe('unknown');
     }
   });
+
+  it('names the archive and patch command when the After tree is missing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-1446-t1-missing-'));
+    try {
+      expect(() => assertAfterProductTree(root)).toThrow(
+        new RegExp(
+          `git archive ${BEFORE_PRODUCT_SHORT} \\| tar -x -C ${root}.*` +
+            `git apply --unidiff-zero --directory=${root} ${AFTER_PATCH}`,
+        ),
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!archiveIsLocal(BEFORE_PRODUCT_COMMIT))(
+    'rebuilds the pinned Before tree and applies the After patch to match both digests',
+    () => {
+      for (const lane of [
+        {
+          name: 'before',
+          patch: false,
+          expected: BEFORE_PRODUCT_TREE_SHA256,
+          expectedFiles: BEFORE_FILE_COUNT,
+        },
+        {
+          name: 'after',
+          patch: true,
+          expected: AFTER_PRODUCT_TREE_SHA256,
+          expectedFiles: AFTER_FILE_COUNT,
+        },
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-1446-t1-${lane.name}-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            [
+              '-c',
+              `git archive ${BEFORE_PRODUCT_COMMIT} | tar -x -C ${JSON.stringify(root)}`,
+            ],
+            { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+          );
+          expect(extracted.status, extracted.stderr).toBe(0);
+          if (lane.patch) {
+            const applied = spawnSync(
+              'git',
+              ['apply', '--unidiff-zero', join(EVIDENCE_DIR, 'after-product.patch')],
+              { cwd: root, encoding: 'utf8', timeout: 60_000, env: GIT_ENV },
+            );
+            expect(applied.status, applied.stderr).toBe(0);
+          }
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, lane.name).toBe(lane.expected);
+          expect(Object.keys(tree.files), `${lane.name} file count`).toHaveLength(
+            lane.expectedFiles,
+          );
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    180_000,
+  );
 });
 
 describe('evidence/plan-1446-t1 docs source index and manifest isolation', () => {

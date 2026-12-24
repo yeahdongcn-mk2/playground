@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -133,6 +135,30 @@ function archiveIsLocal(commit: string): boolean {
   );
 }
 
+function writeMinimalProductTree(root: string): void {
+  mkdirSync(join(root, 'public'), { recursive: true });
+  mkdirSync(join(root, 'src'), { recursive: true });
+  writeFileSync(join(root, 'index.html'), '<!doctype html>\n');
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: 'drifted-tree', private: true, type: 'module' }),
+  );
+  writeFileSync(join(root, 'package-lock.json'), '{}\n');
+  writeFileSync(join(root, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(root, 'vite.config.ts'), 'export default {};\n');
+  writeFileSync(join(root, 'public/placeholder.txt'), 'drift\n');
+  writeFileSync(join(root, 'src/placeholder.ts'), 'export {};\n');
+}
+
+function spawnCapture(env: Record<string, string>, timeout = 120_000) {
+  return spawnSync(process.execPath, [SCRIPT_PATH], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout,
+    env: { ...process.env, ...env },
+  });
+}
+
 describe('evidence/plan-1053-t5 main-reachable evidence guard', () => {
   it('commits only the expected evidence files and the reproducible After patch', () => {
     expect(readdirSync(EVIDENCE_DIR).sort()).toEqual(EXPECTED_FILES);
@@ -224,6 +250,95 @@ describe('evidence/plan-1053-t5 main-reachable evidence guard', () => {
         } finally {
           rmSync(root, { recursive: true, force: true });
         }
+      }
+    },
+    180_000,
+  );
+
+  it('runs the fixed-tree digest guards for both lanes before building', () => {
+    const source = readFileSync(SCRIPT_PATH, 'utf8');
+    const beforePrepare = source.indexOf("prepareRoot(beforeRoot, 'before')");
+    const afterPrepare = source.indexOf("prepareRoot(afterRoot, 'after')");
+    const beforeGuard = source.indexOf("assertFixedTree(beforeRoot, 'before')");
+    const afterGuard = source.indexOf("assertFixedTree(afterRoot, 'after')");
+    const beforeBuild = source.indexOf('buildTree(beforeRoot');
+    const afterBuild = source.indexOf('buildTree(afterRoot');
+
+    expect(beforePrepare).toBeGreaterThanOrEqual(0);
+    expect(afterPrepare).toBeGreaterThanOrEqual(0);
+    expect(beforeGuard).toBeGreaterThanOrEqual(0);
+    expect(afterGuard).toBeGreaterThanOrEqual(0);
+    expect(beforeBuild).toBeGreaterThanOrEqual(0);
+    expect(afterBuild).toBeGreaterThanOrEqual(0);
+    expect(beforePrepare).toBeLessThan(beforeGuard);
+    expect(afterPrepare).toBeLessThan(afterGuard);
+    expect(beforeGuard).toBeLessThan(beforeBuild);
+    expect(afterGuard).toBeLessThan(afterBuild);
+    expect(source).toContain(
+      'const actual = computeProductTreeDigest(root).sha256;',
+    );
+    expect(source).toContain('if (actual !== expected) {');
+    expect(source).toContain(
+      'apply ${AFTER_PATCH} to the ${BASELINE_SHORT} archive.',
+    );
+  });
+
+  it(
+    'refuses to build a drifted Before tree instead of relabelling it',
+    () => {
+      const beforeRoot = mkdtempSync(join(tmpdir(), 'plan-1053-t5-drift-before-'));
+      const afterRoot = mkdtempSync(join(tmpdir(), 'plan-1053-t5-drift-after-'));
+      try {
+        writeMinimalProductTree(beforeRoot);
+        writeMinimalProductTree(afterRoot);
+        const result = spawnCapture({ BEFORE_ROOT: beforeRoot, AFTER_ROOT: afterRoot });
+        expect(result.status, result.stderr).not.toBe(0);
+        expect(result.stderr).toContain(
+          `before tree ${beforeRoot} product tree digest`,
+        );
+        expect(result.stderr).toContain(BEFORE_PRODUCT_TREE_SHA256);
+        expect(result.stderr).toContain(
+          `re-extract the ${BEFORE_COMMIT.slice(0, 8)} archive.`,
+        );
+      } finally {
+        rmSync(beforeRoot, { recursive: true, force: true });
+        rmSync(afterRoot, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
+  it.skipIf(!archiveIsLocal(BEFORE_COMMIT))(
+    'refuses to build an unpatched After tree and names the patch command',
+    () => {
+      const beforeRoot = mkdtempSync(join(tmpdir(), 'plan-1053-t5-valid-before-'));
+      const afterRoot = mkdtempSync(join(tmpdir(), 'plan-1053-t5-drift-after-'));
+      try {
+        const extracted = spawnSync(
+          'sh',
+          [
+            '-c',
+            `git archive ${BEFORE_COMMIT} | tar -x -C ${JSON.stringify(beforeRoot)}`,
+          ],
+          { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+        );
+        expect(extracted.status, extracted.stderr).toBe(0);
+        writeMinimalProductTree(afterRoot);
+        const result = spawnCapture({
+          BEFORE_ROOT: beforeRoot,
+          AFTER_ROOT: afterRoot,
+        });
+        expect(result.status, result.stderr).not.toBe(0);
+        expect(result.stderr).toContain(
+          `after tree ${afterRoot} product tree digest`,
+        );
+        expect(result.stderr).toContain(AFTER_PRODUCT_TREE_SHA256);
+        expect(result.stderr).toContain(
+          `apply ${AFTER_PATCH} to the ${BEFORE_COMMIT.slice(0, 8)} archive.`,
+        );
+      } finally {
+        rmSync(beforeRoot, { recursive: true, force: true });
+        rmSync(afterRoot, { recursive: true, force: true });
       }
     },
     180_000,

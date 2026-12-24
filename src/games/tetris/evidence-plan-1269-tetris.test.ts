@@ -1,12 +1,16 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
   extractEvidenceReproPins,
 } from '../../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structure and provenance guard for the #1269 Tetris difficulty Before /
@@ -43,6 +47,28 @@ const BEFORE_FILE_COUNT = 151;
 const AFTER_FILE_COUNT = 156;
 const IMAGE_DIGEST =
   'sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
+
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+function archiveIsLocal(commit: string): boolean {
+  if (process.platform === 'win32') return false;
+  if (checkEvidenceReproPin(commit, { root: ROOT }).status !== 'reachable') {
+    return false;
+  }
+  return (
+    spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0 &&
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
 
 const SHOTS = [
   {
@@ -241,6 +267,45 @@ describe('#1269 Tetris difficulty evidence', () => {
       expect(verdict.status).toBe('unknown');
     }
   });
+
+  it(
+    'digests the pinned main-reachable archives against the recorded product-tree manifests',
+    (context) => {
+      if (
+        !archiveIsLocal(BEFORE_COMMIT) ||
+        !archiveIsLocal(AFTER_COMMIT)
+      ) {
+        context.skip(
+          'the pinned #1269 Tetris commits are not available as local git archives',
+        );
+      }
+      for (const [chain, commit, expected, expectedCount] of [
+        ['before', BEFORE_COMMIT, BEFORE_TREE_SHA256, BEFORE_FILE_COUNT],
+        ['after', AFTER_COMMIT, AFTER_TREE_SHA256, AFTER_FILE_COUNT],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-1269-tetris-${chain}-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            [
+              '-c',
+              `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`,
+            ],
+            { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+          );
+          expect(extracted.status, extracted.stderr).toBe(0);
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, chain).toBe(expected);
+          expect(Object.keys(tree.files), `${chain} file count`).toHaveLength(
+            expectedCount,
+          );
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    180_000,
+  );
 
   it('matches each committed PNG byte length, dimensions and sha256 against the report and README', () => {
     expect(report.captures).toHaveLength(SHOTS.length);
