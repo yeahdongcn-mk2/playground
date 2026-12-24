@@ -2,15 +2,16 @@
   "title": "Minesweeper keyboard help panels Before / After evidence (Issue #1689 / PR #1731)",
   "baselineCommit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
   "baselineShort": "9bcfbf19",
-  "afterCommit": "2db2d81003485309b13d14920923b3ec7a66e2c5",
-  "afterShort": "2db2d810",
+  "afterCommit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
+  "afterShort": "9bcfbf19",
+  "afterPatch": "evidence/plan-1689/fix-0/after-product.patch",
   "provenance": {
     "before": {
       "commit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
       "viewSha256": "07bb6af9283d7544093969dc3c6bde434b977810ec568984ad02f67f0b2d0eca"
     },
     "after": {
-      "commit": "2db2d81003485309b13d14920923b3ec7a66e2c5",
+      "commit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
       "viewSha256": "b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de"
     }
   },

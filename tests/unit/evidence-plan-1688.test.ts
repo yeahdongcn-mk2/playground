@@ -1,8 +1,22 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structural guard for the Zhen Sha keyboard hints / CONTROLS Before / After
@@ -10,9 +24,10 @@ import { describe, expect, it } from 'vitest';
  *
  * The six PNGs are produced by `evidence/plan-1688/fix-0/capture.mjs` inside
  * the fixed Playwright container from two git-archive product trees: Before is
- * the task starting commit 9cd2abae and After is bb1839f2, the final
- * implementation commit whose product source is byte-identical to the PR head
- * (later commits only add this evidence directory and this guard). This suite
+ * the task starting commit 9cd2abae and After is main-reachable baseline
+ * 3a3f4e71 plus the committed after-product.patch, which reconstructs the
+ * historical final implementation commit bb1839f2 whose product source is
+ * byte-identical to the historical PR head. This suite
  * never runs the capture; it re-reads the committed bytes and fails when the
  * file list, PNG dimensions / sha256 values, commit identifiers, provenance,
  * README recipe or the asserted shared keycap copy drifts.
@@ -29,8 +44,16 @@ const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
-const AFTER_COMMIT = 'bb1839f2c457525c5f77b7fad7aae7620ec35d11';
-const AFTER_SHORT = 'bb1839f2';
+const AFTER_COMMIT = '3a3f4e7176f06a837404ced44a5667964bab6ec3';
+const AFTER_SHORT = '3a3f4e71';
+const HISTORICAL_AFTER_COMMIT = 'bb1839f2c457525c5f77b7fad7aae7620ec35d11';
+const HISTORICAL_AFTER_SHORT = 'bb1839f2';
+const AFTER_PATCH = 'evidence/plan-1688/fix-0/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '9d3384ef76306f909a566771cceddecaa5d8d68e5cf777ac2a87ed0187e9934d';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '4b86c5827cea236807811b40c007e35011fc6b5755bbac3c03883c427fcbbfd0';
+const AFTER_FILE_COUNT = 171;
 const BEFORE_HASHES = {
   view: 'd3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e',
   css: 'b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7',
@@ -118,6 +141,7 @@ interface CaptureReport {
   readonly baselineCommit: string;
   readonly baselineShort: string;
   readonly afterCommit: string;
+  readonly afterPatch: string;
   readonly afterShort: string;
   readonly captureCommand: string;
   readonly engine: string;
@@ -225,6 +249,7 @@ const SHOTS: readonly Shot[] = [
 
 const EXPECTED_FILES = [
   'README.md',
+  'after-product.patch',
   'capture-report.json',
   'capture.mjs',
   ...SHOTS.map((shot) => shot.file),
@@ -285,6 +310,7 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
     expect(report.baselineShort).toBe(BEFORE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
     expect(report.captureCommand).toBe(CAPTURE_COMMAND);
     expect(report.engine).toBe('chromium');
     expect(report.browserVersion).toBe('156.0.8078.80');
@@ -332,6 +358,7 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
       `mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after`,
       `git archive ${BEFORE_COMMIT} | tar -x -C .plan/plan-1688-fix-0-before`,
       `git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1688-fix-0-after`,
+      `git apply --unidiff-zero --directory=.plan/plan-1688-fix-0-after ${AFTER_PATCH}`,
       CAPTURE_COMMAND,
     ]) {
       expect(readme, `README recipe: ${recipe}`).toContain(recipe);
@@ -349,6 +376,10 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
 
     expect(captureSource).toContain(`BEFORE_COMMIT = '${BEFORE_COMMIT}'`);
     expect(captureSource).toContain(`AFTER_COMMIT = '${AFTER_COMMIT}'`);
+    expect(captureSource).toContain(`AFTER_PATCH = '${AFTER_PATCH}'`);
+    expect(captureSource).toContain('afterPatch: AFTER_PATCH');
+    expect(captureSource).not.toContain(`AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`);
+    expect(captureSource).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
     for (const hash of [...Object.values(BEFORE_HASHES), ...Object.values(AFTER_HASHES)]) {
       expect(captureSource, `capture script pins ${hash}`).toContain(hash);
     }
@@ -371,6 +402,7 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
       '历史 provenance',
       `${BEFORE_SHORT}`,
       `${AFTER_SHORT}`,
+      `${HISTORICAL_AFTER_SHORT}`,
       '当前产品源码不再钉',
       'src/games/zhen-sha/zhen-sha-view.ts',
       'src/games/zhen-sha/zhen-sha.css',
@@ -381,6 +413,77 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
       '#1890',
     ]) {
       expect(readme, `README documents ${expected}`).toContain(expected);
+    }
+  });
+
+  it('pins the After patch to the main-reachable baseline and origin/main history', () => {
+    expect(
+      createHash('sha256')
+        .update(readFileSync(join(EVIDENCE_DIR, 'after-product.patch')))
+        .digest('hex'),
+      'after-product.patch sha256',
+    ).toBe(AFTER_PATCH_SHA256);
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+    ]);
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const linkRefs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    for (const ref of new Set(linkRefs)) {
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+  }, 20_000);
+
+  it.skipIf(
+    process.platform === 'win32' ||
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status !== 'reachable' ||
+      spawnSync('git', ['cat-file', '-e', `${AFTER_COMMIT}^{commit}`], {
+        cwd: ROOT,
+        stdio: 'ignore',
+        env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+      }).status !== 0,
+  )('applies the README patch to the baseline and reproduces the pinned After tree', () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-1688-'));
+    try {
+      const extracted = spawnSync(
+        'sh',
+        [
+          '-c',
+          `git archive ${AFTER_COMMIT} | tar -x -C ${JSON.stringify(temp)}`,
+        ],
+        { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+      );
+      expect(extracted.status, extracted.stderr).toBe(0);
+      const applied = spawnSync(
+        'git',
+        ['apply', '--unidiff-zero', join(EVIDENCE_DIR, 'after-product.patch')],
+        { cwd: temp, encoding: 'utf8', timeout: 120_000 },
+      );
+      expect(applied.status, applied.stderr).toBe(0);
+      const digest = computeProductTreeDigest(temp);
+      expect(digest.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+      expect(Object.keys(digest.files)).toHaveLength(AFTER_FILE_COUNT);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
     }
   });
 

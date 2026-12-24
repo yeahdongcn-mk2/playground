@@ -4,6 +4,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import {
   Plan1472EvidenceError,
   archivePinForPhase,
   assertPinnedArchiveTree,
@@ -32,8 +37,10 @@ const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
 const BASELINE_SHORT = 'df15daf3';
-const AFTER_COMMIT = '955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6';
-const AFTER_SHORT = '955d01c7';
+const AFTER_COMMIT = 'e725bb76efd10dadc15c75a110097160832a0229';
+const AFTER_SHORT = 'e725bb76';
+const HISTORICAL_AFTER_COMMIT = '955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6';
+const HISTORICAL_AFTER_SHORT = '955d01c7';
 const BEFORE_PRODUCT_TREE_SHA256 =
   'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
 const BEFORE_PRODUCT_FILE_COUNT = 161;
@@ -564,6 +571,41 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     }
   });
 
+  it('pins README reproduction commits and evidence links to origin/main-reachable history', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BASELINE_COMMIT.slice(0, 8),
+      AFTER_COMMIT.slice(0, 8),
+    ]);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_SHORT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_SHORT}`);
+    expect(
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status,
+      `README After pin ${AFTER_COMMIT}`,
+    ).not.toBe('unreachable');
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const linkRefs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    for (const ref of new Set(linkRefs)) {
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+  }, 20_000);
+
   it('indexes the evidence line from docs/screenshots/README.md without copying PNGs there', () => {
     const marker = '\n## 2048 终局结算遮罩 Before/After 来源（Issue #1472 / 子任务 t1）\n';
     const start = docsReadme.indexOf(marker);
@@ -572,7 +614,8 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     const section = docsReadme.slice(start + 1, end === -1 ? undefined : end);
     expect(section).toContain('[`evidence/plan-1472-t1/`](../../evidence/plan-1472-t1/README.md)');
     expect(section).toContain(BASELINE_COMMIT);
-    expect(section).toContain(AFTER_COMMIT);
+    expect(section).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(section).toContain(HISTORICAL_AFTER_SHORT);
     expect(section).toContain('tests/unit/evidence-plan-1472-t1.test.ts');
     expect(section).toContain('capture-report.json');
     expect(section).toContain('16 张 PNG');

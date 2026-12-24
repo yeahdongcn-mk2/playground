@@ -15,7 +15,7 @@
  *
  *   mkdir -p .plan/plan-1568-snake-resume-before .plan/plan-1568-snake-resume-after
  *   git archive 2cbf6dae | tar -x -C .plan/plan-1568-snake-resume-before
- *   git archive 80b9fd3a | tar -x -C .plan/plan-1568-snake-resume-after
+ *   git archive 6ce0ee31 | tar -x -C .plan/plan-1568-snake-resume-after
  *   npm run screenshots:container -- evidence/plan-1568/snake-resume/capture.mjs
  *
  * Both trees are built with Vite and served by `vite preview`; real Chromium
@@ -81,8 +81,8 @@ const DEFAULT_PREVIEW_PORT = 4692;
 
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
 const BEFORE_SHORT = '2cbf6dae';
-const AFTER_COMMIT = '80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687';
-const AFTER_SHORT = '80b9fd3a';
+const AFTER_COMMIT = '6ce0ee318c9a6394ec8fd74f392f39913a1a6a32';
+const AFTER_SHORT = '6ce0ee31';
 
 const BEFORE_VIEW_SHA256 =
   '45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554';

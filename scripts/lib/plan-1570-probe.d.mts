@@ -259,6 +259,7 @@ export interface CaptureReport<
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly afterPatch?: string;
   readonly provenance: TProvenance;
   readonly environment: CaptureReportEnvironment;
   readonly scenario: TScenario;
@@ -281,6 +282,7 @@ export interface BuildCaptureReportOptions<
   readonly title: string;
   readonly baselineCommit: string;
   readonly afterCommit: string;
+  readonly afterPatch?: string;
   readonly provenance: TProvenance;
   readonly environment: CaptureReportEnvironment;
   readonly scenario: TScenario;

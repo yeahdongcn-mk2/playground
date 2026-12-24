@@ -1,209 +1,298 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
- * Parameter contract for `evidence/plan-913/capture-records-export.mjs`.
+ * Structural guard for the #913 records-page export-failure copy evidence.
  *
- * The capture script used to read `--after-commit` with a local `flagValue`
- * helper that only understood the space-separated form, so
- * `--after-commit=<sha>` was silently ignored and a malformed value could reach
- * the build. Issue #997 moved every capture script onto the shared
- * `parseCommitFlagValue`; these cases pin that wiring for the #913 lane.
- *
- * The child processes below abort during argument parsing or in the
- * `--print-capture-targets` branch, both of which happen before the Before tree
- * is prepared or a Vite build starts. They never need Docker, git or a browser.
+ * Before is the main baseline 27ad4245. The historical PR branch commit
+ * bf8c2804 is no longer reachable from main after the squash merge; After is
+ * the main-reachable commit 8c99db6c whose product tree is byte-identical.
+ * The capture script now builds two fixed git archives and never derives the
+ * After commit from git HEAD, a marker file or a `--after-commit` flag. This
+ * suite re-reads the committed PNG bytes, report provenance, the README pins
+ * and the archive product-tree digest, and fails when any pin or link becomes
+ * unreachable from origin/main.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SCRIPT_PATH = join(
-  ROOT,
-  'evidence',
-  'plan-913',
-  'capture-records-export.mjs',
-);
+const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-913');
+const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture-records-export.mjs');
+const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
+const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const SCRIPT_NAME = 'evidence/plan-913/capture-records-export.mjs';
 const DEFAULT_PREVIEW_PORT = 4210;
 
-/** Any syntactically valid 40-character lower-case sha fixture. */
-const AFTER_COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const BEFORE_COMMIT = '27ad4245e4ad6282836f74caaecc37af0676cb58';
+const AFTER_COMMIT = '8c99db6c2dbf622f059d073176a6df4b193ffbd5';
+const HISTORICAL_AFTER_COMMIT =
+  'bf8c28042ba4327f162a0656423d43a713e81046';
+const EVIDENCE_COMMIT = 'e049f81815ab3245192774b2376bc32eb9185e0e';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '24f0b5acc0115ddae7be60023ab90d0c110a906435ec86538ab004720eca17c5';
+const AFTER_PRODUCT_TREE_FILE_COUNT = 133;
+const BEFORE_ALERT = 'There are more than 200 saved keys to export.';
+const AFTER_ALERT = '保存的键超过 200 个，无法导出存档。';
+const SHOTS = [
+  {
+    file: 'before-records-export-failure-1440x1000.png',
+    phase: 'before',
+    png: { width: 1440, height: 1000 },
+    bytes: 301939,
+    sha256:
+      'b839fc42ab8c3dd498afb033cdb80694ddc44dc5f7bcb022b68b3a459926e2f2',
+  },
+  {
+    file: 'before-records-export-failure-320x640.png',
+    phase: 'before',
+    png: { width: 320, height: 640 },
+    bytes: 130997,
+    sha256:
+      'eaee0a6ea5d4348137a6f1e512a45cb3bed2b31060b6c3e98e222aa12afb260b',
+  },
+  {
+    file: 'after-records-export-failure-1440x1000.png',
+    phase: 'after',
+    png: { width: 1440, height: 1000 },
+    bytes: 302562,
+    sha256:
+      '7728f0d25deb91e9ffcbae6cc51ac23b4c437f1bd8697629fd1af1484c435ca9',
+  },
+  {
+    file: 'after-records-export-failure-320x640.png',
+    phase: 'after',
+    png: { width: 320, height: 640 },
+    bytes: 136988,
+    sha256:
+      '435d5b0c808a55e491e39c210ce61e28def8dc2c183ac7b19502385c95856e69',
+  },
+] as const;
 
-/**
- * Explicit budget for the spawn cases: seven children serially import the
- * capture script (and Playwright) from disk, which can exceed the Vitest
- * default on a loaded host.
- */
-const SPAWN_CASE_TIMEOUT_MS = 60_000;
+interface CaptureRow {
+  readonly file: string;
+  readonly phase: 'before' | 'after';
+  readonly png: { readonly width: number; readonly height: number };
+  readonly sha256: string;
+  readonly state: { readonly alert: string };
+}
 
-interface ScriptResult {
+interface CaptureReport {
+  readonly beforeCommit: string;
+  readonly afterCommit: string;
+  readonly afterProductTreeSha256: string;
+  readonly afterProductTreeFileCount: number;
+  readonly beforeAlert: string;
+  readonly afterAlert: string;
+  readonly rows: readonly CaptureRow[];
+}
+
+const scriptSource = readFileSync(SCRIPT_PATH, 'utf8');
+const readme = readFileSync(README_PATH, 'utf8');
+const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
+const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex');
+
+function pngSize(bytes: Buffer): { width: number; height: number } {
+  expect(
+    bytes.subarray(0, 8).equals(PNG_SIGNATURE),
+    'committed file is not a PNG',
+  ).toBe(true);
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+function runPrintTargets(): {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
-}
-
-function runCaptureScript(args: readonly string[]): ScriptResult {
-  const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 30_000,
-    // Every case must abort in argument parsing or the declaration branch.
-    // Neutralise the documented repro environment so a parsing regression can
-    // never fall through to preparing a real Before tree, running two Vite
-    // builds and overwriting the committed evidence.
-    env: {
-      ...process.env,
-      BEFORE_ROOT: join(ROOT, '.plan', 'plan-913-before-missing'),
-      PREVIEW_PORT: '',
+} {
+  const result = spawnSync(
+    process.execPath,
+    [SCRIPT_PATH, '--print-capture-targets'],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        BEFORE_ROOT: join(ROOT, '.plan', 'plan-913-before-missing'),
+        AFTER_ROOT: join(ROOT, '.plan', 'plan-913-after-missing'),
+        PREVIEW_PORT: '',
+      },
     },
-  });
+  );
   return {
     status: result.status,
     stdout: result.stdout ?? '',
-    stderr: `${result.stderr ?? ''}${
-      result.error === undefined ? '' : String(result.error)
-    }`,
+    stderr: result.stderr ?? '',
   };
 }
 
-describe('evidence/plan-913 capture flag parsing', () => {
-  it('accepts both --after-commit forms and rejects bad values before any build', () => {
-    // The shared parser resolves both spellings to the same value.
-    expect(parseCommitFlagValue(['--after-commit', AFTER_COMMIT])).toBe(
-      AFTER_COMMIT,
-    );
-    expect(parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`])).toBe(
-      AFTER_COMMIT,
-    );
-
-    // `--print-capture-targets` exits before the Before tree is prepared, so
-    // the real script can compare the two accepted forms without a build.
-    const declaration = runCaptureScript(['--print-capture-targets']);
-    expect(declaration.status, '--print-capture-targets 必须正常退出').toBe(0);
+describe('evidence/plan-913 fixed-archive evidence guard', () => {
+  it('keeps the capture declaration branch working without a git checkout', () => {
+    const declaration = runPrintTargets();
+    expect(declaration.status).toBe(0);
     expect(declaration.stderr).toBe('');
     expect(JSON.parse(declaration.stdout)).toEqual({
       script: SCRIPT_NAME,
       targets: ['desktop'],
       previewPort: DEFAULT_PREVIEW_PORT,
     });
-    expect(declaration.stdout, '声明模式不应触发构建').not.toContain('building');
+    expect(declaration.stdout).not.toContain('building');
+  });
 
-    const space = runCaptureScript([
-      '--after-commit',
-      AFTER_COMMIT,
-      '--print-capture-targets',
-    ]);
-    const equals = runCaptureScript([
-      `--after-commit=${AFTER_COMMIT}`,
-      '--print-capture-targets',
-    ]);
-    expect(space.status, '空格形式应被接受').toBe(0);
-    expect(equals.status, '等号形式应被接受').toBe(0);
-    expect(equals.stdout, '两种取值形式必须等价').toBe(space.stdout);
-    expect(space.stdout).toContain(SCRIPT_NAME);
-    for (const result of [space, equals]) {
-      expect(result.stdout, '合法提交不应触发构建').not.toContain('building');
+  it('builds the After phase from the fixed main-reachable archive instead of a branch or marker', () => {
+    expect(scriptSource).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
+    expect(scriptSource).toContain(
+      `const AFTER_PRODUCT_TREE_SHA256 =\n  '${AFTER_PRODUCT_TREE_SHA256}';`,
+    );
+    expect(scriptSource).toContain(
+      `const AFTER_PRODUCT_TREE_FILE_COUNT = ${AFTER_PRODUCT_TREE_FILE_COUNT};`,
+    );
+    expect(scriptSource).toContain('prepareAfterRoot(afterRoot)');
+    expect(scriptSource).not.toContain('--after-commit');
+    expect(scriptSource).not.toContain('AFTER_COMMIT_ARG');
+    expect(scriptSource).not.toContain('AFTER_COMMIT_FILE');
+    expect(scriptSource).not.toContain('parseCommitFlagValue');
+    expect(scriptSource).not.toContain("['rev-parse', 'HEAD']");
+    expect(scriptSource).not.toContain('after-commit');
+    expect(scriptSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+  });
+
+  it('pins report provenance and both alerts to the fixed archives', () => {
+    expect(report.beforeCommit).toBe(BEFORE_COMMIT);
+    expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.afterProductTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(report.afterProductTreeFileCount).toBe(AFTER_PRODUCT_TREE_FILE_COUNT);
+    expect(report.beforeAlert).toBe(BEFORE_ALERT);
+    expect(report.afterAlert).toBe(AFTER_ALERT);
+    expect(report.rows).toHaveLength(SHOTS.length);
+    for (const shot of SHOTS) {
+      const row = report.rows.find((candidate) => candidate.file === shot.file);
+      expect(row, `report row for ${shot.file}`).toBeDefined();
+      if (row === undefined) {
+        continue;
+      }
+      expect(row.phase).toBe(shot.phase);
+      expect(row.png).toEqual(shot.png);
+      expect(row.sha256).toBe(shot.sha256);
+      expect(row.state.alert).toBe(
+        shot.phase === 'before' ? BEFORE_ALERT : AFTER_ALERT,
+      );
     }
+  });
 
-    const malformed = runCaptureScript(['--after-commit=not-a-sha']);
-    expect(malformed.status, '非法等号值必须非零退出').toBe(1);
-    expect(malformed.stderr).toContain('40-character lowercase sha');
-    expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
+  it('keeps every committed PNG at its recorded dimensions, byte count and sha256', () => {
+    expect(readdirSync(EVIDENCE_DIR).sort()).toEqual(
+      [
+        'README.md',
+        'capture-report.json',
+        'capture-records-export.mjs',
+        ...SHOTS.map((shot) => shot.file),
+      ].sort(),
     );
+    for (const shot of SHOTS) {
+      const bytes = readFileSync(join(EVIDENCE_DIR, shot.file));
+      expect(bytes.length, `${shot.file} bytes`).toBe(shot.bytes);
+      expect(
+        createHash('sha256').update(bytes).digest('hex'),
+        `${shot.file} sha256`,
+      ).toBe(shot.sha256);
+      expect(pngSize(bytes), `${shot.file} dimensions`).toEqual(shot.png);
+    }
+  });
 
-    const empty = runCaptureScript(['--after-commit=']);
-    expect(empty.status, '空等号值必须非零退出').toBe(1);
-    expect(empty.stderr).toContain('must not be empty');
-    expect(empty.stdout, '失败必须发生在构建开始前').not.toContain('building');
-
-    const missingValue = runCaptureScript(['--after-commit']);
-    expect(missingValue.status, '只给 --after-commit 必须非零退出').toBe(1);
-    expect(missingValue.stderr).toContain('needs a value');
-    expect(missingValue.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
-    );
-
-    // The declaration flag is an option, never the value of a flag before it.
-    const swallowedPrintFlag = runCaptureScript([
-      '--after-commit',
-      '--print-capture-targets',
+  it('pins README reproduction commits and evidence links to origin/main-reachable history', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
     ]);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain('--after-commit');
+    expect(readme).not.toContain('after-commit');
+    expect(readme).not.toContain('bf8c2804 > .plan');
+    expect(readme).toContain(EVIDENCE_COMMIT);
     expect(
-      swallowedPrintFlag.status,
-      '不能把 --print-capture-targets 当成值',
-    ).toBe(1);
-    expect(swallowedPrintFlag.stderr).toContain('followed by the option');
-    expect(
-      swallowedPrintFlag.stdout,
-      '解析失败时不能打印目标声明',
-    ).not.toContain('"script"');
-    expect(
-      swallowedPrintFlag.stdout,
-      '失败必须发生在构建开始前',
-    ).not.toContain('building');
-  }, SPAWN_CASE_TIMEOUT_MS);
+      checkEvidenceReproPin(EVIDENCE_COMMIT, { root: ROOT }).status,
+      `README evidence commit ${EVIDENCE_COMMIT}`,
+    ).not.toBe('unreachable');
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const linkRefs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    for (const ref of new Set(linkRefs)) {
+      expect(
+        ref === 'main' || /^[0-9a-f]{7,40}$/.test(ref),
+        `README link ref ${ref}`,
+      ).toBe(true);
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+    for (const match of readme.matchAll(/\]\(([^)]+\.png)\)/g)) {
+      const target = match[1];
+      if (target === undefined) {
+        continue;
+      }
+      expect(
+        existsSync(resolve(EVIDENCE_DIR, target)),
+        `README image ${target}`,
+      ).toBe(true);
+    }
+  }, 20_000);
 
-  it('routes --after-commit through the shared parser and keeps the fallback', () => {
-    const script = readFileSync(SCRIPT_PATH, 'utf8');
-
-    // The local helper would silently ignore the equals form again.
-    expect(script).toContain(
-      "import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs'",
-    );
-    expect(script).not.toMatch(/function\s+flagValue\b/);
-    expect(script).not.toContain("flagValue('--after-commit')");
-    expect(script).not.toContain("indexOf('--after-commit')");
-
-    // The one assignment must be the shared parser's result; a validation-only
-    // call plus a second ad-hoc read would still ignore the equals form.
-    expect(script).toContain(
-      'const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);',
-    );
-    expect(
-      script.match(/AFTER_COMMIT_ARG\s*=/g) ?? [],
-      'AFTER_COMMIT_ARG 只能赋值一次',
-    ).toHaveLength(1);
-
-    // Parsing happens before the declaration branch and before any build, so a
-    // malformed explicit value cannot be mistaken for "the option was absent".
-    const parseIndex = script.indexOf('parseCommitFlagValue(ARGS)');
-    const printIndex = script.indexOf('isPrintCaptureTargetsRequested(ARGS)');
-    const firstBuild = script.indexOf('buildTree(beforeRoot');
-    expect(parseIndex, '缺少 parseCommitFlagValue(ARGS)').toBeGreaterThanOrEqual(
-      0,
-    );
-    expect(parseIndex, '必须先解析再处理声明模式').toBeLessThan(printIndex);
-    expect(parseIndex, '必须早于任何构建').toBeLessThan(firstBuild);
-
-    // `afterCommit()` adopts the parsed value and only falls back when the
-    // option is absent: git HEAD first, then the prepared marker for container
-    // runs without git.
-    const afterCommitStart = script.indexOf('function afterCommit()');
-    const afterCommitEnd = script.indexOf('async function capturePhase');
-    expect(afterCommitStart, '缺少 afterCommit()').toBeGreaterThanOrEqual(0);
-    expect(afterCommitEnd, '缺少 capturePhase()').toBeGreaterThan(
-      afterCommitStart,
-    );
-    const afterCommitBody = script.slice(afterCommitStart, afterCommitEnd);
-    const adoptIndex = afterCommitBody.indexOf('return AFTER_COMMIT_ARG');
-    const gitFallbackIndex = afterCommitBody.indexOf(
-      "execFileSync('git', ['rev-parse', 'HEAD']",
-    );
-    const markerFallbackIndex = afterCommitBody.indexOf('AFTER_COMMIT_FILE');
-    expect(afterCommitBody).toContain('AFTER_COMMIT_ARG !== null');
-    expect(adoptIndex, '缺少显式参数的采用分支').toBeGreaterThanOrEqual(0);
-    expect(gitFallbackIndex, '缺少 git HEAD 回退').toBeGreaterThanOrEqual(0);
-    expect(
-      adoptIndex,
-      '显式参数必须在任何回退之前被采用',
-    ).toBeLessThan(gitFallbackIndex);
-    expect(
-      markerFallbackIndex,
-      'marker 回退必须晚于 git HEAD 回退',
-    ).toBeGreaterThan(gitFallbackIndex);
+  it.skipIf(
+    process.platform === 'win32' ||
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status !== 'reachable' ||
+      spawnSync('git', ['cat-file', '-e', `${AFTER_COMMIT}^{commit}`], {
+        cwd: ROOT,
+        stdio: 'ignore',
+        env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+      }).status !== 0,
+  )('extracts the pinned After archive and reproduces the recorded product tree', () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-'));
+    try {
+      const extracted = spawnSync(
+        'sh',
+        [
+          '-c',
+          `git archive ${AFTER_COMMIT} | tar -x -C ${JSON.stringify(temp)}`,
+        ],
+        { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+      );
+      expect(extracted.status, extracted.stderr).toBe(0);
+      const digest = computeProductTreeDigest(temp);
+      expect(digest.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+      expect(Object.keys(digest.files)).toHaveLength(
+        AFTER_PRODUCT_TREE_FILE_COUNT,
+      );
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
   });
 });

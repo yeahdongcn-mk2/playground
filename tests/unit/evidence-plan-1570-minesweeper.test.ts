@@ -1,10 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import {
   PLAN_1570_CAPTURE_ENVIRONMENT,
   PLAN_1570_CAPTURE_SETTINGS,
@@ -16,8 +29,10 @@ import {
  *
  * The four PNGs are produced by `evidence/plan-1570/t1-minesweeper/capture.mjs`
  * inside the fixed Playwright container from two git-archive product trees:
- * Before is baseline 2cbf6dae (no resume entry) and After is product commit
- * 7574ebdb (the resume prompt and run-save landed in this task). The script now
+ * Before is baseline 2cbf6dae (no resume entry) and After is main-reachable
+ * baseline cb253008 plus the committed after-product.patch, which reconstructs
+ * the historical product commit 7574ebdb (the resume prompt and run-save landed
+ * in this task). The script now
  * builds, previews, probes, asserts and writes its report through
  * `scripts/lib/plan-1570-evidence.mjs` and `scripts/lib/plan-1570-probe.mjs`.
  * This suite never runs the capture; it re-reads the committed bytes and fails
@@ -38,8 +53,14 @@ const PROBE_SHARED_MODULE = 'scripts/lib/plan-1570-probe.mjs';
 
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
 const BEFORE_SHORT = '2cbf6dae';
-const AFTER_COMMIT = '7574ebdbb905ab6147eb35c4d2641fb50612bb0f';
-const AFTER_SHORT = '7574ebdb';
+const AFTER_COMMIT = 'cb25300881df7e468f3745a9c59cb4a58e0f2ed3';
+const AFTER_SHORT = 'cb253008';
+const HISTORICAL_AFTER_COMMIT = '7574ebdbb905ab6147eb35c4d2641fb50612bb0f';
+const AFTER_PATCH = 'evidence/plan-1570/t1-minesweeper/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '9b3c3f4f065cad8e97d9d416a7821977635a0de69ab379c313e19c2b90665f64';
+const EVIDENCE_COMMIT = '723e3c6cbded1390d6470d550cd834857941de40';
+const SOURCE_AFTER_COMMIT = 'c8cb7e0f5f79a7a8a06cfdc79e9052a516b9f910';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -185,6 +206,7 @@ const DYNAMIC_ASSERTION_PREFIXES = [
 
 const EXPECTED_FILES = [
   'README.md',
+  'after-product.patch',
   'capture-report.json',
   'capture.mjs',
   ...SHOTS.map((shot) => shot.file),
@@ -326,6 +348,7 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly afterPatch: string;
   readonly provenance: { readonly before: PinnedTree; readonly after: PinnedTree };
   readonly environment: {
     readonly source: string;
@@ -573,6 +596,10 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     expect(captureSource).toContain(`const SCRIPT_NAME = '${SCRIPT_NAME}';`);
     expect(captureSource).toContain(`const BEFORE_COMMIT = '${BEFORE_COMMIT}';`);
     expect(captureSource).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
+    expect(captureSource).toContain(`const AFTER_PATCH = '${AFTER_PATCH}';`);
+    expect(captureSource).toContain('patches: Object.freeze({ after: AFTER_PATCH })');
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(captureSource).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
     expect(captureSource).toContain(`const BEFORE_ROOT = '${BEFORE_ROOT}';`);
     expect(captureSource).toContain(`const AFTER_ROOT = '${AFTER_ROOT}';`);
     expect(captureSource).toContain(`const DEFAULT_PREVIEW_PORT = ${PREVIEW_PORT};`);
@@ -650,6 +677,7 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
         'baselineShort',
         'afterCommit',
         'afterShort',
+        'afterPatch',
         'provenance',
         'environment',
         'scenario',
@@ -666,6 +694,7 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     expect(report.baselineShort).toBe(BEFORE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
     expect(report.provenance).toEqual({
       before: {
         root: BEFORE_ROOT,
@@ -899,12 +928,91 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     });
   });
 
+  it('pins the After patch to the main-reachable baseline and origin/main history', () => {
+    expect(
+      createHash('sha256').update(readFileSync(join(EVIDENCE_DIR, 'after-product.patch'))).digest('hex'),
+      'after-product.patch sha256',
+    ).toBe(AFTER_PATCH_SHA256);
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    expect(readme).toContain(EVIDENCE_COMMIT);
+    expect(readme).toContain(SOURCE_AFTER_COMMIT);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+    ]);
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const linkRefs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    for (const ref of new Set(linkRefs)) {
+      expect(
+        ref === 'main' || /^[0-9a-f]{7,40}$/.test(ref),
+        `README link ref ${ref}`,
+      ).toBe(true);
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+  }, 20_000);
+
+  it.skipIf(
+    process.platform === 'win32' ||
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status !== 'reachable' ||
+      spawnSync('git', ['cat-file', '-e', `${AFTER_COMMIT}^{commit}`], {
+        cwd: ROOT,
+        stdio: 'ignore',
+        env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+      }).status !== 0,
+  )('applies the README patch to the baseline and reproduces the pinned After tree', () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-1570-t1-'));
+    try {
+      const extracted = spawnSync(
+        'sh',
+        [
+          '-c',
+          `git archive ${AFTER_COMMIT} | tar -x -C ${JSON.stringify(temp)}`,
+        ],
+        { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+      );
+      expect(extracted.status, extracted.stderr).toBe(0);
+      const applied = spawnSync(
+        'git',
+        ['apply', '--unidiff-zero', join(EVIDENCE_DIR, 'after-product.patch')],
+        { cwd: temp, encoding: 'utf8', timeout: 120_000 },
+      );
+      expect(applied.status, applied.stderr).toBe(0);
+      const digest = computeProductTreeDigest(temp);
+      expect(digest.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+      expect(Object.keys(digest.files)).toHaveLength(AFTER_FILE_COUNT);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   it('documents the container recapture from both pinned archive trees', () => {
     expect(readme).toContain(BEFORE_COMMIT);
     expect(readme).toContain(AFTER_COMMIT);
     expect(readme).toContain(BEFORE_PRODUCT_TREE_SHA256);
     expect(readme).toContain(AFTER_PRODUCT_TREE_SHA256);
     expect(readme).toContain(CAPTURE_COMMAND);
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(
+      `git apply --unidiff-zero --directory=${AFTER_ROOT} ${AFTER_PATCH}`,
+    );
     expect(readme).toContain('npm run deps:worktree');
     expect(readme).toContain(RUN_KEY);
     expect(readme).toContain('真实 Chromium');

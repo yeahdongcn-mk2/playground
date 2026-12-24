@@ -5,8 +5,11 @@
  *
  * Before: baseline main 9bcfbf19 (the minesweeper view has no keyboard
  *         shortcut panel and no keyboard-help legends).
- * After:  product commit 2db2d810 (keyboard navigation, native cell button
- *         activation and the shared keyboard legend in the three side panels).
+ * After:  main-reachable baseline 9bcfbf19 plus the in-repo patch
+ *         evidence/plan-1689/fix-0/after-product.patch reconstructs the
+ *         historical product commit 2db2d810 (keyboard navigation, native
+ *         cell button activation and the shared keyboard legend in the three
+ *         side panels). Historical commits are provenance only.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of `src/games/minesweeper/view.ts` before any Vite build runs. The
@@ -18,7 +21,8 @@
  *
  *   mkdir -p .plan/plan-1689-fix-0-before .plan/plan-1689-fix-0-after
  *   git archive 9bcfbf19 | tar -x -C .plan/plan-1689-fix-0-before
- *   git archive 2db2d810 | tar -x -C .plan/plan-1689-fix-0-after
+ *   git archive 9bcfbf19 | tar -x -C .plan/plan-1689-fix-0-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1689-fix-0-after evidence/plan-1689/fix-0/after-product.patch
  *
  * Then run through the container entry:
  *
@@ -67,7 +71,8 @@ const TEMP_DIR = '.plan/plan-1689-fix-0-captures';
 const BEFORE_ROOT = '.plan/plan-1689-fix-0-before';
 const AFTER_ROOT = '.plan/plan-1689-fix-0-after';
 const BEFORE_COMMIT = '9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25';
-const AFTER_COMMIT = '2db2d81003485309b13d14920923b3ec7a66e2c5';
+const AFTER_COMMIT = '9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25';
+const AFTER_PATCH = 'evidence/plan-1689/fix-0/after-product.patch';
 const BEFORE_VIEW_SHA256 =
   '07bb6af9283d7544093969dc3c6bde434b977810ec568984ad02f67f0b2d0eca';
 const AFTER_VIEW_SHA256 =
@@ -168,13 +173,16 @@ function linkSharedDependencies(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
-function prepareTree(root, phase, expectedCommit) {
+function prepareTree(root, phase, expectedCommit, patch = null) {
   const absolute = absoluteRoot(root);
   if (!existsSync(join(absolute, 'package.json'))) {
     throw new Error(
       `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
         `  mkdir -p ${root}\n` +
-        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}`,
+        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}` +
+        (patch === null
+          ? ''
+          : `\n  git apply --unidiff-zero --directory=${root} ${patch}`),
     );
   }
   const viewPath = join(absolute, 'src', 'games', 'minesweeper', 'view.ts');
@@ -392,7 +400,7 @@ const VIEWPORTS = Object.freeze([
   Object.freeze({ kind: 'touch-mobile', name: 'mobile-pixel7', width: 412, height: 839 }),
 ]);
 const beforeTree = prepareTree(BEFORE_ROOT, 'before', BEFORE_COMMIT);
-const afterTree = prepareTree(AFTER_ROOT, 'after', AFTER_COMMIT);
+const afterTree = prepareTree(AFTER_ROOT, 'after', AFTER_COMMIT, AFTER_PATCH);
 buildTree(beforeTree, 'before');
 buildTree(afterTree, 'after');
 
@@ -440,6 +448,7 @@ try {
     baselineShort: BEFORE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
     provenance: {
       before: {
         commit: BEFORE_COMMIT,

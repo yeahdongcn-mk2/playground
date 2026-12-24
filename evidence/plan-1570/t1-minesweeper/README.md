@@ -9,15 +9,20 @@
   本任务起点 main 基线）。该提交尚未接入续玩存档：同一普通 debug 局翻开安全格、
   等待计时后刷新，页面回到普通待开始棋盘，没有续玩提示，
   `localStorage` 中不存在 `playground:v1:minesweeper.run`。
-- **After 改动 commit（产品提交）**：
-  `7574ebdbb905ab6147eb35c4d2641fb50612bb0f`（`7574ebdb`，本任务的产品与测试
-  改动 commit）。开局后立即写入 `playground:v1:minesweeper.run`，刷新后待开始
-  棋盘上出现续玩提示「继续上一局？」与「继续上一局」/「重新开始」两个 ≥44px
-  触控按钮。
-- **证据提交 revision**：本目录随 PR #1584 提交；PR 描述中的 Before / After
+- **After 产品提交**：main 可达基线
+  `cb25300881df7e468f3745a9c59cb4a58e0f2ed3`（`cb253008`）+ 仓库内补丁
+  [`after-product.patch`](./after-product.patch)（sha256
+  `9b3c3f4f065cad8e97d9d416a7821977635a0de69ab379c313e19c2b90665f64`）。补丁
+  重建历史 PR 分支提交 `7574ebdbb905ab6147eb35c4d2641fb50612bb0f`（`7574ebdb`，
+  本任务的产品与测试改动 commit）的同一产品树。开局后立即写入
+  `playground:v1:minesweeper.run`，刷新后待开始棋盘上出现续玩提示「继续上一局？」
+  与「继续上一局」/「重新开始」两个 ≥44px 触控按钮。历史分支提交仅作 provenance
+  说明，不出现在复现命令中。
+- **证据提交 revision**：`723e3c6cbded1390d6470d550cd834857941de40`（`723e3c6c`，
+  main 可达的扫雷续玩采集提交，包含本目录证据文件）；PR 描述中的 Before / After
   链接固定到本目录所在提交的完整 commit SHA 或 `main`。源码固定 revision：
   [Before `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/minesweeper/view.ts) ·
-  [After `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7574ebdbb905ab6147eb35c4d2641fb50612bb0f/src/games/minesweeper/view.ts)
+  [After `view.ts`（main 合并提交）](https://github.com/yeahdongcn-mk2/playground/blob/c8cb7e0f5f79a7a8a06cfdc79e9052a516b9f910/src/games/minesweeper/view.ts)
 
 ## 同一场景与采集环境
 
@@ -42,7 +47,7 @@
 | 阶段 | 产品 commit | 产品树 sha256 | 文件数 |
 | --- | --- | --- | --- |
 | Before | `2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71` | `1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480` | 161 |
-| After | `7574ebdbb905ab6147eb35c4d2641fb50612bb0f` | `a42034573c17738e240c450b1261a6916ee751e89cb705e5bb55ba3ac16b1bf1` | 163 |
+| After | `cb25300881df7e468f3745a9c59cb4a58e0f2ed3` + `after-product.patch` | `a42034573c17738e240c450b1261a6916ee751e89cb705e5bb55ba3ac16b1bf1` | 163 |
 
 ## 结果与断言
 
@@ -75,7 +80,8 @@ npm run deps:worktree
 mkdir -p .plan/plan-1570-t1-before
 git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1570-t1-before
 mkdir -p .plan/plan-1570-t1-after
-git archive 7574ebdbb905ab6147eb35c4d2641fb50612bb0f | tar -x -C .plan/plan-1570-t1-after
+git archive cb25300881df7e468f3745a9c59cb4a58e0f2ed3 | tar -x -C .plan/plan-1570-t1-after
+git apply --unidiff-zero --directory=.plan/plan-1570-t1-after evidence/plan-1570/t1-minesweeper/after-product.patch
 npm run screenshots:container -- evidence/plan-1570/t1-minesweeper/capture.mjs
 ```
 

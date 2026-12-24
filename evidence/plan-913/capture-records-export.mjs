@@ -11,9 +11,10 @@
  *   already carries the #930 narrow-layout fix but the English copy is still
  *   the product code) paints the save contract's English `reason`: "There are
  *   more than 200 saved keys to export."
- * - After (`bf8c2804`, the copy-mapping commit on top of it) paints the mapped
- *   Chinese copy from `src/app/save-export-messages.ts`: "保存的键超过 200
- *   个，无法导出存档。"
+ * - After (`8c99db6c`, the main-reachable commit whose product tree matches the
+ *   historical copy-mapping commit `bf8c2804`) paints the mapped Chinese copy
+ *   from `src/app/save-export-messages.ts`: "保存的键超过 200 个，无法导出存档。"
+ *   The historical commit is provenance only and is not used by the recipe.
  *
  * The narrow-layout fix comes from `origin/main` (#930), so both phases share
  * the same readable layout on 320×640 and the comparison isolates the copy
@@ -27,10 +28,10 @@
  *
  * Usage:
  *
- *   mkdir -p .plan/plan-913-before
+ *   mkdir -p .plan/plan-913-before .plan/plan-913-after
  *   git archive 27ad4245 | tar -x -C .plan/plan-913-before
+ *   git archive 8c99db6c | tar -x -C .plan/plan-913-after
  *   npm run deps:worktree
- *   echo bf8c2804 > .plan/plan-913-after-commit
  *   npm run screenshots:container -- evidence/plan-913/capture-records-export.mjs
  *
  * A failing assertion removes every temporary file and never renames anything
@@ -55,7 +56,6 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
-import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -74,14 +74,20 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-913/capture-records-export.mjs';
 const EVIDENCE_DIR = 'evidence/plan-913';
 const DEFAULT_PREVIEW_PORT = 4210;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-913-before';
-const AFTER_COMMIT_FILE = '.plan/plan-913-after-commit';
+const DEFAULT_AFTER_ROOT = '.plan/plan-913-after';
 const BASELINE_COMMIT = '27ad4245e4ad6282836f74caaecc37af0676cb58';
 const BASELINE_SHORT = '27ad4245';
+const AFTER_COMMIT = '8c99db6c2dbf622f059d073176a6df4b193ffbd5';
+const AFTER_SHORT = '8c99db6c';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '24f0b5acc0115ddae7be60023ab90d0c110a906435ec86538ab004720eca17c5';
+const AFTER_PRODUCT_TREE_FILE_COUNT = 133;
 const SETTLE_MS = 300;
 const H1_TIMEOUT_MS = 20_000;
 const ALERT_TIMEOUT_MS = 10_000;
@@ -107,16 +113,6 @@ const VIEWPORTS = [
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/**
- * Optional explicit After product commit, read from `--after-commit <sha>` or
- * `--after-commit=<sha>`.
- *
- * An absent option stays `null` so `afterCommit()` can fall back to git HEAD or
- * the prepared marker; an empty or malformed value throws here, before the
- * Before tree is prepared or anything is built.
- */
-const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
-
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
     SCRIPT_NAME,
@@ -138,9 +134,9 @@ function pageUrl(origin) {
   return `${origin}/${RECORDS_HASH}`;
 }
 
-/** Point the baseline tree at this checkout's node_modules (same lockfile). */
-function linkSharedDependencies(beforeRoot) {
-  const link = join(beforeRoot, 'node_modules');
+/** Point a fixed archive tree at this checkout's node_modules (same lockfile). */
+function linkSharedDependencies(root) {
+  const link = join(root, 'node_modules');
   const target = join(REPO_ROOT, 'node_modules');
   try {
     const stats = lstatSync(link);
@@ -157,15 +153,42 @@ function linkSharedDependencies(beforeRoot) {
   symlinkSync(target, link, 'dir');
 }
 
-function prepareBeforeRoot(beforeRoot) {
-  if (!existsSync(join(beforeRoot, 'package.json'))) {
+function prepareArchiveRoot(root, commit, phase, fallbackRoot) {
+  if (!existsSync(join(root, 'package.json'))) {
     throw new Error(
-      `Before worktree ${beforeRoot} is missing. Prepare the task baseline first:\n` +
-        `  mkdir -p ${DEFAULT_BEFORE_ROOT}\n` +
-        `  git archive ${BASELINE_COMMIT} | tar -x -C ${DEFAULT_BEFORE_ROOT}`,
+      `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
+        `  mkdir -p ${fallbackRoot}\n` +
+        `  git archive ${commit} | tar -x -C ${fallbackRoot}`,
     );
   }
-  linkSharedDependencies(beforeRoot);
+  linkSharedDependencies(root);
+}
+
+function prepareBeforeRoot(beforeRoot) {
+  prepareArchiveRoot(
+    beforeRoot,
+    BASELINE_COMMIT,
+    'Before',
+    DEFAULT_BEFORE_ROOT,
+  );
+}
+
+function prepareAfterRoot(afterRoot) {
+  prepareArchiveRoot(afterRoot, AFTER_COMMIT, 'After', DEFAULT_AFTER_ROOT);
+  const digest = computeProductTreeDigest(afterRoot);
+  const files = Object.keys(digest.files);
+  if (
+    digest.sha256 !== AFTER_PRODUCT_TREE_SHA256 ||
+    files.length !== AFTER_PRODUCT_TREE_FILE_COUNT
+  ) {
+    throw new Error(
+      `After archive tree ${afterRoot} has product tree ${digest.sha256} ` +
+        `(${files.length} files); expected ${AFTER_PRODUCT_TREE_SHA256} ` +
+        `(${AFTER_PRODUCT_TREE_FILE_COUNT} files) for ${AFTER_COMMIT}. ` +
+        'Refusing to capture a drifted tree.',
+    );
+  }
+  return { sha256: digest.sha256, fileCount: files.length };
 }
 
 function buildTree(root, label) {
@@ -573,26 +596,6 @@ function assertRecord(record) {
   }
 }
 
-function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null && /^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
-    return AFTER_COMMIT_ARG;
-  }
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    // Fall through to the prepared marker (container runs without git).
-  }
-  try {
-    return readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
-  } catch {
-    return 'unavailable';
-  }
-}
-
 async function capturePhase(browser, origin, phase) {
   const records = [];
   for (const viewport of VIEWPORTS) {
@@ -625,9 +628,14 @@ const beforeRoot = resolve(
   REPO_ROOT,
   process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
 );
+const afterRoot = resolve(
+  REPO_ROOT,
+  process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT,
+);
 prepareBeforeRoot(beforeRoot);
+const afterProductTree = prepareAfterRoot(afterRoot);
 buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(REPO_ROOT, `after (${afterCommit().slice(0, 8)})`);
+buildTree(afterRoot, `after (${AFTER_SHORT})`);
 
 let beforeServer = null;
 let afterServer = null;
@@ -649,7 +657,7 @@ try {
   await stopServer(beforeServer);
   beforeServer = null;
 
-  afterServer = startPreview(REPO_ROOT, AFTER_PORT);
+  afterServer = startPreview(afterRoot, AFTER_PORT);
   await waitForPreviewServer(afterServer, {
     origin: AFTER_ORIGIN,
     port: AFTER_PORT,
@@ -673,7 +681,9 @@ try {
     previewPort: AFTER_PORT,
     beforePort: BEFORE_PORT,
     beforeCommit: BASELINE_COMMIT,
-    afterCommit: afterCommit(),
+    afterCommit: AFTER_COMMIT,
+    afterProductTreeSha256: afterProductTree.sha256,
+    afterProductTreeFileCount: afterProductTree.fileCount,
     seededKeyPrefix: STORAGE_KEY_PREFIX,
     seededKeyCount: SEEDED_KEY_COUNT,
     beforeAlert: BEFORE_ALERT,

@@ -6,11 +6,13 @@
  * Before: task start commit 9cd2abae (no Space / Enter keyboard help in the
  *         hints or CONTROLS panel; only the three gesture cards and three
  *         gesture rows).
- * After:  final implementation commit bb1839f2 (shared keycap labels
+ * After:  main-reachable baseline 3a3f4e71 plus the in-repo patch
+ *         evidence/plan-1688/fix-0/after-product.patch reconstructs historical
+ *         implementation commit bb1839f2 (shared keycap labels
  *         `空格 / Enter` from `src/share/keyboard-controls.ts`, shared action
  *         copy without the duplicated "按下 / 松开" prefix, and wrapping rules
  *         scoped to `.zhen-sha-panel .control-list dd` instead of shared
- *         app.css).
+ *         app.css). Historical commits are provenance only.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of the zhen-sha view, zhen-sha stylesheet and shared app.css (plus the
@@ -24,7 +26,8 @@
  *
  *   mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after
  *   git archive 9cd2abae | tar -x -C .plan/plan-1688-fix-0-before
- *   git archive bb1839f2 | tar -x -C .plan/plan-1688-fix-0-after
+ *   git archive 3a3f4e71 | tar -x -C .plan/plan-1688-fix-0-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1688-fix-0-after evidence/plan-1688/fix-0/after-product.patch
  *
  * Then run through the container entry:
  *
@@ -73,7 +76,8 @@ const TEMP_DIR = '.plan/plan-1688-fix-0-captures';
 const BEFORE_ROOT = '.plan/plan-1688-fix-0-before';
 const AFTER_ROOT = '.plan/plan-1688-fix-0-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = 'bb1839f2c457525c5f77b7fad7aae7620ec35d11';
+const AFTER_COMMIT = '3a3f4e7176f06a837404ced44a5667964bab6ec3';
+const AFTER_PATCH = 'evidence/plan-1688/fix-0/after-product.patch';
 const BEFORE_PINNED_FILES = Object.freeze({
   view: 'src/games/zhen-sha/zhen-sha-view.ts',
   css: 'src/games/zhen-sha/zhen-sha.css',
@@ -166,13 +170,16 @@ function linkSharedDependencies(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
-function prepareTree(root, phase, expectedCommit, pinnedFiles, expectedHashes) {
+function prepareTree(root, phase, expectedCommit, pinnedFiles, expectedHashes, patch = null) {
   const absolute = absoluteRoot(root);
   if (!existsSync(join(absolute, 'package.json'))) {
     throw new Error(
       `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
         `  mkdir -p ${root}\n` +
-        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}`,
+        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}` +
+        (patch === null
+          ? ''
+          : `\n  git apply --unidiff-zero --directory=${root} ${patch}`),
     );
   }
   const hashes = {};
@@ -555,6 +562,7 @@ const afterTree = prepareTree(
   AFTER_COMMIT,
   AFTER_PINNED_FILES,
   AFTER_HASHES,
+  AFTER_PATCH,
 );
 buildTree(beforeTree, 'before');
 buildTree(afterTree, 'after');
@@ -603,6 +611,7 @@ try {
     baselineShort: BEFORE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
     provenance: {
       before: {
         commit: BEFORE_COMMIT,

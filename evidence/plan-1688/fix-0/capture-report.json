@@ -2,8 +2,9 @@
   "title": "Zhen Sha keyboard hints and CONTROLS panel Before / After evidence (Issue #1688 / PR #1734)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "bb1839f2c457525c5f77b7fad7aae7620ec35d11",
-  "afterShort": "bb1839f2",
+  "afterCommit": "3a3f4e7176f06a837404ced44a5667964bab6ec3",
+  "afterShort": "3a3f4e71",
+  "afterPatch": "evidence/plan-1688/fix-0/after-product.patch",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
@@ -14,7 +15,7 @@
       }
     },
     "after": {
-      "commit": "bb1839f2c457525c5f77b7fad7aae7620ec35d11",
+      "commit": "3a3f4e7176f06a837404ced44a5667964bab6ec3",
       "hashes": {
         "view": "2f398a3719873bd734aecf3c821e9a2d947db24feaf87df544eadfaa64e3918e",
         "css": "26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372",

@@ -15,7 +15,7 @@
   守卫，不改 `src/` 产品源码、玩法、计分、存储格式或路由；因此最终 head 的产品树与
   `d96bed0a` 逐字节一致，产品树 digest 记录在 [`capture-report.json`](./capture-report.json)。
 - **证据提交 revision**：本目录证据提交为
-  `b0b25ad6be8b1a337f18720b07309b0bf5e52e2c`（`b0b25ad6`），后续提交只把下方 PR
+  `4d48e1ea015cadbfc0678f9faeeeedf436313520`（`4d48e1ea`），后续提交只把下方 PR
   证据链接固定到该完整 commit SHA；PR 描述中的证据链接固定到该 commit SHA 或 `main`，
   禁止指向任务分支的链接。`capture.mjs` 的
   `prepareTree` 在构建前把实际产品树 digest 与固定 Before/After digest 断言一致，
@@ -130,19 +130,19 @@ npm run screenshots:container -- evidence/plan-1569/breakout/capture.mjs
 
 ## PR 证据链接（供收口使用）
 
-以下链接固定到包含本目录证据的提交 `b0b25ad6be8b1a337f18720b07309b0bf5e52e2c`（不可变
+以下链接固定到包含本目录证据的提交 `4d48e1ea015cadbfc0678f9faeeeedf436313520`（不可变
 revision；合并后可直接用于 PR 描述；合并后也可改用 `main`）：
 
 - Before：
-  [桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/b0b25ad6be8b1a337f18720b07309b0bf5e52e2c/evidence/plan-1569/breakout/before-breakout-resume-1440x1000.png) /
-  [手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/b0b25ad6be8b1a337f18720b07309b0bf5e52e2c/evidence/plan-1569/breakout/before-breakout-resume-320x640.png)
+  [桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/4d48e1ea015cadbfc0678f9faeeeedf436313520/evidence/plan-1569/breakout/before-breakout-resume-1440x1000.png) /
+  [手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/4d48e1ea015cadbfc0678f9faeeeedf436313520/evidence/plan-1569/breakout/before-breakout-resume-320x640.png)
 - After：
-  [桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/b0b25ad6be8b1a337f18720b07309b0bf5e52e2c/evidence/plan-1569/breakout/after-breakout-resume-1440x1000.png) /
-  [手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/b0b25ad6be8b1a337f18720b07309b0bf5e52e2c/evidence/plan-1569/breakout/after-breakout-resume-320x640.png)
+  [桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/4d48e1ea015cadbfc0678f9faeeeedf436313520/evidence/plan-1569/breakout/after-breakout-resume-1440x1000.png) /
+  [手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/4d48e1ea015cadbfc0678f9faeeeedf436313520/evidence/plan-1569/breakout/after-breakout-resume-320x640.png)
 - 报告：
-  [`capture-report.json`](https://github.com/yeahdongcn-mk2/playground/blob/b0b25ad6be8b1a337f18720b07309b0bf5e52e2c/evidence/plan-1569/breakout/capture-report.json) ·
+  [`capture-report.json`](https://github.com/yeahdongcn-mk2/playground/blob/4d48e1ea015cadbfc0678f9faeeeedf436313520/evidence/plan-1569/breakout/capture-report.json) ·
   说明：
-  [`README.md`](https://github.com/yeahdongcn-mk2/playground/blob/b0b25ad6be8b1a337f18720b07309b0bf5e52e2c/evidence/plan-1569/breakout/README.md)
+  [`README.md`](https://github.com/yeahdongcn-mk2/playground/blob/4d48e1ea015cadbfc0678f9faeeeedf436313520/evidence/plan-1569/breakout/README.md)
 
 2048 的 Before / After 证据见
 [`evidence/plan-1569/2048/README.md`](../2048/README.md)（同样固定到 `main` 或 commit SHA）。

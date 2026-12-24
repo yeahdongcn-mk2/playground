@@ -12,14 +12,18 @@
 Before 是 `origin/main` 的 `27ad4245e4ad6282836f74caaecc37af0676cb58`（本分支的
 rebase 基点）。这个提交已包含 #930 的窄屏布局修复（`flex: 0 0 auto; width: 100%`），
 320×640 下 alert 完整落在视口内，但失败文案仍是 save-file 契约的英文 `reason`。
-After 是分支上的文案映射提交
-`bf8c28042ba4327f162a0656423d43a713e81046`（`saveExportFailureMessage(code)`
-中文映射；之后的证据提交不改变页面外观）。两个构建除文案映射外布局一致，因此对比
+After 是 main 可达提交 `8c99db6c2dbf622f059d073176a6df4b193ffbd5`
+（`8c99db6c`，包含 `saveExportFailureMessage(code)` 中文映射；其产品树与历史分支
+提交 `bf8c28042ba4327f162a0656423d43a713e81046` 逐字节一致，产品树 sha256
+`24f0b5acc0115ddae7be60023ab90d0c110a906435ec86538ab004720eca17c5`，共 133 个
+文件）。历史分支提交仅作 provenance 说明。两个构建除文案映射外布局一致，因此对比
 只体现本单要交付的文案变化。
+- **证据提交 revision**：`e049f81815ab3245192774b2376bc32eb9185e0e`（`e049f818`，
+  main 可达，包含本目录 PNG 与采集报告）。
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `27ad4245e4ad6282836f74caaecc37af0676cb58`（`origin/main`，含 #930 窄屏修复；alert 为英文 `reason`） | `bf8c28042ba4327f162a0656423d43a713e81046`（`saveExportFailureMessage` 中文映射；之后的证据提交不改变页面外观） |
+| 产品代码 | `27ad4245e4ad6282836f74caaecc37af0676cb58`（`origin/main`，含 #930 窄屏修复；alert 为英文 `reason`） | `8c99db6c2dbf622f059d073176a6df4b193ffbd5`（main 可达；`saveExportFailureMessage` 中文映射，产品树与历史 `bf8c2804` 相同） |
 | 页面场景 | `/#/records`，空战绩态 | 同左 |
 | 预置数据 | 201 个 `playground:v1:fixture-NNN` 键（值 `0`），不写 `report.history` | 同左 |
 | 触发动作 | 点击「导出存档」，真实导出报 `too-many-keys` | 同左 |
@@ -88,15 +92,15 @@ rename 为最终名；任何断言失败都会删除临时文件，不会覆盖�
 Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
 
 ```sh
-mkdir -p .plan/plan-913-before
+mkdir -p .plan/plan-913-before .plan/plan-913-after
 git archive 27ad4245e4ad6282836f74caaecc37af0676cb58 | tar -x -C .plan/plan-913-before
+git archive 8c99db6c2dbf622f059d073176a6df4b193ffbd5 | tar -x -C .plan/plan-913-after
 npm run deps:worktree
-echo bf8c28042ba4327f162a0656423d43a713e81046 > .plan/plan-913-after-commit
 npm run screenshots:container -- evidence/plan-913/capture-records-export.mjs
 ```
 
 采集脚本在容器内分别构建 Before 与 After 的 `dist/`，用 `vite preview` 先后托管
 4211（Before）与 4210（After），再抓取 2 个视口。脚本把每张图的尺寸、sha256、
 按钮盒与 alert 盒以 JSON 打印到 stdout。采集时 `PREVIEW_PORT` 可覆盖 After 端口
-（Before 自动用 +1）；没有 git 的容器环境会回退读取
-`.plan/plan-913-after-commit`，也可以显式传 `--after-commit <40 位 sha>`。
+（Before 自动用 +1）；After 固定使用 `8c99db6c` 归档树并在构建前校验产品树
+sha256 与文件数，不再读取分支提交或工作树 HEAD。

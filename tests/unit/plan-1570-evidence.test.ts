@@ -291,6 +291,20 @@ describe('plan-1570 fixed archive tree preparation', () => {
         `"git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1570-t1-after" ` +
         'on the host first.',
     );
+    expect(() =>
+      prepareTree(missingPackageRoot, 'after', {
+        repoRoot,
+        commits: COMMITS,
+        patches: { after: 'evidence/plan-1570/t1-minesweeper/after-product.patch' },
+        computeDigest: () => DIGEST,
+      }),
+    ).toThrow(
+      `missing after product tree at .plan/plan-1570-t1-after; extract ` +
+        `"git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1570-t1-after" ` +
+        'on the host first.\n' +
+        '  git apply --unidiff-zero --directory=.plan/plan-1570-t1-after ' +
+        'evidence/plan-1570/t1-minesweeper/after-product.patch',
+    );
   });
 
   it('runs the injected before/after content guards against the extracted source', () => {

@@ -2,7 +2,8 @@
  * Pure pinned-archive contract for the Issue #1472 t1 Before / After evidence.
  *
  * The 2048 terminal-overlay evidence line builds two fixed `git archive` trees
- * (`df15daf3` Before, `955d01c7` After) and must reject any extracted tree
+ * (`df15daf3` Before, `e725bb76` After; product tree matches the historical
+ * PR branch commit `955d01c7`) and must reject any extracted tree
  * whose product-tree sha256 or file count differs from its pin. The capture
  * script delegates both phases to {@link assertPinnedArchiveTree}, so the guard
  * suite can exercise the real validation (matching and mismatching trees for
@@ -26,8 +27,11 @@ export class Plan1472EvidenceError extends Error {
 
 /** Pinned Before baseline commit (`main` before PR #1471). */
 export const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
-/** Pinned After archive commit (rebased PR #1471 product tree). */
-export const AFTER_COMMIT = '955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6';
+/**
+ * Pinned After archive commit (main squash merge of PR #1471; same product tree
+ * as `955d01c7`).
+ */
+export const AFTER_COMMIT = 'e725bb76efd10dadc15c75a110097160832a0229';
 /** Product-tree digest of the Before baseline. */
 export const BEFORE_PRODUCT_TREE_SHA256 =
   'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
