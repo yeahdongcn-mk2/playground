@@ -32,7 +32,7 @@
     },
     {
       "file": "index.ts",
-      "lines": 29
+      "lines": 34
     },
     {
       "file": "modal-focus.ts",
@@ -63,5 +63,5 @@
       "lines": 975
     }
   ],
-  "total": 6533
+  "total": 6538
 }

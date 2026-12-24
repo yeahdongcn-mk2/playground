@@ -21,6 +21,7 @@ export const tetrisGame: GameModule = {
       '空格硬降 · P 暂停 · R 重开',
       '触屏方向与硬降按钮',
       '双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开',
+      '手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始',
     ],
   },
   async mount(root, services, signal, start) {

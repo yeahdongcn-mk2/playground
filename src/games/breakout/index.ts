@@ -16,7 +16,12 @@ export const breakoutGame: GameModule = {
     engine: 'canvas2d',
     genre: '街机 · 经典',
     accent: '#22d3ee',
-    controls: ['← / → 或 A / D 移动挡板', '空格发球 / 继续', '触屏在球场上拖动挡板'],
+    controls: [
+      '← / → 或 A / D 移动挡板',
+      '空格发球 / 继续',
+      '触屏在球场上拖动挡板',
+      '手柄：方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始',
+    ],
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);

@@ -22,6 +22,7 @@ export const minesweeperGame: GameModule = {
       '右键插旗 / 取消',
       '触屏轻点翻开 / 长按插旗',
       '按钮重开或返回大厅',
+      '手柄：方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始',
     ],
   },
   async mount(root, services, signal, start) {

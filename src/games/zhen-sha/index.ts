@@ -16,7 +16,12 @@ export const zhenShaGame: GameModule = {
     engine: 'dom',
     genre: '动作 · 弹反',
     accent: '#f6c453',
-    controls: ['轻点：格挡', '长按：蓄势', '松手：棍击'],
+    controls: [
+      '轻点：格挡',
+      '长按：蓄势',
+      '松手：棍击',
+      '手柄：A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始',
+    ],
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);

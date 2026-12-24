@@ -27,6 +27,7 @@ describe('2048 hub card controls', () => {
       'Space / Enter 开始 / 继续',
       'P / Esc 暂停 / 继续',
       'R 开始 / 重新开始',
+      '手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始',
     ]);
   });
 
