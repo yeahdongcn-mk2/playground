@@ -669,6 +669,22 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     ]) {
       expect(readme, `README documents ${marker}`).toContain(marker);
     }
+
+    const provenanceParagraph = readme
+      .split(/\n\s*\n/)
+      .find((paragraph) => paragraph.includes('历史 provenance'));
+    expect(
+      provenanceParagraph,
+      'README has an app.ts historical provenance paragraph',
+    ).toBeDefined();
+    expect(
+      provenanceParagraph,
+      `provenance paragraph archives Before ${BEFORE_COMMIT}`,
+    ).toContain(`git archive ${BEFORE_COMMIT}`);
+    expect(
+      provenanceParagraph,
+      `provenance paragraph archives After ${AFTER_COMMIT}`,
+    ).toContain(`git archive ${AFTER_COMMIT}`);
   });
 
   it('records the keyboard panel rows, pause state and ready focus', () => {
