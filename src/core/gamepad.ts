@@ -207,6 +207,8 @@ export class GamepadService implements GamepadRuntime {
   private rafHandle: number | null = null;
   private attachedSource: GamepadEventSource | null = null;
   private destroyed = false;
+  /** Incremented whenever the active subscription set is torn down. */
+  private generation = 0;
 
   constructor(dependencies: GamepadDependencies = {}) {
     this.dependencies = dependencies;
@@ -270,6 +272,7 @@ export class GamepadService implements GamepadRuntime {
       return;
     }
     this.destroyed = true;
+    this.generation += 1;
     this.cancelLoop();
     this.detachEvents();
     this.subscriptions.clear();
@@ -277,9 +280,13 @@ export class GamepadService implements GamepadRuntime {
     this.suppressedIndices.clear();
   }
 
-  private readonly handleConnected = (): void => {
+  private readonly handleConnected = (event: Event): void => {
     if (this.destroyed || this.subscriptions.size === 0) {
       return;
+    }
+    const index = eventGamepadIndex(event);
+    if (index !== null) {
+      this.suppressedIndices.delete(index);
     }
     this.poll();
   };
@@ -290,15 +297,22 @@ export class GamepadService implements GamepadRuntime {
     }
     const index = eventGamepadIndex(event);
     if (index !== null && this.pads.has(index)) {
+      const generation = this.generation;
       this.suppressedIndices.add(index);
       const state = this.pads.get(index);
       this.pads.delete(index);
       if (state !== undefined) {
         this.releasePad(index, state);
+        if (!this.isPollActive(generation)) {
+          return;
+        }
       }
       this.emitConnection(index, false);
+      if (!this.isPollActive(generation)) {
+        return;
+      }
       this.cancelLoop();
-      this.scheduleLoop();
+      this.poll();
       return;
     }
     if (index !== null) {
@@ -347,6 +361,7 @@ export class GamepadService implements GamepadRuntime {
   }
 
   private stop(): void {
+    this.generation += 1;
     this.cancelLoop();
     this.detachEvents();
     this.pads.clear();
@@ -399,54 +414,106 @@ export class GamepadService implements GamepadRuntime {
     return pads;
   }
 
+  private isActive(): boolean {
+    return !this.destroyed && this.subscriptions.size > 0;
+  }
+
+  private isPollActive(generation: number): boolean {
+    return generation === this.generation && this.isActive();
+  }
+
   private poll(): void {
-    if (this.destroyed || this.subscriptions.size === 0) {
+    if (!this.isActive()) {
       return;
     }
+    const generation = this.generation;
     const nextPads = this.readPads();
+    if (!this.isPollActive(generation)) {
+      return;
+    }
 
     for (const [index, state] of Array.from(this.pads)) {
+      if (!this.isPollActive(generation)) {
+        return;
+      }
       if (nextPads.has(index)) {
         continue;
       }
       this.pads.delete(index);
       this.releasePad(index, state);
+      if (!this.isPollActive(generation)) {
+        return;
+      }
       this.emitConnection(index, false);
+      if (!this.isPollActive(generation)) {
+        return;
+      }
     }
 
     for (const index of nextPads.keys()) {
+      if (!this.isPollActive(generation)) {
+        return;
+      }
       if (!this.pads.has(index)) {
         this.pads.set(index, { held: new Set<GamepadAction>() });
         this.emitConnection(index, true);
+        if (!this.isPollActive(generation)) {
+          return;
+        }
       }
     }
 
     for (const [index, pad] of nextPads) {
+      if (!this.isPollActive(generation)) {
+        return;
+      }
       const state = this.pads.get(index);
       if (state === undefined) {
         continue;
       }
       const nextHeld = pressedActionsForPad(pad);
       for (const action of GAMEPAD_ACTIONS) {
+        if (!this.isPollActive(generation)) {
+          return;
+        }
         if (state.held.has(action) && !nextHeld.has(action)) {
           state.held.delete(action);
           this.emitAction(index, action, 'release', false);
+          if (!this.isPollActive(generation)) {
+            return;
+          }
         }
       }
       for (const action of GAMEPAD_ACTIONS) {
+        if (!this.isPollActive(generation)) {
+          return;
+        }
         if (!state.held.has(action) && nextHeld.has(action)) {
           state.held.add(action);
           this.emitAction(index, action, 'press', true);
+          if (!this.isPollActive(generation)) {
+            return;
+          }
           this.emitAction(index, action, 'tap', true);
+          if (!this.isPollActive(generation)) {
+            return;
+          }
         }
       }
     }
 
+    if (!this.isPollActive(generation)) {
+      return;
+    }
     this.scheduleLoop();
   }
 
   private releasePad(index: number, state: PadState): void {
+    const generation = this.generation;
     for (const action of GAMEPAD_ACTIONS) {
+      if (!this.isPollActive(generation)) {
+        return;
+      }
       if (!state.held.has(action)) {
         continue;
       }

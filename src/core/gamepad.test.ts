@@ -680,6 +680,101 @@ describe('controller lifecycle and isolation', () => {
     expect(actionEvents(events)).toEqual([]);
   });
 
+  it('reconnects a single controller that reuses its index after gamepaddisconnected', () => {
+    const pad0 = new FakePad(0);
+    const harness = setup([pad0]);
+    const { events } = subscribeCollect(harness.service);
+    events.length = 0;
+
+    pad0.press(0);
+    harness.scheduler.step();
+    expect(edges(events)).toEqual(['0:primary:press', '0:primary:tap']);
+    expect(harness.service.connectedIndices()).toEqual([0]);
+    events.length = 0;
+
+    harness.pads.length = 0;
+    harness.eventSource.dispatch('gamepaddisconnected', {
+      gamepad: { index: 0 },
+    } as unknown as Event);
+    expect(edges(events)).toEqual(['0:primary:release']);
+    expect(connectionEvents(events)).toEqual([
+      {
+        type: 'connection',
+        index: 0,
+        connected: false,
+        connectedIndices: [],
+      },
+    ]);
+    expect(harness.service.connectedIndices()).toEqual([]);
+    expect(harness.scheduler.pending).toBe(0);
+    events.length = 0;
+
+    const replacement = new FakePad(0);
+    harness.pads.push(replacement);
+    harness.eventSource.dispatch('gamepadconnected', {
+      gamepad: { index: 0 },
+    } as unknown as Event);
+    expect(connectionEvents(events)).toEqual([
+      {
+        type: 'connection',
+        index: 0,
+        connected: true,
+        connectedIndices: [0],
+      },
+    ]);
+    expect(harness.service.connectedIndices()).toEqual([0]);
+    expect(harness.scheduler.pending).toBe(1);
+    events.length = 0;
+
+    replacement.press(0);
+    harness.scheduler.step();
+    expect(edges(events)).toEqual(['0:primary:press', '0:primary:tap']);
+    expect(harness.service.isPressed(0, 'primary')).toBe(true);
+  });
+
+  it('clears controller state when the last listener unsubscribes during poll', () => {
+    const pad0 = new FakePad(0);
+    const pad5 = new FakePad(5);
+    const harness = setup([pad0, pad5]);
+    let unsubscribe: () => void = () => undefined;
+    const events: GamepadEvent[] = [];
+    unsubscribe = harness.service.subscribe((event) => {
+      events.push(event);
+      if (
+        event.type === 'action' &&
+        event.index === 0 &&
+        event.action === 'primary' &&
+        event.phase === 'release'
+      ) {
+        unsubscribe();
+      }
+    });
+
+    pad0.press(0);
+    harness.scheduler.step();
+    expect(harness.service.isPressed(0, 'primary')).toBe(true);
+    events.length = 0;
+
+    harness.pads.shift();
+    harness.scheduler.step();
+    expect(edges(events)).toEqual(['0:primary:release']);
+    expect(harness.service.connectedIndices()).toEqual([]);
+    expect(harness.scheduler.pending).toBe(0);
+    expect(harness.eventSource.listenerCount()).toBe(0);
+
+    const next = subscribeCollect(harness.service);
+    expect(connectionEvents(next.events)).toEqual([
+      {
+        type: 'connection',
+        index: 5,
+        connected: true,
+        connectedIndices: [5],
+      },
+    ]);
+    expect(harness.service.connectedIndices()).toEqual([5]);
+    expect(harness.scheduler.pending).toBe(1);
+  });
+
   it('isolates multiple controllers by Gamepad.index and discovers hot-plugged pads', () => {
     const pad0 = new FakePad(0);
     const pad5 = new FakePad(5);
