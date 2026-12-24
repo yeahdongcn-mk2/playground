@@ -4,6 +4,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type {
+  GamepadEvent,
+  GamepadListener,
+  GamepadRuntime,
+  GamepadSubscriptionOptions,
+} from '../../core/gamepad';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { Canvas2DConfig, Canvas2DPoint } from '../../engine/canvas2d';
 import {
@@ -32,6 +38,11 @@ import {
   createReportHistory,
   type ReportHistoryEntry,
 } from '../../share/report-history';
+import {
+  gamepadControlsFor,
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import {
   announcerMessageFor,
   keyboardKeycapsFor,
@@ -190,6 +201,170 @@ class MemoryStore implements KeyValueStore {
 
   removeItem(key: string): void {
     this.values.delete(key);
+  }
+}
+
+/**
+ * Injected fake of the shared gamepad runtime. It emits the same press / tap /
+ * release edges and connection events as `GamepadService`, filters actions by
+ * the subscription's gameId, and keeps a held action silent until release so
+ * tests can drive the view without real hardware or internal game state.
+ */
+class FakeGamepadRuntime implements GamepadRuntime {
+  private readonly listeners = new Set<{
+    readonly listener: GamepadListener;
+    readonly allowed: ReadonlySet<GamepadAction> | null;
+  }>();
+  private readonly connected = new Set<number>();
+  private readonly held = new Map<number, Set<GamepadAction>>();
+  private destroyed = false;
+
+  get subscriberCount(): number {
+    return this.listeners.size;
+  }
+
+  subscribe(
+    listener: GamepadListener,
+    options: GamepadSubscriptionOptions = {},
+  ): () => void {
+    if (this.destroyed) {
+      return () => undefined;
+    }
+    const subscription = {
+      listener,
+      allowed:
+        options.gameId === undefined
+          ? null
+          : new Set(
+              gamepadControlsFor(options.gameId).map((control) => control.action),
+            ),
+    };
+    this.listeners.add(subscription);
+    for (const index of this.connectedIndices()) {
+      listener({
+        type: 'connection',
+        index,
+        connected: true,
+        connectedIndices: this.connectedIndices(),
+      });
+    }
+    return () => {
+      this.listeners.delete(subscription);
+    };
+  }
+
+  isPressed(index: number, action: GamepadAction): boolean {
+    return this.held.get(index)?.has(action) ?? false;
+  }
+
+  pressedActions(index: number): readonly GamepadAction[] {
+    return Object.freeze([...(this.held.get(index) ?? [])]);
+  }
+
+  connectedIndices(): readonly number[] {
+    return Object.freeze(
+      [...this.connected].sort((left, right) => left - right),
+    );
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.listeners.clear();
+    this.connected.clear();
+    this.held.clear();
+  }
+
+  /** Attach one controller and emit the connection event. */
+  connect(index: number): void {
+    if (this.connected.has(index)) {
+      return;
+    }
+    this.connected.add(index);
+    this.emit({
+      type: 'connection',
+      index,
+      connected: true,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  /** Detach one controller, releasing everything it still held first. */
+  disconnect(index: number): void {
+    if (!this.connected.delete(index)) {
+      return;
+    }
+    const actions = this.held.get(index);
+    this.held.delete(index);
+    if (actions !== undefined) {
+      for (const action of actions) {
+        this.emitAction(index, action, 'release', false);
+      }
+    }
+    this.emit({
+      type: 'connection',
+      index,
+      connected: false,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  /**
+   * Press one action. Only the first press while held emits the `press` / `tap`
+   * edge pair; repeated presses and polls while held stay silent.
+   */
+  press(index: number, action: GamepadAction): void {
+    if (!this.connected.has(index)) {
+      throw new Error(`controller ${index} is not connected`);
+    }
+    const actions = this.held.get(index) ?? new Set<GamepadAction>();
+    this.held.set(index, actions);
+    if (actions.has(action)) {
+      return;
+    }
+    actions.add(action);
+    this.emitAction(index, action, 'press', true);
+    this.emitAction(index, action, 'tap', true);
+  }
+
+  /** Release one held action; releasing an idle action is a no-op. */
+  release(index: number, action: GamepadAction): void {
+    const actions = this.held.get(index);
+    if (actions === undefined || !actions.delete(action)) {
+      return;
+    }
+    this.emitAction(index, action, 'release', false);
+  }
+
+  /** One runtime poll while nothing changed must not repeat a held action. */
+  poll(): void {
+    // No edges: the held sets are unchanged.
+  }
+
+  private emitAction(
+    index: number,
+    action: GamepadAction,
+    phase: 'press' | 'release' | 'tap',
+    pressed: boolean,
+  ): void {
+    const event: GamepadEvent = {
+      type: 'action',
+      index,
+      action,
+      phase,
+      pressed,
+    };
+    for (const { listener, allowed } of this.listeners) {
+      if (allowed !== null && !allowed.has(action)) {
+        continue;
+      }
+      listener(event);
+    }
+  }
+
+  private emit(event: GamepadEvent): void {
+    for (const { listener } of this.listeners) {
+      listener(event);
+    }
   }
 }
 
@@ -360,10 +535,14 @@ class RejectingLockManager implements BestScoreLockManager {
   }
 }
 
-function createServices(store: MemoryStore): GameServices {
+function createServices(
+  store: MemoryStore,
+  gamepad?: GamepadRuntime,
+): GameServices {
   return {
     storage: new StorageService(store),
     audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
+    ...(gamepad === undefined ? {} : { gamepad }),
     reduceMotion: false,
   };
 }
@@ -376,11 +555,12 @@ async function mountHash(
   hash: string,
   store = new MemoryStore(),
   start?: GameStart,
+  gamepad?: GamepadRuntime,
 ): Promise<HTMLElement> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
-  const services = createServices(store);
+  const services = createServices(store, gamepad);
   const handle = await mount2048(
     root,
     services,
@@ -395,8 +575,9 @@ async function mount(
   board: string,
   store = new MemoryStore(),
   start?: GameStart,
+  gamepad?: GamepadRuntime,
 ): Promise<HTMLElement> {
-  return mountHash(gameHash(board), store, start);
+  return mountHash(gameHash(board), store, start, gamepad);
 }
 
 function press(direction: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'): void {
@@ -4608,5 +4789,422 @@ describe('2048 resume save', () => {
     expect(OVERLAY_CSS).toMatch(
       /@media\s*\(max-width:\s*560px\)[\s\S]*\.game-2048\[data-status="ready"\]\[data-run-save="resume"\]\s+\.game-2048-overlay-actions\s+\.button\s*\{[^}]*padding-inline:\s*8px[^}]*font-size:\s*0\.84rem/,
     );
+  });
+});
+
+describe('2048 gamepad contract', () => {
+  const SPREAD_BOARD = '.,.,.,./.,2,.,./.,.,.,4/.,.,2,.';
+  const GAMEPAD_HINT_TEXT = gamepadHintFor('2048');
+
+  function blurActiveElement(): void {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
+
+  function gamepadHintElements(root: ParentNode): HTMLElement[] {
+    return [
+      ...root.querySelectorAll<HTMLElement>('[data-testid="gamepad-hint"]'),
+    ];
+  }
+
+  async function mountGamepadHash(
+    hash: string,
+    runtime: FakeGamepadRuntime,
+    options: { store?: MemoryStore; signal?: AbortSignal } = {},
+  ): Promise<HTMLElement> {
+    const store = options.store ?? new MemoryStore();
+    window.location.hash = hash;
+    const root = document.createElement('div');
+    document.body.append(root);
+    const handle = await mount2048(
+      root,
+      createServices(store, runtime),
+      options.signal ?? new AbortController().signal,
+    );
+    mounted = { root, handle, store };
+    return root;
+  }
+
+  async function mountGamepad(
+    board: string,
+    runtime: FakeGamepadRuntime,
+    options: { store?: MemoryStore; signal?: AbortSignal } = {},
+  ): Promise<HTMLElement> {
+    return mountGamepadHash(gameHash(board), runtime, options);
+  }
+
+  it('renders exactly one connection hint only while a controller is connected', async () => {
+    expect(GAMEPAD_HINT_TEXT).not.toBeNull();
+
+    const keyboardOnly = await mount(SPREAD_BOARD);
+    expect(gamepadHintElements(keyboardOnly)).toHaveLength(0);
+    closeMounted();
+
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepad(SPREAD_BOARD, runtime);
+    expect(gamepadHintElements(root)).toHaveLength(0);
+
+    runtime.connect(0);
+    const hints = gamepadHintElements(root);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]?.textContent?.trim()).toBe(GAMEPAD_HINT_TEXT);
+    expect(hints[0]?.closest('.game-2048-panel')).not.toBeNull();
+
+    runtime.connect(1);
+    expect(gamepadHintElements(root)).toHaveLength(1);
+    runtime.disconnect(0);
+    expect(gamepadHintElements(root)).toHaveLength(1);
+    runtime.disconnect(1);
+    expect(gamepadHintElements(root)).toHaveLength(0);
+
+    runtime.connect(0);
+    expect(gamepadHintElements(root)).toHaveLength(1);
+    closeMounted();
+
+    // A controller that was already connected when the view subscribed also
+    // produces exactly one hint from the shared copy.
+    const alreadyConnected = new FakeGamepadRuntime();
+    alreadyConnected.connect(2);
+    const reloaded = await mountGamepad(SPREAD_BOARD, alreadyConnected);
+    const initialHints = gamepadHintElements(reloaded);
+    expect(initialHints).toHaveLength(1);
+    expect(initialHints[0]?.textContent?.trim()).toBe(GAMEPAD_HINT_TEXT);
+  });
+
+  it('consumes only the first connectable controller and the next one after it disconnects', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepad(MERGE_BOARD, runtime);
+    runtime.connect(0);
+    runtime.connect(1);
+
+    const before = debugState();
+    runtime.press(1, 'left');
+    runtime.release(1, 'left');
+    runtime.press(1, 'primary');
+    runtime.release(1, 'primary');
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(debugState()).toEqual(before);
+
+    runtime.press(0, 'left');
+    runtime.release(0, 'left');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+
+    runtime.disconnect(0);
+    runtime.press(1, 'pause');
+    runtime.release(1, 'pause');
+    expect(textOf(root, 'status')).toBe('已暂停');
+    closeMounted();
+
+    // Controller list order, not connection order, decides who is first.
+    const runtime2 = new FakeGamepadRuntime();
+    const root2 = await mountGamepad(MERGE_BOARD, runtime2);
+    runtime2.connect(3);
+    runtime2.connect(1);
+    runtime2.press(3, 'left');
+    runtime2.release(3, 'left');
+    expect(textOf(root2, 'status')).toBe('准备开始');
+    runtime2.press(1, 'left');
+    runtime2.release(1, 'left');
+    expect(textOf(root2, 'status')).toBe('进行中');
+  });
+
+  it.each([
+    ['up', 'ArrowUp'],
+    ['down', 'ArrowDown'],
+    ['left', 'ArrowLeft'],
+    ['right', 'ArrowRight'],
+  ] as const)(
+    'slides %s like the keyboard %s key',
+    async (action, arrow) => {
+      const keyboardRoot = await mount(SPREAD_BOARD);
+      blurActiveElement();
+      press(arrow);
+      const keyboardState = debugState();
+      const keyboardStatus = textOf(keyboardRoot, 'status');
+      const keyboardAnnouncer = textOf(keyboardRoot, 'announcer');
+      closeMounted();
+
+      const runtime = new FakeGamepadRuntime();
+      const gamepadRoot = await mountGamepad(SPREAD_BOARD, runtime);
+      runtime.connect(0);
+      blurActiveElement();
+      runtime.press(0, action);
+      runtime.release(0, action);
+      expect(debugState()).toEqual(keyboardState);
+      expect(textOf(gamepadRoot, 'status')).toBe(keyboardStatus);
+      expect(textOf(gamepadRoot, 'announcer')).toBe(keyboardAnnouncer);
+    },
+  );
+
+  it('maps A to Space / Enter: starts from READY and resumes a paused round', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepad(SPREAD_BOARD, runtime);
+    runtime.connect(0);
+    blurActiveElement();
+
+    runtime.press(0, 'primary');
+    runtime.release(0, 'primary');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe('已暂停');
+    runtime.press(0, 'primary');
+    runtime.release(0, 'primary');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'resume'),
+    );
+  });
+
+  it('maps Y to R: starts from READY, restarts a run and restarts after game over', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepad(MERGE_BOARD, runtime);
+    runtime.connect(0);
+    blurActiveElement();
+
+    runtime.press(0, 'restart');
+    runtime.release(0, 'restart');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+
+    runtime.press(0, 'left');
+    runtime.release(0, 'left');
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe('已暂停');
+
+    runtime.press(0, 'restart');
+    runtime.release(0, 'restart');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'restart'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+    closeMounted();
+
+    const stuckRuntime = new FakeGamepadRuntime();
+    const stuckRoot = await mountGamepad(STUCK_BOARD, stuckRuntime);
+    stuckRuntime.connect(0);
+    blurActiveElement();
+    stuckRuntime.press(0, 'left');
+    stuckRuntime.release(0, 'left');
+    expect(textOf(stuckRoot, 'status')).toBe('已结束');
+    stuckRuntime.press(0, 'restart');
+    stuckRuntime.release(0, 'restart');
+    expect(textOf(stuckRoot, 'status')).toBe('进行中');
+    expect(textOf(stuckRoot, 'announcer')).toBe(
+      announcerMessageFor('2048', 'restart'),
+    );
+    expect(overlays(stuckRoot).overlay.hidden).toBe(true);
+  });
+
+  it('maps Start to P / Escape: pauses and resumes only while playing', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepad(MERGE_BOARD, runtime);
+    runtime.connect(0);
+    blurActiveElement();
+
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe('准备开始');
+
+    runtime.press(0, 'primary');
+    runtime.release(0, 'primary');
+    runtime.press(0, 'left');
+    runtime.release(0, 'left');
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe('已暂停');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'pause'),
+    );
+
+    const pausedBoard = debugState().board;
+    runtime.press(0, 'down');
+    runtime.release(0, 'down');
+    expect(debugState().board).toEqual(pausedBoard);
+
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'resume'),
+    );
+  });
+
+  it('triggers a direction once per press edge while it is held', async () => {
+    const runtime = new FakeGamepadRuntime();
+    await mountGamepad(SPREAD_BOARD, runtime);
+    runtime.connect(0);
+    blurActiveElement();
+    const move = vi.spyOn(Game2048Engine.prototype, 'move');
+
+    // The fake emits the shared runtime's press + tap pair for one edge; the
+    // view must act once and ignore the paired tap.
+    runtime.press(0, 'left');
+    expect(move).toHaveBeenCalledTimes(1);
+    runtime.poll();
+    runtime.poll();
+    runtime.press(0, 'left');
+    expect(move).toHaveBeenCalledTimes(1);
+
+    runtime.release(0, 'left');
+    expect(move).toHaveBeenCalledTimes(1);
+    runtime.press(0, 'left');
+    expect(move).toHaveBeenCalledTimes(2);
+    runtime.release(0, 'left');
+  });
+
+  it('stops responding to gamepad input after destroy', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepad(MERGE_BOARD, runtime);
+    runtime.connect(0);
+    runtime.press(0, 'left');
+    runtime.release(0, 'left');
+    expect(textOf(root, 'status')).toBe('进行中');
+    const score = textOf(root, 'score');
+    const announcer = textOf(root, 'announcer');
+    expect(gamepadHintElements(root)).toHaveLength(1);
+
+    mounted?.handle.destroy();
+    mounted = null;
+    expect(runtime.subscriberCount).toBe(0);
+    expect(gamepadHintElements(root)).toHaveLength(0);
+
+    runtime.press(0, 'restart');
+    runtime.release(0, 'restart');
+    runtime.press(0, 'left');
+    runtime.release(0, 'left');
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe(score);
+    expect(textOf(root, 'announcer')).toBe(announcer);
+    root.remove();
+  });
+
+  it('stops responding to gamepad input once the route signal aborts', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const controller = new AbortController();
+    const root = await mountGamepad(MERGE_BOARD, runtime, {
+      signal: controller.signal,
+    });
+    runtime.connect(0);
+    runtime.press(0, 'left');
+    runtime.release(0, 'left');
+    const status = textOf(root, 'status');
+    const score = textOf(root, 'score');
+    const announcer = textOf(root, 'announcer');
+
+    controller.abort();
+    expect(runtime.subscriberCount).toBe(0);
+    runtime.press(0, 'restart');
+    runtime.release(0, 'restart');
+    runtime.press(0, 'pause');
+    runtime.release(0, 'pause');
+    expect(textOf(root, 'status')).toBe(status);
+    expect(textOf(root, 'score')).toBe(score);
+    expect(textOf(root, 'announcer')).toBe(announcer);
+  });
+
+  it('can finish a seeded run from READY using only gamepad input', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mountGamepadHash(
+      `#/games/2048?debug=1&seed=${CYCLE_START_SEED}`,
+      runtime,
+    );
+    runtime.connect(0);
+    runtime.connect(1);
+    blurActiveElement();
+
+    const cycle = ['left', 'down', 'left', 'right'] as const;
+    for (
+      let move = 0;
+      move < 400 && textOf(root, 'status') !== '已结束';
+      move += 1
+    ) {
+      const action = cycle[move % cycle.length] ?? 'left';
+      runtime.press(0, action);
+      runtime.release(0, action);
+    }
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'overlay-kicker')).toBe('GAME OVER');
+    expect(overlays(root).overlay.hidden).toBe(false);
+    expect(gamepadHintElements(root)).toHaveLength(1);
+    await flushBestScoreWrites();
+  });
+
+  it('drives play without keyboard events, clicks, new storage keys or network requests', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const webSocketSpy = vi.fn();
+    vi.stubGlobal('WebSocket', webSocketSpy);
+    const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const events: string[] = [];
+    const record = (event: Event): void => {
+      events.push(event.type);
+    };
+    const types = [
+      'keydown',
+      'keyup',
+      'keypress',
+      'click',
+      'pointerdown',
+      'pointerup',
+    ];
+    for (const type of types) {
+      window.addEventListener(type, record);
+    }
+    try {
+      const runtime = new FakeGamepadRuntime();
+      const store = new MemoryStore();
+      const root = await mountGamepad(MERGE_BOARD, runtime, { store });
+      runtime.connect(0);
+      blurActiveElement();
+
+      runtime.press(0, 'primary');
+      runtime.release(0, 'primary');
+      runtime.press(0, 'left');
+      runtime.release(0, 'left');
+      runtime.press(0, 'pause');
+      runtime.release(0, 'pause');
+      runtime.press(0, 'pause');
+      runtime.release(0, 'pause');
+      runtime.press(0, 'restart');
+      runtime.release(0, 'restart');
+      runtime.press(0, 'left');
+      runtime.release(0, 'left');
+      expect(textOf(root, 'status')).toBe('进行中');
+
+      expect(events).toEqual([]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(webSocketSpy).not.toHaveBeenCalled();
+      expect(xhrOpen).not.toHaveBeenCalled();
+
+      // Only the existing 2048 run-save and best-score keys are written.
+      const allowedKeys = new Set([
+        'playground:v1:2048.best.normal',
+        'playground:v1:2048.run',
+      ]);
+      expect(store.sets.length).toBeGreaterThan(0);
+      for (const key of store.sets) {
+        expect(allowedKeys.has(key), key).toBe(true);
+      }
+    } finally {
+      for (const type of types) {
+        window.removeEventListener(type, record);
+      }
+    }
   });
 });
