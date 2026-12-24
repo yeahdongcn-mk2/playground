@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
@@ -60,7 +60,6 @@ const CURRENT_SOURCE_PATHS = {
   gameCss: join(ROOT, 'src/games/2048/2048.css'),
   appCss: join(ROOT, 'src/styles/app.css'),
   keyboardControls: join(ROOT, 'src/share/keyboard-controls.ts'),
-  appTs: join(ROOT, 'src/app/app.ts'),
 } as const;
 const BEFORE_ROOT = '.plan/plan-1690-classic-2048-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-2048-after';
@@ -638,8 +637,38 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       gameCss: GAME_CSS_SHA256,
       appCss: APP_CSS_SHA256,
       keyboardControls: KEYBOARD_CONTROLS_SHA256,
-      appTs: AFTER_APP_TS_SHA256,
     });
+  });
+
+  it('keeps src/app/app.ts as historical provenance instead of a current source pin', () => {
+    expect(
+      Object.keys(CURRENT_SOURCE_PATHS),
+      'current source pins exclude app.ts',
+    ).toEqual(['view', 'scene', 'gameCss', 'appCss', 'keyboardControls']);
+    const pinnedSourcePaths = Object.values(CURRENT_SOURCE_PATHS).map((path) =>
+      relative(ROOT, path).split(sep).join('/'),
+    );
+    expect(pinnedSourcePaths).toEqual([
+      'src/games/2048/view.ts',
+      'src/games/2048/scene.ts',
+      'src/games/2048/2048.css',
+      'src/styles/app.css',
+      'src/share/keyboard-controls.ts',
+    ]);
+    expect(pinnedSourcePaths).not.toContain('src/app/app.ts');
+
+    for (const marker of [
+      '历史 provenance',
+      '固定 Before / After 归档树',
+      '`GameServices`',
+      '无需重采本目录证据',
+      '无需同步本目录守卫',
+      '`src/app/app.test.ts`',
+      '`evidence/**`',
+      '固定到 commit SHA',
+    ]) {
+      expect(readme, `README documents ${marker}`).toContain(marker);
+    }
   });
 
   it('records the keyboard panel rows, pause state and ready focus', () => {
