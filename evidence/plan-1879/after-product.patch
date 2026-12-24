@@ -1,0 +1,66 @@
+diff --git a/src/games/2048/index.test.ts b/src/games/2048/index.test.ts
+index 0de1f3ef..ded1ebfc 100644
+--- a/src/games/2048/index.test.ts
++++ b/src/games/2048/index.test.ts
+@@ -29,0 +30 @@ describe('2048 hub card controls', () => {
++      '手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始',
+diff --git a/src/games/2048/index.ts b/src/games/2048/index.ts
+index cf394d26..a86dad7f 100644
+--- a/src/games/2048/index.ts
++++ b/src/games/2048/index.ts
+@@ -24,0 +25 @@ export const game2048: GameModule = {
++      '手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始',
+diff --git a/src/games/breakout/index.ts b/src/games/breakout/index.ts
+index 3f22b7ee..df470ef1 100644
+--- a/src/games/breakout/index.ts
++++ b/src/games/breakout/index.ts
+@@ -19 +19,6 @@ export const breakoutGame: GameModule = {
+-    controls: ['← / → 或 A / D 移动挡板', '空格发球 / 继续', '触屏在球场上拖动挡板'],
++    controls: [
++      '← / → 或 A / D 移动挡板',
++      '空格发球 / 继续',
++      '触屏在球场上拖动挡板',
++      '手柄：方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始',
++    ],
+diff --git a/src/games/minesweeper/index.ts b/src/games/minesweeper/index.ts
+index efb1a63b..21eed3b2 100644
+--- a/src/games/minesweeper/index.ts
++++ b/src/games/minesweeper/index.ts
+@@ -24,0 +25 @@ export const minesweeperGame: GameModule = {
++      '手柄：方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始',
+diff --git a/src/games/snake/index.test.ts b/src/games/snake/index.test.ts
+index 2b44f0f1..89ce6792 100644
+--- a/src/games/snake/index.test.ts
++++ b/src/games/snake/index.test.ts
+@@ -37,0 +38 @@ describe('snake hub card controls', () => {
++      '手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始',
+diff --git a/src/games/snake/index.ts b/src/games/snake/index.ts
+index 69ab9231..f19dd212 100644
+--- a/src/games/snake/index.ts
++++ b/src/games/snake/index.ts
+@@ -19,0 +20 @@ export const snakeGame: GameModule = {
++      '手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始',
+diff --git a/src/games/tetris/index.test.ts b/src/games/tetris/index.test.ts
+index 9af6ab80..7083b25b 100644
+--- a/src/games/tetris/index.test.ts
++++ b/src/games/tetris/index.test.ts
+@@ -43,0 +44 @@ describe('tetris hub card controls', () => {
++      '手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始',
+diff --git a/src/games/tetris/index.ts b/src/games/tetris/index.ts
+index 0bd90809..a5cc8c15 100644
+--- a/src/games/tetris/index.ts
++++ b/src/games/tetris/index.ts
+@@ -23,0 +24 @@ export const tetrisGame: GameModule = {
++      '手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始',
+diff --git a/src/games/zhen-sha/index.ts b/src/games/zhen-sha/index.ts
+index 29463b9e..6c2a181e 100644
+--- a/src/games/zhen-sha/index.ts
++++ b/src/games/zhen-sha/index.ts
+@@ -19 +19,6 @@ export const zhenShaGame: GameModule = {
+-    controls: ['轻点：格挡', '长按：蓄势', '松手：棍击'],
++    controls: [
++      '轻点：格挡',
++      '长按：蓄势',
++      '松手：棍击',
++      '手柄：A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始',
++    ],

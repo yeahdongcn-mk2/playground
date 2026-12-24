@@ -1,0 +1,802 @@
+{
+  "title": "Six hub game card gamepad controls Before / After evidence (Issue #1879 / t1)",
+  "baselineCommit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+  "baselineShort": "dac430ba",
+  "afterCommit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+  "afterShort": "dac430ba",
+  "afterPatch": "evidence/plan-1879/after-product.patch",
+  "afterPatchSha256": "7e2913e086e83d972ee2582f9545aad08b6dcb39a91e7481e7acad89ca934827",
+  "provenance": {
+    "before": {
+      "commit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+      "productTreeSha256": "65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047",
+      "fileCount": 178,
+      "indices": {
+        "2048": "6629292aae0b2d3c879f8d9368f5c7ac698a42506a9487cbea92a5a6cae6de4f",
+        "snake": "054bc3662dc0e9e69e5e114aa9ea5622046da0a870df3a988ea78fc71da50805",
+        "tetris": "75c36e6421a5db019d0b1e2b0a87047b87475e7df3d03d6dac003bccdd27e559",
+        "breakout": "ea131ae7eb0e6748fe2b34c9cee00546b3bb8005a5245ebe1ede45f91b3c8ae0",
+        "minesweeper": "74d6cb564bc411c5fbe112f3a5ae320413d15293ad4faf27846df3bae195598e",
+        "zhen-sha": "de5a897207996da2a316e8a1d1e09e27d8fc03d8a4b7cde2da8f4512cdcff057"
+      },
+      "hubSha256": "e06db95bf058052ff7bf414d73c94ce13c4ab63136e7f3c4ecaf7361cdf3c78a",
+      "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119"
+    },
+    "after": {
+      "commit": "dac430ba0d6582d9d1f5a31579eb0f542fdca607",
+      "productTreeSha256": "2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02",
+      "fileCount": 178,
+      "indices": {
+        "2048": "20df570b766677ce552407a88148c0b6499815203848efc5d8101fb24d0b89ee",
+        "snake": "358ea5e2d0a35aebf6d718a5c652b7973ca907a159008670506d00d22556ad2d",
+        "tetris": "c9e3ccf86fc274cc686bb923d4fa579fe1886b32eb052c2cb13986898b08f149",
+        "breakout": "9b0c29c7eb3536ad6c6d73d78b60f4b6705fff3cbc39a81e74378e269531862c",
+        "minesweeper": "a88f144e3483e7e5802839775443a5cccb86674735c727e8af862779068d5146",
+        "zhen-sha": "23203042277f7573c0fa60d48115ddeb5101844bbd2472d1e4b24c389abc2fa8"
+      },
+      "hubSha256": "e06db95bf058052ff7bf414d73c94ce13c4ab63136e7f3c4ecaf7361cdf3c78a",
+      "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1879/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/",
+  "cardTopOffset": 96,
+  "beforePort": 4716,
+  "afterPort": 4715,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "games": [
+    {
+      "id": "snake",
+      "title": "贪食蛇",
+      "hint": "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始",
+      "expectedCardGenre": {
+        "before": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD",
+        "after": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD · 手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始"
+      }
+    },
+    {
+      "id": "tetris",
+      "title": "俄罗斯方块",
+      "hint": "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
+      "expectedCardGenre": {
+        "before": "街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开",
+        "after": "街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开 · 手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始"
+      }
+    },
+    {
+      "id": "2048",
+      "title": "2048",
+      "hint": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+      "expectedCardGenre": {
+        "before": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始",
+        "after": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 · 手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始"
+      }
+    },
+    {
+      "id": "breakout",
+      "title": "打砖块",
+      "hint": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+      "expectedCardGenre": {
+        "before": "街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板",
+        "after": "街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 · 手柄：方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始"
+      }
+    },
+    {
+      "id": "minesweeper",
+      "title": "扫雷",
+      "hint": "方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始",
+      "expectedCardGenre": {
+        "before": "益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅",
+        "after": "益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 · 手柄：方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始"
+      }
+    },
+    {
+      "id": "zhen-sha",
+      "title": "镇煞",
+      "hint": "A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始",
+      "expectedCardGenre": {
+        "before": "动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击",
+        "after": "动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 · 手柄：A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始"
+      }
+    }
+  ],
+  "records": [
+    {
+      "name": "before-hub-snake-card-desktop-1440x1000.png",
+      "phase": "before",
+      "game": "snake",
+      "title": "贪食蛇",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 8,
+        "y": 80,
+        "width": 367,
+        "height": 616
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 616
+      },
+      "sha256": "c582dc32d6d9d714b22c03f7da56646712dc38970b9260070e319a407c17a69b",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/snake",
+        "cardGenre": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD",
+        "cardText": "Canvas 2D 街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 679.421875,
+          "left": 24,
+          "right": 358.5,
+          "width": 334.5,
+          "height": 583.234375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "gamepadHintBefore": true,
+        "gamepadHintAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-hub-tetris-card-desktop-1440x1000.png",
+      "phase": "before",
+      "game": "tetris",
+      "title": "俄罗斯方块",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 360,
+        "y": 80,
+        "width": 367,
+        "height": 616
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 616
+      },
+      "sha256": "ab4ee09dff9923339cb3b1e552086a936e235fa3d399c9f401853bdd9316808c",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/tetris",
+        "cardGenre": "街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开",
+        "cardText": "Canvas 2D 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 679.421875,
+          "left": 376.5,
+          "right": 711,
+          "width": 334.5,
+          "height": 583.234375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "gamepadHintBefore": true,
+        "gamepadHintAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-hub-2048-card-desktop-1440x1000.png",
+      "phase": "before",
+      "game": "2048",
+      "title": "2048",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 713,
+        "y": 80,
+        "width": 367,
+        "height": 616
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 616
+      },
+      "sha256": "2ec2e0c931d9d82871c940a01cc64f9361aca3b95445b91be53b46f2c8a2f5d9",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/2048",
+        "cardGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始",
+        "cardText": "Canvas 2D 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 679.421875,
+          "left": 729,
+          "right": 1063.5,
+          "width": 334.5,
+          "height": 583.234375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "gamepadHintBefore": true,
+        "gamepadHintAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-hub-breakout-card-desktop-1440x1000.png",
+      "phase": "before",
+      "game": "breakout",
+      "title": "打砖块",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 1065,
+        "y": 80,
+        "width": 367,
+        "height": 616
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 616
+      },
+      "sha256": "39d652911b7cb7bb07db43a76088ddfd7c245e8d648a52d9057cac357d29a253",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/breakout",
+        "cardGenre": "街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板",
+        "cardText": "Canvas 2D 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 679.421875,
+          "left": 1081.5,
+          "right": 1416,
+          "width": 334.5,
+          "height": 583.234375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "gamepadHintBefore": true,
+        "gamepadHintAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-hub-minesweeper-card-desktop-1440x1000.png",
+      "phase": "before",
+      "game": "minesweeper",
+      "title": "扫雷",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 8,
+        "y": 118,
+        "width": 367,
+        "height": 593
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 593
+      },
+      "sha256": "d4d7717f464062a5d1270b3f5fa47bfeefe986a36071419550261973c3760d9e",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/minesweeper",
+        "cardGenre": "益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅",
+        "cardText": "DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 134.421875,
+          "bottom": 694.609375,
+          "left": 24,
+          "right": 358.5,
+          "width": 334.5,
+          "height": 560.1875
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "gamepadHintBefore": true,
+        "gamepadHintAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-hub-zhen-sha-card-desktop-1440x1000.png",
+      "phase": "before",
+      "game": "zhen-sha",
+      "title": "镇煞",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 862,
+        "y": 80,
+        "width": 553,
+        "height": 478
+      },
+      "dpr": 1,
+      "png": {
+        "width": 553,
+        "height": 478
+      },
+      "sha256": "1d09d22bf417c6bd85e20259eb97fc5fdb854cffbe57ea20366b170e13a23000",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/zhen-sha",
+        "cardGenre": "动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击",
+        "cardText": "DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.140625,
+          "bottom": 541.09375,
+          "left": 878.546875,
+          "right": 1398.546875,
+          "width": 520,
+          "height": 444.953125
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "gamepadHintBefore": true,
+        "gamepadHintAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-snake-card-desktop-1440x1000.png",
+      "phase": "after",
+      "game": "snake",
+      "title": "贪食蛇",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 8,
+        "y": 80,
+        "width": 367,
+        "height": 685
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 685
+      },
+      "sha256": "9a301ec88f8f248fa432b9341b5838e2a5763f072eb18b34e8e2d5bff0b62bca",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/snake",
+        "cardGenre": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD · 手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "cardText": "Canvas 2D 街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD · 手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.234375,
+          "bottom": 748.609375,
+          "left": 24,
+          "right": 358.5,
+          "width": 334.5,
+          "height": 652.375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "街机 · 方向键 / WASD 转向 · 空格 / Enter 开始 / 暂停 · P / Esc 暂停 / 继续 · R 重新开始 · 触屏滑动或 D-pad 转向 · 双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD · 手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "gamepadHintBefore": false,
+        "gamepadHintAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-tetris-card-desktop-1440x1000.png",
+      "phase": "after",
+      "game": "tetris",
+      "title": "俄罗斯方块",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 360,
+        "y": 80,
+        "width": 367,
+        "height": 685
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 685
+      },
+      "sha256": "7aa6439501227d1b6284de0a6a6856d250330aed6ac18833befb5007b17064b8",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/tetris",
+        "cardGenre": "街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开 · 手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
+        "cardText": "Canvas 2D 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开 · 手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.234375,
+          "bottom": 748.609375,
+          "left": 376.5,
+          "right": 711,
+          "width": 334.5,
+          "height": 652.375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 · 双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开 · 手柄：方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "gamepadHintBefore": false,
+        "gamepadHintAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-2048-card-desktop-1440x1000.png",
+      "phase": "after",
+      "game": "2048",
+      "title": "2048",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 713,
+        "y": 80,
+        "width": 367,
+        "height": 685
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 685
+      },
+      "sha256": "8bc37b8c9b7f505b5bc44cbfa07501f11eb1c89f725a322af6c2b8ab9913fa8d",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/2048",
+        "cardGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 · 手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+        "cardText": "Canvas 2D 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 · 手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.234375,
+          "bottom": 748.609375,
+          "left": 729,
+          "right": 1063.5,
+          "width": 334.5,
+          "height": 652.375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 · 手柄：方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "gamepadHintBefore": false,
+        "gamepadHintAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-breakout-card-desktop-1440x1000.png",
+      "phase": "after",
+      "game": "breakout",
+      "title": "打砖块",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 1065,
+        "y": 80,
+        "width": 367,
+        "height": 685
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 685
+      },
+      "sha256": "95c44402bc0e58ad81e4b99cebdf9a8a74c51621bca9693dff3684fde06125e0",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/breakout",
+        "cardGenre": "街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 · 手柄：方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "cardText": "Canvas 2D 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 · 手柄：方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.234375,
+          "bottom": 748.609375,
+          "left": 1081.5,
+          "right": 1416,
+          "width": 334.5,
+          "height": 652.375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 · 手柄：方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "gamepadHintBefore": false,
+        "gamepadHintAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-minesweeper-card-desktop-1440x1000.png",
+      "phase": "after",
+      "game": "minesweeper",
+      "title": "扫雷",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 8,
+        "y": 79,
+        "width": 367,
+        "height": 639
+      },
+      "dpr": 1,
+      "png": {
+        "width": 367,
+        "height": 639
+      },
+      "sha256": "089a796a570d42d97e83576568d27f973ba50b79715387dc487be7778c16aaaf",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/minesweeper",
+        "cardGenre": "益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 · 手柄：方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始",
+        "cardText": "DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 · 手柄：方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 95.609375,
+          "bottom": 701.890625,
+          "left": 24,
+          "right": 358.5,
+          "width": 334.5,
+          "height": 606.28125
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 · 手柄：方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "gamepadHintBefore": false,
+        "gamepadHintAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-zhen-sha-card-desktop-1440x1000.png",
+      "phase": "after",
+      "game": "zhen-sha",
+      "title": "镇煞",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 862,
+        "y": 80,
+        "width": 553,
+        "height": 501
+      },
+      "dpr": 1,
+      "png": {
+        "width": 553,
+        "height": 501
+      },
+      "sha256": "6996d1a2871c573c3c01e3b6585d67e373991af0575b1a3c59c162bd4a005777",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/zhen-sha",
+        "cardGenre": "动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 · 手柄：A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始",
+        "cardText": "DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 · 手柄：A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.140625,
+          "bottom": 564.140625,
+          "left": 878.546875,
+          "right": 1398.546875,
+          "width": 520,
+          "height": 468
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "expectedGenre": "动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 · 手柄：A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始",
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "gamepadHintBefore": false,
+        "gamepadHintAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    }
+  ]
+}

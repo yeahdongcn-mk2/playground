@@ -17,6 +17,7 @@ export const snakeGame: GameModule = {
       'R 重新开始',
       '触屏滑动或 D-pad 转向',
       '双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD',
+      '手柄：方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始',
     ],
   },
   async mount(root, services, signal, start) {
