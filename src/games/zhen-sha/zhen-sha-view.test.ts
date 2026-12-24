@@ -5322,8 +5322,13 @@ describe('zhen-sha gamepad controls', () => {
     readonly subscribeOptions: GamepadSubscriptionOptions[] = [];
     unsubscribeCalls = 0;
     private readonly connected = new Set<number>();
+    private readonly replayConnectionOnSubscribe: boolean;
 
-    constructor(initialConnected: readonly number[] = []) {
+    constructor(
+      initialConnected: readonly number[] = [],
+      replayConnectionOnSubscribe = true,
+    ) {
+      this.replayConnectionOnSubscribe = replayConnectionOnSubscribe;
       for (const index of initialConnected) {
         this.connected.add(index);
       }
@@ -5338,7 +5343,7 @@ describe('zhen-sha gamepad controls', () => {
       this.subscribeOptions.push(options);
       // Mirror the real service: subscribing with a pad already present emits
       // the initial connection synchronously before subscribe() returns.
-      if (this.connected.size > 0) {
+      if (this.replayConnectionOnSubscribe && this.connected.size > 0) {
         this.emitConnection([...this.connected][0] ?? 0, true);
       }
       let active = true;
@@ -5541,6 +5546,17 @@ describe('zhen-sha gamepad controls', () => {
     expect(hints[0]?.textContent).toBe(gamepadHintFor('zhen-sha'));
   });
 
+  it('shows the hint at mount from connectedIndices when subscribe does not replay connection', () => {
+    const gamepad = new FakeGamepadService([2], false);
+    const view = mountView(undefined, servicesWithGamepad(gamepad));
+
+    const hints = gamepadHints(view.root);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]?.textContent).toBe(gamepadHintFor('zhen-sha'));
+    gamepad.disconnect(2);
+    expect(gamepadHints(view.root)).toHaveLength(0);
+  });
+
   it('blocks from A press and treats a short release as block only', () => {
     const gamepad = new FakeGamepadService();
     const view = mountDebugView(undefined, servicesWithGamepad(gamepad));
@@ -5687,6 +5703,79 @@ describe('zhen-sha gamepad controls', () => {
     view.stage.focus();
     gamepad.press('primary');
     expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    gamepad.release('primary');
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+  });
+
+  it('ignores A while the resume prompt is pending', () => {
+    const gamepad = new FakeGamepadService([0]);
+    const services = { ...createServices(), gamepad };
+    const first = mountDebugView(undefined, services);
+    const firstApi = gamepadApi();
+    firstApi.step(FIRST_TELEGRAPH_TICKS);
+    expect(services.store.getItem('playground:v1:zhen-sha.run')).not.toBeNull();
+    unmountView(first);
+
+    const resumed = mountDebugView(undefined, services);
+    const api = gamepadApi();
+    const resumeButton = required<HTMLButtonElement>(
+      resumed.root,
+      '[data-testid="run-resume"]',
+    );
+    expect(resumeButton).not.toBeNull();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    resumed.stage.tabIndex = -1;
+    resumed.stage.focus();
+    expect(document.activeElement).toBe(resumed.stage);
+
+    gamepad.press('primary');
+    expect(resumed.stage.classList.contains('is-pressed')).toBe(false);
+    gamepad.release('primary');
+    expect(resumed.stage.classList.contains('is-pressed')).toBe(false);
+    expect(api.getState().step).toBe(0);
+    expect(api.getState().perfects).toBe(0);
+  });
+
+  it.each(['won', 'lost'] as const)(
+    'ignores A after the duel is %s with non-interactive focus',
+    (outcome) => {
+      const gamepad = new FakeGamepadService();
+      const view = mountDebugView(undefined, servicesWithGamepad(gamepad));
+      const api = gamepadApi();
+      if (outcome === 'won') {
+        playWin(api);
+      } else {
+        api.step(600);
+      }
+      expect(api.getState().status).toBe(outcome);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      view.stage.tabIndex = -1;
+      view.stage.focus();
+      expect(document.activeElement).toBe(view.stage);
+
+      gamepad.press('primary');
+      expect(view.stage.classList.contains('is-pressed')).toBe(false);
+      gamepad.release('primary');
+      expect(view.stage.classList.contains('is-pressed')).toBe(false);
+      expect(api.getState().status).toBe(outcome);
+    },
+  );
+
+  it('keeps a pointer press when A is pressed during the hold', () => {
+    const gamepad = new FakeGamepadService();
+    const view = mountDebugView(undefined, servicesWithGamepad(gamepad));
+    const api = gamepadApi();
+    api.step(FIRST_TELEGRAPH_TICKS);
+
+    view.stage.dispatchEvent(pointerEvent('pointerdown'));
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    gamepad.press('primary');
+    view.stage.dispatchEvent(pointerEvent('pointerup'));
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
     gamepad.release('primary');
     expect(view.stage.classList.contains('is-pressed')).toBe(false);
   });

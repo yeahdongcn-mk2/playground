@@ -12,8 +12,10 @@ Before / After 证据由 #1878 承接；本目录只覆盖本 PR 的镇煞连接
 | After | `6bd508a4de75949fc09079f75a15d047dfd16879`（`6bd508a4`，本 PR 产品与修复提交） | 连接手柄时在 `gesture-hints` 末尾追加唯一的 `data-testid="gamepad-hint"`，文案取 `gamepadHintFor('zhen-sha')` |
 
 After 与 PR 的产品实现提交 `a4a8f037` 在 `src/` 下逐字节相同；`6bd508a4` 只额外同步预算
-文档、score 基线与旧证据守卫，不改变镇煞产品代码或视觉。其后的 PR head 只追加本目录
-证据、`tests/unit/evidence-plan-1877.test.ts` 守卫与 `docs/screenshots/README.md` 来源索引。
+文档、score 基线与旧证据守卫，不改变镇煞产品代码或视觉。其后的 PR 提交追加本目录
+证据、`tests/unit/evidence-plan-1877.test.ts` 守卫与 `docs/screenshots/README.md` 来源索引；
+评审修复提交只补「订阅不重放 connection 时从 `connectedIndices()` 同步已连接手柄提示」
+及对应测试，不改变本场景的连接提示 DOM、布局与截图。
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入：
 

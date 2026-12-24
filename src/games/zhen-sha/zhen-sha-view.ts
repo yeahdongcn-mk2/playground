@@ -1725,6 +1725,16 @@ export function mountZhenSha(
     unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
       gameId: GAMEPAD_GAME_ID,
     });
+    // Controllers that were already connected before subscribing may not emit
+    // a fresh connection event; sync the hint from the runtime's reported list.
+    try {
+      const connected = services.gamepad.connectedIndices();
+      if (Array.isArray(connected)) {
+        syncGamepadHint(connected.length > 0);
+      }
+    } catch {
+      // An unreadable connected list simply shows no hint.
+    }
   }
 
   let destroyed = false;
