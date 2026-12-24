@@ -6,8 +6,9 @@
  * - before: baseline `main` 9cd2abae. The operation panel only lists the
  *   direction keys, touch and R; pressing P does nothing, and the READY
  *   primary button does not own focus.
- * - after: final runtime tree 29300ba8 (it includes the ready primary-button
- *   focus fix from 5c4502f0 / eb7e5795). The panel adds Space / Enter and
+ * - after: current runtime tree 93c2af37 (it includes the ready primary-button
+ *   focus fix from 5c4502f0 / eb7e5795 and the shared gamepad service wiring
+ *   in the app shell). The panel adds Space / Enter and
  *   P / Esc rows from the shared keyboard contract, pauses with P / Esc, keeps
  *   the visible W A S D direction order, and the READY primary button keeps
  *   focus after the route view mounts.
@@ -73,7 +74,7 @@ const TEMP_DIR = '.plan/plan-1690-classic-2048-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-2048-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-2048-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '29300ba8bb822916e6c3936f66427b6db3882e20';
+const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
 const BEFORE_VIEW_SHA256 =
   '3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40';
 const AFTER_VIEW_SHA256 =
@@ -91,7 +92,7 @@ const KEYBOARD_CONTROLS_SHA256 =
 const BEFORE_APP_TS_SHA256 =
   '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
 const AFTER_APP_TS_SHA256 =
-  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
+  'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
