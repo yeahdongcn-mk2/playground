@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildTree,
   prepareAfterRoot,
@@ -91,6 +91,21 @@ const SHOTS = [
       '435d5b0c808a55e491e39c210ce61e28def8dc2c183ac7b19502385c95856e69',
   },
 ] as const;
+
+/**
+ * Explicit timeout for the subprocess and archive-rebuild guards.
+ *
+ * The declaration probe spawns the real capture script, the README-pin case
+ * runs several `git` queries, and the After-tree case extracts a `git archive`
+ * and digests the product tree. On a loaded host any of those can exceed
+ * Vitest's 5000ms default. The declaration and archive budgets stay above their
+ * subprocess timeouts so a hung child reports its own failure; the file-level
+ * default covers the remaining guards.
+ */
+const GIT_GUARD_TEST_TIMEOUT_MS = 30_000;
+const DECLARATION_SPAWN_TEST_TIMEOUT_MS = 60_000;
+const ARCHIVE_REBUILD_TEST_TIMEOUT_MS = 150_000;
+vi.setConfig({ testTimeout: GIT_GUARD_TEST_TIMEOUT_MS });
 
 interface CaptureRow {
   readonly file: string;
@@ -177,7 +192,7 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
       previewPort: DEFAULT_PREVIEW_PORT,
     });
     expect(declaration.stdout).not.toContain('building');
-  });
+  }, DECLARATION_SPAWN_TEST_TIMEOUT_MS);
 
   it('builds the After phase from the fixed main-reachable archive instead of a branch or marker', () => {
     expect(scriptSource).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
@@ -239,7 +254,7 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
-  });
+  }, GIT_GUARD_TEST_TIMEOUT_MS);
 
   it('builds and previews the fixed archive roots with the default commands', () => {
     const root = '/tmp/plan-913-after-fixture';
@@ -465,7 +480,7 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
         `README image ${target}`,
       ).toBe(true);
     }
-  }, 20_000);
+  }, GIT_GUARD_TEST_TIMEOUT_MS);
 
   it.skipIf(
     process.platform === 'win32' ||
@@ -501,5 +516,5 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
-  });
+  }, ARCHIVE_REBUILD_TEST_TIMEOUT_MS);
 });
