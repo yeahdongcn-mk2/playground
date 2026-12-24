@@ -5,10 +5,18 @@ import { crc32 } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import {
+  GamepadService,
+  type GamepadEvent,
+  type GamepadListener,
+  type GamepadRuntime,
+  type GamepadSubscriptionOptions,
+} from '../../core/gamepad';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId, dailySeed } from '../../share/daily';
+import { gamepadHintFor, type GamepadAction } from '../../share/gamepad-controls';
 import { keyboardControlsFor } from '../../share/keyboard-controls';
 import {
   createDailyRecords,
@@ -78,6 +86,102 @@ class MemoryStore implements KeyValueStore {
   removeItem(key: string): void {
     this.values.delete(key);
   }
+
+  keys(): string[] {
+    return [...this.values.keys()];
+  }
+}
+
+/** Hand-driven GamepadRuntime fake: the test decides every connection and edge. */
+class FakeGamepad implements GamepadRuntime {
+  listener: GamepadListener | null = null;
+  options: GamepadSubscriptionOptions | undefined;
+  subscribeCalls = 0;
+  unsubscribeCalls = 0;
+  private connected: number[] = [];
+  private readonly subscriptions = new Set<GamepadListener>();
+
+  subscribe(
+    listener: GamepadListener,
+    options?: GamepadSubscriptionOptions,
+  ): () => void {
+    this.subscribeCalls += 1;
+    this.listener = listener;
+    this.options = options;
+    this.subscriptions.add(listener);
+    return () => {
+      this.unsubscribeCalls += 1;
+      this.subscriptions.delete(listener);
+    };
+  }
+
+  isPressed(): boolean {
+    return false;
+  }
+
+  pressedActions(): readonly GamepadAction[] {
+    return Object.freeze([]);
+  }
+
+  connectedIndices(): readonly number[] {
+    return Object.freeze([...this.connected]);
+  }
+
+  destroy(): void {
+    this.subscriptions.clear();
+  }
+
+  connect(index = 0): void {
+    if (!this.connected.includes(index)) {
+      this.connected = [...this.connected, index].sort((left, right) => left - right);
+    }
+    this.emit({
+      type: 'connection',
+      index,
+      connected: true,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  disconnect(index = 0): void {
+    this.connected = this.connected.filter((candidate) => candidate !== index);
+    this.emit({
+      type: 'connection',
+      index,
+      connected: false,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  emitAction(
+    action: GamepadAction,
+    phase: 'press' | 'tap' | 'release' = 'tap',
+    index = 0,
+  ): void {
+    this.emit({
+      type: 'action',
+      index,
+      action,
+      phase,
+      pressed: phase !== 'release',
+    });
+  }
+
+  /** Mirror the shared runtime: one physical press arrives as press + tap. */
+  press(action: GamepadAction, index = 0): void {
+    this.emitAction(action, 'press', index);
+    this.emitAction(action, 'tap', index);
+  }
+
+  release(action: GamepadAction, index = 0): void {
+    this.emitAction(action, 'release', index);
+  }
+
+  emit(event: GamepadEvent): void {
+    for (const listener of Array.from(this.subscriptions)) {
+      listener(event);
+    }
+  }
 }
 
 const originalAudioContext = window.AudioContext;
@@ -131,16 +235,12 @@ async function mount(
   services: GameServices,
   hash = BOARD_HASH,
   start?: GameStart,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<HTMLElement> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
-  const handle = await mountMinesweeper(
-    root,
-    services,
-    new AbortController().signal,
-    start,
-  );
+  const handle = await mountMinesweeper(root, services, signal, start);
   mounted = { root, handle };
   return root;
 }
@@ -180,7 +280,10 @@ function winCalls(play: ReturnType<typeof vi.fn>): unknown[] {
 }
 
 /** Spy-backed services whose `enabled` getter throws if the view reads it. */
-function createServices(store = new MemoryStore()): {
+function createServices(
+  store = new MemoryStore(),
+  gamepad?: GamepadRuntime,
+): {
   services: GameServices;
   play: ReturnType<typeof vi.fn>;
   unlock: ReturnType<typeof vi.fn>;
@@ -200,6 +303,7 @@ function createServices(store = new MemoryStore()): {
       storage: new StorageService(store),
       audio,
       reduceMotion: false,
+      ...(gamepad === undefined ? {} : { gamepad }),
     },
     play,
     unlock,
@@ -906,6 +1010,440 @@ describe('minesweeper keyboard controls', () => {
     );
     for (const control of controls) {
       expect(viewSource, control.code).not.toContain(control.action);
+    }
+  });
+});
+
+describe('minesweeper gamepad controls', () => {
+  function gamepadHint(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>('[data-testid="gamepad-hint"]');
+  }
+
+  it('moves board focus with direction edges and clamps at every edge', async () => {
+    const gamepad = new FakeGamepad();
+    const { services } = createServices(new MemoryStore(), gamepad);
+    const root = await mount(services);
+
+    expect(gamepad.subscribeCalls).toBe(1);
+    expect(gamepad.options).toEqual({ gameId: 'minesweeper' });
+
+    // A physical press arrives as press + tap; the paired tap must not move
+    // the focus a second time.
+    gamepad.press('right');
+    expect(document.activeElement).toBe(cell(root, 0, 1));
+    expect(document.activeElement).toBeInstanceOf(HTMLButtonElement);
+    expect(tabStops(root)).toEqual([cell(root, 0, 1)]);
+    gamepad.release('right');
+    expect(document.activeElement).toBe(cell(root, 0, 1));
+
+    gamepad.press('down');
+    gamepad.release('down');
+    expect(document.activeElement).toBe(cell(root, 1, 1));
+    // A tap-only edge (a service that omits press) still moves exactly once.
+    gamepad.emitAction('left', 'tap');
+    expect(document.activeElement).toBe(cell(root, 1, 0));
+    gamepad.press('up');
+    gamepad.release('up');
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+
+    // Clamp at the top-left with focus still on the native cell button.
+    gamepad.press('up');
+    gamepad.release('up');
+    gamepad.press('left');
+    gamepad.release('left');
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+
+    cell(root, ROWS - 1, COLS - 1).focus();
+    gamepad.press('down');
+    gamepad.release('down');
+    expect(document.activeElement).toBe(cell(root, ROWS - 1, COLS - 1));
+    gamepad.press('right');
+    gamepad.release('right');
+    expect(document.activeElement).toBe(cell(root, ROWS - 1, COLS - 1));
+    gamepad.press('up');
+    gamepad.release('up');
+    expect(document.activeElement).toBe(cell(root, ROWS - 2, COLS - 1));
+    gamepad.press('left');
+    gamepad.release('left');
+    expect(document.activeElement).toBe(cell(root, ROWS - 2, COLS - 2));
+    expect(tabStops(root)).toEqual([cell(root, ROWS - 2, COLS - 2)]);
+  });
+
+  it('keeps direction and restart inert behind the resume prompt', async () => {
+    const store = new MemoryStore();
+    const first = await mount(createServices(store, new FakeGamepad()).services);
+    clickCell(first, 1, 1);
+    expect(statusOf(first)).toBe('playing');
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    const savedRaw = store.getItem('playground:v1:minesweeper.run');
+    expect(savedRaw).not.toBeNull();
+
+    const gamepad = new FakeGamepad();
+    const remounted = await mount(createServices(store, gamepad).services);
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    const resumeButton = remounted.querySelector<HTMLButtonElement>(
+      '[data-testid="run-resume"]',
+    );
+    if (!resumeButton) {
+      throw new Error('Expected the run-resume button');
+    }
+    // The prompt owns focus; neither the arrow edges nor restart may move
+    // focus (or the roving tab stop) behind it or touch the frozen board.
+    expect(document.activeElement).toBe(resumeButton);
+    expect(tabStops(remounted)).toEqual([cell(remounted, 0, 0)]);
+
+    for (const action of ['up', 'down', 'left', 'right'] as const) {
+      gamepad.press(action);
+      gamepad.release(action);
+    }
+    expect(document.activeElement).toBe(resumeButton);
+    expect(tabStops(remounted)).toEqual([cell(remounted, 0, 0)]);
+    expect(statusOf(remounted)).toBe('ready');
+    expect(cell(remounted, 1, 1).dataset.revealed).toBeUndefined();
+    expect(store.getItem('playground:v1:minesweeper.run')).toBe(savedRaw);
+
+    gamepad.press('restart');
+    gamepad.release('restart');
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    expect(document.activeElement).toBe(resumeButton);
+    expect(tabStops(remounted)).toEqual([cell(remounted, 0, 0)]);
+    expect(statusOf(remounted)).toBe('ready');
+    expect(cell(remounted, 1, 1).dataset.revealed).toBeUndefined();
+    expect(store.getItem('playground:v1:minesweeper.run')).toBe(savedRaw);
+  });
+
+  it('keeps direction from moving focus off the won or lost settlement button', async () => {
+    const gamepad = new FakeGamepad();
+    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+    gamepad.connect(0);
+    // Open a safe cell first so the fixed debug layout is planted.
+    clickCell(root, 1, 1);
+    expect(statusOf(root)).toBe('playing');
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+    const wonPrimary = overlayPrimary(root);
+    expect(document.activeElement).toBe(wonPrimary);
+    const wonTabStops = tabStops(root);
+
+    for (const action of ['up', 'down', 'left', 'right'] as const) {
+      gamepad.press(action);
+      gamepad.release(action);
+    }
+    expect(document.activeElement).toBe(wonPrimary);
+    expect(tabStops(root)).toEqual(wonTabStops);
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    const lossGamepad = new FakeGamepad();
+    const lossRoot = await mount(
+      createServices(new MemoryStore(), lossGamepad).services,
+    );
+    lossGamepad.connect(0);
+    clickCell(lossRoot, MINE_ROW, MINE_COL);
+    expect(statusOf(lossRoot)).toBe('lost');
+    const lostPrimary = overlayPrimary(lossRoot);
+    expect(document.activeElement).toBe(lostPrimary);
+    const lostTabStops = tabStops(lossRoot);
+
+    for (const action of ['up', 'down', 'left', 'right'] as const) {
+      lossGamepad.press(action);
+      lossGamepad.release(action);
+    }
+    expect(document.activeElement).toBe(lostPrimary);
+    expect(tabStops(lossRoot)).toEqual(lostTabStops);
+  });
+
+  it('reveals with primary, toggles flags with flag, and restarts with restart', async () => {
+    const gamepad = new FakeGamepad();
+    const { services, play } = createServices(new MemoryStore(), gamepad);
+    const root = await mount(services);
+
+    // Move from the top-left to a guaranteed safe cell next to the fixed mine.
+    gamepad.press('right');
+    gamepad.release('right');
+    gamepad.press('down');
+    gamepad.release('down');
+    expect(document.activeElement).toBe(cell(root, 1, 1));
+
+    gamepad.press('primary');
+    gamepad.release('primary');
+    expect(snapshotCell(1, 1).revealed).toBe(true);
+    expect(snapshotCell(1, 1).flagged).toBe(false);
+    expect(statusOf(root)).toBe('playing');
+    expect(cell(root, 1, 1).getAttribute('aria-label')).toContain('已翻开');
+    expect(announcerText(root)).toContain('第 2 行第 2 列，已翻开');
+    expect(play).toHaveBeenLastCalledWith('reveal');
+    expect(document.activeElement).toBe(cell(root, 1, 1));
+
+    gamepad.press('right');
+    gamepad.release('right');
+    expect(document.activeElement).toBe(cell(root, 1, 2));
+    gamepad.press('flag');
+    gamepad.release('flag');
+    expect(snapshotCell(1, 2).flagged).toBe(true);
+    expect(snapshotCell(1, 2).revealed).toBe(false);
+    expect(cell(root, 1, 2).dataset.state).toBe('flagged');
+    expect(textOf(root, 'remaining-mines')).toBe('0');
+    expect(textOf(root, 'flag-count')).toBe('1');
+    expect(announcerText(root)).toBe('已插旗');
+    expect(play).toHaveBeenLastCalledWith('flag');
+
+    gamepad.press('flag');
+    gamepad.release('flag');
+    expect(snapshotCell(1, 2).flagged).toBe(false);
+    expect(cell(root, 1, 2).dataset.state).toBe('hidden');
+    expect(textOf(root, 'remaining-mines')).toBe('1');
+    expect(textOf(root, 'flag-count')).toBe('0');
+    expect(announcerText(root)).toBe('已取消插旗');
+
+    // Y restarts the existing round just like the restart button.
+    gamepad.press('flag');
+    gamepad.release('flag');
+    gamepad.press('restart');
+    gamepad.release('restart');
+    expect(snapshotCell(1, 2).flagged).toBe(false);
+    expect(snapshotCell(1, 1).revealed).toBe(false);
+    expect(statusOf(root)).toBe('ready');
+    expect(textOf(root, 'remaining-mines')).toBe('1');
+    expect(textOf(root, 'flag-count')).toBe('0');
+    expect(textOf(root, 'timer')).toBe('0:00');
+    expect(announcerText(root)).toBe('游戏重新开始');
+  });
+
+  it('shows one shared hint only while a controller is connected', async () => {
+    const baselineRoot = await mount(createServices().services);
+    const baselineHtml = baselineRoot.innerHTML;
+    expect(gamepadHint(baselineRoot)).toBeNull();
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+
+    const gamepad = new FakeGamepad();
+    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+    // No controller yet: the view must render exactly the pre-gamepad DOM.
+    expect(root.innerHTML).toBe(baselineHtml);
+    expect(gamepadHint(root)).toBeNull();
+    expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(0);
+
+    gamepad.connect(0);
+    const hint = gamepadHint(root);
+    expect(hint).not.toBeNull();
+    expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(1);
+    expect(hint?.textContent).toBe(gamepadHintFor('minesweeper'));
+    expect(
+      root.querySelector('.minesweeper-panel .panel-card')?.contains(hint),
+    ).toBe(true);
+
+    // A repeated connection and a second pad keep the single shared hint;
+    // disconnecting one of two leaves it until the last controller is gone.
+    gamepad.connect(0);
+    gamepad.connect(1);
+    expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(1);
+    gamepad.disconnect(0);
+    expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
+    gamepad.disconnect(1);
+    expect(gamepadHint(root)).toBeNull();
+    expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(0);
+
+    gamepad.connect(0);
+    expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(1);
+  });
+
+  it('shows the hint for a controller that was already connected at mount', async () => {
+    const gamepad = new FakeGamepad();
+    gamepad.connect(0);
+    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+
+    expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(1);
+    expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
+  });
+
+  it('reads d-pad and left-stick edges through the shared runtime', async () => {
+    let frame: ((time: number) => void) | null = null;
+    const pad = {
+      index: 0,
+      connected: true,
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+      axes: [0, 0],
+    };
+    const service = new GamepadService({
+      getGamepads: () => [pad],
+      requestAnimationFrame: (callback) => {
+        frame = callback;
+        return 1;
+      },
+      cancelAnimationFrame: () => {
+        frame = null;
+      },
+      eventSource: null,
+    });
+    const step = (): void => {
+      const callback = frame;
+      frame = null;
+      callback?.(0);
+    };
+    try {
+      const root = await mount(createServices(new MemoryStore(), service).services);
+      expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(1);
+      expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
+      expect(frame).not.toBeNull();
+
+      // Left stick past the shared 0.5 deadzone moves one cell, and holding
+      // the axis across frames does not repeat the move.
+      pad.axes[0] = 0.9;
+      step();
+      expect(document.activeElement).toBe(cell(root, 0, 1));
+      step();
+      expect(document.activeElement).toBe(cell(root, 0, 1));
+      pad.axes[0] = 0;
+      step();
+
+      // D-pad down (standard button 13) uses the same logical edge.
+      pad.buttons[13] = { pressed: true };
+      step();
+      expect(document.activeElement).toBe(cell(root, 1, 1));
+      step();
+      expect(document.activeElement).toBe(cell(root, 1, 1));
+      pad.buttons[13] = { pressed: false };
+      step();
+
+      // Disconnecting the only pad removes the hint.
+      pad.connected = false;
+      step();
+      expect(gamepadHint(root)).toBeNull();
+      expect(root.querySelectorAll('[data-testid="gamepad-hint"]')).toHaveLength(0);
+    } finally {
+      service.destroy();
+    }
+  });
+
+  it('releases the subscription and hint when the mount signal aborts', async () => {
+    const gamepad = new FakeGamepad();
+    gamepad.connect(0);
+    const controller = new AbortController();
+    const root = await mount(
+      createServices(new MemoryStore(), gamepad).services,
+      BOARD_HASH,
+      undefined,
+      controller.signal,
+    );
+    expect(gamepadHint(root)).not.toBeNull();
+    const listener = gamepad.listener;
+
+    controller.abort();
+    expect(gamepad.unsubscribeCalls).toBe(1);
+    expect(gamepadHint(root)).toBeNull();
+
+    gamepad.press('primary');
+    gamepad.press('restart');
+    listener?.({ type: 'action', index: 0, action: 'primary', phase: 'tap', pressed: true });
+    expect(statusOf(root)).toBe('ready');
+    expect(snapshotCell(0, 0).revealed).toBe(false);
+    expect(snapshotCell(0, 0).flagged).toBe(false);
+  });
+
+  it('releases the subscription and ignores late gamepad events after destroy', async () => {
+    const gamepad = new FakeGamepad();
+    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+    gamepad.connect(0);
+    gamepad.press('right');
+    gamepad.release('right');
+    gamepad.press('primary');
+    gamepad.release('primary');
+    expect(document.activeElement).toBe(cell(root, 0, 1));
+    expect(snapshotCell(0, 1).revealed).toBe(true);
+    expect(statusOf(root)).toBe('playing');
+    expect(gamepadHint(root)).not.toBeNull();
+    const listener = gamepad.listener;
+    expect(listener).not.toBeNull();
+
+    mounted?.handle.destroy();
+    expect(gamepad.unsubscribeCalls).toBe(1);
+    expect(gamepadHint(root)).toBeNull();
+
+    // Even a service that keeps pushing events cannot act on the dead mount.
+    gamepad.press('restart');
+    gamepad.press('down');
+    gamepad.press('flag');
+    listener?.({
+      type: 'action',
+      index: 0,
+      action: 'restart',
+      phase: 'tap',
+      pressed: true,
+    });
+    listener?.({
+      type: 'connection',
+      index: 0,
+      connected: true,
+      connectedIndices: [0],
+    });
+    // The debug seam is gone after destroy, so assert on the visible board.
+    expect(statusOf(root)).toBe('playing');
+    expect(cell(root, 0, 1).dataset.revealed).toBe('true');
+    expect(cell(root, 1, 1).dataset.state).toBe('hidden');
+    expect(document.activeElement).toBe(cell(root, 0, 1));
+    expect(gamepadHint(root)).toBeNull();
+  });
+
+  it('drives the board without keyboard events, clicks, new storage keys, or network requests', async () => {
+    const gamepad = new FakeGamepad();
+    const store = new MemoryStore();
+    const { services } = createServices(store, gamepad);
+    const root = await mount(services);
+    gamepad.connect(0);
+
+    const keydown = vi.fn();
+    const keyup = vi.fn();
+    const click = vi.fn();
+    window.addEventListener('keydown', keydown);
+    window.addEventListener('keyup', keyup);
+    window.addEventListener('click', click);
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch')
+        : null;
+    const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const xhrSend = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const webSocketSend = vi.spyOn(WebSocket.prototype, 'send');
+    try {
+      gamepad.press('right');
+      gamepad.release('right');
+      gamepad.press('primary');
+      gamepad.release('primary');
+      expect(document.activeElement).toBe(cell(root, 0, 1));
+      expect(snapshotCell(0, 1).revealed).toBe(true);
+      expect(store.keys()).toEqual(['playground:v1:minesweeper.run']);
+
+      gamepad.press('flag');
+      gamepad.release('flag');
+      gamepad.press('flag');
+      gamepad.release('flag');
+      gamepad.press('restart');
+      gamepad.release('restart');
+      expect(statusOf(root)).toBe('ready');
+      expect(store.keys()).toEqual([]);
+
+      expect(keydown).not.toHaveBeenCalled();
+      expect(keyup).not.toHaveBeenCalled();
+      expect(click).not.toHaveBeenCalled();
+      expect(fetchSpy?.mock.calls ?? []).toHaveLength(0);
+      expect(xhrOpen).not.toHaveBeenCalled();
+      expect(xhrSend).not.toHaveBeenCalled();
+      expect(webSocketSend).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', keydown);
+      window.removeEventListener('keyup', keyup);
+      window.removeEventListener('click', click);
+      vi.restoreAllMocks();
     }
   });
 });
