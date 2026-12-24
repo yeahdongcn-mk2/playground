@@ -55,11 +55,13 @@
 
 ### 源码钉住范围
 
-当前源码漂移校验只钉住决定本证据可见行为的 3 个文件：`src/games/breakout/breakout.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts`。
+本目录的源码哈希只作为历史 provenance 保留在 README 的源码哈希表、[`capture-report.json`](capture-report.json) 的 `provenance` 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，用来锁定固定 Before / After 归档树（`9cd2abae` 与 `93c2af37`）：采集脚本在构建前仍按这些哈希拒绝漂移的归档树，PNG 尺寸与 sha256 校验也保持不变。
 
-上表的 `src/games/breakout/view.ts`、`src/games/breakout/scene.ts` 与 `src/app/app.ts` 行只作为固定 Before / After 归档树（`9cd2abae` 与 `93c2af37`）的历史 provenance：采集脚本构建前校验的是两棵归档树里的这三个文件，保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 provenance 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，其 sha256 不随当前工作树变化。当前源码漂移校验（`tests/unit/evidence-plan-1690-classic-breakout.test.ts` 的 `CURRENT_SOURCE_PATHS`）不包含 `src/games/breakout/view.ts`、`src/games/breakout/scene.ts` 与 `src/app/app.ts`。
+上表的 `src/games/breakout/view.ts`、`src/games/breakout/scene.ts`、`src/games/breakout/breakout.css`、`src/styles/app.css`、`src/share/keyboard-controls.ts` 与 `src/app/app.ts` 的 sha256 只属于固定 Before / After 归档树（`9cd2abae` 与 `93c2af37`）的历史 provenance：采集脚本构建前校验的是两棵归档树里的这些文件，其 sha256 不随当前工作树变化。
 
-后续打砖块视图与场景改动（例如手柄输入接线）以及 app 外壳改动（例如 `GameServices` 接线）无需重采本目录证据或同步守卫；键盘操作面板、暂停闭环与手柄输入由 [`src/games/breakout/view.test.ts`](../../src/games/breakout/view.test.ts)、[`src/games/breakout/scene.test.ts`](../../src/games/breakout/scene.test.ts) 与 [`src/games/breakout/gamepad.test.ts`](../../src/games/breakout/gamepad.test.ts) 覆盖，挂载后的 ready 主按钮焦点行为由 [`src/app/app.test.ts`](../../src/app/app.test.ts) 覆盖。仅修改 `src/games/breakout/view.ts`、`src/games/breakout/scene.ts` 或 `src/app/app.ts` 的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA 的 Before / After 证据链接，但不再被迫改动 `evidence/**`。
+当前产品源码不再钉在历史 After 哈希上：上述 `src/games/breakout/view.ts`、`src/games/breakout/scene.ts`、`src/games/breakout/breakout.css`、`src/styles/app.css`、`src/share/keyboard-controls.ts` 与 `src/app/app.ts` 会继续随功能演进。继续要求当前源码与 `93c2af37` 逐字节相同会让任何触及这些文件的改动都红测；按 #1892 的建议，参考 #1889 与 #1890 对 `src/app/app.ts` 的同类处理，本守卫只保留历史归档证据校验，不再对当前 `src/` 产品源码做 sha256 比较。
+
+后续打砖块视图、场景、样式与共享键位契约改动（例如手柄输入接线）以及 app 外壳改动（例如 `GameServices` 接线）无需重采本目录证据或同步守卫；键盘操作面板、暂停闭环与手柄输入由 [`src/games/breakout/view.test.ts`](../../src/games/breakout/view.test.ts)、[`src/games/breakout/scene.test.ts`](../../src/games/breakout/scene.test.ts) 与 [`src/games/breakout/gamepad.test.ts`](../../src/games/breakout/gamepad.test.ts) 覆盖，挂载后的 ready 主按钮焦点行为由 [`src/app/app.test.ts`](../../src/app/app.test.ts) 覆盖。仅修改上述打砖块或 app 产品源码的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA 的 Before / After 证据链接，但不再被迫改动 `evidence/**`。
 
 采集脚本：[`capture.mjs`](capture.mjs)。从包含本目录的工作树复现（两个归档源码树放在 gitignored 的 `.plan/` 下）：
 

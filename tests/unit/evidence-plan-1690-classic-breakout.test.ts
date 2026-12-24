@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
@@ -18,6 +18,11 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  * re-reads the committed bytes and fails when the file list, PNG
  * sizes/bytes/sha256, README links, report provenance or the asserted panel /
  * pause differences drift.
+ *
+ * The source hashes in the README table, report provenance and capture script
+ * are historical provenance for the fixed 9cd2abae / 93c2af37 archive trees.
+ * This guard intentionally does not hash or pin the current product source
+ * tree (Issue #1892 t2; see the README source-pinning scope).
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -52,16 +57,6 @@ const BEFORE_APP_TS_SHA256 =
   '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
 const AFTER_APP_TS_SHA256 =
   'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
-const CURRENT_SOURCE_PATHS = {
-  breakoutCss: join(ROOT, 'src/games/breakout/breakout.css'),
-  appCss: join(ROOT, 'src/styles/app.css'),
-  keyboardControls: join(ROOT, 'src/share/keyboard-controls.ts'),
-} as const;
-const EXPECTED_CURRENT_SOURCE_PATHS = [
-  'src/games/breakout/breakout.css',
-  'src/styles/app.css',
-  'src/share/keyboard-controls.ts',
-];
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
 const SCENARIO_URL = '#/games/breakout?debug=1&seed=99&steps=0';
@@ -305,10 +300,6 @@ interface CaptureReport {
 const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
 const readme = readFileSync(README_PATH, 'utf8');
 const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
-
-function sha256OfFile(path: string): string {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
-}
 
 function pngSize(bytes: Buffer): { width: number; height: number } {
   expect(
@@ -588,50 +579,23 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
     expect(afterRow).not.toContain(BEFORE_APP_TS_SHA256);
   });
 
-  it('keeps the current product source at the recorded After hashes', () => {
-    const current = Object.fromEntries(
-      Object.entries(CURRENT_SOURCE_PATHS).map(([key, path]) => [
-        key,
-        sha256OfFile(path),
-      ]),
-    );
-    expect(
-      current,
-      'product source changed without recapturing the evidence',
-    ).toEqual({
-      breakoutCss: BREAKOUT_CSS_SHA256,
-      appCss: APP_CSS_SHA256,
-      keyboardControls: KEYBOARD_CONTROLS_SHA256,
-    });
-  });
-
-  it('pins the three product files and exempts view.ts, scene.ts and app.ts as historical provenance', () => {
-    const pinnedPaths = Object.values(CURRENT_SOURCE_PATHS).map((path) =>
-      relative(ROOT, path).split(sep).join('/'),
-    );
-    expect(pinnedPaths, 'current source pin set').toEqual(
-      EXPECTED_CURRENT_SOURCE_PATHS,
-    );
-    expect(
-      pinnedPaths,
-      'src/games/breakout/view.ts is historical archive provenance, not current source',
-    ).not.toContain('src/games/breakout/view.ts');
-    expect(
-      pinnedPaths,
-      'src/games/breakout/scene.ts is historical archive provenance, not current source',
-    ).not.toContain('src/games/breakout/scene.ts');
-    expect(
-      pinnedPaths,
-      'src/app/app.ts is historical archive provenance, not current source',
-    ).not.toContain('src/app/app.ts');
-
+  it('keeps the source hashes as historical archive provenance instead of pinning current product source', () => {
     const pinnedScope = readme.split('### 源码钉住范围')[1] ?? '';
+    expect(
+      pinnedScope,
+      'README documents the narrowed source-pinning scope',
+    ).not.toBe('');
+    expect(
+      pinnedScope,
+      'README states the current product source is no longer pinned',
+    ).toContain('当前产品源码不再钉');
+
     const provenanceLine = pinnedScope
       .split('\n')
       .find((line) => line.includes('历史 provenance'));
     expect(
       provenanceLine,
-      'README source-pinning section documents the app.ts provenance',
+      'README source-pinning section documents the historical provenance',
     ).toBeDefined();
     expect(provenanceLine).toContain(
       `固定 Before / After 归档树（\`${BEFORE_SHORT}\` 与 \`${AFTER_SHORT}\`）`,
@@ -646,6 +610,9 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
     for (const expected of [
       '`src/games/breakout/view.ts`',
       '`src/games/breakout/scene.ts`',
+      '`src/games/breakout/breakout.css`',
+      '`src/styles/app.css`',
+      '`src/share/keyboard-controls.ts`',
       '`src/app/app.ts`',
       '历史 provenance',
       'GameServices',
@@ -659,9 +626,29 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       '固定到 commit SHA',
       'Before / After',
       '`evidence/**`',
+      '#1892',
     ]) {
       expect(readme, `README documents ${expected}`).toContain(expected);
     }
+  });
+
+  it('does not read or hash the current product source from the guard', () => {
+    const guardSource = readFileSync(join(ROOT, GUARD_PATH), 'utf8');
+    for (const forbidden of [
+      ['CURRENT', 'SOURCE', 'PATHS'].join('_'),
+      ['EXPECTED', 'CURRENT', 'SOURCE', 'PATHS'].join('_'),
+      ['sha256', 'Of', 'File'].join(''),
+      ['product source changed', 'without recapturing the evidence'].join(' '),
+    ]) {
+      expect(
+        guardSource,
+        `guard no longer contains ${forbidden}`,
+      ).not.toContain(forbidden);
+    }
+    expect(
+      guardSource,
+      'guard no longer resolves or reads paths under the current src/ product tree',
+    ).not.toMatch(/ROOT,\s*['"]src\//);
   });
 
   it('records the keyboard panel rows, data-code, pause state and announcer', () => {
