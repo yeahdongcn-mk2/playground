@@ -490,6 +490,27 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       expect(readme, `README contains ${expected}`).toContain(expected);
     }
 
+    const afterChangeLine = readme
+      .split('\n')
+      .find((line) => line.startsWith('- **After 变更**'));
+    expect(afterChangeLine, 'README documents the After change').toBeDefined();
+    expect(
+      afterChangeLine,
+      'After change names the fixed historical archive tree',
+    ).toContain('固定历史归档树');
+    expect(
+      afterChangeLine,
+      'After change still names the fixed archive commit',
+    ).toContain(AFTER_COMMIT);
+    expect(
+      readme,
+      'README no longer uses the old current-runtime-tree wording',
+    ).not.toContain(['当前', '运行时树'].join(''));
+    expect(
+      readme,
+      'README no longer uses the old English current-runtime-tree wording',
+    ).not.toMatch(new RegExp(['current', 'runtime', 'tree'].join(' '), 'i'));
+
     const commandIndex = readme.lastIndexOf(CAPTURE_COMMAND);
     expect(commandIndex).toBeGreaterThanOrEqual(0);
     expect(

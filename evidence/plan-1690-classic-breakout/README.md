@@ -3,7 +3,7 @@
 本目录是 Issue #1690 第 0 条子任务（t1）键盘面板与暂停闭环改动要求的真实构建截图证据。改动把 `src/games/breakout/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('breakout')` 驱动，新增「`P` / `Esc` 暂停 / 继续」一行并给键帽加 `data-code`，同时在场景层补齐 `KeyP` / `Escape` 暂停与继续、`data-status="paused"`、共享 announcer 播报以及暂停遮罩与继续按钮。`src/app/app.ts` 另在 `game.mount` 与联机房间挂载后仅在当前焦点不在路由视图内时才聚焦视图，保留游戏视图给 ready 主按钮设置的初始焦点（follow-up #1767）。
 
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有「方向键 / 空格 Enter / `R` / 触屏」四行，`<kbd>` 为手写文案且没有 `data-code`；按 `P` 没有暂停行为，状态保持「进行中」，遮罩隐藏；应用路由在 `game.mount` 后无条件聚焦路由视图，`ready` 的主按钮不持有焦点。
-- **After 变更**：`93c2af37782671bde0459954bd8bf00675ddc3e3`（当前运行时树；包含 `5c4502f0` 的 ready 主按钮焦点修复与 `eb7e5795` 的等价合并，`src/app/app.ts` 另接入共享手柄服务下发，不改变本页可见行为）。操作面板 5 行，新增「`P` / `Esc` 暂停 / 继续」，9 个 `<kbd>` 都带共享表对应的 `data-code`；同一「开始 + 按 `P`」场景显示「已暂停」（`data-status="paused"`）、`PAUSED` 遮罩、继续按钮并播报「游戏已暂停」；路由挂载后保留视图内焦点，`ready` 与 `paused` 的主按钮在桌面与手机视口都持有焦点。
+- **After 变更**：`93c2af37782671bde0459954bd8bf00675ddc3e3`（固定历史归档树；包含 `5c4502f0` 的 ready 主按钮焦点修复与 `eb7e5795` 的等价合并，`src/app/app.ts` 另接入共享手柄服务下发，不改变本页可见行为）。操作面板 5 行，新增「`P` / `Esc` 暂停 / 继续」，9 个 `<kbd>` 都带共享表对应的 `data-code`；同一「开始 + 按 `P`」场景显示「已暂停」（`data-status="paused"`）、`PAUSED` 遮罩、继续按钮并播报「游戏已暂停」；路由挂载后保留视图内焦点，`ready` 与 `paused` 的主按钮在桌面与手机视口都持有焦点。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按操作面板、场景、样式、共享键位契约与 `src/app/app.ts` 源码的 sha256 钉住两棵归档树（Before 尚无 `keyboard-controls.ts`），漂移即拒绝采集：
 
