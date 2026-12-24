@@ -13,11 +13,17 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  * `evidence/plan-1690-classic-2048/capture.mjs` inside the fixed Playwright
  * container from two git-archive product trees: Before is main 9cd2abae
  * (hand-written panel keycaps, P/Escape do nothing, READY primary button is
- * not focused) and After is current runtime tree 93c2af37 (shared keyboard
- * contract panel rows, P/Escape pause, READY primary button keeps focus after
- * the route view mounts). This suite never runs the capture; it re-reads the
- * committed bytes and fails when the file list, PNG sizes/bytes/sha256,
- * README links, report provenance, panel rows or the focus records drift.
+ * not focused) and After is the fixed historical archive tree 93c2af37 (shared
+ * keyboard contract panel rows, P/Escape pause, READY primary button keeps
+ * focus after the route view mounts). This suite never runs the capture; it
+ * re-reads the committed bytes and fails when the file list, PNG
+ * sizes/bytes/sha256, README links, report provenance, panel rows or the
+ * focus records drift.
+ *
+ * The source hashes in the README table, report provenance and capture script
+ * are historical provenance for the fixed 9cd2abae / 93c2af37 archive trees.
+ * This guard intentionally does not hash or pin the current product source
+ * tree (Issue #1892; see the README source-pinning scope).
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -423,7 +429,7 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     }
   });
 
-  it('pins the Before baseline and the final After runtime tree provenance', () => {
+  it('pins the Before baseline and the fixed archived After tree provenance', () => {
     expect(report.script).toBe(SCRIPT_NAME);
     expect(report.issue).toBe(1690);
     expect(report.subtask).toBe('t1');
@@ -621,8 +627,11 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
   it('no longer reads or hashes current product source when validating the evidence', () => {
     const guardSource = readFileSync(join(ROOT, GUARD_PATH), 'utf8');
     const normalizedGuardSource = guardSource.replace(/\s+/g, ' ');
+    const currentRuntimeTreeZh = ['当前', '运行时树'].join('');
+    const currentRuntimeTreeEn = ['current', 'runtime', 'tree'].join(' ');
     for (const token of [
       ['CURRENT', 'SOURCE', 'PATHS'].join('_'),
+      ['sha256', 'Of', 'File'].join(''),
       ['product source changed', 'without recapturing the evidence'].join(' '),
     ]) {
       expect(
@@ -631,26 +640,34 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       ).not.toContain(token);
     }
     expect(
+      guardSource,
+      'guard no longer uses the old current-runtime-tree wording',
+    ).not.toContain(currentRuntimeTreeZh);
+    expect(
+      guardSource,
+      'guard no longer describes After with the old wording',
+    ).not.toMatch(new RegExp(currentRuntimeTreeEn, 'i'));
+    expect(
       normalizedGuardSource,
       'guard no longer builds a path under current src/',
-    ).not.toMatch(
-      /(?:join|resolve)\((?:\s*ROOT\s*,)?[^)]*['"`]src(?:['"`]|\/)/,
-    );
+    ).not.toMatch(/(?:join|resolve)\([^)]*['"`][^'"`]*src\//);
     expect(
       normalizedGuardSource,
       'guard no longer reads files from current src/',
     ).not.toMatch(
-      /(?:readFileSync|existsSync|readdirSync|statSync)\([^)]*['"`]src(?:['"`]|\/)/,
+      /(?:readFileSync|existsSync|readdirSync|statSync)\([^)]*['"`][^'"`]*src\//,
     );
   });
 
   it('keeps every recorded source hash as historical archive provenance instead of current source pins', () => {
-    const pinnedScope = readme.split('### 源码钉住范围')[1] ?? '';
+    const pinnedScope =
+      readme.split('### 源码钉住范围')[1]?.split('\n## ')[0] ?? '';
     expect(
       pinnedScope,
       'README documents the narrowed source-pinning scope',
     ).not.toBe('');
     for (const expected of [
+      '上表全部源码',
       '历史 provenance',
       '固定 Before / After 归档树',
       BEFORE_COMMIT,
@@ -658,6 +675,7 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       AFTER_COMMIT,
       AFTER_SHORT,
       '当前产品源码不再钉',
+      '共享键位契约',
       '无需重采本目录证据',
       '无需同步本目录守卫',
       '#1892',
@@ -670,8 +688,13 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
         `README 源码钉住范围 documents ${expected}`,
       ).toContain(expected);
     }
+    expect(
+      readme,
+      'README no longer uses the old current-runtime-tree wording',
+    ).not.toContain(['当前', '运行时树'].join(''));
 
     for (const marker of [
+      '固定历史归档树',
       '`GameServices`',
       '`src/games/2048/view.test.ts`',
       '`src/games/2048/scene.test.ts`',
