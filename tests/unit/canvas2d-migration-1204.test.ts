@@ -99,6 +99,16 @@ const PNG_SIGNATURE = '89504e470d0a1a0a';
 
 const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
 
+/**
+ * Explicit budgets for the heavy guards below. The README pin case runs
+ * several synchronous git spawns per pin through the shared reachability
+ * helper, and the evidence case reads and hashes every Before/After
+ * screenshot; either can overrun Vitest's 5s default on a loaded host. The
+ * git child timeouts are unchanged; these only relax how long the cases wait.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+const EVIDENCE_CASE_TIMEOUT_MS = 30_000;
+
 function gitSucceeds(args: readonly string[]): boolean {
   return (
     spawnSync('git', [...args], {
@@ -266,7 +276,7 @@ describe('Canvas 2D migration structure for 2048 and snake (#1204)', () => {
     expect(adapterLine).not.toContain('其余 2D 游戏');
   });
 
-  it('commits complete Before/After evidence for both 2048 and snake', () => {
+  it('commits complete Before/After evidence for both 2048 and snake', { timeout: EVIDENCE_CASE_TIMEOUT_MS }, () => {
     for (const { dir, game } of EVIDENCE_DIRS) {
       for (const suffix of [
         'ready-1440x1000.png',
@@ -356,34 +366,38 @@ describe('Canvas 2D migration evidence provenance (#1204)', () => {
       };
     };
 
-    it(`${dir}: keeps every README pin reachable from origin/main`, () => {
-      const extracted = extractEvidenceReproPins(readme);
-      const expectedPins = Array.from(
-        new Set([pins.beforeCommit, pins.afterCommit]),
-      );
-      expect(extracted.map((pin) => pin.commit).sort()).toEqual(
-        [...expectedPins].sort(),
-      );
-      const summary = assertEvidenceReproPinsReachable(
-        [
-          ...extracted,
-          { commit: pins.beforeCommit, short: pins.beforeCommit.slice(0, 8) },
-          { commit: pins.afterCommit, short: pins.afterCommit.slice(0, 8) },
-        ],
-        { root: ROOT },
-      );
-      expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
-        expectedPins.length,
-      );
-      expect(readme).not.toContain(`git archive ${pins.historicalAfterCommit}`);
-      expect(readme).not.toContain(`--after-commit ${pins.historicalAfterCommit}`);
-      expect(readme, 'README records the patch path').toContain(
-        pins.afterPatch ?? '',
-      );
-      expect(readme, 'README records the patch sha256').toContain(
-        pins.afterPatchSha256 ?? '',
-      );
-    });
+    it(
+      `${dir}: keeps every README pin reachable from origin/main`,
+      { timeout: README_PIN_CASE_TIMEOUT_MS },
+      () => {
+        const extracted = extractEvidenceReproPins(readme);
+        const expectedPins = Array.from(
+          new Set([pins.beforeCommit, pins.afterCommit]),
+        );
+        expect(extracted.map((pin) => pin.commit).sort()).toEqual(
+          [...expectedPins].sort(),
+        );
+        const summary = assertEvidenceReproPinsReachable(
+          [
+            ...extracted,
+            { commit: pins.beforeCommit, short: pins.beforeCommit.slice(0, 8) },
+            { commit: pins.afterCommit, short: pins.afterCommit.slice(0, 8) },
+          ],
+          { root: ROOT },
+        );
+        expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
+          expectedPins.length,
+        );
+        expect(readme).not.toContain(`git archive ${pins.historicalAfterCommit}`);
+        expect(readme).not.toContain(`--after-commit ${pins.historicalAfterCommit}`);
+        expect(readme, 'README records the patch path').toContain(
+          pins.afterPatch ?? '',
+        );
+        expect(readme, 'README records the patch sha256').toContain(
+          pins.afterPatchSha256 ?? '',
+        );
+      },
+    );
 
     it(`${dir}: records the main-reachable pins in capture-report.json`, () => {
       if (dir === 'evidence/plan-1204-2048') {

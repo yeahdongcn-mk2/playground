@@ -65,6 +65,15 @@ const CAPTURE_SPAWN_TIMEOUT_MS = 60_000;
 const CAPTURE_CASE_TIMEOUT_MS = CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
 const TWO_CAPTURE_CASE_TIMEOUT_MS = CAPTURE_SPAWN_TIMEOUT_MS * 2 + 30_000;
 
+/**
+ * Explicit budget for the README reproduction-pin guard: the shared
+ * reachability helper runs several synchronous git commands per pin against
+ * the complete history, which can exceed the Vitest default on a loaded host.
+ * The helper's own child git timeouts are unchanged; this only relaxes how
+ * long the case waits.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 interface PinnedProvenance {
   readonly commit: string;
   readonly root: string;
@@ -548,20 +557,24 @@ describe('plan-1446-t2 reproducible After patch and README pins', () => {
     expect(report.afterPatchSha256).toBe(AFTER_PATCH_SHA256);
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    const pins = extractEvidenceReproPins(readme);
-    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_SHORT]);
-    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
-    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
-    expect(stripComments(captureSource)).not.toContain(
-      `AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`,
-    );
-    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
-    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
-    for (const verdict of summary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
-  });
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    { timeout: README_PIN_CASE_TIMEOUT_MS },
+    () => {
+      const pins = extractEvidenceReproPins(readme);
+      expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_SHORT]);
+      expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+      expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+      expect(stripComments(captureSource)).not.toContain(
+        `AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`,
+      );
+      const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+      expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+      for (const verdict of summary.skipped) {
+        expect(verdict.status).toBe('unknown');
+      }
+    },
+  );
 
   it.skipIf(!archiveIsLocal(BEFORE_COMMIT))(
     'rebuilds the pinned Before tree and applies the After patch to match both digests',
