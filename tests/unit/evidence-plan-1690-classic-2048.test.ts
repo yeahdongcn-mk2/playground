@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
@@ -54,12 +54,14 @@ const BEFORE_APP_TS_SHA256 =
   '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
 const AFTER_APP_TS_SHA256 =
   'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
-const CURRENT_SOURCE_PATHS = {
-  scene: join(ROOT, 'src/games/2048/scene.ts'),
-  gameCss: join(ROOT, 'src/games/2048/2048.css'),
-  appCss: join(ROOT, 'src/styles/app.css'),
-  keyboardControls: join(ROOT, 'src/share/keyboard-controls.ts'),
-} as const;
+const SOURCE_FILES = [
+  'src/games/2048/view.ts',
+  'src/games/2048/scene.ts',
+  'src/games/2048/2048.css',
+  'src/styles/app.css',
+  'src/share/keyboard-controls.ts',
+  'src/app/app.ts',
+] as const;
 const BEFORE_ROOT = '.plan/plan-1690-classic-2048-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-2048-after';
 const READY_BOARD = '2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.';
@@ -297,10 +299,6 @@ interface CaptureReport {
 const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
 const readme = readFileSync(README_PATH, 'utf8');
 const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
-
-function sha256OfFile(path: string): string {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
-}
 
 function pngSize(bytes: Buffer): { width: number; height: number } {
   expect(
@@ -620,48 +618,63 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     expect(appRow).toContain(AFTER_APP_TS_SHA256);
   });
 
-  it('keeps the current product source at the recorded After hashes', () => {
-    const current = Object.fromEntries(
-      Object.entries(CURRENT_SOURCE_PATHS).map(([key, path]) => [
-        key,
-        sha256OfFile(path),
-      ]),
+  it('no longer reads or hashes current product source when validating the evidence', () => {
+    const guardSource = readFileSync(join(ROOT, GUARD_PATH), 'utf8');
+    const normalizedGuardSource = guardSource.replace(/\s+/g, ' ');
+    for (const token of [
+      ['CURRENT', 'SOURCE', 'PATHS'].join('_'),
+      ['product source changed', 'without recapturing the evidence'].join(' '),
+    ]) {
+      expect(
+        guardSource,
+        `guard no longer references ${token}`,
+      ).not.toContain(token);
+    }
+    expect(
+      normalizedGuardSource,
+      'guard no longer builds a path under current src/',
+    ).not.toMatch(
+      /(?:join|resolve)\((?:\s*ROOT\s*,)?[^)]*['"`]src(?:['"`]|\/)/,
     );
     expect(
-      current,
-      'product source changed without recapturing the evidence',
-    ).toEqual({
-      scene: AFTER_SCENE_SHA256,
-      gameCss: GAME_CSS_SHA256,
-      appCss: APP_CSS_SHA256,
-      keyboardControls: KEYBOARD_CONTROLS_SHA256,
-    });
+      normalizedGuardSource,
+      'guard no longer reads files from current src/',
+    ).not.toMatch(
+      /(?:readFileSync|existsSync|readdirSync|statSync)\([^)]*['"`]src(?:['"`]|\/)/,
+    );
   });
 
-  it('keeps src/games/2048/view.ts and src/app/app.ts as historical provenance instead of current source pins', () => {
+  it('keeps every recorded source hash as historical archive provenance instead of current source pins', () => {
+    const pinnedScope = readme.split('### 源码钉住范围')[1] ?? '';
     expect(
-      Object.keys(CURRENT_SOURCE_PATHS),
-      'current source pins exclude view.ts and app.ts',
-    ).toEqual(['scene', 'gameCss', 'appCss', 'keyboardControls']);
-    const pinnedSourcePaths = Object.values(CURRENT_SOURCE_PATHS).map((path) =>
-      relative(ROOT, path).split(sep).join('/'),
-    );
-    expect(pinnedSourcePaths).toEqual([
-      'src/games/2048/scene.ts',
-      'src/games/2048/2048.css',
-      'src/styles/app.css',
-      'src/share/keyboard-controls.ts',
-    ]);
-    expect(pinnedSourcePaths).not.toContain('src/games/2048/view.ts');
-    expect(pinnedSourcePaths).not.toContain('src/app/app.ts');
-
-    for (const marker of [
+      pinnedScope,
+      'README documents the narrowed source-pinning scope',
+    ).not.toBe('');
+    for (const expected of [
       '历史 provenance',
       '固定 Before / After 归档树',
-      '`GameServices`',
+      BEFORE_COMMIT,
+      BEFORE_SHORT,
+      AFTER_COMMIT,
+      AFTER_SHORT,
+      '当前产品源码不再钉',
       '无需重采本目录证据',
       '无需同步本目录守卫',
+      '#1892',
+      'plan-1688',
+      'plan-1690-classic-breakout',
+      ...SOURCE_FILES.map((file) => `\`${file}\``),
+    ]) {
+      expect(
+        pinnedScope,
+        `README 源码钉住范围 documents ${expected}`,
+      ).toContain(expected);
+    }
+
+    for (const marker of [
+      '`GameServices`',
       '`src/games/2048/view.test.ts`',
+      '`src/games/2048/scene.test.ts`',
       '`src/app/app.test.ts`',
       '`evidence/**`',
       '固定到 commit SHA',
@@ -674,7 +687,7 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       .find((paragraph) => paragraph.includes('历史 provenance'));
     expect(
       provenanceParagraph,
-      'README has a view.ts and app.ts historical provenance paragraph',
+      'README has a historical provenance paragraph',
     ).toBeDefined();
     expect(
       provenanceParagraph,
@@ -684,6 +697,12 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       provenanceParagraph,
       `provenance paragraph archives After ${AFTER_COMMIT}`,
     ).toContain(`git archive ${AFTER_COMMIT}`);
+    for (const file of SOURCE_FILES) {
+      expect(
+        provenanceParagraph,
+        `provenance paragraph covers ${file}`,
+      ).toContain(file);
+    }
   });
 
   it('records the keyboard panel rows, pause state and ready focus', () => {

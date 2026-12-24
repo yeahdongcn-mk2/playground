@@ -18,9 +18,13 @@
 | `src/share/keyboard-controls.ts` | 不存在（基线未引入共享契约） | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
 | `src/app/app.ts` | `632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7` | `ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de` |
 
-上表的 `src/games/2048/view.ts` 与 `src/app/app.ts` 行只作为固定 Before / After 归档树的历史 provenance：采集脚本构建前校验的是 `git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc` / `git archive 93c2af37782671bde0459954bd8bf00675ddc3e3` 两棵树里的 `src/games/2048/view.ts` 与 `src/app/app.ts`，其 sha256 不随当前工作树变化。当前源码漂移守卫（`tests/unit/evidence-plan-1690-classic-2048.test.ts` 的 `CURRENT_SOURCE_PATHS`）只钉住 `src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts`，不包含 `src/games/2048/view.ts` 与 `src/app/app.ts`。
+### 源码钉住范围
 
-后续 2048 视图改动（例如手柄输入接线）与 app 外壳改动（例如 `GameServices` 接线）无需重采本目录证据，也无需同步本目录守卫；键盘操作面板与暂停闭环由 `src/games/2048/view.test.ts` 覆盖，挂载后的 ready 主按钮焦点行为由 `src/app/app.test.ts` 覆盖。仅修改 `src/games/2048/view.ts` 或 `src/app/app.ts` 的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA（或 `main`）的 Before / After 链接，但不再被迫改动 `evidence/**`。
+上表的 `src/games/2048/view.ts`、`src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css`、`src/share/keyboard-controls.ts` 与 `src/app/app.ts` 行只作为固定 Before / After 归档树（`9cd2abae` / `93c2af37`）的历史 provenance：采集脚本构建前校验的是 `git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc` / `git archive 93c2af37782671bde0459954bd8bf00675ddc3e3` 两棵树里的这些文件，并保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 `provenance` 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，其 sha256 不随当前工作树变化。
+
+当前产品源码不再钉在历史 After 哈希上：`tests/unit/evidence-plan-1690-classic-2048.test.ts` 不再读取或比较当前 `src/` 产品源码的 sha256，只保留固定历史 commit、PNG 尺寸 / 字节 / sha256、`capture-report.json` provenance、README 哈希表、`capture.mjs` 归档树校验，以及操作面板键帽、暂停状态与 ready 焦点等既有断言。按 #1892 的建议，参考 #1893 对 plan-1688 镇煞守卫的收窄，并沿用 [`evidence/plan-1690-classic-breakout/README.md`](../plan-1690-classic-breakout/README.md) 的「源码钉住范围」写法，当前 `src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts` 的后续改动不再要求等于历史 After 哈希。
+
+后续 2048 视图、场景、样式改动（例如手柄输入接线）与 app 外壳改动（例如 `GameServices` 接线）无需重采本目录证据，也无需同步本目录守卫；键盘操作面板与暂停闭环由 `src/games/2048/view.test.ts` 覆盖，场景行为由 `src/games/2048/scene.test.ts` 覆盖，挂载后的 ready 主按钮焦点行为由 `src/app/app.test.ts` 覆盖。仅修改这些产品源码的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA（或 `main`）的 Before / After 链接，但不再被迫改动 `evidence/**`。
 
 ## 同一采集场景
 
