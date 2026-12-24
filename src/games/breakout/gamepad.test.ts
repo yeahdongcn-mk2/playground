@@ -502,6 +502,35 @@ describe('Breakout gamepad contract', () => {
     runtime.release(1, 'left');
   });
 
+  it('stops a held direction when its controller disconnects before another takes over', async () => {
+    const runtime = new FakeGamepadRuntime();
+    runtime.connect(0);
+    runtime.connect(1);
+    const session = await mountGame(DEBUG_HASH, runtime);
+
+    runtime.press(0, 'primary');
+    runtime.release(0, 'primary');
+    runtime.press(0, 'left');
+    advanceFrames(session, 6);
+    const movedX = debugState().paddle.x;
+    expect(movedX).toBeLessThan(240);
+
+    runtime.disconnect(0);
+    advanceFrames(session, 6);
+    const stoppedX = debugState().paddle.x;
+    expect(stoppedX).toBe(movedX);
+    expect(gamepadHintElements(session.root)).toHaveLength(1);
+
+    // The remaining controller only moves the paddle after an explicit press;
+    // the disconnected controller's hold was not silently transferred.
+    advanceFrames(session, 4);
+    expect(debugState().paddle.x).toBe(stoppedX);
+    runtime.press(1, 'left');
+    advanceFrames(session, 6);
+    expect(debugState().paddle.x).toBeLessThan(stoppedX);
+    runtime.release(1, 'left');
+  });
+
   it('moves the paddle while a direction is held and stops on release', async () => {
     const runtime = new FakeGamepadRuntime();
     const session = await mountGame(DEBUG_HASH, runtime);
