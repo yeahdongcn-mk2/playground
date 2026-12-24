@@ -5,8 +5,9 @@
   "title": "2048 gamepad input and connection hint Before / After evidence (Issue #1876)",
   "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
   "baselineShort": "3d82e8f6",
-  "afterCommit": "4fcaa682060e5c471da2db7e06a26e9e4e52baef",
-  "afterShort": "4fcaa682",
+  "afterCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+  "afterShort": "3d82e8f6",
+  "afterPatch": "evidence/plan-1876/2048/after-product.patch",
   "provenance": {
     "before": {
       "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
@@ -19,7 +20,7 @@
       "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
     },
     "after": {
-      "commit": "4fcaa682060e5c471da2db7e06a26e9e4e52baef",
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
       "viewSha256": "88a1ee591518443e5dc62941b402a171fbed1673f40467ebac5401518ecf20ae",
       "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
       "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",

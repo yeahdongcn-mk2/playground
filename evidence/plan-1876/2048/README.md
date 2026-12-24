@@ -8,20 +8,33 @@ Before / After 证据：同一个调试棋盘、同一个视口与主题下，�
 - **Before 基线**：`3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`main`）。2048 尚未
   订阅 `GameServices.gamepad`：注入标准手柄后页面没有 `data-testid="gamepad-hint"`；
   在 READY 发送方向键（左）与 Start，界面仍是「准备开始」、分数 0。
-- **After 变更**：`4fcaa682060e5c471da2db7e06a26e9e4e52baef`（本子任务实现提交）。
+- **After 变更**：`3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`origin/main` 可达基线）
+  加仓库内补丁 [`after-product.patch`](./after-product.patch)，重建历史 PR 分支产品提交
+  `4fcaa682060e5c471da2db7e06a26e9e4e52baef`（本子任务实现提交）的同一产品树。
   2048 通过共享 `GamepadRuntime` 消费手柄动作：READY 下方向左即开始并合并到 60 分，
   Start 进入暂停；连接期间在既有操作面板内渲染唯一一处
   `data-testid="gamepad-hint"`，文案来自 `gamepadHintFor('2048')`：
   「方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始」。
   断开后该元素移除，未连接手柄时不存在（由 `src/games/2048/view.test.ts` 覆盖）。
 
-两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs`
-真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按实际决定输入与提示的
-源码 sha256 钉住两棵树，漂移即拒绝采集。
+`origin/main` 上没有产品树与 `4fcaa682` 完全相同的 squash 合并提交（`ba5c36b2` 还包含
+期间俄罗斯方块手柄改动），因此按 #1908 约定，After 改为 main 可达基线 `3d82e8f6`
+加仓库内可复现补丁 `after-product.patch`（sha256
+`4f530d73b493f85fd348e341b71dca4a46150c7b43d86e2cb33d5ff89a296437`，包含
+`src/games/2048/view.ts` 与 `src/games/2048/view.test.ts` 的零上下文 unified diff，
+应用时带 `--unidiff-zero`）；应用后产品树摘要为
+`94e8c215f2bcbe7fd91cccca726cd4ffa93bf5a0cb988e9cac06c1f8e225a5fa`（178 个产品文件），
+与历史 `4fcaa682` 的产品树逐字节一致。历史提交只保留为 provenance 说明，不再作为
+复现 pin。已提交 PNG 的字节、尺寸与 sha256 未变。
+
+两棵产品树由宿主 `git archive` 取出同一 main 可达基线 `3d82e8f6`，After 再应用
+`after-product.patch`，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由
+`vite preview` 提供页面；采集脚本在构建前按实际决定输入与提示的源码 sha256 钉住
+两棵树，漂移即拒绝采集。
 
 ## 源码钉住（构建前校验 sha256）
 
-| 文件 | Before（`3d82e8f6`） | After（`4fcaa682`） |
+| 文件 | Before（`3d82e8f6`） | After（`3d82e8f6` + `after-product.patch`） |
 | --- | --- | --- |
 | `src/games/2048/view.ts` | `157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5` | `88a1ee591518443e5dc62941b402a171fbed1673f40467ebac5401518ecf20ae` |
 | `src/games/2048/scene.ts` | `668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27` | `668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27` |
@@ -78,9 +91,14 @@ After 截图相比，高度增加来自连接提示本身，水平溢出仍为 0
 ```bash
 mkdir -p .plan/plan-1876-2048-before .plan/plan-1876-2048-after
 git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-2048-before
-git archive 4fcaa682060e5c471da2db7e06a26e9e4e52baef | tar -x -C .plan/plan-1876-2048-after
+git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-2048-after
+git apply --unidiff-zero --directory=.plan/plan-1876-2048-after evidence/plan-1876/2048/after-product.patch
 npm run screenshots:container -- evidence/plan-1876/2048/capture.mjs
 ```
+
+两棵归档树都由 `origin/main` 可达的 `3d82e8f6` 展开，仅含 `origin/main` 的干净克隆
+即可复现；After 再应用仓库内补丁 `after-product.patch` 重建历史 `4fcaa682` 的同一
+产品树。历史提交只保留为 provenance 说明，不出现在复现命令中。
 
 采集脚本：`evidence/plan-1876/2048/capture.mjs`；默认 preview 端口为 `4748` / `4749`，
 可用 `PREVIEW_PORT` 覆盖。采集脚本会在构建前校验上表全部源码 sha256，并校验

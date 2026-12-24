@@ -6,11 +6,15 @@
  * - before: baseline `main` 3d82e8f6. A standard gamepad is injected through
  *   `navigator.getGamepads`, but this 2048 view has no gamepad input yet, so
  *   pressing left / Start does nothing and no `gamepad-hint` element exists.
- * - after: fixed historical archive tree 4fcaa682. The view consumes the
- *   shared `GamepadRuntime` through `GameServices.gamepad`, starts and merges
- *   with the standard gamepad's d-pad, pauses with Start and renders exactly
- *   one `data-testid="gamepad-hint"` from `gamepadHintFor('2048')` inside the
- *   existing operation panel.
+ * - after: main-reachable baseline 3d82e8f6 plus the in-repo patch
+ *   evidence/plan-1876/2048/after-product.patch reconstructs the historical
+ *   PR branch product tree 4fcaa682. The view consumes the shared
+ *   `GamepadRuntime` through `GameServices.gamepad`, starts and merges with
+ *   the standard gamepad's d-pad, pauses with Start and renders exactly one
+ *   `data-testid="gamepad-hint"` from `gamepadHintFor('2048')` inside the
+ *   existing operation panel. The historical commit only explains provenance;
+ *   it is no longer a reproduction pin because origin/main has no product-tree-
+ *   identical squash merge for it.
  *
  * Both trees are prepared from git archives on the host, pinned by the sha256
  * of the 2048 view, scene, 2048 stylesheet, shared app stylesheet, shared
@@ -24,7 +28,8 @@
  *
  *   mkdir -p .plan/plan-1876-2048-before .plan/plan-1876-2048-after
  *   git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-2048-before
- *   git archive 4fcaa682060e5c471da2db7e06a26e9e4e52baef | tar -x -C .plan/plan-1876-2048-after
+ *   git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-2048-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1876-2048-after evidence/plan-1876/2048/after-product.patch
  *
  * Then run through the container entry:
  *
@@ -73,7 +78,8 @@ const TEMP_DIR = '.plan/plan-1876-2048-captures';
 const BEFORE_ROOT = '.plan/plan-1876-2048-before';
 const AFTER_ROOT = '.plan/plan-1876-2048-after';
 const BEFORE_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
-const AFTER_COMMIT = '4fcaa682060e5c471da2db7e06a26e9e4e52baef';
+const AFTER_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
+const AFTER_PATCH = 'evidence/plan-1876/2048/after-product.patch';
 const BEFORE_VIEW_SHA256 =
   '157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5';
 const AFTER_VIEW_SHA256 =
@@ -230,10 +236,15 @@ function linkSharedDependencies(root) {
 function prepareTree(root, phase, expectedCommit) {
   const absolute = absoluteRoot(root);
   if (!existsSync(join(absolute, 'package.json'))) {
+    const patchStep =
+      phase === 'after'
+        ? `\n  git apply --unidiff-zero --directory=${root} ${AFTER_PATCH}`
+        : '';
     throw new Error(
       `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
         `  mkdir -p ${root}\n` +
-        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}`,
+        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}` +
+        patchStep,
     );
   }
   const specs = [
@@ -725,6 +736,7 @@ try {
     baselineShort: BEFORE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
     provenance: {
       before: {
         commit: BEFORE_COMMIT,

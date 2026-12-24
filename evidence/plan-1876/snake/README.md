@@ -4,23 +4,37 @@
 `src/games/snake/snake-view.ts` 接入共享 `GameServices.gamepad` 后，连接标准手柄
 时在现有提示 / 操作区出现唯一一处 `data-testid="gamepad-hint"`，文案来自
 `gamepadHintFor('snake')`；Before 基线尚未订阅手柄，注入同一个标准手柄仍不出现
-该元素。两棵产品树都由宿主 `git archive` 固定取出，在固定 Playwright 容器内
-各自执行真实 `vite build` + `generate-pwa.mjs`，再由 `vite preview` 提供页面；
+该元素。两棵产品树都由宿主 `git archive` 从 `origin/main` 可达基线固定取出（After
+再应用仓库内补丁），在固定 Playwright 容器内各自执行真实 `vite build` +
+`generate-pwa.mjs`，再由 `vite preview` 提供页面；
 截图是真实生产构建，不是 mockup。
 
 - **Before 基线**：`3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`main`）。
   贪食蛇页面在 READY 状态，注入标准手柄（`navigator.getGamepads` 返回一个已连接
   standard 映射手柄）后没有 `gamepad-hint`，`.snake-hint` 仍只有原有 1 条。
-- **After 产品提交**：`b980c13a3826e794bdb686bae399647a0f2c2ef2`。同一场景出现
+- **After 变更**：`3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`origin/main` 可达基线）
+  加仓库内补丁 [`after-product.patch`](./after-product.patch)，重建历史 PR 分支产品提交
+  `b980c13a3826e794bdb686bae399647a0f2c2ef2` 的同一产品树。同一场景出现
   唯一一处 `gamepad-hint`，文本为「方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始」，
   位于 `.snake-panel` 现有 `.snake-hint` 紧前方；断开手柄后提示移除，重新连接后
   再次出现。
 - **不可变源码链接**：
   - Before [`src/games/snake/snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3d82e8f6f0cf3b87a7cc9902443e321a53b9b503/src/games/snake/snake-view.ts)
-  - After [`src/games/snake/snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b980c13a3826e794bdb686bae399647a0f2c2ef2/src/games/snake/snake-view.ts)
-  - 共享契约 [`src/share/gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b980c13a3826e794bdb686bae399647a0f2c2ef2/src/share/gamepad-controls.ts)
-    与运行时 [`src/core/gamepad.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b980c13a3826e794bdb686bae399647a0f2c2ef2/src/core/gamepad.ts)
+  - After [`src/games/snake/snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/games/snake/snake-view.ts)
+    （`origin/main` 上的 squash 合并提交，该文件内容与采样的 After 树逐字节相同）
+  - 共享契约 [`src/share/gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/share/gamepad-controls.ts)
+    与运行时 [`src/core/gamepad.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/core/gamepad.ts)
     两棵树内容一致，未修改共享文件。
+
+`origin/main` 上没有产品树与 `b980c13a` 完全相同的 squash 合并提交（`15546480` 还包含
+期间其他游戏的手柄改动），因此按 #1908 约定，After 改为 main 可达基线 `3d82e8f6`
+加仓库内可复现补丁 `after-product.patch`（sha256
+`391663905f47b5720fc94ad1c4f13700ccf4234d31d3469aea6dfce576a1ea19`，包含
+`src/games/snake/snake-view.ts` 与 `src/games/snake/snake-view.test.ts` 的零上下文
+unified diff，应用时带 `--unidiff-zero`）；应用后产品树摘要为
+`dfa0ade2365415d5695dfcde3a0171838427a1280a6bfa2acc168df06f67c4ec`（178 个产品文件），
+与历史 `b980c13a` 的产品树逐字节一致。历史提交只保留为 provenance 说明，不再作为
+复现 pin。已提交 PNG 的字节、尺寸与 sha256 未变。
 
 ## 固定产品树与 provenance
 
@@ -31,7 +45,7 @@
 | 阶段 | 产品 commit | `src/games/snake/snake-view.ts` sha256 | 归档根目录 |
 | --- | --- | --- | --- |
 | Before | `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503` | `fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e` | `.plan/plan-1876-snake-before` |
-| After | `b980c13a3826e794bdb686bae399647a0f2c2ef2` | `19e54112f985127a52b641792b36fe3e40da261fa09d85c553a1ff2f0fc14772` | `.plan/plan-1876-snake-after` |
+| After | `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503` + `after-product.patch` | `19e54112f985127a52b641792b36fe3e40da261fa09d85c553a1ff2f0fc14772` | `.plan/plan-1876-snake-after` |
 
 共享文件在两棵树上保持一致：
 
@@ -74,10 +88,15 @@
 rm -rf .plan/plan-1876-snake-before .plan/plan-1876-snake-after
 mkdir -p .plan/plan-1876-snake-before .plan/plan-1876-snake-after
 git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-snake-before
-git archive b980c13a3826e794bdb686bae399647a0f2c2ef2 | tar -x -C .plan/plan-1876-snake-after
+git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-snake-after
+git apply --unidiff-zero --directory=.plan/plan-1876-snake-after evidence/plan-1876/snake/after-product.patch
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1876/snake/capture.mjs
 ```
+
+两棵归档树都由 `origin/main` 可达的 `3d82e8f6` 展开，仅含 `origin/main` 的干净克隆
+即可复现；After 再应用仓库内补丁 `after-product.patch` 重建历史 `b980c13a` 的同一
+产品树。历史提交只保留为 provenance 说明，不出现在复现命令中。
 
 ## 截图
 
@@ -85,6 +104,6 @@ Before（`3d82e8f6`，已连接标准手柄但没有 `gamepad-hint`）：
 
 ![Before snake connected gamepad 1440x1000](before-connected-desktop-1440x1000.png)
 
-After（`b980c13a`，现有提示区出现唯一 `gamepad-hint`）：
+After（`3d82e8f6` + `after-product.patch`，现有提示区出现唯一 `gamepad-hint`）：
 
 ![After snake connected gamepad 1440x1000](after-connected-desktop-1440x1000.png)
