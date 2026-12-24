@@ -8,11 +8,18 @@ export type EvidencePinUnknownReason =
   | 'shallow-repository'
   | 'git-error';
 
+export type EvidencePinKind = 'git-archive' | 'after-commit';
+
 export interface EvidenceReproPin {
   /** Commit as written in the README, lower-case and possibly abbreviated. */
   readonly commit: string;
   /** First eight characters of the pin for display. */
   readonly short: string;
+}
+
+export interface EvidenceReproPinWithKind extends EvidenceReproPin {
+  /** Recipe syntax that pinned the commit. */
+  readonly kind: EvidencePinKind;
 }
 
 export interface EvidencePinVerdict {
@@ -43,6 +50,11 @@ export interface EvidencePinCheckSummary {
   readonly skipped: readonly EvidencePinVerdict[];
 }
 
+export const EVIDENCE_PIN_KINDS: {
+  readonly GIT_ARCHIVE: 'git-archive';
+  readonly AFTER_COMMIT: 'after-commit';
+};
+
 export const EVIDENCE_PIN_STATUS: {
   readonly REACHABLE: 'reachable';
   readonly UNREACHABLE: 'unreachable';
@@ -61,6 +73,12 @@ export const EVIDENCE_PIN_UNKNOWN_REASONS: {
 export function extractEvidenceReproPins(
   readmeText: string,
 ): readonly EvidenceReproPin[];
+export function extractEvidenceAfterCommitPins(
+  readmeText: string,
+): readonly EvidenceReproPin[];
+export function extractAllEvidenceReproPins(
+  readmeText: string,
+): readonly EvidenceReproPinWithKind[];
 export function checkEvidenceReproPin(
   commit: string,
   options?: EvidencePinOptions,

@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ACHIEVEMENT_PROGRESS_VERSION,
   type AchievementGameId,
@@ -37,6 +37,17 @@ import {
   digestProductTreeFiles,
 } from '../../evidence/plan-1413/provenance.mjs';
 import { readProductTreeManifest } from '../../scripts/lib/product-tree-provenance.mjs';
+
+/**
+ * Explicit timeout for the provenance and capture-script CLI guards.
+ *
+ * Both cases spawn the real Node CLI, whose module imports can exceed Vitest's
+ * 5000ms default on a loaded host. Each case below passes this budget
+ * explicitly and the file-level default shares it so no spawn case depends on
+ * the default timeout.
+ */
+const CAPTURE_SPAWN_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: CAPTURE_SPAWN_TEST_TIMEOUT_MS });
 
 type Phase = 'before' | 'after';
 type GameId = 'minesweeper' | 'zhen-sha';
@@ -1168,7 +1179,7 @@ describe('evidence/plan-1413 stage-marker and provenance guards', () => {
     expect(result.stderr).toContain('evidence/plan-1413/provenance.mjs');
     expect(result.stderr).toContain(BEFORE_PRODUCT_SHORT);
     expect(result.stderr).toContain('missing');
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 });
 
 describe('evidence/plan-1413 capture script guards', () => {
@@ -1182,7 +1193,7 @@ describe('evidence/plan-1413 capture script guards', () => {
       targets: ['desktop'],
       previewPort: 4613,
     });
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('uses real fixed builds, both games and clipped-overlay geometry checks without mocking the page', () => {
     const source = readFileSync(SCRIPT_PATH, 'utf8');

@@ -4,10 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  EVIDENCE_PIN_KINDS,
   EVIDENCE_PIN_STATUS,
   EVIDENCE_PIN_UNKNOWN_REASONS,
   assertEvidenceReproPinsReachable,
   checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+  extractEvidenceAfterCommitPins,
   extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 
@@ -144,6 +147,92 @@ describe('extractEvidenceReproPins', () => {
       ),
     ).toEqual([]);
   });
+
+  it('keeps --after-commit pins out of the archive-only extractor', () => {
+    const readme = [
+      'git archive abcdef1 | tar -x -C .plan/before',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit 1234567',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit=7654321',
+    ].join('\n');
+    expect(extractEvidenceReproPins(readme)).toEqual([
+      { commit: 'abcdef1', short: 'abcdef1' },
+    ]);
+  });
+});
+
+describe('extractEvidenceAfterCommitPins', () => {
+  it('extracts unique pins in both flag forms in README order', () => {
+    const readme = [
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit 0123456789abcdef0123456789abcdef01234567',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit=abcdef1',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit "ABCDEF12"',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit=0123456789abcdef0123456789abcdef01234567',
+      '--after-commit',
+      '--after-commit=origin/main',
+      '--after-commitdeadbeef',
+      'git archive 1111111 | tar -x -C .plan/ignored',
+    ].join('\n');
+    expect(extractEvidenceAfterCommitPins(readme)).toEqual([
+      {
+        commit: '0123456789abcdef0123456789abcdef01234567',
+        short: '01234567',
+      },
+      { commit: 'abcdef1', short: 'abcdef1' },
+      { commit: 'abcdef12', short: 'abcdef12' },
+    ]);
+  });
+
+  it('returns no pins for an absent or pin-free README', () => {
+    expect(extractEvidenceAfterCommitPins('')).toEqual([]);
+    expect(
+      extractEvidenceAfterCommitPins(
+        'git archive abcdef1 | tar -x -C .plan/before',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('extractAllEvidenceReproPins', () => {
+  it('extracts both pin forms in README order with their kind', () => {
+    const readme = [
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit abcdef1',
+      'git archive 0123456789abcdef0123456789abcdef01234567 | tar -x -C .plan/before',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit=abcdef1',
+      'git archive abcdef1 | tar -x -C .plan/after',
+      'npm run screenshots:container -- evidence/example/capture.mjs --after-commit=1234567890',
+    ].join('\n');
+    expect(extractAllEvidenceReproPins(readme)).toEqual([
+      {
+        kind: EVIDENCE_PIN_KINDS.AFTER_COMMIT,
+        commit: 'abcdef1',
+        short: 'abcdef1',
+      },
+      {
+        kind: EVIDENCE_PIN_KINDS.GIT_ARCHIVE,
+        commit: '0123456789abcdef0123456789abcdef01234567',
+        short: '01234567',
+      },
+      {
+        kind: EVIDENCE_PIN_KINDS.GIT_ARCHIVE,
+        commit: 'abcdef1',
+        short: 'abcdef1',
+      },
+      {
+        kind: EVIDENCE_PIN_KINDS.AFTER_COMMIT,
+        commit: '1234567890',
+        short: '12345678',
+      },
+    ]);
+  });
+
+  it('returns no pins for an absent or pin-free README', () => {
+    expect(extractAllEvidenceReproPins('')).toEqual([]);
+    expect(
+      extractAllEvidenceReproPins(
+        'npm run screenshots:container -- evidence/example/capture.mjs',
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('checkEvidenceReproPin', () => {
@@ -250,5 +339,81 @@ describe('assertEvidenceReproPinsReachable', () => {
     expect(summary.checked).toEqual([]);
     expect(summary.skipped).toHaveLength(1);
     expect(summary.skipped[0]?.status).toBe(EVIDENCE_PIN_STATUS.UNKNOWN);
+  });
+
+  it('checks reachable pins extracted from both recipe forms', () => {
+    const { root, base, main } = createRepository();
+    const readme = [
+      `git archive ${base} | tar -x -C .plan/before`,
+      `npm run screenshots:container -- evidence/example/capture.mjs --after-commit=${main.slice(0, 8)}`,
+    ].join('\n');
+    const pins = extractAllEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.kind)).toEqual([
+      EVIDENCE_PIN_KINDS.GIT_ARCHIVE,
+      EVIDENCE_PIN_KINDS.AFTER_COMMIT,
+    ]);
+    const summary = assertEvidenceReproPinsReachable(pins, { root });
+    expect(summary.checked.map((verdict) => verdict.resolvedCommit)).toEqual([
+      base,
+      main,
+    ]);
+    expect(summary.skipped).toEqual([]);
+  });
+
+  it('throws when an extracted --after-commit pin is unreachable', () => {
+    const { root, feature } = createRepository();
+    const pins = extractAllEvidenceReproPins(
+      `npm run screenshots:container -- evidence/example/capture.mjs --after-commit ${feature}`,
+    );
+    expect(() => assertEvidenceReproPinsReachable(pins, { root })).toThrow(
+      new RegExp(`${feature}.*not an ancestor of origin/main`),
+    );
+  });
+
+  it('throws when extracted pins of both forms are unreachable', () => {
+    const { root, feature } = createRepository();
+    const pins = extractAllEvidenceReproPins(
+      [
+        `git archive ${feature} | tar -x -C .plan/before`,
+        `npm run screenshots:container -- evidence/example/capture.mjs --after-commit=${feature}`,
+      ].join('\n'),
+    );
+    expect(pins).toHaveLength(2);
+    expect(() => assertEvidenceReproPinsReachable(pins, { root })).toThrow(
+      new RegExp(`${feature}.*not an ancestor of origin/main`),
+    );
+  });
+
+  it('skips unknown pins extracted from both recipe forms in a shallow clone', () => {
+    const { root, oldest } = createShallowRepository();
+    const pins = extractAllEvidenceReproPins(
+      [
+        `git archive ${oldest} | tar -x -C .plan/before`,
+        `npm run screenshots:container -- evidence/example/capture.mjs --after-commit=${oldest}`,
+      ].join('\n'),
+    );
+    expect(pins).toHaveLength(2);
+    const summary = assertEvidenceReproPinsReachable(pins, { root });
+    expect(summary.checked).toEqual([]);
+    expect(summary.skipped).toHaveLength(2);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe(EVIDENCE_PIN_STATUS.UNKNOWN);
+      expect(verdict.reason).toBe(EVIDENCE_PIN_UNKNOWN_REASONS.MISSING_COMMIT);
+    }
+  });
+
+  it('skips an extracted --after-commit pin with a missing object', () => {
+    const { root } = createRepository();
+    const missing = 'f'.repeat(40);
+    const pins = extractAllEvidenceReproPins(
+      `npm run screenshots:container -- evidence/example/capture.mjs --after-commit=${missing}`,
+    );
+    const summary = assertEvidenceReproPinsReachable(pins, { root });
+    expect(summary.checked).toEqual([]);
+    expect(summary.skipped).toHaveLength(1);
+    expect(summary.skipped[0]).toMatchObject({
+      status: EVIDENCE_PIN_STATUS.UNKNOWN,
+      reason: EVIDENCE_PIN_UNKNOWN_REASONS.MISSING_COMMIT,
+    });
   });
 });
