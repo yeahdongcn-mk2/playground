@@ -108,12 +108,15 @@ const DUEL_PROGRESS_SHA256 =
 const DUEL_RESULT_SHA256 =
   'c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db';
 // Advice appended to the manifest-resample miss error. An intentional visual
-// change means updating both pinned sha256 constants, the committed PNG files
-// in this directory and its README, then re-running the capture.
+// change means pinning the observed sha256 values, re-running so this script
+// publishes the new PNG evidence and report, then syncing the README table and
+// the guard test before re-running to confirm.
 const DUEL_MISS_HINT =
-  'Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256 in ' +
-  'evidence/plan-1694/capture.mjs, the committed PNG evidence and its bytes / ' +
-  'sha256 table in evidence/plan-1694/README.md, then re-run the capture.';
+  'Set DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256 in ' +
+  'evidence/plan-1694/capture.mjs to the observed sha256, re-run the capture ' +
+  'to publish the new committed PNG evidence and capture-report.json, then ' +
+  'update the bytes / sha256 table in evidence/plan-1694/README.md and ' +
+  'tests/unit/evidence-plan-1694.test.ts, and re-run to confirm.';
 const FIXED_CLOCK = '2026-12-22T12:00:00Z';
 const SEED = 37;
 const SNAKE_HASH = `#/games/snake?debug=1&seed=${String(SEED)}`;

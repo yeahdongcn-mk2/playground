@@ -67,14 +67,29 @@ const SCREENSHOTS_INDEX_HEADING =
   '## 贪食蛇双人同屏 Before/After 来源（Issue #1694 / 子任务 t2）';
 const EVIDENCE_README_LINK_PATH = 'evidence/plan-1694/README.md';
 const GITHUB_BLOB_BASE = 'https://github.com/yeahdongcn-mk2/playground/blob/';
-// The resampler's miss hint must name the pinned sha256 constants, the
-// committed PNG evidence, the README byte/sha256 table and the re-run step.
+// The resampler's miss hint must tell the caller to pin the observed sha256,
+// re-run so the capture script publishes the new PNG evidence and report, then
+// sync the README table and the guard test before a confirming re-run.
 const MISS_HINT_FRAGMENTS = [
-  'Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256',
+  'Set DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256',
   'evidence/plan-1694/capture.mjs',
-  'committed PNG evidence',
-  'evidence/plan-1694/README.md',
-  'then re-run the capture.',
+  'to the observed sha256',
+  'publish the new committed PNG evidence and capture-report.json',
+  'bytes / sha256 table in evidence/plan-1694/README.md',
+  'tests/unit/evidence-plan-1694.test.ts',
+  're-run to confirm.',
+];
+// The README's post-miss steps must follow that same executable order instead
+// of asking for a copy out of the temporary directory, which main() removes in
+// its finally block on both success and failure.
+const MISS_RECOVERY_STEPS = [
+  'observed:',
+  '`DUEL_PROGRESS_SHA256` / `DUEL_RESULT_SHA256`',
+  '再次运行完整采集命令',
+  '`renameSync`',
+  'capture-report.json',
+  '`tests/unit/evidence-plan-1694.test.ts`',
+  '最后再运行一次完整采集命令',
 ];
 const DEFAULT_MANIFEST_MISS_HINT =
   'Re-run when the host load drops; if the page changed intentionally, ' +
@@ -641,7 +656,7 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
       );
       const missMessage = missError instanceof Error ? missError.message : '';
       expect(missMessage).toContain(
-        'Nothing was written. Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256',
+        'Nothing was written. Set DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256',
       );
       for (const fragment of MISS_HINT_FRAGMENTS) {
         expect(missMessage, `miss error fragment ${fragment}`).toContain(fragment);
@@ -991,6 +1006,30 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(readme).toContain('未命中错误会给出本目录专用的下一步');
     expect(readme).toContain('`sha256sum`');
     expect(readme).toContain('`evidence/plan-1694/capture-report.json`');
+    // The post-miss flow must be executable against the real script: the
+    // temporary directory is deleted in finally, and main() itself publishes
+    // the PNGs, report and manifests after the constants match.
+    const recoveryStart = readme.indexOf('未命中错误会给出本目录专用的下一步');
+    const recoveryEnd = readme.indexOf('- 固定环境：', recoveryStart);
+    expect(recoveryStart, 'README post-miss recovery block').toBeGreaterThanOrEqual(0);
+    expect(recoveryEnd, 'README post-miss recovery block end').toBeGreaterThan(
+      recoveryStart,
+    );
+    const recovery = readme.slice(recoveryStart, recoveryEnd).replace(/\s+/g, ' ');
+    expect(recovery).toContain('finally');
+    expect(recovery).not.toContain('复制到 `evidence/plan-1694/`');
+    expect(recovery).not.toContain('从 `.plan/plan-1694-captures/` 复制');
+    let recoveryCursor = -1;
+    for (const step of MISS_RECOVERY_STEPS) {
+      const stepIndex = recovery.indexOf(step, recoveryCursor + 1);
+      expect(stepIndex, `README post-miss step ${step}`).toBeGreaterThan(
+        recoveryCursor,
+      );
+      recoveryCursor = stepIndex;
+    }
+    expect(functionSource('main')).toContain(
+      'rmSync(TEMP_PATH, { recursive: true, force: true });',
+    );
     expect(readme).toContain(shotFor('after-duel-progress-1440x1000.png').sha256);
     expect(readme).toContain(shotFor('after-duel-result-1440x1000.png').sha256);
     expect(readme).toContain(`git archive ${BEFORE_COMMIT} | tar -x -C ${BEFORE_ROOT}`);
