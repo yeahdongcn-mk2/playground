@@ -1,5 +1,6 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type { GamepadEvent } from '../../core/gamepad';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
@@ -16,6 +17,10 @@ import {
 } from '../../share/difficulty';
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
+import {
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import {
   announcerMessageFor,
   keyboardKeycapFor,
@@ -614,6 +619,7 @@ export async function mountBreakout(
   const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
   const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const gamepadHintAnchor = query<HTMLElement>(root, '.breakout-hint');
 
   /**
    * Seed of the round currently on screen: the mount seed until the player
@@ -719,6 +725,11 @@ export async function mountBreakout(
   let reportSaveStatus: BreakoutStatus | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
   let achievementSettlement: HTMLElement | null = null;
+  /** The single connection hint; present only while a controller is connected. */
+  let gamepadHintElement: HTMLElement | null = null;
+  const gamepadHintText = gamepadHintFor('breakout');
+  /** Controller index that currently owns each held gamepad direction. */
+  const gamepadDirectionIndex = new Map<'left' | 'right', number>();
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -1346,6 +1357,95 @@ export async function mountBreakout(
     }
   }
 
+  /**
+   * Render or remove the single connection hint. The element exists only while
+   * at least one controller is connected, so the disconnected DOM, test ids,
+   * copy and layout stay exactly as before.
+   */
+  function syncGamepadHint(): void {
+    if (destroyed) {
+      return;
+    }
+    const connected = (services.gamepad?.connectedIndices().length ?? 0) > 0;
+    if (connected && gamepadHintText !== null) {
+      if (gamepadHintElement === null) {
+        const hint = document.createElement('p');
+        hint.className = 'breakout-hint';
+        hint.dataset.testid = 'gamepad-hint';
+        hint.textContent = gamepadHintText;
+        gamepadHintAnchor.after(hint);
+        gamepadHintElement = hint;
+      } else if (!gamepadHintElement.isConnected) {
+        gamepadHintAnchor.after(gamepadHintElement);
+      }
+      return;
+    }
+    gamepadHintElement?.remove();
+    gamepadHintElement = null;
+  }
+
+  /** The first connected controller in list order, or `null` when none is. */
+  function firstGamepadIndex(): number | null {
+    const index = services.gamepad?.connectedIndices()[0];
+    return index ?? null;
+  }
+
+  /**
+   * Apply one gamepad action to the same handlers as its keyboard contract:
+   * A matches Space / Enter, Y matches R and Start matches P / Escape.
+   * Single-player Breakout consumes only the first connected controller.
+   */
+  function runGamepadAction(action: GamepadAction, index: number): void {
+    if (index !== firstGamepadIndex()) {
+      return;
+    }
+    if (action === 'primary') {
+      primaryAction();
+      return;
+    }
+    if (action === 'restart') {
+      restartRun();
+      return;
+    }
+    if (action === 'pause' && engine.currentStatus === 'running') {
+      togglePause();
+    }
+  }
+
+  const onGamepadEvent = (event: GamepadEvent): void => {
+    if (destroyed) {
+      return;
+    }
+    if (event.type === 'connection') {
+      syncGamepadHint();
+      return;
+    }
+    if (event.action === 'left' || event.action === 'right') {
+      if (event.phase === 'press') {
+        if (event.index !== firstGamepadIndex()) {
+          return;
+        }
+        gamepadDirectionIndex.set(event.action, event.index);
+        activeScene?.setGamepadDirection?.(event.action, true);
+      } else if (
+        event.phase === 'release' &&
+        gamepadDirectionIndex.get(event.action) === event.index
+      ) {
+        // Release the direction this view actually applied, even when a
+        // disconnect changed the first connected index before the edge.
+        gamepadDirectionIndex.delete(event.action);
+        activeScene?.setGamepadDirection?.(event.action, false);
+      }
+      return;
+    }
+    // Only the press edge acts: the shared runtime emits press and tap for the
+    // same edge, and holding an action emits nothing further.
+    if (event.phase !== 'press') {
+      return;
+    }
+    runGamepadAction(event.action, event.index);
+  };
+
   function handleStep(result: BreakoutUpdate): void {
     if (result.gameOver || result.lifeLost) {
       services.audio.play('reset');
@@ -1719,13 +1819,27 @@ export async function mountBreakout(
   };
   window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
 
+  if (services.gamepad !== undefined) {
+    const unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
+      gameId: 'breakout',
+    });
+    // Leaving the route aborts the listener signal, which must stop gamepad
+    // input even before the shell finishes tearing the view down.
+    listenerSignal.addEventListener('abort', unsubscribeGamepad, { once: true });
+    syncGamepadHint();
+  }
+
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
-    // window blur/focus and visibility listeners use listenerSignal; mountSignal is separate.
+    // window blur/focus, visibility and the gamepad subscription use
+    // listenerSignal; mountSignal is separate.
     mountSignal.removeEventListener('abort', onMountAbort);
+    gamepadHintElement?.remove();
+    gamepadHintElement = null;
+    gamepadDirectionIndex.clear();
     controller.abort();
     window.clearTimeout(readyTimer);
     clearSettlementActions();
