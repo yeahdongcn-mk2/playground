@@ -128,6 +128,144 @@ describe('captureManifestedScreenshot', () => {
     }
   });
 
+  it('returns the matched sample from prepare and writes the canonical bytes once', async () => {
+    const page = pageFactory();
+    const samples = [
+      { probe: { status: 'wrong' }, errors: ['transient'] },
+      { probe: { status: 'canonical' }, errors: [] },
+    ];
+    let prepared = 0;
+    const prepare = vi.fn(() => samples[prepared++] ?? samples[0]);
+    const captureBytes = vi
+      .fn()
+      .mockResolvedValueOnce(bytesFor('wrong header variant'))
+      .mockResolvedValueOnce(bytesFor('canonical png bytes'));
+    const write = vi.fn(async () => {});
+    const log = { warn: vi.fn() };
+
+    const sample = await captureManifestedScreenshot({
+      name: NAME,
+      engine: 'webkit',
+      openPage: page.openPage,
+      prepare,
+      captureBytes,
+      write,
+      expectedSha256: EXPECTED,
+      log,
+    });
+
+    expect(sample).toEqual({ probe: { status: 'canonical' }, errors: [] });
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare).toHaveBeenNthCalledWith(2, page.pages[1]?.page);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith(
+      page.pages[1]?.page,
+      bytesFor('canonical png bytes'),
+    );
+    expect(log.warn).toHaveBeenCalledTimes(1);
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('returns the equivalent-raster sample without writing the committed evidence', async () => {
+    const page = pageFactory();
+    const equivalentBytes = bytesFor('byte-stable equivalent raster');
+    const equivalentSha256 = sha256(equivalentBytes);
+    const prepared = { probe: { gameStatus: 'running' }, errors: [] };
+    const prepare = vi.fn(async () => prepared);
+    const write = vi.fn(async () => {});
+    const log = { warn: vi.fn(), log: vi.fn() };
+
+    const sample = await captureManifestedScreenshot({
+      name: NAME,
+      engine: 'webkit',
+      openPage: page.openPage,
+      prepare,
+      captureBytes: async () => equivalentBytes,
+      equivalentSha256s: [equivalentSha256],
+      write,
+      expectedSha256: EXPECTED,
+      log,
+    });
+
+    expect(sample).toBe(prepared);
+    expect(page.pages).toHaveLength(1);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+    expect(log.warn).not.toHaveBeenCalled();
+    expect(log.log).toHaveBeenCalledTimes(1);
+    expect(log.log).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `accepted byte-stable equivalent raster ${equivalentSha256}`,
+      ),
+    );
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('fails after the default 20 fresh pages without writing', async () => {
+    const page = pageFactory();
+    const prepare = vi.fn(async () => ({ probe: { status: 'miss' }, errors: [] }));
+    const write = vi.fn(async () => {});
+    const log = { warn: vi.fn() };
+
+    await expect(
+      captureManifestedScreenshot({
+        name: NAME,
+        engine: 'webkit',
+        openPage: page.openPage,
+        prepare,
+        captureBytes: async () => bytesFor('wrong but stable raster'),
+        write,
+        expectedSha256: EXPECTED,
+        log,
+      }),
+    ).rejects.toThrow(
+      new RegExp(
+        `did not reproduce the recorded ${NAME} sha256 ${EXPECTED} in ` +
+          `${MANIFEST_CAPTURE_ATTEMPTS} fresh pages`,
+      ),
+    );
+
+    expect(page.pages).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
+    expect(prepare).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
+    expect(write).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('names accepted equivalents in the budget-exhausted error', async () => {
+    const page = pageFactory();
+    const equivalentSha256 = sha256('accepted equivalent');
+    const write = vi.fn(async () => {});
+
+    await expect(
+      captureManifestedScreenshot({
+        name: NAME,
+        engine: 'webkit',
+        openPage: page.openPage,
+        prepare: async () => ({}),
+        captureBytes: async () => bytesFor('wrong but stable raster'),
+        equivalentSha256s: [equivalentSha256],
+        write,
+        attempts: 2,
+        expectedSha256: EXPECTED,
+        log: { warn: vi.fn() },
+      }),
+    ).rejects.toThrow(
+      `sha256 ${EXPECTED} or accepted equivalent ${equivalentSha256} in 2 fresh pages`,
+    );
+
+    expect(write).not.toHaveBeenCalled();
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('closes every fresh scores-style context and writes only the matched sample', async () => {
     // The minesweeper scores path passes a per-sample context through
     // `closePage` (Issue #376 t0): a wrong raster is a compositor state that can
@@ -363,27 +501,44 @@ describe('captureManifestedScreenshot', () => {
   it('spends another sample when a page never produces a stable frame', async () => {
     const page = pageFactory();
     const write = vi.fn(async () => {});
+    const samples = [
+      { probe: { attempt: 1 }, errors: ['unstable frame'] },
+      { probe: { attempt: 2 }, errors: [] },
+    ];
+    let prepared = 0;
+    const prepare = vi.fn(() => samples[prepared++] ?? samples[0]);
     const captureBytes = vi
       .fn()
       .mockRejectedValueOnce(new Error('screenshot did not produce 2 identical frames'))
       .mockResolvedValueOnce(bytesFor('canonical png bytes'));
+    const log = { warn: vi.fn() };
 
-    await captureManifestedScreenshot({
+    const sample = await captureManifestedScreenshot({
       name: NAME,
       engine: 'webkit',
       openPage: page.openPage,
-      prepare: async () => {},
+      prepare,
       captureBytes,
       write,
       expectedSha256: EXPECTED,
-      log: { warn: vi.fn() },
+      log,
     });
 
+    expect(sample).toEqual({ probe: { attempt: 2 }, errors: [] });
     expect(page.pages).toHaveLength(2);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(log.warn).toHaveBeenCalledTimes(1);
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('did not produce a stable frame'),
+    );
+    expect(write).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledWith(
       page.pages[1]?.page,
       bytesFor('canonical png bytes'),
     );
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('rethrows the last unstable-frame error instead of writing', async () => {
@@ -408,6 +563,9 @@ describe('captureManifestedScreenshot', () => {
 
     expect(page.pages).toHaveLength(2);
     expect(write).not.toHaveBeenCalled();
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('runs the environment preflight only on the first sample', async () => {
