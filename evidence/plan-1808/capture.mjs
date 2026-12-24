@@ -4,8 +4,10 @@
  * (Issue #1808).
  *
  * Before: baseline main, whose Snake card lists the old single-player copy.
- * After:  the synced PR branch, whose Snake card also lists the duel entry
- *         and both players' keys.
+ * After:  the `origin/main` squash merge of PR #1806, whose product tree is
+ *         byte-identical to the historical PR branch commit; its Snake card
+ *         also lists the duel entry and both players' keys. The historical
+ *         commit is provenance only and is not a reproduction pin.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of `src/games/snake/index.ts` before any Vite build runs. The same hub
@@ -66,7 +68,7 @@ const TEMP_DIR = '.plan/plan-1808-captures';
 const BEFORE_ROOT = '.plan/plan-1808-before';
 const AFTER_ROOT = '.plan/plan-1808-after';
 const BEFORE_COMMIT = '9dc73ec779a4b80cc7f59f660160fc88c41ab2b1';
-const AFTER_COMMIT = '676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a';
+const AFTER_COMMIT = 'da941e2e2f5fad1ef3f883ab430a2111ce326b29';
 const BEFORE_INDEX_SHA256 =
   'c30d2c947a6a9151d28b0fcbf180b64d15480242b7bbecd82e236628e666364d';
 const AFTER_INDEX_SHA256 =

@@ -1,8 +1,22 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structural guard for the Snake hub card controls Before / After evidence
@@ -11,9 +25,18 @@ import { describe, expect, it } from 'vitest';
  * provenance, the README recapture instructions and immutable Markdown links,
  * and the report assertions that make the copy change falsifiable.
  *
- * The suite only reads committed text and PNG bytes: no browser, build or
- * container runs.
+ * After is the `origin/main` squash merge `da941e2e`, whose product tree is
+ * byte-identical to the historical PR branch commit `676f6ea5`. The historical
+ * commit is provenance only: reproduction pins must stay reachable from
+ * `origin/main` (unknown verdicts are skipped, unreachable ones fail), and the
+ * pinned archives are re-extracted and digested when a full clone is available.
+ *
+ * The suite never runs a browser, build or container; the git-backed cases
+ * only read archives in a temporary directory.
  */
+
+// Explicit budget for the git-backed guard cases on a loaded host.
+vi.setConfig({ testTimeout: 30_000 });
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_RELATIVE = 'evidence/plan-1808';
@@ -23,7 +46,17 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BASELINE_COMMIT = '9dc73ec779a4b80cc7f59f660160fc88c41ab2b1';
-const AFTER_COMMIT = '676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a';
+const BASELINE_SHORT = '9dc73ec7';
+const AFTER_COMMIT = 'da941e2e2f5fad1ef3f883ab430a2111ce326b29';
+const AFTER_SHORT = 'da941e2e';
+/** Historical PR branch commit; same product tree, never a reproduction pin. */
+const HISTORICAL_AFTER_COMMIT = '676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a';
+const HISTORICAL_AFTER_SHORT = '676f6ea5';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '958d06a4532e70162d8d5dbddd1eb31a31c808fbe1f265b76ba701aa3c9905cd';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '14773b5d15bc6a12c87baa1063c6226ea666bd3b180ff10b0fc1c4e8756117ff';
+const PRODUCT_FILE_COUNT = 171;
 const BEFORE_INDEX_SHA256 =
   'c30d2c947a6a9151d28b0fcbf180b64d15480242b7bbecd82e236628e666364d';
 const AFTER_INDEX_SHA256 =
@@ -127,6 +160,80 @@ function pngGeometry(buffer: Buffer): { width: number; height: number } {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/** True when `git archive` can expand the commit without a lazy fetch. */
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * Archive parity needs both pinned commits to be proven reachable from
+ * `origin/main`, their objects present and `git archive` able to expand them
+ * without a lazy fetch. Unknown verdicts (shallow clone, missing ref or
+ * object) or a partial clone missing blobs skip this check instead of failing
+ * on history the checkout cannot inspect; a real unreachable pin is reported
+ * by the reachability guard below.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BASELINE_COMMIT, AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
+
+/**
+ * The historical PR branch commit is not on `origin/main`, so a fresh clone
+ * usually lacks it. When its object is present (for example in this worktree),
+ * the suite proves the squash merge has the same product tree; otherwise the
+ * digest equality stays a documented provenance fact.
+ */
+const HISTORICAL_ARCHIVE_AVAILABLE =
+  process.platform !== 'win32' && archiveIsLocal(HISTORICAL_AFTER_COMMIT);
+
+function extractArchive(commit: string): string {
+  const root = mkdtempSync(
+    join(tmpdir(), `plan-1808-${commit.slice(0, 8)}-archive-`),
+  );
+  const extracted = spawnSync(
+    'sh',
+    ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 120_000,
+      env: GIT_ENV,
+    },
+  );
+  expect(
+    extracted.status,
+    `git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+  ).toBe(0);
+  return root;
+}
+
 function recordFor(phase: 'before' | 'after'): CaptureRecord {
   const record = report.records.find((entry) => entry.phase === phase);
   if (record === undefined) {
@@ -178,9 +285,10 @@ describe('evidence/plan-1808 PNGs', () => {
 });
 
 describe('evidence/plan-1808 report', () => {
-  it('pins the Before main baseline and the After synced PR branch commit', () => {
+  it('pins the Before main baseline and the main-reachable After squash commit', () => {
     expect(report.baselineCommit).toBe(BASELINE_COMMIT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.afterCommit).not.toBe(HISTORICAL_AFTER_COMMIT);
     expect(report.provenance.before).toEqual({
       commit: BASELINE_COMMIT,
       indexSha256: BEFORE_INDEX_SHA256,
@@ -189,14 +297,21 @@ describe('evidence/plan-1808 report', () => {
       commit: AFTER_COMMIT,
       indexSha256: AFTER_INDEX_SHA256,
     });
+    expect(captureSource).toContain(
+      `const AFTER_COMMIT = '${AFTER_COMMIT}';`,
+    );
     expect(captureSource).toContain(BASELINE_COMMIT);
-    expect(captureSource).toContain(AFTER_COMMIT);
     expect(captureSource).toContain(BEFORE_INDEX_SHA256);
     expect(captureSource).toContain(AFTER_INDEX_SHA256);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
     expect(readme).toContain(BASELINE_COMMIT);
     expect(readme).toContain(AFTER_COMMIT);
     expect(readme).toContain(BEFORE_INDEX_SHA256);
     expect(readme).toContain(AFTER_INDEX_SHA256);
+    expect(readme).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(readme).toContain(AFTER_PRODUCT_TREE_SHA256);
+    expect(readme).toContain(String(PRODUCT_FILE_COUNT));
+    expect(readme).toContain(AFTER_SHORT);
   });
 
   it('captures the same hub card scene with one desktop viewport', () => {
@@ -308,5 +423,122 @@ describe('evidence/plan-1808 immutable links', () => {
     expect(readme).toContain(
       `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/app/hub.ts`,
     );
+    expect(readme).not.toContain(
+      `https://github.com/yeahdongcn-mk2/playground/blob/${HISTORICAL_AFTER_COMMIT}/`,
+    );
+    expect(readme).not.toContain(
+      `https://github.com/yeahdongcn-mk2/playground/blob/${HISTORICAL_AFTER_SHORT}/`,
+    );
   });
+
+  it('keeps every README reproduction pin reachable and retires the historical pin', () => {
+    const pins = extractAllEvidenceReproPins(readme);
+    expect(pins).toEqual([
+      { kind: 'git-archive', commit: BASELINE_COMMIT, short: BASELINE_SHORT },
+      { kind: 'git-archive', commit: AFTER_COMMIT, short: AFTER_SHORT },
+    ]);
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(readme).not.toContain(`git archive ${historical}`);
+      expect(readme).not.toContain(`--after-commit ${historical}`);
+      expect(readme).not.toContain(`--after-commit=${historical}`);
+    }
+    // The historical commit stays only as a provenance note in the README.
+    expect(readme).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(report.afterCommit).not.toBe(HISTORICAL_AFTER_COMMIT);
+    expect(
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status,
+      `README After pin ${AFTER_COMMIT}`,
+    ).not.toBe('unreachable');
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  });
+
+  it('skips unknown verdicts but rejects a provably unreachable pin', () => {
+    const unknown = assertEvidenceReproPinsReachable([AFTER_COMMIT], {
+      root: ROOT,
+      baseRef: 'refs/heads/does-not-exist',
+    });
+    expect(unknown.checked).toHaveLength(0);
+    expect(unknown.skipped).toHaveLength(1);
+    expect(unknown.skipped[0]?.status).toBe('unknown');
+
+    const historical = checkEvidenceReproPin(HISTORICAL_AFTER_COMMIT, {
+      root: ROOT,
+    });
+    if (historical.status === 'unreachable') {
+      expect(() =>
+        assertEvidenceReproPinsReachable([HISTORICAL_AFTER_COMMIT], {
+          root: ROOT,
+        }),
+      ).toThrow(/is not reachable from origin\/main/);
+    } else {
+      expect(historical.status).toBe('unknown');
+    }
+  });
+});
+
+describe('evidence/plan-1808 product tree parity', () => {
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds both pinned product trees and matches the historical After tree',
+    () => {
+      for (const [lane, commit, expectedSha256, expectedIndexSha256] of [
+        [
+          'before',
+          BASELINE_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          BEFORE_INDEX_SHA256,
+        ],
+        [
+          'after',
+          AFTER_COMMIT,
+          AFTER_PRODUCT_TREE_SHA256,
+          AFTER_INDEX_SHA256,
+        ],
+      ] as const) {
+        const root = extractArchive(commit);
+        try {
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} archived product tree`).toBe(
+            expectedSha256,
+          );
+          expect(
+            Object.keys(tree.files),
+            `${lane} archived product file count`,
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+          expect(
+            sha256(readFileSync(join(root, 'src/games/snake/index.ts'))),
+            `${lane} archived snake/index.ts sha256`,
+          ).toBe(expectedIndexSha256);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+
+      if (HISTORICAL_ARCHIVE_AVAILABLE) {
+        const root = extractArchive(HISTORICAL_AFTER_COMMIT);
+        try {
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, 'historical After archived product tree').toBe(
+            AFTER_PRODUCT_TREE_SHA256,
+          );
+          expect(
+            Object.keys(tree.files),
+            'historical After archived product file count',
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    180_000,
+  );
 });

@@ -2,8 +2,8 @@
   "title": "Snake duel DOM view Before / After evidence (Issue #1800/t1)",
   "baselineCommit": "572d08f6c5c9194e4a825217bebf8131b41338a3",
   "baselineShort": "572d08f6c5c9194e4a825217bebf8131b41338a3",
-  "afterCommit": "f3ac3d9953c91eb46acb782cd41c0506d520c656",
-  "afterShort": "f3ac3d9953c91eb46acb782cd41c0506d520c656",
+  "afterCommit": "c104da91a1fb663375e13304f5114549232b5882",
+  "afterShort": "c104da91a1fb663375e13304f5114549232b5882",
   "provenance": {
     "before": {
       "commit": "572d08f6c5c9194e4a825217bebf8131b41338a3",
@@ -11,7 +11,7 @@
       "snakeCssSha256": "5c2deb2a6464af0e4028544f9eb87f4ae3a193d8e0e5180c157169b3a169a08b"
     },
     "after": {
-      "commit": "f3ac3d9953c91eb46acb782cd41c0506d520c656",
+      "commit": "c104da91a1fb663375e13304f5114549232b5882",
       "snakeViewSha256": "fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e",
       "snakeCssSha256": "1cc791957cf8ef68905c86637485728153b4d69f664d65cdebfce26b5c7d941c"
     }

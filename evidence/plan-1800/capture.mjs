@@ -4,9 +4,11 @@
  * (duel) DOM entry, HUD and settlement layer.
  *
  * Before is `572d08f6`, whose ready layer has no `snake-duel-start` entry.
- * After is the product commit recorded in `capture-report.json`, whose ready
- * layer exposes the desktop-only entry and whose duel shows the HUD and the
- * settlement layer with「再来一局」「返回大厅」.
+ * After is the `origin/main` squash merge of PR #1801 recorded in
+ * `capture-report.json`, whose ready layer exposes the desktop-only entry and
+ * whose duel shows the HUD and the settlement layer with「再来一局」「返回大厅」.
+ * Its product tree is byte-identical to the historical PR branch commit; the
+ * historical commit is provenance only and is not a reproduction pin.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of `src/games/snake/snake-view.ts` and `src/games/snake/snake.css`
@@ -66,7 +68,7 @@ const TEMP_DIR = '.plan/plan-1800-captures';
 const BEFORE_ROOT = '.plan/plan-1800-before';
 const AFTER_ROOT = '.plan/plan-1800-after';
 const BEFORE_COMMIT = '572d08f6c5c9194e4a825217bebf8131b41338a3';
-const AFTER_COMMIT = 'f3ac3d9953c91eb46acb782cd41c0506d520c656';
+const AFTER_COMMIT = 'c104da91a1fb663375e13304f5114549232b5882';
 const BEFORE_PINS = Object.freeze({
   view: '05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f',
   css: '5c2deb2a6464af0e4028544f9eb87f4ae3a193d8e0e5180c157169b3a169a08b',
