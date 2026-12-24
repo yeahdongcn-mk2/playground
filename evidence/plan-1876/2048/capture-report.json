@@ -1,0 +1,432 @@
+{
+  "script": "evidence/plan-1876/2048/capture.mjs",
+  "issue": 1876,
+  "subtask": "t3",
+  "title": "2048 gamepad input and connection hint Before / After evidence (Issue #1876)",
+  "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+  "baselineShort": "3d82e8f6",
+  "afterCommit": "4fcaa682060e5c471da2db7e06a26e9e4e52baef",
+  "afterShort": "4fcaa682",
+  "provenance": {
+    "before": {
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+      "viewSha256": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5",
+      "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
+      "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",
+      "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+      "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+      "gamepadRuntimeSha256": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c",
+      "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
+    },
+    "after": {
+      "commit": "4fcaa682060e5c471da2db7e06a26e9e4e52baef",
+      "viewSha256": "88a1ee591518443e5dc62941b402a171fbed1673f40467ebac5401518ecf20ae",
+      "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
+      "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",
+      "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+      "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+      "gamepadRuntimeSha256": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c",
+      "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1876/2048/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "clock": "2026-12-22T12:00:00Z",
+  "seed": "135",
+  "boards": {
+    "ready": "2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.",
+    "paused": "2,2,4,4/8,8,16,16/.,.,.,./.,.,.,."
+  },
+  "gamepadInjection": "standard gamepad index 0 connected through navigator.getGamepads override",
+  "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+  "steps": {
+    "ready": {
+      "description": "open the debug board in READY with the standard gamepad connected",
+      "actions": []
+    },
+    "paused": {
+      "description": "standard gamepad presses Left (start + merge, score 60) then Start",
+      "actions": [
+        "left",
+        "pause"
+      ]
+    }
+  },
+  "expectedStates": {
+    "ready": {
+      "before": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": ""
+      },
+      "after": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始"
+      }
+    },
+    "paused": {
+      "before": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": ""
+      },
+      "after": {
+        "status": "已暂停",
+        "dataStatus": "paused",
+        "score": "60",
+        "overlayHidden": true,
+        "announcer": "游戏已暂停",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始"
+      }
+    }
+  },
+  "beforePort": 4749,
+  "afterPort": 4748,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "fullPage": false
+    },
+    {
+      "kind": "mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 2,
+      "fullPage": true
+    }
+  ],
+  "records": [
+    {
+      "name": "before-2048-gamepad-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 353809,
+      "sha256": "f6e44a57c1291710d6f1f1ce7132612c59a916fe6a27fa01265cfe054afe2fcb",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [],
+      "probe": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-2048-gamepad-paused-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "paused",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 349074,
+      "sha256": "f26e676c15f388917c4b12d8c8f10a1d6ebe5e75af1c39f2994ff1b34ba97eb2",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [
+        "left",
+        "pause"
+      ],
+      "probe": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-2048-gamepad-ready-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "ready",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3326
+      },
+      "bytes": 547493,
+      "sha256": "b099a92025e6d065fb756c4ccd2f386ac53751bf1368c83a40cc616676164f51",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [],
+      "probe": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-2048-gamepad-paused-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "paused",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3326
+      },
+      "bytes": 542836,
+      "sha256": "7a9a291c7b98071c9e8314caf904290acfada077e27e33291f3b6afc57925de0",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [
+        "left",
+        "pause"
+      ],
+      "probe": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-gamepad-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 344147,
+      "sha256": "85e1bdeed84ff81dbebfd3368411cf02df73e5c5b53b853dcd4bdf8236db8aae",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [],
+      "probe": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+        "gamepadHintInPanel": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-gamepad-paused-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "paused",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 231272,
+      "sha256": "55fac88d3752107dbd7e414e39d1fd117139a3d4a4c0b27b7626c85cefb936bf",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [
+        "left",
+        "pause"
+      ],
+      "probe": {
+        "status": "已暂停",
+        "dataStatus": "paused",
+        "score": "60",
+        "overlayHidden": true,
+        "announcer": "游戏已暂停",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+        "gamepadHintInPanel": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-gamepad-ready-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "ready",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3428
+      },
+      "bytes": 562026,
+      "sha256": "85b628c5994496b2a334288c5522ad90a51ef0681030a92c20c828d93734ef46",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [],
+      "probe": {
+        "status": "准备开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "announcer": "",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+        "gamepadHintInPanel": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-gamepad-paused-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "paused",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3428
+      },
+      "bytes": 401615,
+      "sha256": "8143804161399b7baa1df16c5d7da19933e5277a9517d68a25ab6649584b7f45",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "gamepadActions": [
+        "left",
+        "pause"
+      ],
+      "probe": {
+        "status": "已暂停",
+        "dataStatus": "paused",
+        "score": "60",
+        "overlayHidden": true,
+        "announcer": "游戏已暂停",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始",
+        "gamepadHintInPanel": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    }
+  ]
+}

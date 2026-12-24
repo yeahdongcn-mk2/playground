@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { gamepadHintFor } from '../../src/share/gamepad-controls';
 
 /**
  * Structural guard for the Zhen Sha gamepad connection hint Before / After
@@ -15,7 +16,10 @@ import { describe, expect, it } from 'vitest';
  * injected fake standard gamepad. This suite never runs the capture; it
  * re-reads the committed bytes and fails when the file list, PNG dimensions /
  * sha256 values, commit identifiers, provenance, README recipe, injected
- * gamepad scenario or asserted hint copy drifts.
+ * gamepad scenario or asserted hint copy drifts. It also keeps the merged
+ * evidence revision 6bd508a4 tied to the current Zhen Sha view: the view must
+ * keep rendering the shared `gamepadHintFor('zhen-sha')` copy as the single
+ * `gamepad-hint` element shown in the After captures.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -364,6 +368,28 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       expect(captureSource).toContain(`width: ${viewport.width}`);
       expect(captureSource).toContain(`height: ${viewport.height}`);
     }
+
+    // The After captures come from 6bd508a4, whose product source matches the
+    // current hint implementation: the shared contract still yields the
+    // captured copy, and the view renders exactly one `gamepad-hint` with it.
+    expect(gamepadHintFor('zhen-sha'), 'shared zhen-sha hint copy').toBe(HINT_COPY);
+    const currentView = readFileSync(join(ROOT, PINNED_FILES.view), 'utf8');
+    expect(currentView, 'view imports the shared gamepad hint lookup').toContain(
+      "import { gamepadHintFor } from '../../share/gamepad-controls';",
+    );
+    expect(currentView, 'view looks up zhen-sha in the shared contract').toContain(
+      "const GAMEPAD_GAME_ID = 'zhen-sha';",
+    );
+    expect(currentView, 'view derives its hint copy from gamepadHintFor').toContain(
+      'const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);',
+    );
+    expect(
+      currentView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
+      'view renders a single gamepad-hint test id',
+    ).toHaveLength(1);
+    expect(currentView, 'view renders the shared hint copy').toContain(
+      'hint.textContent = GAMEPAD_HINT;',
+    );
   });
 
   it('records the expected hint state and no errors for both phases', () => {

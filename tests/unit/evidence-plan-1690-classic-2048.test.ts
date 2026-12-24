@@ -55,7 +55,6 @@ const BEFORE_APP_TS_SHA256 =
 const AFTER_APP_TS_SHA256 =
   'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
 const CURRENT_SOURCE_PATHS = {
-  view: join(ROOT, 'src/games/2048/view.ts'),
   scene: join(ROOT, 'src/games/2048/scene.ts'),
   gameCss: join(ROOT, 'src/games/2048/2048.css'),
   appCss: join(ROOT, 'src/styles/app.css'),
@@ -632,7 +631,6 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       current,
       'product source changed without recapturing the evidence',
     ).toEqual({
-      view: AFTER_VIEW_SHA256,
       scene: AFTER_SCENE_SHA256,
       gameCss: GAME_CSS_SHA256,
       appCss: APP_CSS_SHA256,
@@ -640,21 +638,21 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     });
   });
 
-  it('keeps src/app/app.ts as historical provenance instead of a current source pin', () => {
+  it('keeps src/games/2048/view.ts and src/app/app.ts as historical provenance instead of current source pins', () => {
     expect(
       Object.keys(CURRENT_SOURCE_PATHS),
-      'current source pins exclude app.ts',
-    ).toEqual(['view', 'scene', 'gameCss', 'appCss', 'keyboardControls']);
+      'current source pins exclude view.ts and app.ts',
+    ).toEqual(['scene', 'gameCss', 'appCss', 'keyboardControls']);
     const pinnedSourcePaths = Object.values(CURRENT_SOURCE_PATHS).map((path) =>
       relative(ROOT, path).split(sep).join('/'),
     );
     expect(pinnedSourcePaths).toEqual([
-      'src/games/2048/view.ts',
       'src/games/2048/scene.ts',
       'src/games/2048/2048.css',
       'src/styles/app.css',
       'src/share/keyboard-controls.ts',
     ]);
+    expect(pinnedSourcePaths).not.toContain('src/games/2048/view.ts');
     expect(pinnedSourcePaths).not.toContain('src/app/app.ts');
 
     for (const marker of [
@@ -663,6 +661,7 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       '`GameServices`',
       '无需重采本目录证据',
       '无需同步本目录守卫',
+      '`src/games/2048/view.test.ts`',
       '`src/app/app.test.ts`',
       '`evidence/**`',
       '固定到 commit SHA',
@@ -675,7 +674,7 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
       .find((paragraph) => paragraph.includes('历史 provenance'));
     expect(
       provenanceParagraph,
-      'README has an app.ts historical provenance paragraph',
+      'README has a view.ts and app.ts historical provenance paragraph',
     ).toBeDefined();
     expect(
       provenanceParagraph,

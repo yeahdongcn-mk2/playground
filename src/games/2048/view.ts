@@ -1,5 +1,6 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type { GamepadEvent } from '../../core/gamepad';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type {
@@ -13,6 +14,10 @@ import {
 } from '../../share/achievements';
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
+import {
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import {
   INTERACTIVE_FOCUS_SELECTOR,
   announcerMessageFor,
@@ -571,6 +576,7 @@ export async function mount2048(
   const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
   const maxTileElement = query<HTMLElement>(root, '[data-testid="max-tile"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const gamepadHintAnchor = query<HTMLElement>(root, '.game-2048-hint');
   const difficultyButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>(
       '[data-testid="difficulty-selector"] [data-difficulty]',
@@ -684,6 +690,9 @@ export async function mount2048(
   let reportSaveAction: ReportSaveAction | null = null;
   let achievementSettlement: HTMLElement | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
+  /** The single connection hint; present only while a controller is connected. */
+  let gamepadHintElement: HTMLElement | null = null;
+  const gamepadHintText = gamepadHintFor('2048');
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -1270,6 +1279,96 @@ export async function mount2048(
   }
 
   /**
+   * Render or remove the single connection hint. The element exists only while
+   * at least one controller is connected, so the disconnected DOM, test ids,
+   * copy and layout stay exactly as before.
+   */
+  function syncGamepadHint(): void {
+    if (destroyed) {
+      return;
+    }
+    const connected = (services.gamepad?.connectedIndices().length ?? 0) > 0;
+    if (connected && gamepadHintText !== null) {
+      if (gamepadHintElement === null) {
+        const hint = document.createElement('p');
+        hint.className = 'game-2048-hint';
+        hint.dataset.testid = 'gamepad-hint';
+        hint.textContent = gamepadHintText;
+        gamepadHintAnchor.before(hint);
+        gamepadHintElement = hint;
+      } else if (!gamepadHintElement.isConnected) {
+        gamepadHintAnchor.before(gamepadHintElement);
+      }
+      return;
+    }
+    gamepadHintElement?.remove();
+    gamepadHintElement = null;
+  }
+
+  /** The first connected controller in list order, or `null` when none is. */
+  function firstGamepadIndex(): number | null {
+    const index = services.gamepad?.connectedIndices()[0];
+    return index ?? null;
+  }
+
+  /**
+   * Apply one gamepad action to the same handlers as its keyboard contract:
+   * directions slide, A starts / resumes, Y starts / restarts, Start pauses /
+   * resumes. Single-player 2048 consumes only the first connected controller.
+   */
+  function handleGamepadAction(action: GamepadAction, index: number): void {
+    if (index !== firstGamepadIndex()) {
+      return;
+    }
+    if (
+      action === 'up' ||
+      action === 'down' ||
+      action === 'left' ||
+      action === 'right'
+    ) {
+      performMove(action);
+      return;
+    }
+    if (action === 'primary') {
+      // Same ready / pause contract as Space and Enter.
+      if (!started && engine.currentStatus !== 'gameover') {
+        resumeOrStart();
+      } else if (paused) {
+        resumeGame();
+      }
+      return;
+    }
+    if (action === 'restart') {
+      // Same ready / restart contract as R, including after game over.
+      if (started || engine.currentStatus === 'gameover') {
+        restartRun();
+      } else {
+        resumeOrStart();
+      }
+      return;
+    }
+    if (action === 'pause' && started && engine.currentStatus === 'playing') {
+      togglePause();
+    }
+  }
+
+  const onGamepadEvent = (event: GamepadEvent): void => {
+    if (destroyed) {
+      return;
+    }
+    if (event.type === 'connection') {
+      syncGamepadHint();
+      return;
+    }
+    // Only the press edge acts: the shared runtime emits press and tap for the
+    // same edge, and holding an action emits nothing further.
+    if (event.phase !== 'press') {
+      return;
+    }
+    handleGamepadAction(event.action, event.index);
+  };
+
+  /**
    * Normalize legacy events without `KeyboardEvent.code` so `code` stays
    * primary while key names map to the same contract codes. Single letters
    * become `Key<X>` (matching `KeyR`, `KeyP`, `KeyW`, ...), Space/Spacebar
@@ -1480,16 +1579,29 @@ export async function mount2048(
   window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
   bindSwipe(stageElement, performMove, listenerSignal);
 
+  if (services.gamepad !== undefined) {
+    const unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
+      gameId: '2048',
+    });
+    // Leaving the route aborts the listener signal, which must stop gamepad
+    // input even before the shell finishes tearing the view down.
+    listenerSignal.addEventListener('abort', unsubscribeGamepad, { once: true });
+    syncGamepadHint();
+  }
+
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
-    // keydown, visibilitychange and the stage pointer listeners all use
-    // listenerSignal, so abort() releases them. The runtime owns its own
-    // canvas and window listeners and releases them in destroy(). mountSignal
-    // is a separate signal, so its listener is removed explicitly.
+    // keydown, visibilitychange, the stage pointer listeners and the gamepad
+    // subscription all use listenerSignal, so abort() releases them. The
+    // runtime owns its own canvas and window listeners and releases them in
+    // destroy(). mountSignal is a separate signal, so its listener is removed
+    // explicitly.
     mountSignal.removeEventListener('abort', onMountAbort);
+    gamepadHintElement?.remove();
+    gamepadHintElement = null;
     controller.abort();
     clearSettlementActions();
     const debug = debugWindow();
