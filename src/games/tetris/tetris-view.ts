@@ -1,4 +1,9 @@
 import { query, setText } from '../../core/dom';
+import type {
+  GamepadActionEvent,
+  GamepadConnectionEvent,
+  GamepadEvent,
+} from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type {
@@ -11,6 +16,7 @@ import {
   type AchievementProgress,
 } from '../../share/achievements';
 import { readBestScore } from '../../share/best-scores';
+import { gamepadHintFor } from '../../share/gamepad-controls';
 import {
   announcerMessageFor,
   keyboardKeycapFor,
@@ -375,6 +381,7 @@ export async function mountTetris(
   const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
   const nextElement = query<HTMLElement>(root, '[data-testid="next"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const panelHint = query<HTMLElement>(root, '.tetris-hint');
   const difficultyButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>(
       '[data-testid="difficulty-selector"] button[data-difficulty]',
@@ -546,6 +553,19 @@ export async function mountTetris(
   let saveAction: ReportSaveAction | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
   let achievementSettlement: HTMLElement | null = null;
+  /**
+   * Connected controller indices in connection order: the first controller is
+   * player 1, the second player 2; any further ones are ignored. Single-player
+   * consumes only the first controller.
+   */
+  const gamepadOrder: number[] = [];
+  /** Controller holding soft drop in single-player, or null when released. */
+  let singleGamepadSoftDrop: number | null = null;
+  /** Duel seat each controller currently holds soft drop for. */
+  const duelGamepadSoftDrop = new Map<number, DuelPlayer>();
+  /** The single rendered connection hint, present only while a pad is connected. */
+  let gamepadHint: HTMLElement | null = null;
+  let unsubscribeGamepad: (() => void) | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -1524,6 +1544,7 @@ export async function mountTetris(
       ...debugDuelOptions(),
     });
     duel = nextDuel;
+    releaseSingleGamepadSoftDrop();
     duelActive = true;
     nextDuel.start();
     duelScene = new TetrisDuelScene(nextDuel, duelCallbacks, services.reduceMotion);
@@ -1552,6 +1573,7 @@ export async function mountTetris(
     if (!duelActive) {
       return;
     }
+    releaseAllDuelGamepadSoftDrop();
     duelScene?.destroy();
     duelScene = null;
     duel = null;
@@ -1578,6 +1600,313 @@ export async function mountTetris(
   function returnToLobby(): void {
     exitDuel();
     window.location.hash = '#/';
+  }
+
+
+  /** Remove the connection hint when the last controller disconnects. */
+  function removeGamepadHint(): void {
+    gamepadHint?.remove();
+    gamepadHint = null;
+  }
+
+  /** Keep exactly one hint while at least one controller stays connected. */
+  function syncGamepadHint(): void {
+    if (gamepadOrder.length === 0) {
+      removeGamepadHint();
+      return;
+    }
+    if (gamepadHint !== null) {
+      return;
+    }
+    const hint = document.createElement('p');
+    hint.className = 'tetris-hint tetris-gamepad-hint';
+    hint.dataset.testid = 'gamepad-hint';
+    hint.textContent = gamepadHintFor('tetris') ?? '';
+    panelHint.after(hint);
+    gamepadHint = hint;
+  }
+
+  /** Duel seat of a connected controller by connection order, or null. */
+  function gamepadSeat(index: number): DuelPlayer | null {
+    const position = gamepadOrder.indexOf(index);
+    if (position === 0) {
+      return 'player1';
+    }
+    if (position === 1) {
+      return 'player2';
+    }
+    return null;
+  }
+
+  /** Read a controller's held state without letting a bad source break input. */
+  function isGamepadActionHeld(index: number, action: 'down'): boolean {
+    try {
+      return services.gamepad?.isPressed(index, action) ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  function releaseSingleGamepadSoftDrop(): void {
+    if (singleGamepadSoftDrop === null) {
+      return;
+    }
+    singleGamepadSoftDrop = null;
+    scene?.setGamepadSoftDrop?.(false);
+  }
+
+  function releaseDuelGamepadSoftDrop(index: number): void {
+    const player = duelGamepadSoftDrop.get(index);
+    if (player === undefined) {
+      return;
+    }
+    duelGamepadSoftDrop.delete(index);
+    duelScene?.gamepadAction({ type: 'soft-drop', player, phase: 'release' });
+  }
+
+  function releaseAllDuelGamepadSoftDrop(): void {
+    for (const index of Array.from(duelGamepadSoftDrop.keys())) {
+      releaseDuelGamepadSoftDrop(index);
+    }
+  }
+
+  /**
+   * Reassign held duel soft drops when a controller connects or disconnects.
+   * A release always reaches the seat that saw the press, then a still-held
+   * controller applies its soft drop to its new seat.
+   */
+  function reconcileDuelGamepadSoftDrop(): void {
+    for (const [index, player] of Array.from(duelGamepadSoftDrop)) {
+      const next = gamepadSeat(index);
+      if (next === player) {
+        continue;
+      }
+      duelGamepadSoftDrop.delete(index);
+      duelScene?.gamepadAction({ type: 'soft-drop', player, phase: 'release' });
+      if (next !== null && isGamepadActionHeld(index, 'down')) {
+        duelGamepadSoftDrop.set(index, next);
+        duelScene?.gamepadAction({
+          type: 'soft-drop',
+          player: next,
+          phase: 'press',
+        });
+      }
+    }
+  }
+
+  function reconcileSingleGamepadSoftDrop(): void {
+    if (
+      singleGamepadSoftDrop !== null &&
+      gamepadOrder[0] !== singleGamepadSoftDrop
+    ) {
+      releaseSingleGamepadSoftDrop();
+    }
+    const activePad = gamepadOrder[0];
+    if (
+      singleGamepadSoftDrop === null &&
+      activePad !== undefined &&
+      isGamepadActionHeld(activePad, 'down')
+    ) {
+      singleGamepadSoftDrop = activePad;
+      performAction('softDrop');
+      scene?.setGamepadSoftDrop?.(true);
+    }
+  }
+
+  function reconcileGamepadSoftDrops(): void {
+    if (duelActive) {
+      releaseSingleGamepadSoftDrop();
+      reconcileDuelGamepadSoftDrop();
+    } else {
+      releaseAllDuelGamepadSoftDrop();
+      reconcileSingleGamepadSoftDrop();
+    }
+  }
+
+  function removeFromGamepadOrder(index: number): void {
+    const position = gamepadOrder.indexOf(index);
+    if (position >= 0) {
+      gamepadOrder.splice(position, 1);
+    }
+  }
+
+  function handleGamepadConnection(event: GamepadConnectionEvent): void {
+    if (event.connected) {
+      if (!gamepadOrder.includes(event.index)) {
+        gamepadOrder.push(event.index);
+      }
+    } else {
+      removeFromGamepadOrder(event.index);
+    }
+    const connected = event.connectedIndices;
+    if (Array.isArray(connected)) {
+      for (const index of gamepadOrder.slice()) {
+        if (!connected.includes(index)) {
+          removeFromGamepadOrder(index);
+        }
+      }
+      for (const index of connected) {
+        if (!gamepadOrder.includes(index)) {
+          gamepadOrder.push(index);
+        }
+      }
+    }
+    syncGamepadHint();
+    reconcileGamepadSoftDrops();
+  }
+
+  function handleSingleGamepadAction(event: GamepadActionEvent): void {
+    if (event.action === 'down') {
+      if (event.phase === 'press') {
+        if (singleGamepadSoftDrop === event.index) {
+          return;
+        }
+        releaseSingleGamepadSoftDrop();
+        singleGamepadSoftDrop = event.index;
+        // Start / resume or move once as the keyboard does, then hold the
+        // scene's soft-drop clock after any reset the action caused.
+        performAction('softDrop');
+        scene?.setGamepadSoftDrop?.(true);
+      } else if (event.phase === 'release') {
+        if (singleGamepadSoftDrop === event.index) {
+          releaseSingleGamepadSoftDrop();
+        }
+      }
+      return;
+    }
+    if (event.phase !== 'press') {
+      return;
+    }
+    switch (event.action) {
+      case 'left':
+        performAction('left');
+        break;
+      case 'right':
+        performAction('right');
+        break;
+      case 'up':
+        performAction('rotate');
+        break;
+      case 'primary':
+        // A mirrors Space: READY starts / resumes and playing hard-drops.
+        performAction('hardDrop');
+        break;
+      case 'restart':
+        performAction('restart');
+        break;
+      case 'pause':
+        performAction('pause');
+        break;
+      default:
+        break;
+    }
+  }
+
+  function handleDuelGamepadAction(
+    event: GamepadActionEvent,
+    player: DuelPlayer,
+  ): void {
+    if (event.action === 'down') {
+      if (event.phase === 'press') {
+        if (duelGamepadSoftDrop.has(event.index)) {
+          return;
+        }
+        duelGamepadSoftDrop.set(event.index, player);
+        duelScene?.gamepadAction({
+          type: 'soft-drop',
+          player,
+          phase: 'press',
+        });
+      } else if (event.phase === 'release') {
+        const heldBy = duelGamepadSoftDrop.get(event.index);
+        if (heldBy === undefined) {
+          return;
+        }
+        duelGamepadSoftDrop.delete(event.index);
+        duelScene?.gamepadAction({
+          type: 'soft-drop',
+          player: heldBy,
+          phase: 'release',
+        });
+      }
+      return;
+    }
+    if (event.phase !== 'press') {
+      return;
+    }
+    switch (event.action) {
+      case 'left':
+        duelScene?.gamepadAction({ type: 'move', player, direction: 'left' });
+        break;
+      case 'right':
+        duelScene?.gamepadAction({ type: 'move', player, direction: 'right' });
+        break;
+      case 'up':
+        duelScene?.gamepadAction({ type: 'rotate', player });
+        break;
+      case 'primary':
+        duelScene?.gamepadAction({ type: 'hard-drop', player });
+        break;
+      default:
+        break;
+    }
+  }
+
+  function handleGamepadEvent(event: GamepadEvent): void {
+    if (destroyed) {
+      return;
+    }
+    if (event.type === 'connection') {
+      handleGamepadConnection(event);
+      return;
+    }
+    // The runtime emits press and tap together for one physical press; only
+    // the press / release edges are acted on so a tap never doubles an action.
+    if (event.phase === 'tap') {
+      return;
+    }
+    if (!gamepadOrder.includes(event.index)) {
+      try {
+        const connected = services.gamepad?.connectedIndices();
+        if (Array.isArray(connected) && connected.includes(event.index)) {
+          for (const index of connected) {
+            if (!gamepadOrder.includes(index)) {
+              gamepadOrder.push(index);
+            }
+          }
+          syncGamepadHint();
+          reconcileGamepadSoftDrops();
+        }
+      } catch {
+        // An unreadable connected list leaves the controller unseated.
+      }
+    }
+    if (!gamepadOrder.includes(event.index)) {
+      return;
+    }
+    if (duelActive) {
+      // Start and Y control the shared duel from any connected controller.
+      if (event.action === 'pause' || event.action === 'restart') {
+        if (event.phase !== 'press') {
+          return;
+        }
+        duelScene?.gamepadAction(
+          event.action === 'pause'
+            ? { type: 'pause-toggle' }
+            : { type: 'restart' },
+        );
+        return;
+      }
+      const player = gamepadSeat(event.index);
+      if (player !== null) {
+        handleDuelGamepadAction(event, player);
+      }
+      return;
+    }
+    if (gamepadOrder[0] !== event.index) {
+      return;
+    }
+    handleSingleGamepadAction(event);
   }
 
   duelStartButton.addEventListener('click', startDuel, { signal: listenerSignal });
@@ -1690,12 +2019,44 @@ export async function mountTetris(
 
   sync();
 
+  if (services.gamepad) {
+    try {
+      unsubscribeGamepad = services.gamepad.subscribe(handleGamepadEvent, {
+        gameId: 'tetris',
+      });
+    } catch {
+      unsubscribeGamepad = null;
+    }
+    // Controllers that were already connected before subscribing may not emit
+    // a fresh connection event; seat them in the runtime's reported order.
+    try {
+      const connected = services.gamepad.connectedIndices();
+      if (Array.isArray(connected)) {
+        for (const index of connected) {
+          if (!gamepadOrder.includes(index)) {
+            gamepadOrder.push(index);
+          }
+        }
+      }
+    } catch {
+      // An unreadable connected list simply shows no hint.
+    }
+    syncGamepadHint();
+    reconcileGamepadSoftDrops();
+  }
+
   return {
     destroy(): void {
       if (destroyed) {
         return;
       }
       destroyed = true;
+      unsubscribeGamepad?.();
+      unsubscribeGamepad = null;
+      releaseSingleGamepadSoftDrop();
+      releaseAllDuelGamepadSoftDrop();
+      gamepadOrder.length = 0;
+      removeGamepadHint();
       clearSettlementActions();
       // Remove these explicitly instead of relying on the abort signal: the
       // shared e2e listener probe tracks add/removeEventListener calls, and

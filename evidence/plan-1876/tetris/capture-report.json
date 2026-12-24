@@ -1,0 +1,205 @@
+{
+  "meta": {
+    "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+    "baselineShort": "3d82e8f6",
+    "afterSource": "working tree (#1876 t2)",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "viewports": [
+      "1440x1000",
+      "320x640"
+    ],
+    "viewportPixels": [
+      {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "label": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "scenario": "#/games/tetris?debug=1&piece=T",
+    "injectedGamepad": "standard-gamepad-1 (index 0, no buttons pressed)",
+    "expectedHint": "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
+    "captureCommand": "npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "phases": [
+      "before",
+      "after"
+    ]
+  },
+  "phases": {
+    "before": "main 3d82e8f6",
+    "after": "working tree (#1876 t2)"
+  },
+  "shots": {
+    "before/1440x1000": {
+      "file": "before-ready-1440x1000.png",
+      "phase": "before",
+      "source": "main 3d82e8f6",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 326578,
+      "sha256": "f3f9a9671c93979cde027dd55d437c8f5c38783e63898d7cd0d5cc03d167a35a",
+      "observed": {
+        "gamepadConnected": true,
+        "hintCount": 0,
+        "hintText": null,
+        "originalHintText": "消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。",
+        "hintInsidePanel": null,
+        "hintAfterOriginal": false,
+        "hintWithinViewport": null,
+        "statusText": "待开始",
+        "gameStatus": "ready",
+        "horizontalOverflow": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentHeight": 1445
+      }
+    },
+    "before/320x640": {
+      "file": "before-ready-320x640.png",
+      "phase": "before",
+      "source": "main 3d82e8f6",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 133455,
+      "sha256": "fdd4197079390b59d8211c6dbf22d3ba9191903aa5af1c8f01010bdfe12f5684",
+      "observed": {
+        "gamepadConnected": true,
+        "hintCount": 0,
+        "hintText": null,
+        "originalHintText": "消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。",
+        "hintInsidePanel": null,
+        "hintAfterOriginal": false,
+        "hintWithinViewport": null,
+        "statusText": "待开始",
+        "gameStatus": "ready",
+        "horizontalOverflow": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentHeight": 2134
+      }
+    },
+    "after/1440x1000": {
+      "file": "after-ready-1440x1000.png",
+      "phase": "after",
+      "source": "working tree (#1876 t2)",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 326296,
+      "sha256": "18e32a1fb74b8eca9206ecdc92c81a2d4b0bd1c48bff841b70f11368d6c93833",
+      "observed": {
+        "gamepadConnected": true,
+        "hintCount": 1,
+        "hintText": "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
+        "originalHintText": "消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。",
+        "hintInsidePanel": true,
+        "hintAfterOriginal": true,
+        "hintWithinViewport": true,
+        "statusText": "待开始",
+        "gameStatus": "ready",
+        "horizontalOverflow": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentHeight": 1496
+      }
+    },
+    "after/320x640": {
+      "file": "after-ready-320x640.png",
+      "phase": "after",
+      "source": "working tree (#1876 t2)",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 133144,
+      "sha256": "4a6625ee487778391f5e6e8e1f4f04156eb53259d518083f5361aec15bf3f2e3",
+      "observed": {
+        "gamepadConnected": true,
+        "hintCount": 1,
+        "hintText": "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
+        "originalHintText": "消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。",
+        "hintInsidePanel": true,
+        "hintAfterOriginal": true,
+        "hintWithinViewport": true,
+        "statusText": "待开始",
+        "gameStatus": "ready",
+        "horizontalOverflow": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentHeight": 2185
+      }
+    }
+  }
+}
