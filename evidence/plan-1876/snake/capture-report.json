@@ -3,8 +3,9 @@
   "issue": "yeahdongcn-mk2/playground#1876",
   "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
   "baselineShort": "3d82e8f6",
-  "afterCommit": "b980c13a3826e794bdb686bae399647a0f2c2ef2",
-  "afterShort": "b980c13a",
+  "afterCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+  "afterShort": "3d82e8f6",
+  "afterPatch": "evidence/plan-1876/snake/after-product.patch",
   "provenance": {
     "before": {
       "root": ".plan/plan-1876-snake-before",
@@ -15,8 +16,8 @@
     },
     "after": {
       "root": ".plan/plan-1876-snake-after",
-      "commit": "b980c13a3826e794bdb686bae399647a0f2c2ef2",
-      "short": "b980c13a",
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+      "short": "3d82e8f6",
       "productTreeSha256": "dfa0ade2365415d5695dfcde3a0171838427a1280a6bfa2acc168df06f67c4ec",
       "fileCount": 178
     },

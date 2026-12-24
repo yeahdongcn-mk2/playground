@@ -5,8 +5,8 @@
   "title": "Breakout gamepad input and connection hint Before / After evidence (Issue #1876)",
   "baselineCommit": "66247d67693a92673e99701f32f1ce1f3ed90a95",
   "baselineShort": "66247d67",
-  "afterCommit": "ea5d8849feecca8ffc0e424c99074cec3229eb0a",
-  "afterShort": "ea5d8849",
+  "afterCommit": "8b03f8b052cdb38e944f19c94abe497be98a453b",
+  "afterShort": "8b03f8b0",
   "provenance": {
     "before": {
       "commit": "66247d67693a92673e99701f32f1ce1f3ed90a95",
@@ -19,7 +19,7 @@
       "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
     },
     "after": {
-      "commit": "ea5d8849feecca8ffc0e424c99074cec3229eb0a",
+      "commit": "8b03f8b052cdb38e944f19c94abe497be98a453b",
       "viewSha256": "ce5a5b96292516e9292030c6e3ef67594128469221cd43159b4ec029c30ee9d0",
       "sceneSha256": "55f3d78878c19b42823dbbb818782cb14f7cfba2ac41cf3ca81a7166d49ecb69",
       "gameCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",

@@ -5,10 +5,15 @@
  *
  * Before: main 3d82e8f6 — the Snake view has no gamepad subscription, so a
  *         connected standard gamepad still renders no `gamepad-hint`.
- * After:  product b980c13a — the Snake view subscribes through
- *         GameServices.gamepad and renders exactly one `gamepad-hint` in the
- *         existing hint / operation area with the copy from
- *         `gamepadHintFor('snake')`; disconnecting the controller removes it.
+ * After:  main-reachable baseline 3d82e8f6 plus the in-repo patch
+ *         evidence/plan-1876/snake/after-product.patch reconstructs the
+ *         historical PR branch product commit b980c13a — the Snake view
+ *         subscribes through GameServices.gamepad and renders exactly one
+ *         `gamepad-hint` in the existing hint / operation area with the copy
+ *         from `gamepadHintFor('snake')`; disconnecting the controller removes
+ *         it. The historical commit only explains provenance; it is no longer a
+ *         reproduction pin because origin/main has no product-tree-identical
+ *         squash merge for it.
  *
  * Both trees are fixed `git archive` checkouts prepared on the host, pinned by
  * the sha256 of `src/games/snake/snake-view.ts` (plus the unchanged shared
@@ -28,11 +33,13 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1876-snake-before .plan/plan-1876-snake-after
  *   git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-snake-before
- *   git archive b980c13a3826e794bdb686bae399647a0f2c2ef2 | tar -x -C .plan/plan-1876-snake-after
+ *   git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-snake-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1876-snake-after evidence/plan-1876/snake/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1876/snake/capture.mjs
  */
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -81,7 +88,8 @@ const BEFORE_ROOT = '.plan/plan-1876-snake-before';
 const AFTER_ROOT = '.plan/plan-1876-snake-after';
 const DEFAULT_PREVIEW_PORT = 4786;
 const BEFORE_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
-const AFTER_COMMIT = 'b980c13a3826e794bdb686bae399647a0f2c2ef2';
+const AFTER_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
+const AFTER_PATCH = 'evidence/plan-1876/snake/after-product.patch';
 const BEFORE_VIEW_SHA256 =
   'fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e';
 const AFTER_VIEW_SHA256 =
@@ -468,6 +476,14 @@ const beforeTree = prepareTree(BEFORE_ROOT, 'before', {
   ],
   contentGuards: { before: productGuard(BEFORE_VIEW_SHA256) },
 });
+if (!existsSync(join(resolve(CAPTURE_REPO_ROOT, AFTER_ROOT), 'package.json'))) {
+  throw new Error(
+    `after archive tree ${AFTER_ROOT} is missing. Prepare it on the host first:\n` +
+      `  mkdir -p ${AFTER_ROOT}\n` +
+      `  git archive ${AFTER_COMMIT.slice(0, 8)} | tar -x -C ${AFTER_ROOT}\n` +
+      `  git apply --unidiff-zero --directory=${AFTER_ROOT} ${AFTER_PATCH}`,
+  );
+}
 const afterTree = prepareTree(AFTER_ROOT, 'after', {
   commits: { after: AFTER_COMMIT },
   requiredFiles: [
@@ -529,6 +545,7 @@ try {
     baselineShort: BEFORE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
     provenance: {
       before: beforeTree,
       after: afterTree,
