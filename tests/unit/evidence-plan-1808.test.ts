@@ -98,7 +98,9 @@ interface CaptureRecord {
 interface CaptureReport {
   readonly title: string;
   readonly baselineCommit: string;
+  readonly baselineShort: string;
   readonly afterCommit: string;
+  readonly afterShort: string;
   readonly provenance: {
     readonly before: { readonly commit: string; readonly indexSha256: string };
     readonly after: { readonly commit: string; readonly indexSha256: string };
@@ -287,8 +289,11 @@ describe('evidence/plan-1808 PNGs', () => {
 describe('evidence/plan-1808 report', () => {
   it('pins the Before main baseline and the main-reachable After squash commit', () => {
     expect(report.baselineCommit).toBe(BASELINE_COMMIT);
+    expect(report.baselineShort).toBe(BASELINE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.afterShort).toBe(AFTER_SHORT);
     expect(report.afterCommit).not.toBe(HISTORICAL_AFTER_COMMIT);
+    expect(report.afterShort).not.toBe(HISTORICAL_AFTER_SHORT);
     expect(report.provenance.before).toEqual({
       commit: BASELINE_COMMIT,
       indexSha256: BEFORE_INDEX_SHA256,
