@@ -6,9 +6,9 @@
  * - before: baseline `main` 9cd2abae. The operation panel only lists the
  *   direction keys, touch and R; pressing P does nothing, and the READY
  *   primary button does not own focus.
- * - after: current runtime tree 93c2af37 (it includes the ready primary-button
- *   focus fix from 5c4502f0 / eb7e5795 and the shared gamepad service wiring
- *   in the app shell). The panel adds Space / Enter and
+ * - after: fixed historical archive tree 93c2af37 (it includes the ready
+ *   primary-button focus fix from 5c4502f0 / eb7e5795 and the shared gamepad
+ *   service wiring in the app shell). The panel adds Space / Enter and
  *   P / Esc rows from the shared keyboard contract, pauses with P / Esc, keeps
  *   the visible W A S D direction order, and the READY primary button keeps
  *   focus after the route view mounts.

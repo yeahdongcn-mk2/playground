@@ -572,6 +572,24 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     expect(captureSource).toContain(AFTER_APP_TS_SHA256);
     expect(captureSource).toContain('primaryFocused');
     expect(captureSource).toContain('focusedHidden');
+    const captureHeader = captureSource.slice(
+      0,
+      captureSource.indexOf('*/') + 2,
+    );
+    expect(
+      captureHeader,
+      'capture header names After as the fixed historical archive tree',
+    ).toContain(`fixed historical archive tree ${AFTER_SHORT}`);
+    expect(
+      captureSource,
+      'capture script no longer uses the old current-runtime-tree wording',
+    ).not.toMatch(
+      new RegExp(['current', 'runtime', 'tree'].join(' '), 'i'),
+    );
+    expect(
+      captureSource,
+      'capture script no longer uses the old Chinese current-runtime-tree wording',
+    ).not.toContain(['当前', '运行时树'].join(''));
     expect(readme).toContain(
       `mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_PIN.tag}@${PLAYWRIGHT_IMAGE_PIN.digest}`,
     );
