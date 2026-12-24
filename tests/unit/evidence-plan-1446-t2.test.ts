@@ -55,6 +55,16 @@ const CAPTURE_COMMAND =
   `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${AFTER_COMMIT}`;
 const FIXED_CLOCK = '2026-12-18T12:00:00Z';
 
+/**
+ * Explicit budget for the capture-command spawn cases: each child starts Node
+ * and imports the capture script from disk, which can exceed the Vitest
+ * default on a loaded host. Each case budget covers the child process timeouts
+ * below: one spawn, or two serial spawns.
+ */
+const CAPTURE_SPAWN_TIMEOUT_MS = 60_000;
+const CAPTURE_CASE_TIMEOUT_MS = CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
+const TWO_CAPTURE_CASE_TIMEOUT_MS = CAPTURE_SPAWN_TIMEOUT_MS * 2 + 30_000;
+
 interface PinnedProvenance {
   readonly commit: string;
   readonly root: string;
@@ -667,40 +677,48 @@ describe('plan-1446-t2 fixed browser clock', () => {
 });
 
 describe('plan-1446-t2 capture command contract', () => {
-  it('declares only the fixed desktop target and preview port', () => {
-    const result = spawnSync(
-      process.execPath,
-      [SCRIPT_PATH, '--print-capture-targets'],
-      { encoding: 'utf8', timeout: 60_000 },
-    );
-    expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout.trim())).toEqual({
-      script: SCRIPT_NAME,
-      targets: ['desktop'],
-      previewPort: 4646,
-    });
-  });
+  it(
+    'declares only the fixed desktop target and preview port',
+    () => {
+      const result = spawnSync(
+        process.execPath,
+        [SCRIPT_PATH, '--print-capture-targets'],
+        { encoding: 'utf8', timeout: CAPTURE_SPAWN_TIMEOUT_MS },
+      );
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout.trim())).toEqual({
+        script: SCRIPT_NAME,
+        targets: ['desktop'],
+        previewPort: 4646,
+      });
+    },
+    CAPTURE_CASE_TIMEOUT_MS,
+  );
 
-  it('keeps --after-commit required and rejects commits other than the pinned After archive', () => {
-    const missing = spawnSync(process.execPath, [SCRIPT_PATH], {
-      encoding: 'utf8',
-      timeout: 60_000,
-    });
-    expect(missing.status).not.toBe(0);
-    expect(missing.stderr).toContain(
-      `Pass --after-commit ${AFTER_COMMIT} naming the pinned After archive commit (${AFTER_SHORT})`,
-    );
+  it(
+    'keeps --after-commit required and rejects commits other than the pinned After archive',
+    () => {
+      const missing = spawnSync(process.execPath, [SCRIPT_PATH], {
+        encoding: 'utf8',
+        timeout: CAPTURE_SPAWN_TIMEOUT_MS,
+      });
+      expect(missing.status).not.toBe(0);
+      expect(missing.stderr).toContain(
+        `Pass --after-commit ${AFTER_COMMIT} naming the pinned After archive commit (${AFTER_SHORT})`,
+      );
 
-    const otherCommit = '1'.repeat(40);
-    const other = spawnSync(
-      process.execPath,
-      [SCRIPT_PATH, '--after-commit', otherCommit],
-      { encoding: 'utf8', timeout: 60_000 },
-    );
-    expect(other.status).not.toBe(0);
-    expect(other.stderr).toContain(
-      `--after-commit ${otherCommit} does not match the pinned After archive commit ${AFTER_COMMIT}`,
-    );
-    expect(other.stderr).toContain(`git archive ${AFTER_SHORT}`);
-  });
+      const otherCommit = '1'.repeat(40);
+      const other = spawnSync(
+        process.execPath,
+        [SCRIPT_PATH, '--after-commit', otherCommit],
+        { encoding: 'utf8', timeout: CAPTURE_SPAWN_TIMEOUT_MS },
+      );
+      expect(other.status).not.toBe(0);
+      expect(other.stderr).toContain(
+        `--after-commit ${otherCommit} does not match the pinned After archive commit ${AFTER_COMMIT}`,
+      );
+      expect(other.stderr).toContain(`git archive ${AFTER_SHORT}`);
+    },
+    TWO_CAPTURE_CASE_TIMEOUT_MS,
+  );
 });
