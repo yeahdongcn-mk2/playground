@@ -70,6 +70,16 @@ const PNG_SIGNATURE = '89504e470d0a1a0a';
 
 const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
 
+/**
+ * Explicit budgets for the heavy guards below. The README pin case runs
+ * several synchronous git spawns per pin through the shared reachability
+ * helper, and the evidence case reads and hashes every Before/After
+ * screenshot; either can overrun Vitest's 5s default on a loaded host. The
+ * git child timeouts are unchanged; these only relax how long the cases wait.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+const EVIDENCE_CASE_TIMEOUT_MS = 30_000;
+
 function gitSucceeds(args: readonly string[]): boolean {
   return (
     spawnSync('git', [...args], {
@@ -280,7 +290,7 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
     expect(adapterLine).not.toContain('仍共用 Phaser 适配层');
   });
 
-  it('commits complete Before/After evidence for both Tetris and Breakout', () => {
+  it('commits complete Before/After evidence for both Tetris and Breakout', { timeout: EVIDENCE_CASE_TIMEOUT_MS }, () => {
     for (const { dir, game } of EVIDENCE_DIRS) {
       for (const suffix of [
         'ready-1440x1000.png',
@@ -407,37 +417,41 @@ describe('Canvas 2D migration evidence provenance (#1205)', () => {
     ) as EvidenceReport;
     const patchPath = `evidence/plan-1205-${game}/after-product.patch`;
 
-    it(`${dir}: keeps every README pin reachable from origin/main`, () => {
-      const extracted = extractEvidenceReproPins(readme);
-      expect(extracted.map((pin) => pin.commit).sort()).toEqual(
-        [BASELINE_COMMIT, AFTER_COMMIT].sort(),
-      );
-      const summary = assertEvidenceReproPinsReachable(
-        [
-          ...extracted,
-          { commit: BASELINE_COMMIT, short: BASELINE_COMMIT.slice(0, 8) },
-          { commit: AFTER_COMMIT, short: AFTER_COMMIT.slice(0, 8) },
-        ],
-        { root: ROOT },
-      );
-      expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
-        2,
-      );
-      expect(readme).not.toContain(`git archive ${HISTORICAL_MIGRATED_COMMIT}`);
-      expect(readme).not.toContain(`--after-commit ${HISTORICAL_MIGRATED_COMMIT}`);
-      expect(readme).toContain(patchPath);
-      expect(readme).toContain(AFTER_PATCH_SHA256);
-      expect(readme).toContain(`git apply --directory=.plan/plan-1205-${game}-after`);
-      expect(script).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
-      expect(script).toContain(`const AFTER_PATCH = \`\${EVIDENCE_DIR}/after-product.patch\`;`);
-      expect(report.beforeCommit?.commit).toBe(BASELINE_COMMIT);
-      expect(report.beforeCommit?.sha256).toBe(BEFORE_TREE_SHA256);
-      expect(report.beforeCommit?.fileCount).toBe(TREE_FILE_COUNT);
-      expect(report.afterCommit?.commit).toBe(AFTER_COMMIT);
-      expect(report.afterCommit?.sha256).toBe(AFTER_TREE_SHA256);
-      expect(report.afterCommit?.fileCount).toBe(TREE_FILE_COUNT);
-      expect(report.afterCommit?.patch).toBe(patchPath);
-    });
+    it(
+      `${dir}: keeps every README pin reachable from origin/main`,
+      { timeout: README_PIN_CASE_TIMEOUT_MS },
+      () => {
+        const extracted = extractEvidenceReproPins(readme);
+        expect(extracted.map((pin) => pin.commit).sort()).toEqual(
+          [BASELINE_COMMIT, AFTER_COMMIT].sort(),
+        );
+        const summary = assertEvidenceReproPinsReachable(
+          [
+            ...extracted,
+            { commit: BASELINE_COMMIT, short: BASELINE_COMMIT.slice(0, 8) },
+            { commit: AFTER_COMMIT, short: AFTER_COMMIT.slice(0, 8) },
+          ],
+          { root: ROOT },
+        );
+        expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
+          2,
+        );
+        expect(readme).not.toContain(`git archive ${HISTORICAL_MIGRATED_COMMIT}`);
+        expect(readme).not.toContain(`--after-commit ${HISTORICAL_MIGRATED_COMMIT}`);
+        expect(readme).toContain(patchPath);
+        expect(readme).toContain(AFTER_PATCH_SHA256);
+        expect(readme).toContain(`git apply --directory=.plan/plan-1205-${game}-after`);
+        expect(script).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
+        expect(script).toContain(`const AFTER_PATCH = \`\${EVIDENCE_DIR}/after-product.patch\`;`);
+        expect(report.beforeCommit?.commit).toBe(BASELINE_COMMIT);
+        expect(report.beforeCommit?.sha256).toBe(BEFORE_TREE_SHA256);
+        expect(report.beforeCommit?.fileCount).toBe(TREE_FILE_COUNT);
+        expect(report.afterCommit?.commit).toBe(AFTER_COMMIT);
+        expect(report.afterCommit?.sha256).toBe(AFTER_TREE_SHA256);
+        expect(report.afterCommit?.fileCount).toBe(TREE_FILE_COUNT);
+        expect(report.afterCommit?.patch).toBe(patchPath);
+      },
+    );
 
     it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
       `${dir}: rebuilds the pinned product trees from origin/main and the patch`,
