@@ -145,16 +145,18 @@ const PHASE_SCENARIOS: Readonly<Record<string, readonly string[]>> = {
 const PHASES = ['before-route', 'before-focus', 'after'] as const;
 
 /**
- * Per-file timeout for the guards that spawn the real capture script.
+ * Explicit timeout for every contract case that spawns the real capture script.
  *
  * Each spawn runs `capture.mjs` only as far as its pre-build checks and aborts
  * before any Vite build or browser launch, but on a busy host the process
- * startup and module imports can overrun vitest's 5000ms default. Raise only
- * this file's test timeout so the spawn cost cannot surface as a spurious
- * "Test timed out" failure, matching the other evidence suites.
+ * startup and module imports can overrun vitest's 5000ms default. Every
+ * capture subprocess case below passes this budget explicitly, and the
+ * file-level default shares it so the provenance CLI guards get the same
+ * headroom; no spawn case relies on vitest's 5000ms default, matching the other
+ * evidence suites.
  */
-const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
-vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
+const CAPTURE_SPAWN_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: CAPTURE_SPAWN_TEST_TIMEOUT_MS });
 
 interface RowViewport {
   readonly label: string;
@@ -944,7 +946,7 @@ describe('evidence/plan-938/capture provenance', () => {
     expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
       'building',
     );
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('fails on all three drifted trees before Vite builds and lists every drift', () => {
     const sandbox = mkdtempSync(join(tmpdir(), 'plan-938-drift-trio-'));
@@ -998,7 +1000,7 @@ describe('evidence/plan-938/capture provenance', () => {
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('prints the archive preparation command when a pinned tree is missing', () => {
     const sandbox = mkdtempSync(join(tmpdir(), 'plan-938-after-missing-'));
@@ -1033,7 +1035,7 @@ describe('evidence/plan-938/capture provenance', () => {
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 });
 
 /**
@@ -1060,7 +1062,7 @@ describe('evidence/plan-938/capture --after-commit parsing', () => {
     expect(equals.stdout).toBe(space.stdout);
     expect(space.stdout).toContain('evidence/plan-938/capture.mjs');
     expect(space.stdout).toContain('desktop');
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('routes an equals-form non-pinned commit through the pinned guard before any build', () => {
     const result = runCaptureScript([`--after-commit=${'f'.repeat(40)}`]);
@@ -1070,7 +1072,7 @@ describe('evidence/plan-938/capture --after-commit parsing', () => {
     );
     expect(result.stderr).toContain(AFTER_COMMIT);
     expect(result.stdout, '失败必须发生在构建开始前').not.toContain('building');
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('rejects a malformed equals-form value before any build', () => {
     for (const argv of [
@@ -1084,7 +1086,7 @@ describe('evidence/plan-938/capture --after-commit parsing', () => {
         'building',
       );
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('rejects an empty equals-form value before any build', () => {
     const result = runCaptureScript([
@@ -1095,7 +1097,7 @@ describe('evidence/plan-938/capture --after-commit parsing', () => {
     expect(result.stderr).toContain('--after-commit must not be empty');
     expect(result.stderr).toContain('Usage: --after-commit <value>');
     expect(result.stdout, '失败必须发生在构建开始前').not.toContain('building');
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('reports a usage error when --after-commit has no value', () => {
     for (const argv of [
@@ -1110,7 +1112,7 @@ describe('evidence/plan-938/capture --after-commit parsing', () => {
         'building',
       );
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 });
 
 /**

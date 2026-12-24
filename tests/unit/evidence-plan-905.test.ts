@@ -81,17 +81,20 @@ const HEAD_MARKER_COMMAND =
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
 /**
- * Per-file timeout for the provenance guards that spawn the real capture script.
+ * Explicit timeout for every contract case that spawns the real capture script.
  *
  * Each spawn runs `capture.mjs` only as far as its guard and aborts before any
  * Vite build or browser launch, but on a busy host (1-minute load average above
  * 20) it takes several seconds: the non-pinned After commit case has been
- * observed at 6709ms, overrunning vitest's 5000ms default. The 20s budget only
- * relaxes how long the test waits: every assertion still runs, so a genuinely
- * hung spawn still fails instead of being hidden.
+ * observed at 6709ms, overrunning vitest's 5000ms default. Every capture
+ * subprocess case below passes this budget explicitly, and the file-level
+ * default shares it so the provenance CLI guards get the same headroom; no
+ * spawn case relies on vitest's 5000ms default. The budget only relaxes how
+ * long the test waits: every assertion still runs, so a genuinely hung spawn
+ * still fails instead of being hidden.
  */
-const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
-vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
+const CAPTURE_SPAWN_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: CAPTURE_SPAWN_TEST_TIMEOUT_MS });
 
 const PHASES = ['before', 'after'] as const;
 type Phase = (typeof PHASES)[number];
@@ -975,7 +978,7 @@ describe('evidence/plan-905/capture provenance', () => {
     expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
       'building',
     );
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('fails on a drifted After tree before Vite builds and lists every drift', () => {
     const root = createDriftedAfterRoot();
@@ -998,7 +1001,7 @@ describe('evidence/plan-905/capture provenance', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('prints the archive preparation command when the After tree is missing', () => {
     const sandbox = mkdtempSync(join(tmpdir(), 'plan-905-after-missing-'));
@@ -1019,7 +1022,7 @@ describe('evidence/plan-905/capture provenance', () => {
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('expands a missing After tree from a git archive before guarding it', () => {
     const sandbox = mkdtempSync(join(tmpdir(), 'plan-905-after-expand-'));
@@ -1078,7 +1081,7 @@ describe('evidence/plan-905/capture provenance', () => {
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('keeps both guards ahead of the builds and records the built tree', () => {
     const source = script();
@@ -1194,7 +1197,7 @@ describe('evidence/plan-905/capture --after-commit parsing', () => {
     expect(space.status, space.stderr).toBe(0);
     expect(equals.status, equals.stderr).toBe(0);
     expect(equals.stdout, '等号形式与空格形式必须解析一致').toBe(space.stdout);
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('routes an equals-form non-pinned commit through the pinned guard', () => {
     const result = runCaptureScript([`--after-commit=${'f'.repeat(40)}`]);
@@ -1206,7 +1209,7 @@ describe('evidence/plan-905/capture --after-commit parsing', () => {
     // 旧 flagValue 会忽略等号形式并落到 "Pass --after-commit" 回退。
     expect(result.stderr).not.toContain('Pass --after-commit');
     expect(result.stdout, '失败必须发生在构建开始前').not.toContain('building');
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('rejects malformed, empty and valueless --after-commit before any build', () => {
     for (const { argv, stderr } of [
@@ -1221,7 +1224,7 @@ describe('evidence/plan-905/capture --after-commit parsing', () => {
         'building',
       );
     }
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 
   it('still prints the capture-target declaration', () => {
     const result = runCaptureScript(['--print-capture-targets']);
@@ -1231,7 +1234,7 @@ describe('evidence/plan-905/capture --after-commit parsing', () => {
       targets: ['desktop'],
       previewPort: 4330,
     });
-  });
+  }, CAPTURE_SPAWN_TEST_TIMEOUT_MS);
 });
 
 /**
