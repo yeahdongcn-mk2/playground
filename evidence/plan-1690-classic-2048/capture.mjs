@@ -6,12 +6,14 @@
  * - before: baseline `main` 9cd2abae. The operation panel only lists the
  *   direction keys, touch and R; pressing P does nothing, and the READY
  *   primary button does not own focus.
- * - after: fixed historical archive tree 93c2af37 (it includes the ready
- *   primary-button focus fix from 5c4502f0 / eb7e5795 and the shared gamepad
- *   service wiring in the app shell). The panel adds Space / Enter and
- *   P / Esc rows from the shared keyboard contract, pauses with P / Esc, keeps
- *   the visible W A S D direction order, and the READY primary button keeps
- *   focus after the route view mounts.
+ * - after: main-reachable archive tree 46026c88 (origin/main squash merge whose
+ *   product tree is identical to the historical PR branch commit 93c2af37,
+ *   kept as provenance only; it includes the ready primary-button focus fix
+ *   from 5c4502f0 / eb7e5795 and the shared gamepad service wiring in the app
+ *   shell). The panel adds Space / Enter and P / Esc rows from the shared
+ *   keyboard contract, pauses with P / Esc, keeps the visible W A S D direction
+ *   order, and the READY primary button keeps focus after the route view
+ *   mounts.
  *
  * Both trees are prepared from git archives on the host, pinned by the sha256
  * of the 2048 view, scene, 2048 stylesheet, shared app stylesheet, shared
@@ -25,7 +27,7 @@
  *
  *   mkdir -p .plan/plan-1690-classic-2048-before .plan/plan-1690-classic-2048-after
  *   git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-classic-2048-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1690-classic-2048-after
+ *   git archive 46026c88548e67a2fc80097c8543f713e45b6959 | tar -x -C .plan/plan-1690-classic-2048-after
  *
  * Then run through the container entry:
  *
@@ -74,7 +76,7 @@ const TEMP_DIR = '.plan/plan-1690-classic-2048-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-2048-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-2048-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
+const AFTER_COMMIT = '46026c88548e67a2fc80097c8543f713e45b6959';
 const BEFORE_VIEW_SHA256 =
   '3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40';
 const AFTER_VIEW_SHA256 =

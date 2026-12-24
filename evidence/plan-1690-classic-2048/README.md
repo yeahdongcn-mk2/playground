@@ -3,13 +3,13 @@
 本目录是 Issue #1690 在最终 `main` 上重采的 2048 键盘闭环、操作面板键帽文案与 ready 主按钮焦点 Before / After 真实构建截图证据。改动把 `src/games/2048/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('2048')` 驱动，新增「空格 / Enter 开始 / 继续」与「P / Esc 暂停 / 继续」两行，补齐 `P` / `Esc` 暂停与继续的键盘闭环，并在路由挂载后保留视图设置的 ready 主按钮焦点。
 
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有方向键 / 触屏 / `R` 三行；按 `P` 没有暂停行为，状态保持「进行中」；ready 主按钮「开始游戏」不持有焦点（焦点落在路由视图容器）。
-- **After 变更**：`93c2af37782671bde0459954bd8bf00675ddc3e3`（固定历史归档树；包含 ready 主按钮焦点修复，即未合入分支提交 `5c4502f0fd8818915c03f57e0996ea3a44c00110` 的等价合并提交 `eb7e5795ceae20ba2f775fbfa9d56de639a0e833`，`src/` 与该修复一致；`src/app/app.ts` 另接入共享手柄服务下发，不改变本页可见行为）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；ready 主按钮「开始游戏」持有焦点；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
+- **After 变更**：`46026c88548e67a2fc80097c8543f713e45b6959`（固定历史归档树，`origin/main` 可达的 squash 合并提交，产品树与历史 PR 分支提交 `93c2af37782671bde0459954bd8bf00675ddc3e3`（仅作 provenance 说明，不再用于复现命令）一致；包含 ready 主按钮焦点修复，即未合入分支提交 `5c4502f0fd8818915c03f57e0996ea3a44c00110` 的等价合并提交 `eb7e5795ceae20ba2f775fbfa9d56de639a0e833`，`src/` 与该修复一致；`src/app/app.ts` 另接入共享手柄服务下发，不改变本页可见行为）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；ready 主按钮「开始游戏」持有焦点；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按实际决定面板文案与焦点的源码 sha256 钉住两棵树，漂移即拒绝采集。
 
 ## 源码钉住（构建前校验 sha256）
 
-| 文件 | Before（`9cd2abae`） | After（`93c2af37`） |
+| 文件 | Before（`9cd2abae`） | After（`46026c88`） |
 | --- | --- | --- |
 | `src/games/2048/view.ts` | `3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40` | `157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5` |
 | `src/games/2048/scene.ts` | `668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27` | `668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27` |
@@ -20,7 +20,7 @@
 
 ### 源码钉住范围
 
-上表全部源码（`src/games/2048/view.ts`、`src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css`、`src/share/keyboard-controls.ts` 与 `src/app/app.ts`）的 sha256 只属于固定 Before / After 归档树（`9cd2abae` / `93c2af37`）的历史 provenance：采集脚本构建前校验的是 `git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc` / `git archive 93c2af37782671bde0459954bd8bf00675ddc3e3` 两棵树里的这些文件，并保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 `provenance` 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，不随当前工作树变化。
+上表全部源码（`src/games/2048/view.ts`、`src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css`、`src/share/keyboard-controls.ts` 与 `src/app/app.ts`）的 sha256 只属于固定 Before / After 归档树（`9cd2abae` / `46026c88`）的历史 provenance：采集脚本构建前校验的是 `git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc` / `git archive 46026c88548e67a2fc80097c8543f713e45b6959` 两棵树里的这些文件，并保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 `provenance` 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，不随当前工作树变化。历史 PR 分支提交 `93c2af37782671bde0459954bd8bf00675ddc3e3` 仅作 provenance 说明，不再出现在复现命令中。
 
 当前产品源码不再钉在历史 After 哈希上：`tests/unit/evidence-plan-1690-classic-2048.test.ts` 不再读取或比较当前 `src/` 产品源码的 sha256，只保留固定历史 commit、PNG 尺寸 / 字节 / sha256、`capture-report.json` provenance、README 哈希表、`capture.mjs` 归档树校验，以及操作面板键帽、暂停状态与 ready 焦点等既有断言。按 #1892 的建议，参考 #1893 对 plan-1688 镇煞守卫的收窄，并沿用 [`evidence/plan-1690-classic-breakout/README.md`](../plan-1690-classic-breakout/README.md) 的「源码钉住范围」写法，当前 `src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts` 的后续改动不再要求等于历史 After 哈希。
 
@@ -50,7 +50,7 @@
 | ready | mobile-320x640 | [`before-2048-ready-mobile-320x640.png`](./before-2048-ready-mobile-320x640.png) | 640×3088 | 536868 | `4b6ec1bc9045dff865d0e0920f2024232c147e08cfa2d71de93468d89458462c` |
 | paused | mobile-320x640 | [`before-2048-paused-mobile-320x640.png`](./before-2048-paused-mobile-320x640.png) | 640×3088 | 378135 | `adfda928b9826025495fbb2ec66dd23490e4a373d79ff1df7cacc2631de0e957` |
 
-### After（`93c2af37`）
+### After（`46026c88`）
 
 | 场景 | 视口 | 文件 | PNG 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
@@ -67,7 +67,7 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1690-classic-2048-before .plan/plan-1690-classic-2048-after
 git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-classic-2048-before
-git archive 93c2af37782671bde0459954bd8bf00675ddc3e3 | tar -x -C .plan/plan-1690-classic-2048-after
+git archive 46026c88548e67a2fc80097c8543f713e45b6959 | tar -x -C .plan/plan-1690-classic-2048-after
 npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs
 ```
 

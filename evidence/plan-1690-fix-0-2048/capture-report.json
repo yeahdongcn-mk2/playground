@@ -4,8 +4,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1690-fix-0-2048/capture.mjs --phase before && npm run screenshots:container -- evidence/plan-1690-fix-0-2048/capture.mjs --phase after",
   "baselineCommit": "3a3f4e7176f06a837404ced44a5667964bab6ec3",
   "baselineShort": "3a3f4e71",
-  "afterCommit": "07384377dff20d61bc3f3d285abc16b23f8a58b1",
-  "afterShort": "07384377",
+  "afterCommit": "cd9f75c942502e9019313b30e2c48d28ff0e3798",
+  "afterShort": "cd9f75c9",
   "phases": {
     "before": {
       "root": ".plan/plan-1690-fix-0-2048-before",
@@ -15,8 +15,8 @@
     },
     "after": {
       "root": ".plan/plan-1690-fix-0-2048-after",
-      "commit": "07384377dff20d61bc3f3d285abc16b23f8a58b1",
-      "short": "07384377",
+      "commit": "cd9f75c942502e9019313b30e2c48d28ff0e3798",
+      "short": "cd9f75c9",
       "source": "PR #1740 review fix"
     }
   },

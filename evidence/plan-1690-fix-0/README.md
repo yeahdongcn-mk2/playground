@@ -5,7 +5,7 @@
 - Before 基线（`main`）：`87c21ecdcbfb31d7c574c82c9138398b9c26ad7f`
   - `src/games/snake/snake-view.ts` sha256 `fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01`
   - 面板 `<kbd>` 手写文案，无 `data-code`（`sharedDataCodeCount: 0`）
-- After 变更提交（PR 分支 head 的产品提交）：`0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033`
+- After 变更提交（`origin/main` 可达的 PR #1738 squash 合并提交，产品树与历史 PR 分支提交 `0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033`（仅作 provenance 说明，不再用于复现命令）一致）：`65ede0cda997507f9a016092fdb60b3103b8594c`
   - `src/games/snake/snake-view.ts` sha256 `05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f`
   - 面板键帽来自共享表，13 个 `<kbd>` 均带 `data-code`（`sharedDataCodeCount: 13`）
 
@@ -44,8 +44,12 @@
 rm -rf .plan/plan-1690-fix-0-before .plan/plan-1690-fix-0-after
 mkdir -p .plan/plan-1690-fix-0-before .plan/plan-1690-fix-0-after
 git archive 87c21ecdcbfb31d7c574c82c9138398b9c26ad7f | tar -x -C .plan/plan-1690-fix-0-before
-git archive 0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033 | tar -x -C .plan/plan-1690-fix-0-after
+git archive 65ede0cda997507f9a016092fdb60b3103b8594c | tar -x -C .plan/plan-1690-fix-0-after
 npm run screenshots:container -- evidence/plan-1690-fix-0/capture.mjs
 ```
 
 脚本在构建前校验两棵树的 `src/games/snake/snake-view.ts` sha256，漂移即拒绝采集；依赖通过共享 `node_modules` 链接复用，不复制依赖。
+
+## 守卫
+
+守卫单测：[`tests/unit/evidence-plan-1690-fix-0.test.ts`](../../tests/unit/evidence-plan-1690-fix-0.test.ts) 校验本目录文件清单、PNG 尺寸 / sha256、README 表格、`capture-report.json` provenance、键帽 `data-code` 状态，以及复现 pin 从 `origin/main` 可达。

@@ -9,8 +9,10 @@
  * - `before`: baseline main 3a3f4e71 (the PR branch's base). The operation
  *   panel only lists the direction keys, touch and R; pressing P does nothing
  *   and the status stays 「进行中」.
- * - `after`: the PR #1740 fix commit. The panel adds 「空格 / Enter 开始 / 继续」
- *   and 「P / Esc 暂停 / 继续」 rows, keeps the visible W A S D order, and the same
+ * - `after`: the origin/main-reachable PR #1740 squash merge commit cd9f75c9
+ *   (product tree identical to the historical PR branch commit 07384377, which
+ *   is provenance only). The panel adds 「空格 / Enter 开始 / 继续」 and
+ *   「P / Esc 暂停 / 继续」 rows, keeps the visible W A S D order, and the same
  *   start + P scenario now shows 「已暂停」.
  *
  * Prepare the two pinned product trees on the host (they live in the
@@ -20,7 +22,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1690-fix-0-2048-before .plan/plan-1690-fix-0-2048-after
  *   git archive 3a3f4e7176f06a837404ced44a5667964bab6ec3 | tar -x -C .plan/plan-1690-fix-0-2048-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1690-fix-0-2048-after
+ *   git archive cd9f75c942502e9019313b30e2c48d28ff0e3798 | tar -x -C .plan/plan-1690-fix-0-2048-after
  *   npm run screenshots:container -- evidence/plan-1690-fix-0-2048/capture.mjs --phase before
  *   npm run screenshots:container -- evidence/plan-1690-fix-0-2048/capture.mjs --phase after
  *
@@ -70,7 +72,7 @@ const EVIDENCE_DIR = 'evidence/plan-1690-fix-0-2048';
 const REPORT_NAME = 'capture-report.json';
 const DEFAULT_PREVIEW_PORT = 4693;
 const BEFORE_COMMIT = '3a3f4e7176f06a837404ced44a5667964bab6ec3';
-const AFTER_COMMIT = '07384377dff20d61bc3f3d285abc16b23f8a58b1';
+const AFTER_COMMIT = 'cd9f75c942502e9019313b30e2c48d28ff0e3798';
 const FIXED_CLOCK = '2026-12-22T12:00:00Z';
 const DEBUG_SEED = '135';
 const COLOR_BOARD = '2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.';

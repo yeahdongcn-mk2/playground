@@ -4,9 +4,11 @@
  * (Issue #1690 / PR #1738 review fixes).
  *
  * Before: baseline main, whose panel hard-codes the `<kbd>` copy.
- * After:  the product commit, whose panel renders the same copy from the
- *         shared `src/share/keyboard-controls.ts` contract and tags each
- *         `<kbd>` with `data-code`.
+ * After:  the origin/main-reachable PR #1738 squash merge commit, whose panel
+ *         renders the same copy from the shared
+ *         `src/share/keyboard-controls.ts` contract and tags each `<kbd>` with
+ *         `data-code`. Its product tree is identical to the historical PR
+ *         branch commit 0bb00fd2, which is provenance only.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of `src/games/snake/snake-view.ts` before any Vite build runs. The
@@ -17,8 +19,8 @@
  * Prepare the archive trees on the host (the container does not see git):
  *
  *   mkdir -p .plan/plan-1690-fix-0-before .plan/plan-1690-fix-0-after
- *   git archive <before> | tar -x -C .plan/plan-1690-fix-0-before
- *   git archive <after> | tar -x -C .plan/plan-1690-fix-0-after
+ *   git archive 87c21ecdcbfb31d7c574c82c9138398b9c26ad7f | tar -x -C .plan/plan-1690-fix-0-before
+ *   git archive 65ede0cda997507f9a016092fdb60b3103b8594c | tar -x -C .plan/plan-1690-fix-0-after
  *
  * Then run through the container entry:
  *
@@ -67,7 +69,7 @@ const TEMP_DIR = '.plan/plan-1690-fix-0-captures';
 const BEFORE_ROOT = '.plan/plan-1690-fix-0-before';
 const AFTER_ROOT = '.plan/plan-1690-fix-0-after';
 const BEFORE_COMMIT = '87c21ecdcbfb31d7c574c82c9138398b9c26ad7f';
-const AFTER_COMMIT = '0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033';
+const AFTER_COMMIT = '65ede0cda997507f9a016092fdb60b3103b8594c';
 const BEFORE_VIEW_SHA256 =
   'fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01';
 const AFTER_VIEW_SHA256 =

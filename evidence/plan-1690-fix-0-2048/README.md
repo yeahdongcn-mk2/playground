@@ -5,7 +5,7 @@
 评审要求对比修复前的真实界面与修复后的真实界面。这里固定同一场景、视口、主题、语言、时区和时钟，分别从两个不可变 revision 的生产源码启动 Vite 开发服务器，由固定 Playwright 容器内的 Chromium 采集：
 
 - **Before 基线**：`3a3f4e7176f06a837404ced44a5667964bab6ec3`（PR #1740 分支的基线 `main`，含合并的 PR #1731）。操作面板只有方向键 / 触屏 / `R` 三行；没有空格 / Enter 开始 / 继续行与 `P` / Esc 暂停 / 继续行；`P` 键在后台没有暂停逻辑。
-- **After 修复**：`07384377dff20d61bc3f3d285abc16b23f8a58b1`（PR #1740 的评审修复提交，即本证据提交的父提交）。操作面板由 `src/share/keyboard-controls.ts` 的共享契约生成，新增「空格 Enter 开始 / 继续」与「P Esc 暂停 / 继续」两行；方向键帽仍按 `W A S D` 排列；`P` 键把进行中的一局切到「已暂停」。
+- **After 修复**：`cd9f75c942502e9019313b30e2c48d28ff0e3798`（`origin/main` 可达的 PR #1740 squash 合并提交，产品树与历史 PR 分支提交 `07384377dff20d61bc3f3d285abc16b23f8a58b1`（仅作 provenance 说明，不再用于复现命令）一致）。操作面板由 `src/share/keyboard-controls.ts` 的共享契约生成，新增「空格 Enter 开始 / 继续」与「P Esc 暂停 / 继续」两行；方向键帽仍按 `W A S D` 排列；`P` 键把进行中的一局切到「已暂停」。
 
 Before / After 两个 revision 的截图文件都在本目录内；PR 描述中的证据链接固定到包含本目录的证据提交 SHA，不使用分支名。
 
@@ -33,7 +33,7 @@ Before / After 两个 revision 的截图文件都在本目录内；PR 描述中�
 | paused | 1440×1000 | [`before-2048-paused-1440x1000.png`](before-2048-paused-1440x1000.png) | 1440×1000 | 270585 | `e3e75630970d90c3916f6f348f9283dc16df9de1dff5a6308b0982ea3cc53a81` |
 | paused | 320×640 整页 | [`before-2048-paused-320x640.png`](before-2048-paused-320x640.png) | 320×1544 | 142576 | `ccff776248f36df07767ef7b2ef196537b79c06eb771113bd77fb322e8526bba` |
 
-### After（修复 `07384377`）
+### After（修复 `cd9f75c9`）
 
 | 场景 | 视口 | 文件 | 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
@@ -61,7 +61,11 @@ Before / After 两个 revision 的截图文件都在本目录内；PR 描述中�
 npm run deps:worktree
 mkdir -p .plan/plan-1690-fix-0-2048-before .plan/plan-1690-fix-0-2048-after
 git archive 3a3f4e7176f06a837404ced44a5667964bab6ec3 | tar -x -C .plan/plan-1690-fix-0-2048-before
-git archive 07384377dff20d61bc3f3d285abc16b23f8a58b1 | tar -x -C .plan/plan-1690-fix-0-2048-after
+git archive cd9f75c942502e9019313b30e2c48d28ff0e3798 | tar -x -C .plan/plan-1690-fix-0-2048-after
 npm run screenshots:container -- evidence/plan-1690-fix-0-2048/capture.mjs --phase before
 npm run screenshots:container -- evidence/plan-1690-fix-0-2048/capture.mjs --phase after
 ```
+
+## 守卫
+
+守卫单测：[`tests/unit/evidence-plan-1690-fix-0-2048.test.ts`](../../tests/unit/evidence-plan-1690-fix-0-2048.test.ts) 校验本目录文件清单、PNG 尺寸 / 字节 / sha256、README 表格、`capture-report.json` provenance、面板行与状态，以及复现 pin 从 `origin/main` 可达。
