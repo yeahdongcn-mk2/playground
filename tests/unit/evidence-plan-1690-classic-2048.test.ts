@@ -4,6 +4,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 /**
  * Structural guard for the 2048 keyboard-panel, pause-loop and ready-focus
@@ -13,7 +17,8 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  * `evidence/plan-1690-classic-2048/capture.mjs` inside the fixed Playwright
  * container from two git-archive product trees: Before is main 9cd2abae
  * (hand-written panel keycaps, P/Escape do nothing, READY primary button is
- * not focused) and After is the fixed historical archive tree 93c2af37 (shared
+ * not focused) and After is the main-reachable squash merge 46026c88 whose
+ * product tree is identical to the historical PR branch commit 93c2af37 (shared
  * keyboard contract panel rows, P/Escape pause, READY primary button keeps
  * focus after the route view mounts). This suite never runs the capture; it
  * re-reads the committed bytes and fails when the file list, PNG
@@ -21,7 +26,9 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  * focus records drift.
  *
  * The source hashes in the README table, report provenance and capture script
- * are historical provenance for the fixed 9cd2abae / 93c2af37 archive trees.
+ * are historical provenance for the fixed 9cd2abae / 46026c88 archive trees;
+ * the historical 93c2af37 commit is provenance only and every reproduction
+ * pin must stay reachable from origin/main.
  * This guard intentionally does not hash or pin the current product source
  * tree (Issue #1892; see the README source-pinning scope).
  */
@@ -38,8 +45,11 @@ const GUARD_PATH = 'tests/unit/evidence-plan-1690-classic-2048.test.ts';
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
-const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
-const AFTER_SHORT = '93c2af37';
+const AFTER_COMMIT = '46026c88548e67a2fc80097c8543f713e45b6959';
+const AFTER_SHORT = '46026c88';
+const HISTORICAL_AFTER_COMMIT =
+  '93c2af37782671bde0459954bd8bf00675ddc3e3';
+const HISTORICAL_AFTER_SHORT = '93c2af37';
 const FOCUS_FIX_COMMIT = '5c4502f0fd8818915c03f57e0996ea3a44c00110';
 const FOCUS_FIX_MERGE_COMMIT = 'eb7e5795ceae20ba2f775fbfa9d56de639a0e833';
 const BEFORE_VIEW_SHA256 =
@@ -578,8 +588,12 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     );
     expect(
       captureHeader,
-      'capture header names After as the fixed historical archive tree',
-    ).toContain(`fixed historical archive tree ${AFTER_SHORT}`);
+      'capture header names After as the main-reachable archive tree',
+    ).toContain(`main-reachable archive tree ${AFTER_SHORT}`);
+    expect(
+      captureHeader,
+      'capture header records the historical PR branch commit as provenance only',
+    ).toContain(`historical PR branch commit ${HISTORICAL_AFTER_SHORT}`);
     expect(
       captureSource,
       'capture script no longer uses the old current-runtime-tree wording',
@@ -593,6 +607,30 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     expect(readme).toContain(
       `mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_PIN.tag}@${PLAYWRIGHT_IMAGE_PIN.digest}`,
     );
+  });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT, AFTER_COMMIT]);
+    expect(
+      readme,
+      'README keeps the historical PR branch commit as provenance only',
+    ).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(
+      readme,
+      'historical PR branch commit is not a git archive reproduction pin',
+    ).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(
+      captureSource,
+      'capture script pins AFTER_COMMIT to the main-reachable squash commit',
+    ).not.toContain(`AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`);
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
   });
 
   it('documents the Before/After scenario behaviour in the README table', () => {

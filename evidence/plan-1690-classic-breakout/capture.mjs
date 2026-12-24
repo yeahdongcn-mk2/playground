@@ -5,7 +5,9 @@
  *
  * - before: baseline `main` 9cd2abae. The operation panel only lists the
  *   direction keys, Space/Enter, R and touch; pressing P or Escape does nothing.
- * - after: the product commit that adds the P / Esc pause row from the shared
+ * - after: main-reachable archive tree 46026c88 (origin/main squash merge whose
+ *   product tree is identical to the historical PR branch commit 93c2af37,
+ *   kept as provenance only). It adds the P / Esc pause row from the shared
  *   keyboard contract, pauses with P / Esc, shows the PAUSED overlay, announces
  *   the pause through the shared announcer, and keeps the READY primary action
  *   focused after the route mounts (follow-up #1767).
@@ -23,7 +25,7 @@
  *
  *   mkdir -p .plan/plan-1690-classic-breakout-before .plan/plan-1690-classic-breakout-after
  *   git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-classic-breakout-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1690-classic-breakout-after
+ *   git archive 46026c88548e67a2fc80097c8543f713e45b6959 | tar -x -C .plan/plan-1690-classic-breakout-after
  *
  * Then run through the container entry:
  *
@@ -72,7 +74,7 @@ const TEMP_DIR = '.plan/plan-1690-classic-breakout-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
+const AFTER_COMMIT = '46026c88548e67a2fc80097c8543f713e45b6959';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =

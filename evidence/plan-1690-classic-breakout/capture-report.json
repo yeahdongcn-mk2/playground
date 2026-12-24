@@ -5,8 +5,8 @@
   "title": "Breakout keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "93c2af37782671bde0459954bd8bf00675ddc3e3",
-  "afterShort": "93c2af37",
+  "afterCommit": "46026c88548e67a2fc80097c8543f713e45b6959",
+  "afterShort": "46026c88",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
@@ -18,7 +18,7 @@
       "appTsSha256": "632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7"
     },
     "after": {
-      "commit": "93c2af37782671bde0459954bd8bf00675ddc3e3",
+      "commit": "46026c88548e67a2fc80097c8543f713e45b6959",
       "viewSha256": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
       "sceneSha256": "aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a",
       "breakoutCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",

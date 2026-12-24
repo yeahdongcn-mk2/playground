@@ -2,15 +2,15 @@
   "title": "Snake control-panel keycaps Before / After evidence (Issue #1690 / PR #1738 review fixes)",
   "baselineCommit": "87c21ecdcbfb31d7c574c82c9138398b9c26ad7f",
   "baselineShort": "87c21ecd",
-  "afterCommit": "0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033",
-  "afterShort": "0bb00fd2",
+  "afterCommit": "65ede0cda997507f9a016092fdb60b3103b8594c",
+  "afterShort": "65ede0cd",
   "provenance": {
     "before": {
       "commit": "87c21ecdcbfb31d7c574c82c9138398b9c26ad7f",
       "viewSha256": "fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01"
     },
     "after": {
-      "commit": "0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033",
+      "commit": "65ede0cda997507f9a016092fdb60b3103b8594c",
       "viewSha256": "05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f"
     }
   },

@@ -5,8 +5,8 @@
   "title": "2048 keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "93c2af37782671bde0459954bd8bf00675ddc3e3",
-  "afterShort": "93c2af37",
+  "afterCommit": "46026c88548e67a2fc80097c8543f713e45b6959",
+  "afterShort": "46026c88",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
@@ -18,7 +18,7 @@
       "appTsSha256": "632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7"
     },
     "after": {
-      "commit": "93c2af37782671bde0459954bd8bf00675ddc3e3",
+      "commit": "46026c88548e67a2fc80097c8543f713e45b6959",
       "viewSha256": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5",
       "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
       "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",
