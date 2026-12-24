@@ -937,12 +937,13 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
       progress.sha256,
     );
 
-    // The resampler pins the committed sha256 values plus the documented
-    // byte-stable equivalent variant, and replays each scene on an independent
-    // fresh context / page, writing only canonical bytes to the temporary
-    // capture directory and keeping committed evidence on an equivalent hit.
+    // The resampler delegates to the shared fresh-page helper, which pins the
+    // committed sha256 values plus the documented byte-stable equivalent
+    // variant, and replays each scene on an independent fresh context / page,
+    // writing only canonical bytes to the temporary capture directory and
+    // keeping committed evidence on an equivalent hit.
+    expect(captureSource).toContain('captureManifestedScreenshot,');
     expect(captureSource).toContain('MANIFEST_CAPTURE_ATTEMPTS,');
-    expect(captureSource).not.toContain('captureManifestedScreenshot');
     expect(captureSource).toContain(
       `const DUEL_PROGRESS_SHA256 =\n  '${progress.sha256}';`,
     );
@@ -961,19 +962,37 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     });
     const resampler = functionSource('resampleDuelScreenshot');
     expect(captureSource).toContain('export async function resampleDuelScreenshot(');
+    expect(resampler).toContain('return await captureManifestedScreenshot({');
+    expect(resampler).toContain('name: fileName,');
+    expect(resampler).toContain('expectedSha256,');
+    expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
+    expect(resampler).toContain('equivalentSha256s,');
+    expect(resampler).toContain('missHint: DUEL_MISS_HINT,');
+    expect(captureSource).toContain('const DUEL_MISS_HINT =');
     expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
     expect(resampler).toContain('preparePage = async (page) => {');
-    expect(resampler).toContain('await page.context().close();');
-    expect(resampler).toContain('if (equivalents.has(actualSha256)) {');
+    expect(resampler).toContain('prepare: preparePage,');
+    expect(resampler).toContain('closePage: (page) => page.context().close(),');
+    expect(resampler).toContain('write: writeScreenshot,');
     expect(resampler).toContain('captureScreenshot(page, fileName, {');
     expect(resampler).toContain('outputDir: TEMP_PATH,');
     expect(resampler).toContain('capturedBytes: bytes,');
     expect(resampler).not.toContain('outputDir: EVIDENCE_DIR,');
     expect(resampler).not.toContain('outputDir: EVIDENCE_PATH,');
+    // The local attempt loop, screenshot, sha256 comparison, equivalent branch
+    // and context close belong to the shared helper now.
+    expect(resampler).not.toContain('for (let attempt');
+    expect(resampler).not.toContain('actualSha256');
+    expect(resampler).not.toContain('equivalents.has');
+    expect(resampler).not.toContain('sha256(');
+    expect(resampler).not.toContain('page.screenshot(');
+    expect(resampler).not.toContain('await page.context().close();');
     expect(resampler).not.toContain('allowNewBytes');
+    expect(resampler).not.toContain('--allow-new-bytes');
     expect(resampler).not.toContain('EVIDENCE_PATH');
     expect(resampler).not.toContain('writeReportAtomically');
     expect(captureSource).not.toContain('allowNewBytes');
+    expect(captureSource).not.toContain('--allow-new-bytes');
     expect(functionSource('captureProgress')).toContain(
       'expectedSha256: DUEL_PROGRESS_SHA256,',
     );
@@ -1084,7 +1103,9 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
             preparePage: missPrepare,
           },
         ),
-      ).rejects.toThrow(/No evidence file was written/);
+      ).rejects.toThrow(
+        /\bdid not reproduce the recorded after-duel-progress-1440x1000\.png sha256 [0-9a-f]{64} in 20 fresh pages .*Nothing was written\. Re-run when the host load drops;/,
+      );
       expect(missPrepare).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
       expect(missContexts).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
       for (const context of missContexts) {
