@@ -420,11 +420,11 @@ npm run screenshots:container -- evidence/plan-751/capture-challenge.mjs \
 
 本节只索引 [`evidence/plan-814/`](../../evidence/plan-814/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
 
-- 构建：Before 为 `6b4bbe3e91d3a8bf935922653b0a5ff729a7126c`（任务起点 main，缺陷版本，`6b4bbe3e`）；After 为 `ca38c3aae61dce26af5f6e23c83798723f81e3d9`（本分支产品代码，`ca38c3aa`）。两版都来自固定 Playwright 容器内真实 Chromium headless，320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，使用相同的加载与等待条件；不是 mockup，没有裁切或拼接。
+- 构建：Before 为 `6b4bbe3e91d3a8bf935922653b0a5ff729a7126c`（任务起点 main，缺陷版本，`6b4bbe3e`）；After 为 `7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f`（`origin/main` 上包含 #814 产品改动的提交，`7d930b42`）加 [`evidence/plan-814/after-product.patch`](../../evidence/plan-814/after-product.patch)（sha256 `42600f8a3aa7c85b7e292466e0249bb8cd2aaaaf8f11f41dba9d9b81aa5314cb`），重建历史 PR 分支提交 `ca38c3aae61dce26af5f6e23c83798723f81e3d9`（`ca38c3aa`）与 `1f322e50dbbb3d627df065cbfd57baecfee14981`（`1f322e50`）的精确产品树；`ca38c3aa` 只保留为 provenance 说明，不再作为复采 pin。两版都来自固定 Playwright 容器内真实 Chromium headless，320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，使用相同的加载与等待条件；不是 mockup，没有裁切或拼接。
 - 场景：同一 seed `6` 的普通结算，以及同一条由 `encodeChallengeLink` 预先构造的挑战链接重开结算（朋友卡与 `tests/e2e/challenge.spec.ts` 的 FIXTURE 一致）。种子 6 的首果在开局蛇头正前方，两版都「开始游戏后等待撞墙」进入 `gameover`。
 - Before 的终局覆盖层仍是舞台内的 `position: absolute`，320px 下正方形舞台 `overflow: hidden`：挑战比较块整体位于舞台下边界之外，块中心在视口外、`document.elementFromPoint` 为 `null`，所以「你 / 朋友 / 胜」被裁切。普通结算卡底部也溢出舞台约 12.6px。
 - After 的终局覆盖层改为 `position: fixed; inset: 0; z-index: 40; overflow-y: auto`，舞台提升到 `z-index: 30`：比较块完整可读，中心命中比较块内部元素，「再来一局 / 保存战报 / 发起挑战」三个动作都可达；两种场景在 320×640 下都没有横向滚动。READY / playing / paused 不受影响，因此既有截图与清单无需重拍。
-- 产品树 provenance：`capture.mjs` 在构建前用 `evidence/plan-814/provenance.mjs` 校验两棵树的确定性 sha256，构建输入根见该模块的 `PRODUCT_TREE_ROOTS`（含 `BUILD_SCRIPT_ROOTS` 的受控 `scripts/` 构建输入：`scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；不纳入整个 `scripts/`，截图 / CI / 工具脚本不计入；本 lane 的两棵历史归档早于这些脚本，缺失的构建脚本根跳过），并计入工作区里存在的 `.env*`（Vite 会读取它），测试源与 `.DS_Store` 不计入：Before 为 `5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`，After 为 `db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`（`ca38c3aa` 的产品源码）。因此 `--after-commit` 不只是标签：它必须等于固定的产品提交 `ca38c3aa`，当前 checkout 不等于该产品树、或 Before 归档不是 `6b4bbe3e`，都会在构建前失败；容器内 linked worktree 的 `.git` 不可用，所以用源码字节而不是 `git rev-parse HEAD`。复核命令：`node evidence/plan-814/provenance.mjs <root>`。
+- 产品树 provenance：`capture.mjs` 在构建前用 `evidence/plan-814/provenance.mjs` 校验两棵树的确定性 sha256，构建输入根见该模块的 `PRODUCT_TREE_ROOTS`（含 `BUILD_SCRIPT_ROOTS` 的受控 `scripts/` 构建输入：`scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；不纳入整个 `scripts/`，截图 / CI / 工具脚本不计入；本 lane 的两棵历史归档早于这些脚本，缺失的构建脚本根跳过），并计入工作区里存在的 `.env*`（Vite 会读取它），测试源与 `.DS_Store` 不计入：Before 为 `5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`，After 为 `db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`（`7d930b42` 加补丁重建出的历史产品源码）。因此 `--after-commit` 不只是标签：它必须等于固定的产品提交 `7d930b42`，Before 归档不是 `6b4bbe3e`、After 归档不是 `7d930b42` 加补丁或产品树不等于固定指纹，都会在构建前失败；Before 与 After 都从固定提交归档（After 再加仓库内补丁）到 `.plan/`，不再把当前 checkout 作为 After 构建。容器内 linked worktree 的 `.git` 不可用，所以用源码字节而不是 `git rev-parse HEAD`。复核命令：`node evidence/plan-814/provenance.mjs <root>`。
 - 文件与 sha256（文件均在 `evidence/plan-814/`）：
   - `before-320x640-settlement.png` — `025e970dc42c4b6d8bea15ea303b927d0f204c7d699d30168c29fbc5d0b762da`
   - `before-320x640-challenge.png` — `d196da06752b74a439567b91c02a1771ad784ba2ae8616cb62ebb4984d078882`
@@ -433,11 +433,13 @@ npm run screenshots:container -- evidence/plan-751/capture-challenge.mjs \
 - 复现命令：
 
 ```sh
-mkdir -p .plan/plan-814-before
-git archive 6b4bbe3e | tar -x -C .plan/plan-814-before
+mkdir -p .plan/plan-814-before .plan/plan-814-after
+git archive 6b4bbe3e91d3a8bf935922653b0a5ff729a7126c | tar -x -C .plan/plan-814-before
+git archive 7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f | tar -x -C .plan/plan-814-after
+git apply --directory=.plan/plan-814-after evidence/plan-814/after-product.patch
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-814/capture.mjs \
-  --after-commit ca38c3aae61dce26af5f6e23c83798723f81e3d9
+  --after-commit 7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f
 ```
 
 结构守卫是 `tests/unit/evidence-plan-814.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
@@ -532,11 +534,11 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 本节只索引 [`evidence/plan-1316-records/`](../../evidence/plan-1316-records/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
 
-- 构建：Before 为 Issue #1316 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`，还没有本机最高分区与 `src/share/best-scores.ts`）；After 为继续 PR #1323 并同步当前 main 后的固定产品提交 `c3e2b679807a622219d60a397451fcfeffeb749d`（`c3e2b679`，含「本机最高分」四游戏 × 三档 12 个值与窄屏布局；后续只改证据 / 文档 / 测试的提交保持同一产品树）。两版分别从 `git archive c304abcd` / `git archive c3e2b679` 展开的固定产品树构建，不构建当前 checkout；4 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless，视口 1440×1000 / 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。
+- 构建：Before 为 Issue #1316 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`，还没有本机最高分区与 `src/share/best-scores.ts`）；After 为 PR #1323 在 `origin/main` 上的 squash 合并提交 `ac1cc989767dbf79995e47720eb6e6388126989b`（`ac1cc989`，包含本机最高分区与窄屏布局调整，含「本机最高分」四游戏 × 三档 12 个值与窄屏布局；其产品树与历史 PR 分支提交 `c3e2b679807a622219d60a397451fcfeffeb749d` 逐字节一致，历史提交只作 provenance 说明，不再作为复现 pin）。两版分别从 `c304abcd` / `ac1cc989` 对应的固定归档产品树构建，不构建当前 checkout；4 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless，视口 1440×1000 / 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。
 - 场景：`#/records` 预置两条有效战报（snake 胜、tetris 结束，与 e2e 固定卡片一致）以及 12 个分难度最高分；同时预置普通档旧键 `playground:v1:snake.highscore = 90`（低于新键 120）和 `playground:v1:2048.best = 65536`（高于新键 4096），验证 legacy 回退与 `max(old, new)` 两个方向。Before 只有战绩列表与动作区；After 在动作区与战绩列表之间新增「本机最高分」分区，12 个值带中文游戏名（贪食蛇 / 俄罗斯方块 / 2048 / 打砖块）与难度标签（简单 / 普通 / 困难），实际值为 snake `12/120/2048`、tetris `640/1280/2560`、2048 `512/65536/8192`、breakout `100/250/500`。
 - 320×640 几何：After 无横向滚动（`scrollWidth === clientWidth === 320`），五个动作控件高度约 45.55px（≥44px）且完整位于视口内；「本机最高分」分区为 `y=494.23..627.33`，12 个值完整可读且互不重叠，也不与动作区或战绩列表重叠；战绩列表从 `y=641.33` 开始。Before 在同一视口下没有最高分区，且动作区位于战绩列表之后。
 - 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1316-records/before-product-tree.json) 的 digest 为 `4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df`（156 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1316-records/after-product-tree.json) 的 digest 为 `d2bd77b9928781b15b10576fd3932bb4777f579369786a2081737a59fa52aa6b`（157 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；构建前还会校验阶段源码标记，漂移则在 `vite build` 前失败；该 lane **仍可从两棵固定归档重采，不是冻结**。
-- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1316-records-before .plan/plan-1316-records-after`、`git archive c304abcd | tar -x -C .plan/plan-1316-records-before`、`git archive c3e2b679 | tar -x -C .plan/plan-1316-records-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1316-records/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1316-records-before .plan/plan-1316-records-after`、`git archive c304abcd9914dae5b18b99178b43da2b229076b7 | tar -x -C .plan/plan-1316-records-before`、`git archive ac1cc989767dbf79995e47720eb6e6388126989b | tar -x -C .plan/plan-1316-records-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1316-records/provenance.mjs .plan/plan-1316-records-before --lane before --manifest` / `node evidence/plan-1316-records/provenance.mjs .plan/plan-1316-records-after --lane after --manifest` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
 - 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1316-records/capture.mjs`
 - 文件与 sha256（文件均在 `evidence/plan-1316-records/`）：
   - `before-records-1440x1000.png` — `671ed5e5c639d0f961c5a5bc0aa3b6651e27ca0f9ce814f3b2106c3c187f4098`
@@ -735,11 +737,11 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 本节只索引 [`evidence/plan-1446-t1/`](../../evidence/plan-1446-t1/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
 
-- 构建：Before 为评审点名的基线 main `91ba0db8117db49ae19f74964e77eb02b30f9850`（`91ba0db8`，终局遮罩只在 `@media (max-width: 560px)` 提升为固定层）；After 为 PR #1467 产品提交 `4b1cee9b99ed03fc8ae1d4177b067b2a96b09610`（`4b1cee9b`，`levelclear` / `gameover` 遮罩始终为铺满视口的固定可滚动层；本次证据提交只改证据 / 文档 / 测试，产品树与 `4b1cee9b` 一致）。两版分别从 `git archive 91ba0db8` / `git archive 4b1cee9b` 展开的固定产品树构建，不构建当前 checkout。
+- 构建：Before 为评审点名的基线 main `91ba0db8117db49ae19f74964e77eb02b30f9850`（`91ba0db8`，终局遮罩只在 `@media (max-width: 560px)` 提升为固定层）；After 为 `91ba0db8117db49ae19f74964e77eb02b30f9850`（`91ba0db8`，main 可达基线）加仓库内补丁 [`evidence/plan-1446-t1/after-product.patch`](../../evidence/plan-1446-t1/after-product.patch)（sha256 `806bb29e9a88ce14970b0c4f14d766c244ab264aee3b248045d61227dc95c661`），重建历史 PR #1467 产品提交 `4b1cee9b99ed03fc8ae1d4177b067b2a96b09610`（`4b1cee9b`）的同一产品树（`levelclear` / `gameover` 遮罩始终为铺满视口的固定可滚动层；`origin/main` 上没有产品树与 `4b1cee9b` 完全相同的 squash 合并提交，历史提交只作 provenance 说明，不再作为复现 pin）。两版分别从 `git archive 91ba0db8` 展开的固定产品树（After 再应用仓库内补丁）构建，不构建当前 checkout。
 - 场景与环境：25 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium 156.0.8078.80 headless，视口 768×640、667×375、1280×720、1024×768、861×800 与 1440×1000，DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。两阶段在 `#/games/breakout?debug=1&...` 进入同一 `levelclear` / `gameover` 结算并预置同一成就进度（`breakout` 9 局、每日 2 天）；After 逐视口断言遮罩 `position: fixed` 铺满视口、`z-index: 40` 高于头部 `z-index: 20`、`overflow-y: auto`、结算卡不被舞台裁切、无横向滚动、动作按钮滚动后可见高度 ≥44px 且无遮挡；667×375 `gameover` 额外有滚动到底的截图。
 - 实测差异：667×375 的 Before `levelclear` / `gameover` 三个动作按钮可见高度均为 0 且被舞台裁切，After 固定层滚动后全部可达（`45.55px`，`maxScroll` 78px / 35px）；768×640 Before 关卡结算的「发起挑战」按钮仅 42.94px 可见且超出视口，1280×720 Before `gameover` 结算卡被舞台裁切；After 六个视口均无裁切且全部按钮可达。
-- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1446-t1/before-product-tree.json) 的 digest 为 `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f`（161 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1446-t1/after-product-tree.json) 的 digest 为 `44cc1fc987e1f9d6edcb36ff787860456401d71cf76415f95f8efad8007e91a0`（161 个文件）。构建前校验两份清单与阶段源码标记，漂移在 `vite build` 前失败；该证据线仍可从两棵固定归档重采，不是冻结。
-- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1446-before .plan/plan-1446-after`、`git archive 91ba0db8 | tar -x -C .plan/plan-1446-before`、`git archive 4b1cee9b | tar -x -C .plan/plan-1446-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1446-t1/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1446-t1/before-product-tree.json) 的 digest 为 `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f`（161 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1446-t1/after-product-tree.json) 的 digest 为 `44cc1fc987e1f9d6edcb36ff787860456401d71cf76415f95f8efad8007e91a0`（161 个文件，`91ba0db8` 加 `after-product.patch`，产品树与历史 `4b1cee9b` 逐字节一致）。构建前校验两份清单与阶段源码标记，漂移在 `vite build` 前失败；该证据线仍可从两棵固定归档重采，不是冻结。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1446-before .plan/plan-1446-after`、`git archive 91ba0db8 | tar -x -C .plan/plan-1446-before`、`git archive 91ba0db8 | tar -x -C .plan/plan-1446-after`、`git apply --unidiff-zero --directory=.plan/plan-1446-after evidence/plan-1446-t1/after-product.patch`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1446-t1/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
 - 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1446-t1/capture.mjs`
 - 文件与 sha256（文件均在 `evidence/plan-1446-t1/`）：
   - `after-gameover-1024x768.png` — `cb44733d9a9ce034660e667a329f3de90cf67b95b60c56bb7a189cce1644fe6e`
@@ -1487,10 +1489,10 @@ npm run screenshots:container -- screenshots
 
 本节只索引 [`evidence/plan-1472-t1/`](../../evidence/plan-1472-t1/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 与历史 PNG。
 
-- **Before 基线**：`df15daf31bccac31b871c3d913b68b01f1eba09e`（`df15daf3`，PR #1471 合并前的最新 main，含 #1469）。
-- **After 产品提交**：`955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（`955d01c7`，PR #1471 rebase 到最新 main 后的提交；2048 终局结算层产品契约与 main #1486 一致，本 PR 保留桌面侧栏重启 e2e 与证据线；后续证据 / 文档 / 测试提交不改产品树）。
+- **Before 基线**：`df15daf31bccac31b871c3d913b68b01f1eba09e`（`df15daf3`，PR #1471 合并前的最新 main，含 #1469）；产品树 sha256：`f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e`（161 文件）。
+- **After 产品提交**：`e725bb76efd10dadc15c75a110097160832a0229`（`e725bb76`，PR #1471 的 squash 合并提交；产品树与历史 PR 分支提交 `955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6` 逐字节一致，2048 终局结算层的产品实现与 main 经 #1486 合入的修复等价并沿用 main 更严格的契约测试，本 PR 保留桌面侧栏重启 e2e 与证据线；历史分支提交 `955d01c7` 只作 provenance 说明，不再作为复现 pin）。终局遮罩在任何视口都是纵向 flex 滚动容器（卡片放得下时居中、放不下时从顶部开始滚动），只有 `<=860px` 宽或 `<=720px` 高的窗口仍提升为视口固定层；861×800、1024×768 与 1440×1000 保留舞台内遮罩并允许纵向滚动，桌面侧栏与重开按钮不被覆盖。产品树 sha256：`3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411`（161 文件）。
 - **证据**：7 个视口（1440×1000、1280×720、1024×768、861×800、768×640、667×375、320×640）的真实 Chromium Before/After 共 16 张 PNG，附 1024×768 与 861×800 滚到底部的 After 证据；固定 Playwright 容器内由两棵固定产品树真实构建并截图，断言数据见 `evidence/plan-1472-t1/capture-report.json`。
-- **复采命令**：`npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（Before / After 归档准备见证据 README）。
+- **固定归档展开与复采**：`mkdir -p .plan/plan-1472-t1-before .plan/plan-1472-t1-after`、`git archive df15daf3 | tar -x -C .plan/plan-1472-t1-before`、`git archive e725bb76 | tar -x -C .plan/plan-1472-t1-after`，然后 `npm run deps:worktree`、`npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit e725bb76efd10dadc15c75a110097160832a0229`；证据来自两棵固定归档树（Before `df15daf3`、After `e725bb76`），不是当前工作树。
 - **结构守卫**：`tests/unit/evidence-plan-1472-t1.test.ts` 校验 PNG 清单 / 尺寸 / 字节 / sha256、README 相对链接与复采命令、两份产品树 provenance、报告断言（Before 裁切不可滚、After 舞台内滚动可到底、宽屏侧栏命中重开按钮）与本节索引。
 
 ## 扫雷与镇煞结算成就反馈 Before/After 来源（Issue #1413 / 子任务 t2）

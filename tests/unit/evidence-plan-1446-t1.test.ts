@@ -163,6 +163,8 @@ const DOCS_SCREENSHOTS_README_PATH = join(
   'README.md',
 );
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${EVIDENCE_RELATIVE}/capture.mjs`;
+const SOURCE_INDEX_HEADING =
+  '## 打砖块终局结算遮罩 Before/After 来源（Issue #1446 t1 / PR #1467）';
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 const FIXED_IMAGE_TAG = 'v1.64.1-noble';
 const FIXED_IMAGE_DIGEST =
@@ -859,25 +861,75 @@ describe('evidence/plan-1446-t1 reproducible After patch and README pins', () =>
   );
 });
 
+/** The text of one level-2 docs section, up to the next level-2 heading. */
+function docsSection(text: string, heading: string): string {
+  const start = text.indexOf(heading);
+  if (start < 0) {
+    throw new Error(`docs/screenshots/README.md 缺少章节：${heading}`);
+  }
+  const end = text.indexOf('\n## ', start + heading.length);
+  return text.slice(start, end === -1 ? undefined : end);
+}
+
 describe('evidence/plan-1446-t1 docs source index and manifest isolation', () => {
   it('indexes the evidence lane from docs/screenshots/README.md with the capture command', () => {
     const index = readFileSync(DOCS_SCREENSHOTS_README_PATH, 'utf8');
-    expect(index).toContain(
-      '## 打砖块终局结算遮罩 Before/After 来源（Issue #1446 t1 / PR #1467）',
-    );
-    expect(index).toContain(
+    expect(index).toContain(SOURCE_INDEX_HEADING);
+    const section = docsSection(index, SOURCE_INDEX_HEADING);
+    expect(section).toContain(
       '[`evidence/plan-1446-t1/`](../../evidence/plan-1446-t1/README.md)',
     );
-    expect(index).toContain(BEFORE_PRODUCT_COMMIT);
-    expect(index).toContain(HISTORICAL_AFTER_COMMIT);
-    expect(index).toContain(HISTORICAL_AFTER_SHORT);
-    expect(index).toContain(CAPTURE_COMMAND);
-    expect(index).toContain('tests/unit/evidence-plan-1446-t1.test.ts');
-    for (const shot of SHOTS) {
-      expect(index).toContain(shot.file);
-      expect(index).toContain(shot.sha256);
+    expect(section).toContain(BEFORE_PRODUCT_COMMIT);
+    expect(section).toContain(BEFORE_PRODUCT_SHORT);
+    expect(section).toContain(AFTER_PRODUCT_COMMIT);
+    expect(section).toContain(AFTER_PATCH);
+    expect(section).toContain(AFTER_PATCH_SHA256);
+    expect(section).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(section).toContain(HISTORICAL_AFTER_SHORT);
+    expect(section).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(section).toContain(AFTER_PRODUCT_TREE_SHA256);
+    expect(section).toContain(
+      `git archive ${BEFORE_PRODUCT_SHORT} | tar -x -C .plan/plan-1446-before`,
+    );
+    expect(section).toContain(
+      `git archive ${BEFORE_PRODUCT_SHORT} | tar -x -C .plan/plan-1446-after`,
+    );
+    expect(section).toContain(
+      `git apply --unidiff-zero --directory=.plan/plan-1446-after ${AFTER_PATCH}`,
+    );
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(
+        section,
+        `docs 索引不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        section,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
     }
-  });
+    const docsPins = extractEvidenceReproPins(section);
+    expect(docsPins.map((pin) => pin.commit), 'docs 索引的 git archive pin').toEqual(
+      [BEFORE_PRODUCT_SHORT],
+    );
+    const docsPinSummary = assertEvidenceReproPinsReachable(docsPins, {
+      root: ROOT,
+    });
+    expect(
+      docsPinSummary.checked.length + docsPinSummary.skipped.length,
+    ).toBe(docsPins.length);
+    for (const verdict of docsPinSummary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    expect(section).toContain(CAPTURE_COMMAND);
+    expect(section).toContain('tests/unit/evidence-plan-1446-t1.test.ts');
+    for (const shot of SHOTS) {
+      expect(section).toContain(shot.file);
+      expect(section).toContain(shot.sha256);
+    }
+  }, 20_000);
 
   it('does not copy evidence PNGs into docs/screenshots or register them in existing manifests', () => {
     const docsFiles = readdirSync(join(ROOT, 'docs', 'screenshots'));

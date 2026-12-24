@@ -13,8 +13,9 @@
   提交，短号 `7d930b42`）加本目录内 [`after-product.patch`](./after-product.patch)
   （sha256 `42600f8a3aa7c85b7e292466e0249bb8cd2aaaaf8f11f41dba9d9b81aa5314cb`），重建出历史 PR
   分支提交 `ca38c3aae61dce26af5f6e23c83798723f81e3d9`（`ca38c3aa`）与
-  `1f322e50dbbb3d627df065cbfd57baecfee14981`（`1f322e50`）的精确产品树。`ca38c3aa` 只保留为
-  历史说明和未改动的 `docs/screenshots/README.md` 中的旧记录，不再作为复采 pin。
+  `1f322e50dbbb3d627df065cbfd57baecfee14981`（`1f322e50`）的精确产品树。
+  `docs/screenshots/README.md` 索引已同步为这条 main 可达复采配方；`ca38c3aa` 等历史提交
+  仅保留为 provenance 说明，不再作为复采 pin。
 - 产品树 provenance：`--after-commit` 不是只写进报告的标签。`capture.mjs` 在构建前用
   [`provenance.mjs`](provenance.mjs) 对两棵树做确定性 sha256 校验：构建输入根见该模块的
   `PRODUCT_TREE_ROOTS`（含受控的 `scripts/` 构建输入；本 lane 的两棵历史归档早于这些

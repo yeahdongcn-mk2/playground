@@ -155,6 +155,15 @@ function pngSize(buffer: Buffer): { width: number; height: number } {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
+function afterCommitPins(text: string): string[] {
+  return [
+    ...new Set(
+      [...text.matchAll(/--after-commit(?:[ \t]+|=)([0-9a-fA-F]{7,40})(?![0-9a-fA-F])/g)]
+        .map((match) => (match[1] ?? '').toLowerCase()),
+    ),
+  ];
+}
+
 function relativeLinks(text: string): string[] {
   return [...text.matchAll(/\]\(([^)]+)\)/g)]
     .map((match) => match[1] ?? '')
@@ -614,8 +623,54 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     const section = docsReadme.slice(start + 1, end === -1 ? undefined : end);
     expect(section).toContain('[`evidence/plan-1472-t1/`](../../evidence/plan-1472-t1/README.md)');
     expect(section).toContain(BASELINE_COMMIT);
+    expect(section).toContain(BASELINE_SHORT);
+    expect(section).toContain(AFTER_COMMIT);
+    expect(section).toContain(AFTER_SHORT);
     expect(section).toContain(HISTORICAL_AFTER_COMMIT);
     expect(section).toContain(HISTORICAL_AFTER_SHORT);
+    expect(section).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(section).toContain(AFTER_PRODUCT_TREE_SHA256);
+    expect(section).toContain(
+      `git archive ${BASELINE_SHORT} | tar -x -C .plan/plan-1472-t1-before`,
+    );
+    expect(section).toContain(
+      `git archive ${AFTER_SHORT} | tar -x -C .plan/plan-1472-t1-after`,
+    );
+    expect(section).toContain(
+      `--after-commit ${AFTER_COMMIT}`,
+    );
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(
+        section,
+        `docs 索引不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        section,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+    }
+    const docsArchivePins = extractEvidenceReproPins(section);
+    expect(
+      docsArchivePins.map((pin) => pin.commit),
+      'docs 索引的 git archive pin',
+    ).toEqual([BASELINE_SHORT, AFTER_SHORT]);
+    const docsAfterPins = afterCommitPins(section);
+    expect(docsAfterPins, 'docs 索引的 --after-commit pin').toEqual([
+      AFTER_COMMIT,
+    ]);
+    const docsPinSummary = assertEvidenceReproPinsReachable(
+      [...docsArchivePins, ...docsAfterPins],
+      { root: ROOT },
+    );
+    expect(
+      docsPinSummary.checked.length + docsPinSummary.skipped.length,
+    ).toBe(docsArchivePins.length + docsAfterPins.length);
+    for (const verdict of docsPinSummary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
     expect(section).toContain('tests/unit/evidence-plan-1472-t1.test.ts');
     expect(section).toContain('capture-report.json');
     expect(section).toContain('16 张 PNG');
@@ -623,5 +678,5 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     // screenshots inventory lives in docs/screenshots/.
     expect(section).not.toMatch(/[`(]after-2048-gameover-/);
     expect(existsSync(resolve(ROOT, 'docs', 'screenshots', 'after-2048-gameover-1440x1000.png'))).toBe(false);
-  });
+  }, 20_000);
 });
