@@ -12,11 +12,17 @@ eyebrow is intentionally `2D · 益智 · Phaser 4` in both phases.
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
 | Before (main, Phaser) | `56fc6fbc4a431f4598515e7ac54448d291200dde` | `b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f` | 152 |
-| After (branch, Canvas 2D) | `0cded1201b4ddfee3427a4ff073f877bc77730fa` | `aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6` | 152 |
+| After (main baseline + patch, Canvas 2D) | `56fc6fbc4a431f4598515e7ac54448d291200dde` + [`after-product.patch`](./after-product.patch) | `aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6` | 152 |
 
-The After commit contains the production and test changes; this evidence
-directory is excluded from the product-tree digest. Both commits are checked
-against the pinned digest and phase-specific source markers before building.
+Historical PR-branch commit `0cded1201b4ddfee3427a4ff073f877bc77730fa`
+(`0cded120`) has no product-tree-identical squash commit on `origin/main`: the
+main #1228 commit `8c846223` also carries the snake migration merged in
+between. Per Issue #1908, After is rebuilt from main-reachable baseline
+`56fc6fbc` plus the in-repo `after-product.patch`
+(`sha256 b4098c000b954aa63066944fdcd663e57809142f3a1f5a8e102702351199882d`), which restores the exact historical product tree
+and digest; `0cded120` remains only as a historical provenance note and is not
+a reproduction pin. Both trees are checked against the pinned digest and
+phase-specific source markers before building.
 The Before tree imports `phaser` in `scene.ts` and `phaser2d` /
 `createPhaser2DGame` in `view.ts`; the After tree dynamically imports only
 `../../engine/canvas2d` and `./scene`.
@@ -66,7 +72,8 @@ gitignored `.plan/` directory):
 ```bash
 mkdir -p .plan/plan-1204-2048-before .plan/plan-1204-2048-after
 git archive 56fc6fbc4a431f4598515e7ac54448d291200dde | tar -x -C .plan/plan-1204-2048-before
-git archive 0cded1201b4ddfee3427a4ff073f877bc77730fa | tar -x -C .plan/plan-1204-2048-after
+git archive 56fc6fbc4a431f4598515e7ac54448d291200dde | tar -x -C .plan/plan-1204-2048-after
+git apply --directory=.plan/plan-1204-2048-after evidence/plan-1204-2048/after-product.patch
 ```
 
 Then run the fixed screenshot container entry from the repository root:

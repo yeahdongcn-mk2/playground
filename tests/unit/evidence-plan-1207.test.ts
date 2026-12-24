@@ -1,9 +1,21 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import {
   CANVAS2D_GAME_IDS as MODULE_CANVAS2D_GAME_IDS,
   DOM_GAME_IDS as MODULE_DOM_GAME_IDS,
@@ -39,9 +51,13 @@ const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const SCRIPT_NAME = 'evidence/plan-1207-t2/capture.mjs';
 const BEFORE_COMMIT = '2bd16a4c368359e495341df91aac631a1ffec1f6';
 const BEFORE_SHORT = '2bd16a4c';
-const AFTER_COMMIT = '8f45d28046bab03dc88670dd8683d0d7c29ae563';
-const AFTER_SHORT = '8f45d280';
-const AFTER_COMMIT_FETCH = 'git fetch origin pull/1240/head';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = '2bd16a4c368359e495341df91aac631a1ffec1f6';
+const AFTER_PATCH = 'evidence/plan-1207-t2/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '49cc5622583ea1567d3345c35569673de065e95d623d7cfa220669e3f0107f46';
+const HISTORICAL_AFTER_COMMIT =
+  '8f45d28046bab03dc88670dd8683d0d7c29ae563';
 const BEFORE_TREE_SHA256 =
   'b80cc8c2bb2fa4ec3cdce89d694f6fd55eb8b86523955ef44a81c385f876926a';
 const AFTER_TREE_SHA256 =
@@ -164,6 +180,7 @@ const SHOTS: readonly Shot[] = [
 const EVIDENCE_FILES = [
   ...SHOTS.map((shot) => shot.file),
   'README.md',
+  'after-product.patch',
   'capture-report.json',
   'capture-checks.d.mts',
   'capture-checks.mjs',
@@ -174,6 +191,7 @@ interface CaptureTree {
   readonly commit: string;
   readonly sha256: string;
   readonly fileCount: number;
+  readonly patch?: string;
 }
 
 interface CaptureScenario {
@@ -439,10 +457,12 @@ describe('evidence/plan-1207-t2 provenance', () => {
       commit: AFTER_COMMIT,
       sha256: AFTER_TREE_SHA256,
       fileCount: TREE_FILE_COUNT,
+      patch: AFTER_PATCH,
     });
     expect(report.beforeCommit.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(report.afterCommit.commit).toMatch(/^[0-9a-f]{40}$/);
-    expect(report.beforeCommit.commit).not.toBe(report.afterCommit.commit);
+    expect(report.afterCommit.commit).toBe(BEFORE_COMMIT);
+    expect(report.afterCommit.patch).toBe(AFTER_PATCH);
   });
 
   it('pins the exported Canvas 2D and DOM game ids', () => {
@@ -483,7 +503,7 @@ describe('evidence/plan-1207-t2 provenance', () => {
       `const SCRIPT_NAME = '${SCRIPT_NAME}';`,
       `const BEFORE_COMMIT = '${BEFORE_COMMIT}';`,
       `const AFTER_COMMIT = '${AFTER_COMMIT}';`,
-      `const AFTER_COMMIT_FETCH = '${AFTER_COMMIT_FETCH}';`,
+      `const AFTER_PATCH = \`\${EVIDENCE_DIR}/after-product.patch\`;`,
       "from './capture-checks.mjs'",
       'assertCaptureState({',
       'prepareInstructions(phase)',
@@ -511,7 +531,7 @@ describe('evidence/plan-1207-t2 provenance', () => {
     expect(script).not.toMatch(/git\s+rev-parse\s+HEAD/);
   });
 
-  it('wires the extracted fail-closed state check and fetch hint into the capture flow', () => {
+  it('wires the extracted fail-closed state check and patch hint into the capture flow', () => {
     const script = readFileSync(SCRIPT_PATH, 'utf8');
     const topLevelFunction = (marker: string): string => {
       const start = script.indexOf(marker);
@@ -522,7 +542,9 @@ describe('evidence/plan-1207-t2 provenance', () => {
     };
 
     const instructionsBody = topLevelFunction('function prepareInstructions(phase)');
-    expect(instructionsBody).toContain('${AFTER_COMMIT_FETCH}');
+    expect(instructionsBody).toContain('git apply --directory=${root} ${AFTER_PATCH}');
+    expect(instructionsBody).not.toContain('git fetch');
+    expect(script).not.toContain('git fetch origin pull/1240/head');
 
     const prepareBody = topLevelFunction('function prepareRoot(');
     expect(prepareBody.match(/prepareInstructions\(phase\)/g)).toHaveLength(2);
@@ -772,8 +794,10 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
       BEFORE_COMMIT,
       BEFORE_SHORT,
       AFTER_COMMIT,
-      AFTER_SHORT,
-      AFTER_COMMIT_FETCH,
+      HISTORICAL_AFTER_COMMIT.slice(0, 8),
+      HISTORICAL_AFTER_COMMIT,
+      AFTER_PATCH,
+      AFTER_PATCH_SHA256,
       BEFORE_TREE_SHA256,
       AFTER_TREE_SHA256,
       String(TREE_FILE_COUNT),
@@ -808,8 +832,8 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
         line.startsWith('| After (') && line.includes(`\`${AFTER_COMMIT}\``),
     );
     expect(afterRow, 'README 缺少 After 变更提交行').toBeDefined();
-    expect(afterRow).toContain('PR #1240');
-    expect(afterRow).not.toContain('ticket branch');
+    expect(afterRow).toContain('after-product.patch');
+    expect(afterRow).not.toContain(HISTORICAL_AFTER_COMMIT);
     expect(afterRow).toContain(`\`${AFTER_TREE_SHA256}\``);
     expect(afterRow).toContain(`| ${TREE_FILE_COUNT} |`);
   });
@@ -841,10 +865,10 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
       0,
     );
     for (const prerequisite of [
-      AFTER_COMMIT_FETCH,
       'mkdir -p .plan/plan-1207-t2-before .plan/plan-1207-t2-after',
       `git archive ${BEFORE_COMMIT}`,
       `git archive ${AFTER_COMMIT}`,
+      `git apply --directory=.plan/plan-1207-t2-after ${AFTER_PATCH}`,
       'npm run deps:worktree',
     ]) {
       const index = repro.indexOf(prerequisite);
@@ -855,11 +879,121 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
         commandIndex,
       );
     }
-    expect(repro.indexOf(AFTER_COMMIT_FETCH)).toBeLessThan(
-      repro.indexOf(`git archive ${AFTER_COMMIT}`),
-    );
+    expect(repro).not.toContain('git fetch');
+    expect(repro).not.toContain('pull/1240');
     expect(repro).not.toMatch(/git\s+rev-parse\s+HEAD/);
     expect(repro).not.toMatch(/screenshots[:-]plan-/);
     expect(repro).not.toContain('package.json');
   });
+});
+
+describe('evidence/plan-1207-t2 main-reachable pins', () => {
+  const readme = readFileSync(README_PATH, 'utf8');
+  const script = readFileSync(SCRIPT_PATH, 'utf8');
+
+  function gitSucceeds(args: readonly string[]): boolean {
+    return (
+      spawnSync('git', [...args], {
+        cwd: ROOT,
+        stdio: 'ignore',
+        timeout: 60_000,
+        env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+      }).status === 0
+    );
+  }
+
+  function archiveIsLocal(commit: string): boolean {
+    if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+      return false;
+    }
+    return (
+      spawnSync('git', ['archive', '--format=tar', commit], {
+        cwd: ROOT,
+        stdio: 'ignore',
+        timeout: 60_000,
+        env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+      }).status === 0
+    );
+  }
+
+  const archiveParityAvailable =
+    process.platform !== 'win32' &&
+    [BEFORE_COMMIT, AFTER_COMMIT].every(
+      (commit) =>
+        checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+        archiveIsLocal(commit),
+    );
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT]);
+    const summary = assertEvidenceReproPinsReachable(
+      [
+        ...pins,
+        { commit: BEFORE_COMMIT, short: BEFORE_SHORT },
+        { commit: AFTER_COMMIT, short: AFTER_COMMIT.slice(0, 8) },
+      ],
+      { root: ROOT },
+    );
+    expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    expect(script).not.toContain(`AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`);
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    const patch = readFileSync(join(EVIDENCE_DIR, 'after-product.patch'));
+    expect(createHash('sha256').update(patch).digest('hex')).toBe(
+      AFTER_PATCH_SHA256,
+    );
+  });
+
+  it.skipIf(!archiveParityAvailable)(
+    'rebuilds both pinned product trees from origin/main and the patch',
+    () => {
+      for (const [lane, commit, patch, expectedSha] of [
+        ['before', BEFORE_COMMIT, null, BEFORE_TREE_SHA256],
+        ['after', AFTER_COMMIT, AFTER_PATCH, AFTER_TREE_SHA256],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-1207-t2-${lane}-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+            },
+          );
+          expect(
+            extracted.status,
+            `${lane} git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+          if (patch !== null) {
+            const applied = spawnSync('git', ['apply', join(ROOT, patch)], {
+              cwd: root,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+            });
+            expect(
+              applied.status,
+              `${lane} git apply ${patch} failed: ${applied.stderr ?? ''}`,
+            ).toBe(0);
+          }
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} product tree`).toBe(expectedSha);
+          expect(Object.keys(tree.files), `${lane} product file count`).toHaveLength(
+            TREE_FILE_COUNT,
+          );
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    120_000,
+  );
 });

@@ -27,6 +27,11 @@ import {
 } from '../../evidence/plan-814/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 import { decodeChallengeLink } from '../../src/share/challenge-link';
 
@@ -53,8 +58,51 @@ const DOCS_README_PATH = join(DOCS_DIR, 'README.md');
 /** Task-start main (defect version) and the product commit this evidence captures. */
 const BEFORE_COMMIT = '6b4bbe3e91d3a8bf935922653b0a5ff729a7126c';
 const BEFORE_SHORT = '6b4bbe3e';
-const AFTER_COMMIT = 'ca38c3aae61dce26af5f6e23c83798723f81e3d9';
-const AFTER_SHORT = 'ca38c3aa';
+const AFTER_COMMIT = '7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f';
+const AFTER_PATCH = 'evidence/plan-814/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '42600f8a3aa7c85b7e292466e0249bb8cd2aaaaf8f11f41dba9d9b81aa5314cb';
+/** Historical PR-branch commit with the reconstructed product tree, not a pin. */
+const HISTORICAL_AFTER_COMMIT =
+  'ca38c3aae61dce26af5f6e23c83798723f81e3d9';
+const HISTORICAL_AFTER_SHORT = 'ca38c3aa';
+const HISTORICAL_BRANCH_COMMIT = '1f322e50dbbb3d627df065cbfd57baecfee14981';
+const PRODUCT_FILE_COUNT = 115;
+
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
 
 const PHASES = ['before', 'after'] as const;
 const SCENARIOS = ['settlement', 'challenge'] as const;
@@ -542,8 +590,17 @@ describe('evidence/plan-814', () => {
     // The capture script keeps both provenance gates and the challenge
     // reachability assertions wired to the pinned values/report.
     expect(script).toMatch(
-      /assertProductTree\(\s*REPO_ROOT,\s*AFTER_PRODUCT_TREE_SHA256/,
+      /assertProductTree\(\s*afterRoot,\s*AFTER_PRODUCT_TREE_SHA256/,
     );
+    expect(script).toContain('const DEFAULT_AFTER_ROOT = \'.plan/plan-814-after\';');
+    expect(script).toContain(
+      "const AFTER_PATCH = `${EVIDENCE_DIR}/after-product.patch`;",
+    );
+    expect(script).toContain('git apply --directory=${DEFAULT_AFTER_ROOT}');
+    expect(script).toContain(
+      "phase === 'before' ? BEFORE_ROOT : AFTER_ROOT",
+    );
+    expect(script).not.toContain('buildTree(REPO_ROOT');
     expect(script).toMatch(
       /assertProductTree\(\s*beforeRoot,\s*BASELINE_PRODUCT_TREE_SHA256/,
     );
@@ -883,8 +940,10 @@ describe('evidence/plan-814', () => {
   it('documents the Before/After lanes, hashes and reproduction in the docs index', () => {
     expect(docs, 'docs 章节缺少 Before 完整 commit').toContain(BEFORE_COMMIT);
     expect(docs, 'docs 章节缺少 Before 短号').toContain(BEFORE_SHORT);
-    expect(docs, 'docs 章节缺少 After 完整 commit').toContain(AFTER_COMMIT);
-    expect(docs, 'docs 章节缺少 After 短号').toContain(AFTER_SHORT);
+    expect(docs, 'docs 章节缺少 After 完整 commit').toContain(
+      HISTORICAL_AFTER_COMMIT,
+    );
+    expect(docs, 'docs 章节缺少 After 短号').toContain(HISTORICAL_AFTER_SHORT);
     expect(docs, 'docs 章节缺少基线归档命令').toContain(
       `git archive ${BEFORE_SHORT}`,
     );
@@ -893,7 +952,7 @@ describe('evidence/plan-814', () => {
     );
     expect(docs, 'docs 章节缺少复现命令').toContain(REPRODUCTION_COMMAND);
     expect(docs, 'docs 章节缺少 --after-commit').toContain(
-      `--after-commit ${AFTER_COMMIT}`,
+      `--after-commit ${HISTORICAL_AFTER_COMMIT}`,
     );
     expect(docs, 'docs 章节缺少 Before 产品树指纹配对').toContain(
       `Before 为 \`${BASELINE_PRODUCT_TREE_SHA256}\``,
@@ -984,4 +1043,97 @@ describe('evidence/plan-814', () => {
       ).toBe(true);
     }
   });
+});
+
+describe('evidence/plan-814 main-reachable reproduction pins', () => {
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+    ]);
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_BRANCH_COMMIT,
+    ]) {
+      expect(readme).not.toContain(`git archive ${historical}`);
+      expect(readme).not.toContain(`--after-commit ${historical}`);
+    }
+    expect(readme).toContain(AFTER_COMMIT);
+    expect(readme).toContain(`git archive ${AFTER_COMMIT}`);
+    expect(readme).toContain(`--after-commit ${AFTER_COMMIT}`);
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    expect(readme).toContain('1f322e50');
+    expect(readme).toContain('ca38c3aae61dce26af5f6e23c83798723f81e3d9');
+    expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.provenance.after.commit).toBe(AFTER_COMMIT);
+  });
+
+  it('commits the reproducible After patch with its recorded sha256', () => {
+    const bytes = readFileSync(join(ROOT, AFTER_PATCH));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+      AFTER_PATCH_SHA256,
+    );
+    expect(readme).toContain(
+      'git apply --directory=.plan/plan-814-after evidence/plan-814/after-product.patch',
+    );
+  });
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds both pinned product trees from origin/main',
+    () => {
+      for (const [lane, commit, expectedSha] of [
+        ['before', BEFORE_COMMIT, BASELINE_PRODUCT_TREE_SHA256],
+        ['after', AFTER_COMMIT, AFTER_PRODUCT_TREE_SHA256],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-814-${lane}-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            },
+          );
+          expect(
+            extracted.status,
+            `${lane} git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+          if (lane === 'after') {
+            const applied = spawnSync(
+              'git',
+              ['apply', join(ROOT, AFTER_PATCH)],
+              {
+                cwd: root,
+                encoding: 'utf8',
+                timeout: 120_000,
+                env: GIT_ENV,
+              },
+            );
+            expect(
+              applied.status,
+              `after git apply ${AFTER_PATCH} failed: ${applied.stderr ?? ''}`,
+            ).toBe(0);
+          }
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} product tree`).toBe(expectedSha);
+          expect(Object.keys(tree.files), `${lane} product file count`).toHaveLength(
+            PRODUCT_FILE_COUNT,
+          );
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    120_000,
+  );
 });

@@ -1,0 +1,348 @@
+diff --git a/src/games/ghost-link-action.ts b/src/games/ghost-link-action.ts
+index 6b0ddae8..d63aafc0 100644
+--- a/src/games/ghost-link-action.ts
++++ b/src/games/ghost-link-action.ts
+@@ -9,13 +9,22 @@
+  * player can copy manually. Neither path throws and neither reaches the
+  * network or reads a clock.
+  *
++ * Encoding a run never throws either: when the codec rejects the recording
++ * (invalid or past the share-link ceiling) the action still returns an
++ * appendable element, hides the copy button and shows a visible status line
++ * instead. A settlement view only needs to append the returned element;
++ * encoding failures need no try/catch at the call site.
++ *
+  * This is the only place a game obtains the action: a game hands in its
+  * finished recording and appends the returned element to its existing result
+  * action group. The URL encoding itself is never copied into a game module.
+  */
+
+ import type { GhostRun } from '../share/ghost-contract';
+-import { ghostSettlementUrl } from '../share/ghost-link';
++import {
++  ghostSettlementUrl,
++  type GhostLinkEncodeErrorCode,
++} from '../share/ghost-link';
+ import { createClipboardCopyHandler } from './clipboard-copy';
+ import './ghost-link-action.css';
+
+@@ -36,6 +45,9 @@ export const GHOST_COPIED_MESSAGE = '幽灵链接已复制';
+ export const GHOST_FALLBACK_MESSAGE =
+   '剪贴板不可用，已为你选中幽灵链接，请手动复制';
+
++/** Visible status when the codec rejects the finished recording. */
++export const GHOST_LINK_FAILURE_MESSAGE = '本局录制过长，无法生成链接';
++
+ /** Minimal Clipboard seam so unit tests need no real browser permission. */
+ export interface GhostLinkClipboard {
+   writeText(text: string): Promise<void>;
+@@ -54,6 +66,14 @@ export interface GhostLinkActionDependencies {
+   readonly baseUrl?: string;
+ }
+
++/** Stable reason one action could not build a shareable link. */
++export interface GhostLinkActionFailure {
++  /** Codec rejection code; stable for the same recording. */
++  readonly code: GhostLinkEncodeErrorCode;
++  /** Fixed explanation of the rejection, for logs and tests. */
++  readonly message: string;
++}
++
+ /** The created action, ready to append to a result action group. */
+ export interface GhostLinkAction {
+   /** Wrapper holding the button, the fallback field and the live region. */
+@@ -64,8 +84,10 @@ export interface GhostLinkAction {
+   readonly linkInput: HTMLInputElement;
+   /** Polite live region that announces success and fallback. */
+   readonly status: HTMLElement;
+-  /** The absolute ghost URL this action copies. */
++  /** The absolute ghost URL this action copies, or `''` when encoding failed. */
+   readonly link: string;
++  /** Encoding failure that disables the action, or `null` on success. */
++  readonly failure: GhostLinkActionFailure | null;
+ }
+
+ /** The document the action uses when no explicit one is injected. */
+@@ -92,22 +114,34 @@ function documentClipboard(document: Document): GhostLinkClipboard | null {
+ /**
+  * Create the copy action for one finished run.
+  *
+- * The run is encoded immediately, so an invalid recording fails fast at the
+- * call site instead of producing a link the route would reject. The click
+- * handler is the shared clipboard handler, so a late result from an older
+- * click never overwrites the newest click's announcement. Clipboard failures
+- * never throw: they reveal and select the fallback field and announce the
+- * reason through the polite live region.
++ * The run is encoded immediately through the result-shaped codec, so an
++ * invalid or oversized recording never throws here. On success the action
++ * keeps the usual button, manual-copy fallback and live region. On failure it
++ * still returns a DOM element that is safe to append: the copy button is
++ * hidden, the link field stays empty and hidden, and a visible `role=status`
++ * paragraph explains that this recording cannot become a link. The structured
++ * `failure` is exposed so a caller can log or test the exact reason, while the
++ * settlement view only needs to append the element and read `failure` when it
++ * wants to change its own copy.
++ *
++ * The click handler is the shared clipboard handler, so a late result from an
++ * older click never overwrites the newest click's announcement. Clipboard
++ * failures never throw: they reveal and select the fallback field and announce
++ * the reason through the polite live region.
+  */
+ export function createGhostLinkAction(
+   run: GhostRun,
+   dependencies: GhostLinkActionDependencies = {},
+ ): GhostLinkAction {
+   const document = requireDocument(dependencies.document);
+-  const link = ghostSettlementUrl(run, {
++  const settlement = ghostSettlementUrl(run, {
+     document,
+     baseUrl: dependencies.baseUrl,
+   });
++  const failure: GhostLinkActionFailure | null = settlement.ok
++    ? null
++    : { code: settlement.code, message: settlement.message };
++  const link = settlement.ok ? settlement.url : '';
+
+   const element = document.createElement('div');
+   element.className = 'ghost-link-action';
+@@ -130,7 +164,12 @@ export function createGhostLinkAction(
+   linkInput.dataset.testid = 'ghost-link-input';
+
+   const status = document.createElement('p');
+-  status.className = 'ghost-link-action__status sr-only';
++  // The success/fallback announcements are for screen readers only; a failure
++  // is player-facing and must stay visible, so it drops the `sr-only` class.
++  status.className =
++    failure === null
++      ? 'ghost-link-action__status sr-only'
++      : 'ghost-link-action__status';
+   status.setAttribute('role', 'status');
+   status.setAttribute('aria-live', 'polite');
+   status.setAttribute('aria-atomic', 'true');
+@@ -160,17 +199,23 @@ export function createGhostLinkAction(
+     return documentClipboard(document);
+   }
+
+-  button.addEventListener(
+-    'click',
+-    createClipboardCopyHandler({
+-      clipboard: clipboardForClick,
+-      text: link,
+-      onCopied: announceCopied,
+-      onFallback: showFallback,
+-    }),
+-  );
++  if (failure === null) {
++    button.addEventListener(
++      'click',
++      createClipboardCopyHandler({
++        clipboard: clipboardForClick,
++        text: link,
++        onCopied: announceCopied,
++        onFallback: showFallback,
++      }),
++    );
++  } else {
++    // No copy target exists, so the control must not look or behave usable.
++    button.hidden = true;
++    announce(GHOST_LINK_FAILURE_MESSAGE);
++  }
+
+   element.append(button, linkInput, status);
+
+-  return { element, button, linkInput, status, link };
++  return { element, button, linkInput, status, link, failure };
+ }
+diff --git a/src/share/ghost-link.ts b/src/share/ghost-link.ts
+index ea94138e..dae94fd4 100644
+--- a/src/share/ghost-link.ts
++++ b/src/share/ghost-link.ts
+@@ -19,6 +19,9 @@
+  * stable code that is either a transport problem of this codec or one of the
+  * ghost contract's own validation codes. The decoded run is rebuilt through
+  * `validateGhostRun`, so unknown wire fields never reach a replayed run.
++ * Encoding offers the same discriminated shape through
++ * {@link tryEncodeGhostLink}; {@link encodeGhostLink} remains a throwing
++ * wrapper for call sites that treat a bad run as a programming error.
+  */
+
+ /*
+@@ -45,12 +48,21 @@ export const GHOST_LINK_VERSION = GHOST_RUN_VERSION;
+ /**
+  * Hard ceiling on one encoded ghost code, applied before any decoding work.
+  *
+- * A typical 100-input duel encodes to well under two kilobytes, so the
+- * ceiling covers ordinary recordings with room to spare. A recording near
+- * `GHOST_MAX_INPUTS` would encode past this ceiling, so `encodeGhostLink`
+- * throws `TypeError` for it rather than producing a code decoding rejects.
++ * The ceiling must cover the worst legal run the ghost contract accepts, so
++ * every recording a player can finish stays shareable. Derivation from the
++ * contract's maxima: 2048 inputs (`GHOST_MAX_INPUTS`) as compact
++ * `[actionIndex, tick]` pairs with `tick=72000` (`GHOST_MAX_TICK`), the most
++ * negative safe integer seed `-9007199254740991`, `firstTelegraphTicks=72000`,
++ * `elapsedMs=600000` (`GHOST_MAX_ELAPSED_MS`) and `perfects=2048` produce
++ * roughly 20.6 KB of JSON, i.e. about 27.5 KB once base64url-encoded. A power
++ * of two at 32768 leaves headroom without dropping the bound.
++ *
++ * The cap stays finite on purpose: `decodeGhostLink` still rejects an oversized
++ * code before spending work on base64url or JSON parsing. Raising it is
++ * coupled to the contract's input and tick limits, and
++ * `tests/unit/ghost-link.test.ts` pins the worst legal run below it.
+  */
+-export const GHOST_LINK_MAX_CODE_LENGTH = 8192;
++export const GHOST_LINK_MAX_CODE_LENGTH = 32768;
+
+ /** The only game a ghost link may open. */
+ export const GHOST_LINK_GAME_ID = 'zhen-sha';
+@@ -85,6 +97,34 @@ export interface GhostLinkSuccess {
+ /** Discriminated outcome of {@link decodeGhostLink}. */
+ export type GhostLinkDecodeResult = GhostLinkSuccess | GhostLinkError;
+
++/** Every stable reason {@link tryEncodeGhostLink} can reject a run. */
++export const GHOST_LINK_ENCODE_ERROR_CODES = [
++  'invalid-run',
++  'too-long',
++] as const;
++
++/** Stable rejection code returned by {@link tryEncodeGhostLink}. */
++export type GhostLinkEncodeErrorCode =
++  (typeof GHOST_LINK_ENCODE_ERROR_CODES)[number];
++
++/** A rejected encoding; the code is stable and the message is fixed. */
++export interface GhostLinkEncodeError {
++  readonly ok: false;
++  readonly code: GhostLinkEncodeErrorCode;
++  readonly message: string;
++}
++
++/** A successfully encoded ghost code. */
++export interface GhostLinkEncodeSuccess {
++  readonly ok: true;
++  readonly code: string;
++}
++
++/** Discriminated outcome of {@link tryEncodeGhostLink}. */
++export type GhostLinkEncodeResult =
++  | GhostLinkEncodeSuccess
++  | GhostLinkEncodeError;
++
+ /** Options for {@link ghostSettlementUrl}. */
+ export interface GhostSettlementUrlOptions {
+   /** Document whose page path is used. Defaults to the global document. */
+@@ -96,6 +136,18 @@ export interface GhostSettlementUrlOptions {
+   readonly baseUrl?: string;
+ }
+
++/** A successfully built settlement URL and the code it carries. */
++export interface GhostSettlementUrlSuccess {
++  readonly ok: true;
++  readonly url: string;
++  readonly code: string;
++}
++
++/** Discriminated outcome of {@link ghostSettlementUrl}. */
++export type GhostSettlementUrlResult =
++  | GhostSettlementUrlSuccess
++  | GhostLinkEncodeError;
++
+ /** The exact wire shape, in a fixed field order. */
+ interface GhostWirePayload {
+   readonly version: number;
+@@ -237,25 +289,49 @@ function wireFromRun(run: GhostRun): GhostWirePayload {
+ }
+
+ /**
+- * Encode one ghost run into a shareable base64url code.
++ * Encode one ghost run into a shareable base64url code without throwing.
+  *
+- * The run is validated first, so a malformed recording is a programming error
+- * and throws `TypeError` instead of producing a code decoding would reject.
+- * The result is deterministic for the same run.
++ * The run is validated first, so an untrusted or malformed recording reports
++ * the stable `invalid-run` code and a fixed message instead of producing a code
++ * decoding would reject. A validated run whose code would still exceed
++ * {@link GHOST_LINK_MAX_CODE_LENGTH} reports `too-long`. The result is
++ * deterministic for the same run.
+  */
+-export function encodeGhostLink(run: GhostRun): string {
++export function tryEncodeGhostLink(run: GhostRun): GhostLinkEncodeResult {
+   const validation = validateGhostRun(run);
+   if (!validation.ok) {
+-    throw new TypeError(`无法编码幽灵链接：${validation.message}`);
++    return {
++      ok: false,
++      code: 'invalid-run',
++      message: `无法编码幽灵链接：${validation.message}`,
++    };
+   }
+
+   const code = encodeJson(wireFromRun(validation.run));
+   if (code.length > GHOST_LINK_MAX_CODE_LENGTH) {
+-    throw new TypeError(
+-      `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
+-    );
++    return {
++      ok: false,
++      code: 'too-long',
++      message: `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
++    };
++  }
++  return { ok: true, code };
++}
++
++/**
++ * Encode one ghost run into a shareable base64url code.
++ *
++ * The throwing wrapper around {@link tryEncodeGhostLink}: a malformed
++ * recording or a code past {@link GHOST_LINK_MAX_CODE_LENGTH} throws
++ * `TypeError`. New UI code should prefer the result-shaped helper so a long or
++ * invalid recording can degrade instead of crashing the result page.
++ */
++export function encodeGhostLink(run: GhostRun): string {
++  const encoded = tryEncodeGhostLink(run);
++  if (!encoded.ok) {
++    throw new TypeError(encoded.message);
+   }
+-  return code;
++  return encoded.code;
+ }
+
+ /**
+@@ -337,17 +413,33 @@ function requireDocument(candidate?: Document): Document {
+  * `document.baseURI`) and appends the canonical
+  * `#/games/zhen-sha?ghost=<code>` hash. The current query and hash are dropped
+  * so a copied link never carries a game's transient `?debug=` state or its old
+- * route. The payload is encoded immediately, so an invalid run fails fast at
+- * the call site instead of producing a link the route would reject.
++ * route.
++ *
++ * The payload is encoded immediately and the outcome is discriminated: an
++ * invalid run reports `invalid-run` and a code past the ceiling reports
++ * `too-long`, each with a stable message. A settlement page can therefore keep
++ * rendering with a visible notice instead of catching an unclassified
++ * `TypeError`. The options' `baseUrl`/document must still be usable, since a
++ * broken page URL is a caller programming error rather than a recording
++ * problem.
+  */
+ export function ghostSettlementUrl(
+   run: GhostRun,
+   options: GhostSettlementUrlOptions = {},
+-): string {
++): GhostSettlementUrlResult {
++  const encoded = tryEncodeGhostLink(run);
++  if (!encoded.ok) {
++    return encoded;
++  }
++
+   const base = new URL(
+     options.baseUrl ?? requireDocument(options.document).baseURI,
+   );
+   base.search = '';
+   base.hash = '';
+-  return `${base.href}${ghostHref(encodeGhostLink(run))}`;
++  return {
++    ok: true,
++    url: `${base.href}${ghostHref(encoded.code)}`,
++    code: encoded.code,
++  };
+ }

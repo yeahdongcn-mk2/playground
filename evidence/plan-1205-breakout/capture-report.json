@@ -9,9 +9,10 @@
     "fileCount": 152
   },
   "afterCommit": {
-    "commit": "646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0",
+    "commit": "b094ad8b5ebeda075040e07c5c4894f447e91b05",
     "sha256": "2e76b36c0d53928f208109d932423f680a8aeb6baf15579c40235cdc98e24025",
-    "fileCount": 152
+    "fileCount": 152,
+    "patch": "evidence/plan-1205-breakout/after-product.patch"
   },
   "scenario": {
     "route": "#/games/breakout",

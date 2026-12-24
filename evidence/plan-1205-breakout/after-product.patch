@@ -1,0 +1,34 @@
+diff --git a/src/games/snake/engine.ts b/src/games/snake/engine.ts
+index 8925c77c..982e79a2 100644
+--- a/src/games/snake/engine.ts
++++ b/src/games/snake/engine.ts
+@@ -1,9 +1,9 @@
+ /**
+  * Framework-agnostic Snake rules.
+  *
+- * The engine never touches the DOM, the Canvas 2D runtime, timers or storage,
+- * which keeps the game rules fast to unit test and lets a future renderer (or
+- * replay/leaderboard feature) reuse them unchanged.
++ * The engine never touches the DOM, Phaser, timers or storage, which keeps the
++ * game rules fast to unit test and lets a future renderer (or replay/leaderboard
++ * feature) reuse them unchanged.
+  */
+
+ export type Direction = 'up' | 'right' | 'down' | 'left';
+diff --git a/src/games/snake/fixed-ticks.ts b/src/games/snake/fixed-ticks.ts
+index a598b014..1a97d5ed 100644
+--- a/src/games/snake/fixed-ticks.ts
++++ b/src/games/snake/fixed-ticks.ts
+@@ -3,9 +3,9 @@
+  *
+  * The debug capture seam must not depend on wall-clock frame deltas: every
+  * engine tick already advances the snake by exactly one grid cell and uses the
+- * current `stepMs`. This loop lives outside the Canvas 2D scene so the exact
+- * boundary can be unit tested without attaching a canvas runtime; the scene
+- * still calls it to produce the screenshot state.
++ * current `stepMs`. This loop lives outside the Phaser scene so the exact
++ * boundary can be unit tested without booting Phaser; the scene still calls it
++ * to produce the screenshot state.
+  *
+  * `advance` may return `false` to stop early, for example after the snake dies
+  * or wins before the requested tick count is reached.

@@ -16,9 +16,13 @@
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
 | Before | `7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf`（`7e339863`） | 改动前的 `origin/main`：t1（#1167）的 `#/about` 路由与 t2（#1172）的页面内容都已合入，大厅尾段仍是 `#features` 六张框架卡、`#start` 三步跑起来与 `.game-card--placeholder` 占位卡。 |
-| After | `9a95ce701b4464e49541040f03e4738663ee1f5f`（`9a95ce70`） | 本任务的产品提交：大厅删除三块旧内容，`#games` 末尾只新增一行 `aboutHref()` 生成的「这个街机厅是怎么造的」入口；hero 署名保留。证据目录在后续证据提交里加入，产品树摘要不变。 |
+| After | `e1a5e66550eaa049c1a5c70a12b214010601aca1`（`e1a5e665`，`origin/main` 上合入本任务改动的 squash 合并提交） | 大厅删除三块旧内容，`#games` 末尾只新增一行 `aboutHref()` 生成的「这个街机厅是怎么造的」入口；hero 署名保留。 |
 
-Before 树由 `git archive 7e339863` 展开，After 树由 `git archive 9a95ce70`
+历史 PR 分支提交 `9a95ce701b4464e49541040f03e4738663ee1f5f`（`9a95ce70`）与
+`origin/main` 的 squash 合并提交 `e1a5e665` 产品树逐字节相同，`9a95ce70` 只保留为历史
+产品提交说明，不再作为可复采 pin。
+
+Before 树由 `7e339863` 展开，After 树由 `e1a5e665`
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**。两棵树在构建前
 都会用 `computeProductTreeDigest` 校验 `src/`、`index.html`、`package*.json`、
 `vite.config.ts`、`public/` 与受控 `scripts/` 构建输入的聚合摘要（Before
@@ -38,7 +42,7 @@ Before（`7e339863`）：
 - `[data-testid="enter-about"]` 不存在。
 - 1440×1000 与 320×640 都无横向滚动；`scrollY` 分别为 1759 / 4582。
 
-After（`9a95ce70`）：
+After（`e1a5e665`）：
 
 - `#features`、`#start`、`.game-card--placeholder` 均不在 DOM 中，
   「共享框架做了什么」「三步跑起来」标题也不渲染。
@@ -91,7 +95,7 @@ After（`9a95ce70`）：
 ```sh
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1141-hub/capture.mjs \
-  --after-commit 9a95ce701b4464e49541040f03e4738663ee1f5f
+  --after-commit e1a5e66550eaa049c1a5c70a12b214010601aca1
 ```
 
 容器内 `.git` 不在挂载范围内，但容器入口会在启动 Docker 前先在宿主运行一次
@@ -108,9 +112,9 @@ npm run screenshots:container -- evidence/plan-1141-hub/capture.mjs \
 ```sh
 mkdir -p .plan/plan-1141-hub-before .plan/plan-1141-hub-after
 git archive 7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf | tar -x -C .plan/plan-1141-hub-before
-git archive 9a95ce701b4464e49541040f03e4738663ee1f5f | tar -x -C .plan/plan-1141-hub-after
+git archive e1a5e66550eaa049c1a5c70a12b214010601aca1 | tar -x -C .plan/plan-1141-hub-after
 npm run screenshots:container -- evidence/plan-1141-hub/capture.mjs \
-  --after-commit 9a95ce701b4464e49541040f03e4738663ee1f5f
+  --after-commit e1a5e66550eaa049c1a5c70a12b214010601aca1
 ```
 
 重复运行会重写 `capture-report.json` 的截图与断言，4 张 PNG 在固定容器内

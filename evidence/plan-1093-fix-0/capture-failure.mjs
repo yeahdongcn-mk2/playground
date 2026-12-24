@@ -6,10 +6,11 @@
  * covers every accepted run, so both trees serve
  * `evidence/plan-1093-fix-0/harness.html`: the real app styles plus
  * `.zhen-sha-overlay-actions`, with the production `createGhostLinkAction`
- * given an invalid recording. Before is commit `e0c36883` (the PR's original
- * product commit after rebase), whose failed action only sets `button.hidden`;
- * After is this fix, whose author CSS rule makes `hidden` win over
- * `.button { display:inline-flex }`.
+ * given an invalid recording. Before is main-reachable baseline `44ea81c0`
+ * plus the in-repo patch `before-failure-product.patch`, which reconstructs the
+ * historical PR product tree `e0c36883` whose failed action only sets
+ * `button.hidden`; After is the main-reachable squash commit `741ff809`, whose
+ * author CSS rule makes `hidden` win over `.button { display:inline-flex }`.
  *
  * The capture asserts the laid-out browser state (display, box, focus), not
  * the `hidden` attribute: jsdom force-applies `[hidden]`, which is exactly why
@@ -20,12 +21,14 @@
  *   npm run screenshots:container -- evidence/plan-1093-fix-0/capture-failure.mjs
  *
  * The Before tree must exist at `.plan/plan-1093-before` (git archive of
- * `e0c36883`); the README documents the exact preparation.
+ * `44ea81c0` plus the patch) and the After tree at `.plan/plan-1093-after`
+ * (git archive of `741ff809`); the README documents the exact preparation.
  */
 import { spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
+  readFileSync,
   renameSync,
   unlinkSync,
 } from 'node:fs';
@@ -42,12 +45,20 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1093-fix-0/capture-failure.mjs';
 const DEFAULT_PREVIEW_PORT = 4199;
 const HARNESS_PATH = '/evidence/plan-1093-fix-0/harness.html';
 const VIEWPORT = { width: 1280, height: 800 };
 const ARGS = process.argv.slice(2);
+const BEFORE_BASE_COMMIT = '44ea81c0f1f44f0050869fa7f5dcbee9ceb92ba4';
+const BEFORE_TREE_SHA256 =
+  'c7d5628910a0655d381337981d5f583777b21add66e90c4a35e83bd45a98dfe4';
+const AFTER_COMMIT = '741ff8093a240144ced5109632bc9dcf5fc8088b';
+const AFTER_TREE_SHA256 =
+  '3707f878a5bce53ec1cc1391743825ca43e8b8088018a047b21127560a0700e9';
+const TREE_FILE_COUNT = 146;
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
@@ -78,10 +89,45 @@ const OUT_DIR = resolve(
   CAPTURE_REPO_ROOT,
   argumentValue('--out', 'evidence/plan-1093-fix-0'),
 );
-if (!existsSync(join(BEFORE_ROOT, 'package.json'))) {
-  throw new Error(
-    `Before tree ${BEFORE_ROOT} is missing. Prepare it as evidence/plan-1093-fix-0/README.md describes.`,
-  );
+const AFTER_ROOT = resolve(
+  CAPTURE_REPO_ROOT,
+  argumentValue('--after-root', '.plan/plan-1093-after'),
+);
+
+/** Fail unless `root` is the pinned product tree and expected source state. */
+function verifyTree(root, label, commit, expectedSha256) {
+  if (!existsSync(join(root, 'package.json'))) {
+    throw new Error(
+      `${label} tree ${root} is missing. Prepare it as evidence/plan-1093-fix-0/README.md describes ` +
+        `(main-reachable ${commit}).`,
+    );
+  }
+  const tree = computeProductTreeDigest(root);
+  const fileCount = Object.keys(tree.files).length;
+  if (tree.sha256 !== expectedSha256 || fileCount !== TREE_FILE_COUNT) {
+    throw new Error(
+      `${label} tree ${root} product digest ${tree.sha256} (${fileCount} files) ` +
+        `!= expected ${expectedSha256} (${TREE_FILE_COUNT} files).`,
+    );
+  }
+  return { commit, sha256: tree.sha256, fileCount };
+}
+
+verifyTree(BEFORE_ROOT, 'before', BEFORE_BASE_COMMIT, BEFORE_TREE_SHA256);
+verifyTree(AFTER_ROOT, 'after', AFTER_COMMIT, AFTER_TREE_SHA256);
+const beforeCss = readFileSync(
+  join(BEFORE_ROOT, 'src/games/ghost-link-action.css'),
+  'utf8',
+);
+if (/\.ghost-link-action__button\[hidden\]\s*\{[^}]*display:\s*none/.test(beforeCss)) {
+  throw new Error('Before tree unexpectedly hides the failed button via CSS.');
+}
+const afterCss = readFileSync(
+  join(AFTER_ROOT, 'src/games/ghost-link-action.css'),
+  'utf8',
+);
+if (!afterCss.includes('.ghost-link-action__button[hidden]')) {
+  throw new Error('After tree is missing the failed-button hidden CSS rule.');
 }
 const PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -270,7 +316,7 @@ mkdirSync(OUT_DIR, { recursive: true });
 const browser = await chromium.launch();
 try {
   await capture('before', BEFORE_ROOT, browser);
-  await capture('after', CAPTURE_REPO_ROOT, browser);
+  await capture('after', AFTER_ROOT, browser);
   // Only replace the committed pair after both phases assert their expected
   // state, so a failed After run cannot leave a fresh Before beside a stale
   // After image.

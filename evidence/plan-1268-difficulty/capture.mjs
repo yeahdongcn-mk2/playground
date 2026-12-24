@@ -7,9 +7,10 @@
  *
  *   before: main 3b556a49ab49dde302585df575a463c64077b802, before either
  *           game had difficulty tiers (no selector, fixed normal pacing);
- *   after:  the branch commit that adds Snake's tiers on top of main's 2048
- *           tiers, including the selector, local preference and challenge
- *           round configuration.
+ *   after:  main squash commit 65f6c011, which adds Snake's tiers on top of
+ *           main's 2048 tiers, including the selector, local preference and
+ *           challenge round configuration. Its product tree is identical to
+ *           the historical PR branch commit 3e1a653e.
  *
  * Both trees are extracted from git archive on the host into `.plan/` before
  * the fixed capture container runs, because a linked worktree's `.git` file
@@ -17,7 +18,7 @@
  *
  *   mkdir -p .plan/plan-1268-difficulty-before .plan/plan-1268-difficulty-after
  *   git archive 3b556a49ab49dde302585df575a463c64077b802 | tar -x -C .plan/plan-1268-difficulty-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1268-difficulty-after
+ *   git archive 65f6c0117955b36accf62132076aabb1d0004645 | tar -x -C .plan/plan-1268-difficulty-after
  *   npm run screenshots:container -- evidence/plan-1268-difficulty/capture.mjs
  *
  * The scenarios are `#/games/snake?debug=1&food=11,10` and
@@ -78,7 +79,7 @@ const DEFAULT_PREVIEW_PORT = 4490;
 const BEFORE_ROOT = '.plan/plan-1268-difficulty-before';
 const AFTER_ROOT = '.plan/plan-1268-difficulty-after';
 const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
-const AFTER_COMMIT = '3e1a653e8d4ce80a14db7c348ef771db841ef254';
+const AFTER_COMMIT = '65f6c0117955b36accf62132076aabb1d0004645';
 const BEFORE_TREE_SHA256 =
   '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
 const AFTER_TREE_SHA256 =

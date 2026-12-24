@@ -86,7 +86,7 @@ const AFTER_ROOT = '.plan/plan-1141-hub-after';
 const BEFORE_COMMIT = '7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf';
 // The product commit of this ticket (the commit that removes the lobby tail);
 // the evidence commit that adds this directory has the same product tree.
-const PINNED_AFTER_COMMIT = '9a95ce701b4464e49541040f03e4738663ee1f5f';
+const PINNED_AFTER_COMMIT = 'e1a5e66550eaa049c1a5c70a12b214010601aca1';
 // Aggregate digests of each pinned product tree (src/, index.html, package
 // files, vite config, public/, plus the controlled scripts/ build inputs;
 // test files excluded). They stop a stale `.plan` extraction from being built

@@ -8,21 +8,21 @@
  *   before: main 2bd16a4c368359e495341df91aac631a1ffec1f6, where the five 2D
  *           registrations still use `engine: 'phaser'`, the lobby cards show
  *           "Phaser 4", and the shell footer / about page describe Phaser;
- *   after:  commit 8f45d28046bab03dc88670dd8683d0d7c29ae563 from PR #1240
- *           (squashed into main, so not an ancestor of main), which switches
- *           the GameEngine union, the five registrations, the lobby label,
- *           footer, about page and the four 2D eyebrows to Canvas 2D without
- *           touching the DOM games.
+ *   after:  the same main-reachable baseline 2bd16a4c plus the in-repo patch
+ *           evidence/plan-1207-t2/after-product.patch, which reconstructs the
+ *           historical PR #1240 product tree 8f45d280 and switches the
+ *           GameEngine union, the five registrations, the lobby label, footer,
+ *           about page and the four 2D eyebrows to Canvas 2D without touching
+ *           the DOM games.
  *
  * Both trees are expanded from git archive on the host into `.plan/` before
  * the fixed capture container runs, because a linked worktree's `.git` points
- * outside the container mount. A fresh clone of main must fetch PR #1240's
- * ref first so the squashed After commit object is available:
+ * outside the container mount:
  *
- *   git fetch origin pull/1240/head
  *   mkdir -p .plan/plan-1207-t2-before .plan/plan-1207-t2-after
  *   git archive 2bd16a4c368359e495341df91aac631a1ffec1f6 | tar -x -C .plan/plan-1207-t2-before
- *   git archive 8f45d28046bab03dc88670dd8683d0d7c29ae563 | tar -x -C .plan/plan-1207-t2-after
+ *   git archive 2bd16a4c368359e495341df91aac631a1ffec1f6 | tar -x -C .plan/plan-1207-t2-after
+ *   git apply --directory=.plan/plan-1207-t2-after evidence/plan-1207-t2/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1207-t2/capture.mjs
  *
  * Each phase is built independently with Vite inside the container and served
@@ -79,8 +79,9 @@ const DEFAULT_PREVIEW_PORT = 4494;
 const BEFORE_ROOT = '.plan/plan-1207-t2-before';
 const AFTER_ROOT = '.plan/plan-1207-t2-after';
 const BEFORE_COMMIT = '2bd16a4c368359e495341df91aac631a1ffec1f6';
-const AFTER_COMMIT = '8f45d28046bab03dc88670dd8683d0d7c29ae563';
-const AFTER_COMMIT_FETCH = 'git fetch origin pull/1240/head';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = '2bd16a4c368359e495341df91aac631a1ffec1f6';
+const AFTER_PATCH = `${EVIDENCE_DIR}/after-product.patch`;
 const BEFORE_TREE_SHA256 =
   'b80cc8c2bb2fa4ec3cdce89d694f6fd55eb8b86523955ef44a81c385f876926a';
 const AFTER_TREE_SHA256 =
@@ -246,14 +247,11 @@ function assertPhaseMarkers(root, phase) {
 function prepareInstructions(phase) {
   const root = phase === 'before' ? BEFORE_ROOT : AFTER_ROOT;
   const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
-  const lines = [];
-  if (phase === 'after') {
-    lines.push(
-      `  ${AFTER_COMMIT_FETCH}  # fetch merged PR #1240, which carries the squashed After commit`,
-    );
-  }
-  lines.push(`  mkdir -p ${root}`);
+  const lines = [`  mkdir -p ${root}`];
   lines.push(`  git archive ${commit} | tar -x -C ${root}`);
+  if (phase === 'after') {
+    lines.push(`  git apply --directory=${root} ${AFTER_PATCH}`);
+  }
   return lines.join('\n');
 }
 
@@ -276,7 +274,9 @@ function prepareRoot(root, phase) {
       prepareInstructions(phase),
   );
   assertPhaseMarkers(root, phase);
-  return { commit, sha256: tree.sha256, fileCount: actualCount };
+  return phase === 'after'
+    ? { commit, sha256: tree.sha256, fileCount: actualCount, patch: AFTER_PATCH }
+    : { commit, sha256: tree.sha256, fileCount: actualCount };
 }
 
 function buildTree(root, label) {
@@ -518,7 +518,7 @@ const beforeTree = prepareRoot(beforeRoot, 'before');
 const afterTree = prepareRoot(afterRoot, 'after');
 
 buildTree(beforeRoot, `before (main ${BEFORE_COMMIT.slice(0, 8)} Phaser copy)`);
-buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} Canvas 2D copy)`);
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch Canvas 2D copy)`);
 
 await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
 await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });

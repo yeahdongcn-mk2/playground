@@ -11,13 +11,18 @@ DOM game was changed; the Three.js 3D reservation stays in place.
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
 | Before (main, Phaser copy) | `2bd16a4c368359e495341df91aac631a1ffec1f6` | `b80cc8c2bb2fa4ec3cdce89d694f6fd55eb8b86523955ef44a81c385f876926a` | 151 |
-| After (PR #1240 branch, Canvas 2D copy) | `8f45d28046bab03dc88670dd8683d0d7c29ae563` | `6bf35dc469ae0f8c376ff88be3e99a6eee1c9de90c38f708163f7de9f82e7ff2` | 151 |
+| After (main baseline + patch, Canvas 2D copy) | `2bd16a4c368359e495341df91aac631a1ffec1f6` + [`after-product.patch`](./after-product.patch) | `6bf35dc469ae0f8c376ff88be3e99a6eee1c9de90c38f708163f7de9f82e7ff2` | 151 |
 
-The After commit comes from PR #1240, which was squash-merged into main, so
-`8f45d280` is not an ancestor of main and is not transferred by a plain clone;
-fetch `refs/pull/1240/head` before extracting it (see Reproduce). The After
-commit contains the production, test and documentation changes; the
-captured evidence is stored separately under `evidence/plan-1207-t2/`. Both
+Historical PR #1240 branch commit `8f45d28046bab03dc88670dd8683d0d7c29ae563`
+(`8f45d280`) is not an ancestor of main and is not transferred by a plain
+clone. Main commit `e509642b` differs from its product tree only by the later
+Phaser dependency removal, so per Issue #1908 After is rebuilt from
+main-reachable baseline `2bd16a4c` plus the in-repo `after-product.patch`
+(sha256 `49cc5622583ea1567d3345c35569673de065e95d623d7cfa220669e3f0107f46`), which restores the exact historical product tree and
+digest; `8f45d280` remains only as historical provenance and is not a
+reproduction pin. The patch contains the production, test and documentation
+changes; the captured evidence is stored separately under
+`evidence/plan-1207-t2/`. Both
 commits are checked against the pinned product-tree digest and
 phase-specific source markers before building. The Before tree still registers
 the five 2D games as `'phaser'`, shows `Phaser 4` in the lobby cards, and uses
@@ -76,16 +81,12 @@ Prepare the two pinned product trees on the host (the trees live in the
 gitignored `.plan/` directory):
 
 ```bash
-git fetch origin pull/1240/head
 mkdir -p .plan/plan-1207-t2-before .plan/plan-1207-t2-after
 git archive 2bd16a4c368359e495341df91aac631a1ffec1f6 | tar -x -C .plan/plan-1207-t2-before
-git archive 8f45d28046bab03dc88670dd8683d0d7c29ae563 | tar -x -C .plan/plan-1207-t2-after
+git archive 2bd16a4c368359e495341df91aac631a1ffec1f6 | tar -x -C .plan/plan-1207-t2-after
+git apply --directory=.plan/plan-1207-t2-after evidence/plan-1207-t2/after-product.patch
 npm run deps:worktree
 ```
-
-The fetch step makes the squashed PR #1240 commit `8f45d280` available in a
-fresh clone of main; without it `git archive` fails with
-`fatal: not a valid object name`.
 
 The last command links this worktree's `node_modules` through the shared cache
 required by `AGENTS.md`. Then run the fixed screenshot container entry from the
