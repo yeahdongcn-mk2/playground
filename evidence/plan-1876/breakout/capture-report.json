@@ -3,13 +3,13 @@
   "issue": 1876,
   "subtask": "t4",
   "title": "Breakout gamepad input and connection hint Before / After evidence (Issue #1876)",
-  "baselineCommit": "3496ed8a9cb1e565cf268ac24a9c8f53293d393c",
-  "baselineShort": "3496ed8a",
-  "afterCommit": "61b17ff4233f2e7b2210dd3212d4ca39f569dddc",
-  "afterShort": "61b17ff4",
+  "baselineCommit": "66247d67693a92673e99701f32f1ce1f3ed90a95",
+  "baselineShort": "66247d67",
+  "afterCommit": "ea5d8849feecca8ffc0e424c99074cec3229eb0a",
+  "afterShort": "ea5d8849",
   "provenance": {
     "before": {
-      "commit": "3496ed8a9cb1e565cf268ac24a9c8f53293d393c",
+      "commit": "66247d67693a92673e99701f32f1ce1f3ed90a95",
       "viewSha256": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
       "sceneSha256": "aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a",
       "gameCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
@@ -19,7 +19,7 @@
       "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
     },
     "after": {
-      "commit": "61b17ff4233f2e7b2210dd3212d4ca39f569dddc",
+      "commit": "ea5d8849feecca8ffc0e424c99074cec3229eb0a",
       "viewSha256": "ce5a5b96292516e9292030c6e3ef67594128469221cd43159b4ec029c30ee9d0",
       "sceneSha256": "55f3d78878c19b42823dbbb818782cb14f7cfba2ac41cf3ca81a7166d49ecb69",
       "gameCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
@@ -337,8 +337,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 325591,
-      "sha256": "6f09a669d2def5719602317415399a9d505961c0f155d408943620fdfc14b1f5",
+      "bytes": 325607,
+      "sha256": "b05ae5ad9198ae8b6f0c1eff507c76181454fd0c4128856d35fc02cf0aea6012",
       "url": "#/games/breakout?debug=1&seed=99",
       "gamepadActions": [
         "primary",

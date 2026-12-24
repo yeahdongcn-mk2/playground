@@ -5,10 +5,10 @@ Before / After 证据：同一个调试球场、同一个视口与主题下，�
 标准手柄（`navigator.getGamepads` 返回 index 0、`mapping: "standard"` 的手柄），
 比较 `main` 基线与本分支变更后页面的可见结果。
 
-- **Before 基线**：`3496ed8a9cb1e565cf268ac24a9c8f53293d393c`（`main`）。打砖块尚未
+- **Before 基线**：`66247d67693a92673e99701f32f1ce1f3ed90a95`（当前 `main`）。打砖块尚未
   订阅 `GameServices.gamepad`：注入标准手柄后页面没有 `data-testid="gamepad-hint"`；
   在 READY 按 A（开始）与 Start（暂停）都被忽略，界面仍是「待开始」，分数 0。
-- **After 变更**：`61b17ff4233f2e7b2210dd3212d4ca39f569dddc`（本子任务实现提交）。
+- **After 变更**：`ea5d8849feecca8ffc0e424c99074cec3229eb0a`（合并当前 `main` 后的本子任务实现与预算同步提交；与产品实现提交在 `src/` 下逐字节相同）。
   打砖块通过共享 `GamepadRuntime` 消费手柄动作：READY 下 A 开始并发球，Start 进入
   暂停；连接期间在既有操作面板内渲染唯一一处 `data-testid="gamepad-hint"`，文案
   来自 `gamepadHintFor('breakout')`：
@@ -22,7 +22,7 @@ Before / After 证据：同一个调试球场、同一个视口与主题下，�
 
 ## 源码钉住（构建前校验 sha256）
 
-| 文件 | Before（`3496ed8a`） | After（`61b17ff4`） |
+| 文件 | Before（`66247d67`） | After（`ea5d8849`） |
 | --- | --- | --- |
 | `src/games/breakout/view.ts` | `f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339` | `ce5a5b96292516e9292030c6e3ef67594128469221cd43159b4ec029c30ee9d0` |
 | `src/games/breakout/scene.ts` | `aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a` | `55f3d78878c19b42823dbbb818782cb14f7cfba2ac41cf3ca81a7166d49ecb69` |
@@ -64,7 +64,7 @@ Before / After 证据：同一个调试球场、同一个视口与主题下，�
 | `before-breakout-gamepad-ready-mobile-320x640.png` | 640×3770 | 595628 | `f888674ec8e399765097da2a65ad0caae9ea1201b66927875f37c8dcf869ba8b` |
 | `before-breakout-gamepad-paused-mobile-320x640.png` | 640×3770 | 595628 | `f888674ec8e399765097da2a65ad0caae9ea1201b66927875f37c8dcf869ba8b` |
 | `after-breakout-gamepad-ready-desktop-1440x1000.png` | 1440×1000 | 332274 | `2bb3a52d9971d48e23a1b848af30518658de5e7186f69cfbfc629aca0d4524b3` |
-| `after-breakout-gamepad-paused-desktop-1440x1000.png` | 1440×1000 | 325591 | `6f09a669d2def5719602317415399a9d505961c0f155d408943620fdfc14b1f5` |
+| `after-breakout-gamepad-paused-desktop-1440x1000.png` | 1440×1000 | 325607 | `b05ae5ad9198ae8b6f0c1eff507c76181454fd0c4128856d35fc02cf0aea6012` |
 | `after-breakout-gamepad-ready-mobile-320x640.png` | 640×3872 | 613275 | `a1d6b0d99c744e9c890c2c379bdb8977e58b7bbb3788df56eac51b883ca9a73b` |
 | `after-breakout-gamepad-paused-mobile-320x640.png` | 640×3872 | 598836 | `4c32e3c438eec83da297f35365138e7ef53a6b9f1373f237fb80a4a0145d3fa7` |
 
@@ -78,8 +78,8 @@ Before / After 证据：同一个调试球场、同一个视口与主题下，�
 
 ```bash
 mkdir -p .plan/plan-1876-breakout-before .plan/plan-1876-breakout-after
-git archive 3496ed8a9cb1e565cf268ac24a9c8f53293d393c | tar -x -C .plan/plan-1876-breakout-before
-git archive 61b17ff4233f2e7b2210dd3212d4ca39f569dddc | tar -x -C .plan/plan-1876-breakout-after
+git archive 66247d67693a92673e99701f32f1ce1f3ed90a95 | tar -x -C .plan/plan-1876-breakout-before
+git archive ea5d8849feecca8ffc0e424c99074cec3229eb0a | tar -x -C .plan/plan-1876-breakout-after
 npm run screenshots:container -- evidence/plan-1876/breakout/capture.mjs
 ```
 

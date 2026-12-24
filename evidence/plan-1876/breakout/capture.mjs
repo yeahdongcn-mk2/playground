@@ -2,10 +2,11 @@
  * Real Before / After evidence for Breakout gamepad input and the connection
  * hint (Issue #1876, subtask t4).
  *
- * - before: baseline `main` 3496ed8a. A standard gamepad is injected through
+ * - before: baseline `main` 66247d67. A standard gamepad is injected through
  *   `navigator.getGamepads`, but this Breakout view has no gamepad input yet,
  *   so pressing A / Start does nothing and no `gamepad-hint` element exists.
- * - after: current runtime tree 61b17ff4233f2e7b2210dd3212d4ca39f569dddc. The view consumes the shared
+ * - after: current runtime tree ea5d8849feecca8ffc0e424c99074cec3229eb0a (the
+ *   rebased Breakout implementation with the merged-main budget sync). The view consumes the shared
  *   `GamepadRuntime` through `GameServices.gamepad`, starts from READY with A,
  *   pauses with Start and renders exactly one `data-testid="gamepad-hint"` from
  *   `gamepadHintFor('breakout')` inside the existing operation panel.
@@ -21,8 +22,8 @@
  * Prepare the archive trees on the host (the container does not see git):
  *
  *   mkdir -p .plan/plan-1876-breakout-before .plan/plan-1876-breakout-after
- *   git archive 3496ed8a9cb1e565cf268ac24a9c8f53293d393c | tar -x -C .plan/plan-1876-breakout-before
- *   git archive 61b17ff4233f2e7b2210dd3212d4ca39f569dddc | tar -x -C .plan/plan-1876-breakout-after
+ *   git archive 66247d67693a92673e99701f32f1ce1f3ed90a95 | tar -x -C .plan/plan-1876-breakout-before
+ *   git archive ea5d8849feecca8ffc0e424c99074cec3229eb0a | tar -x -C .plan/plan-1876-breakout-after
  *
  * Then run through the container entry:
  *
@@ -70,8 +71,8 @@ const DEFAULT_PREVIEW_PORT = 4870;
 const TEMP_DIR = '.plan/plan-1876-breakout-captures';
 const BEFORE_ROOT = '.plan/plan-1876-breakout-before';
 const AFTER_ROOT = '.plan/plan-1876-breakout-after';
-const BEFORE_COMMIT = '3496ed8a9cb1e565cf268ac24a9c8f53293d393c';
-const AFTER_COMMIT = '61b17ff4233f2e7b2210dd3212d4ca39f569dddc';
+const BEFORE_COMMIT = '66247d67693a92673e99701f32f1ce1f3ed90a95';
+const AFTER_COMMIT = 'ea5d8849feecca8ffc0e424c99074cec3229eb0a';
 const BEFORE_VIEW_SHA256 =
   'f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339';
 const AFTER_VIEW_SHA256 =
