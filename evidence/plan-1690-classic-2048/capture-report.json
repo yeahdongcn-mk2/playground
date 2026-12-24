@@ -5,8 +5,8 @@
   "title": "2048 keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "29300ba8bb822916e6c3936f66427b6db3882e20",
-  "afterShort": "29300ba8",
+  "afterCommit": "93c2af37782671bde0459954bd8bf00675ddc3e3",
+  "afterShort": "93c2af37",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
@@ -18,13 +18,13 @@
       "appTsSha256": "632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7"
     },
     "after": {
-      "commit": "29300ba8bb822916e6c3936f66427b6db3882e20",
+      "commit": "93c2af37782671bde0459954bd8bf00675ddc3e3",
       "viewSha256": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5",
       "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
       "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",
       "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
       "keyboardControlsSha256": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a",
-      "appTsSha256": "f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b"
+      "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
     }
   },
   "captureCommand": "npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs",
