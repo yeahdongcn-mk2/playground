@@ -50,8 +50,8 @@ npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs
 
 ## PR 描述可用的固定链接
 
-实现提交（含本目录证据）为 `__EVIDENCE_COMMIT__`，该提交不可变，以下链接在分支清理后仍有效：
+实现提交（含本目录证据）为 `470107ccd585d3e61f4fc782d64a68e8b9786d9a`，该提交不可变，以下链接在分支清理后仍有效：
 
-- Before [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/__EVIDENCE_COMMIT__/evidence/plan-1876/tetris/before-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/__EVIDENCE_COMMIT__/evidence/plan-1876/tetris/before-ready-320x640.png)
-- After [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/__EVIDENCE_COMMIT__/evidence/plan-1876/tetris/after-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/__EVIDENCE_COMMIT__/evidence/plan-1876/tetris/after-ready-320x640.png)
+- Before [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/470107ccd585d3e61f4fc782d64a68e8b9786d9a/evidence/plan-1876/tetris/before-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/470107ccd585d3e61f4fc782d64a68e8b9786d9a/evidence/plan-1876/tetris/before-ready-320x640.png)
+- After [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/470107ccd585d3e61f4fc782d64a68e8b9786d9a/evidence/plan-1876/tetris/after-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/470107ccd585d3e61f4fc782d64a68e8b9786d9a/evidence/plan-1876/tetris/after-ready-320x640.png)
 - 基线树为 `main` 的 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`；复采脚本与报告见 [`capture.mjs`](capture.mjs)、[`capture-report.json`](capture-report.json)。
