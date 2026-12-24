@@ -212,8 +212,9 @@ describe('captureManifestedScreenshot', () => {
     const write = vi.fn(async () => {});
     const captureBytes = vi.fn(async () => bytesFor('wrong but stable raster'));
 
-    await expect(
-      captureManifestedScreenshot({
+    let message = '';
+    try {
+      await captureManifestedScreenshot({
         name: NAME,
         engine: 'webkit',
         openPage: page.openPage,
@@ -223,14 +224,71 @@ describe('captureManifestedScreenshot', () => {
         attempts: 3,
         expectedSha256: EXPECTED,
         log: { warn: vi.fn() },
-      }),
-    ).rejects.toThrow(
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    // The default tail keeps the advice for callers that support
+    // --allow-new-bytes and update their manifest on an intentional change.
+    expect(message).toMatch(
       new RegExp(
         `did not reproduce the recorded ${NAME} sha256 ${EXPECTED} in 3 fresh pages \\(observed: ` +
           `${sha256('wrong but stable raster')}, `,
       ),
     );
+    expect(message).toContain('Nothing was written.');
+    expect(message).toContain(
+      'Re-run when the host load drops; if the page changed intentionally, ' +
+        're-run with --allow-new-bytes and update the manifest.',
+    );
+    expect(captureBytes).toHaveBeenCalledTimes(3);
+    expect(page.pages).toHaveLength(3);
+    expect(write).not.toHaveBeenCalled();
+    for (const created of page.pages) {
+      expect(created.close).toHaveBeenCalledTimes(1);
+    }
+  });
 
+  it('replaces only the tail advice with a caller missHint and still writes nothing', async () => {
+    const page = pageFactory();
+    const write = vi.fn(async () => {});
+    const captureBytes = vi.fn(async () => bytesFor('wrong but stable raster'));
+    const missHint =
+      'Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256 and the committed PNG evidence, then re-run.';
+
+    let message = '';
+    try {
+      await captureManifestedScreenshot({
+        name: NAME,
+        engine: 'webkit',
+        openPage: page.openPage,
+        prepare: async () => {},
+        captureBytes,
+        write,
+        attempts: 3,
+        expectedSha256: EXPECTED,
+        missHint,
+        log: { warn: vi.fn() },
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    // The miss error still identifies the file, recorded sha256, sample count
+    // and observations, and keeps the no-write prefix; only the default tail
+    // advice is replaced by the caller's next step.
+    expect(message).toContain(
+      `did not reproduce the recorded ${NAME} sha256 ${EXPECTED} in 3 fresh pages`,
+    );
+    expect(message).toContain(
+      `observed: ${sha256('wrong but stable raster')}, ` +
+        `${sha256('wrong but stable raster')}, ${sha256('wrong but stable raster')}`,
+    );
+    expect(message).toContain(`Nothing was written. ${missHint}`);
+    expect(message).not.toContain('--allow-new-bytes');
+    expect(message).not.toContain('update the manifest');
+    expect(message).not.toContain('Re-run when the host load drops');
     expect(captureBytes).toHaveBeenCalledTimes(3);
     expect(page.pages).toHaveLength(3);
     expect(write).not.toHaveBeenCalled();

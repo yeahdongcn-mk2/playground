@@ -799,6 +799,15 @@ export function expectedCaptureSha256(
 export const MANIFEST_CAPTURE_ATTEMPTS = 20;
 
 /**
+ * Default advice appended to the manifest-resample miss error. Callers whose
+ * capture flow has no `--allow-new-bytes` flag or manifest update step pass
+ * `missHint` to replace it.
+ */
+const DEFAULT_MANIFEST_MISS_HINT =
+  'Re-run when the host load drops; if the page changed intentionally, ' +
+  're-run with --allow-new-bytes and update the manifest.';
+
+/**
  * Sample fresh pages until the screenshot bytes equal the manifest sha256.
  *
  * Under host load WebKit can rasterise the shared header, an overlay backdrop
@@ -825,6 +834,11 @@ export const MANIFEST_CAPTURE_ATTEMPTS = 20;
  * keeps trimmed checkouts and new evidence on the previous path. Pass
  * `allowNewBytes` for an intentional UI change: it also samples once and skips
  * the byte comparison.
+ *
+ * The miss error always names the file, recorded sha256, sample count and
+ * observed hashes, and says nothing was written. Its closing advice defaults
+ * to the `--allow-new-bytes` / manifest-update flow; a caller whose capture
+ * flow cannot follow that advice passes `missHint` to replace only that tail.
  */
 export async function captureManifestedScreenshot({
   name,
@@ -841,6 +855,7 @@ export async function captureManifestedScreenshot({
   attempts = MANIFEST_CAPTURE_ATTEMPTS,
   allowNewBytes = false,
   expectedSha256 = expectedCaptureSha256(name),
+  missHint,
   log = console,
 }) {
   if (typeof openPage !== 'function') {
@@ -909,8 +924,7 @@ export async function captureManifestedScreenshot({
     `The capture did not reproduce the recorded ${name} sha256 ${expected} in ` +
       `${limit} fresh page${limit === 1 ? '' : 's'} ` +
       `(observed: ${observed.join(', ') || 'none'}). Nothing was written. ` +
-      'Re-run when the host load drops; if the page changed intentionally, ' +
-      're-run with --allow-new-bytes and update the manifest.',
+      (missHint ?? DEFAULT_MANIFEST_MISS_HINT),
   );
 }
 
