@@ -4967,6 +4967,44 @@ describe('tetris gamepad input', () => {
     expect(hintElements(view.root)).toEqual([]);
   });
 
+  it('hands a held single-player soft drop to the next controller on disconnect', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    gamepad.connect(5);
+    gamepad.connect(2);
+    gamepad.press(5, 'primary');
+    gamepad.release(5, 'primary');
+    const engine = sceneState.engine as TetrisEngine;
+    const scene = sceneState.scene;
+    if (!scene) {
+      throw new Error('the scene should be mounted');
+    }
+    expect(engine.state.status).toBe('running');
+
+    // Both pads hold down, but only the seated first pad (5) drives soft drop.
+    gamepad.press(5, 'down');
+    gamepad.press(2, 'down');
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(true);
+    scene.setGamepadSoftDrop.mockClear();
+    const beforeDisconnect = engine.state.active?.y ?? 0;
+
+    // Disconnecting the seated pad releases its drop, then the still-held pad
+    // (2) takes the seat and resumes both the scene hold and the drop.
+    gamepad.disconnect(5);
+    expect(scene.setGamepadSoftDrop.mock.calls).toEqual([[false], [true]]);
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(true);
+    expect(engine.state.active?.y).toBe(beforeDisconnect + 1);
+
+    // Later runtime ticks keep reaching the scene while the new seat holds it.
+    scene.update.mockClear();
+    sceneState.config?.onUpdate?.(1_000, 45);
+    expect(scene.update).toHaveBeenCalledWith(1_000, 45);
+
+    gamepad.release(2, 'down');
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(false);
+    expect(hintElements(view.root)).toHaveLength(1);
+  });
+
   it('consumes only the first connected controller in single-player', async () => {
     const gamepad = new FakeGamepadRuntime();
     const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
@@ -5180,6 +5218,32 @@ describe('tetris gamepad input', () => {
     state = duelState();
     expect(state.player1.active?.y).toBe(1);
     expect(state.player2.active?.y).toBe(0);
+  });
+
+  it('moves a held duel soft drop to the remaining pad when the first disconnects', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(DUEL_GAMEPAD_HASH, gamepad);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    startDuel(view);
+    gamepad.press(0, 'down');
+    gamepad.press(1, 'down');
+    let state = duelState();
+    expect(state.player1.softDropHeld).toBe(true);
+    expect(state.player2.softDropHeld).toBe(true);
+
+    // Pad 0 leaves, so pad 1 moves from player 2's seat to player 1's seat.
+    // Its still-held down must release player 2 and re-press for player 1.
+    gamepad.disconnect(0);
+    state = duelState();
+    expect(state.player1.softDropHeld).toBe(true);
+    expect(state.player2.softDropHeld).toBe(false);
+
+    // Releasing the re-seated pad stops the new seat.
+    gamepad.release(1, 'down');
+    state = duelState();
+    expect(state.player1.softDropHeld).toBe(false);
+    expect(state.player2.softDropHeld).toBe(false);
   });
 
   it('stops one duel seat soft drop without affecting the other seat', async () => {
