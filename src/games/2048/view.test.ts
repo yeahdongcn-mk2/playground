@@ -335,11 +335,6 @@ class FakeGamepadRuntime implements GamepadRuntime {
     this.emitAction(index, action, 'release', false);
   }
 
-  /** One runtime poll while nothing changed must not repeat a held action. */
-  poll(): void {
-    // No edges: the held sets are unchanged.
-  }
-
   private emitAction(
     index: number,
     action: GamepadAction,
@@ -5043,19 +5038,18 @@ describe('2048 gamepad contract', () => {
     );
   });
 
-  it('triggers a direction once per press edge while it is held', async () => {
+  it('triggers a direction once per press edge and ignores the paired tap and release', async () => {
     const runtime = new FakeGamepadRuntime();
     await mountGamepad(SPREAD_BOARD, runtime);
     runtime.connect(0);
     blurActiveElement();
     const move = vi.spyOn(Game2048Engine.prototype, 'move');
 
-    // The fake emits the shared runtime's press + tap pair for one edge; the
-    // view must act once and ignore the paired tap.
-    runtime.press(0, 'left');
-    expect(move).toHaveBeenCalledTimes(1);
-    runtime.poll();
-    runtime.poll();
+    // The shared runtime emits a `press` / `tap` pair for one edge and nothing
+    // further while the action stays held; that no-repeat guarantee belongs to
+    // `GamepadService` (covered in src/core/gamepad.test.ts), not the view.
+    // Here the view must act once on the press and ignore the paired tap and
+    // the release edge.
     runtime.press(0, 'left');
     expect(move).toHaveBeenCalledTimes(1);
 
@@ -5064,6 +5058,7 @@ describe('2048 gamepad contract', () => {
     runtime.press(0, 'left');
     expect(move).toHaveBeenCalledTimes(2);
     runtime.release(0, 'left');
+    expect(move).toHaveBeenCalledTimes(2);
   });
 
   it('stops responding to gamepad input after destroy', async () => {
