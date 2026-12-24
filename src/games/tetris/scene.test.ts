@@ -344,6 +344,73 @@ describe('fixed stepping and soft drop', () => {
     expect(harness.callbacks.onStep).not.toHaveBeenCalled();
   });
 
+  it('holds gamepad soft drop across frames and stops on release', () => {
+    const engine = makeEngine({ initialPiece: 'T' });
+    const harness = createHarness(engine);
+    const startY = engine.state.active?.y ?? 0;
+    harness.callbacks.onStep.mockClear();
+
+    harness.scene.setGamepadSoftDrop(true);
+    harness.scene.update(45, 45);
+    expect(engine.state.active?.y).toBe(startY + 1);
+    harness.scene.update(90, 45);
+    expect(engine.state.active?.y).toBe(startY + 2);
+
+    harness.scene.setGamepadSoftDrop(false);
+    harness.callbacks.onStep.mockClear();
+    harness.scene.update(135, 45);
+    expect(engine.state.active?.y).toBe(startY + 2);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+  });
+
+  it('keeps soft drop running while either the keyboard or gamepad still holds it', () => {
+    const engine = makeEngine({ initialPiece: 'T' });
+    const harness = createHarness(engine);
+    const startY = engine.state.active?.y ?? 0;
+
+    // A keyboard release must not stop a gamepad hold.
+    harness.scene.setGamepadSoftDrop(true);
+    harness.scene.keyDown(keyEvent('keydown', 'ArrowDown'));
+    harness.scene.keyUp(keyEvent('keyup', 'ArrowDown'));
+    harness.scene.update(45, 45);
+    expect(engine.state.active?.y).toBe(startY + 1);
+
+    // A gamepad release must not stop a keyboard hold.
+    harness.scene.keyDown(keyEvent('keydown', 'ArrowDown'));
+    harness.scene.setGamepadSoftDrop(false);
+    harness.scene.update(90, 45);
+    expect(engine.state.active?.y).toBe(startY + 2);
+
+    harness.scene.keyUp(keyEvent('keyup', 'ArrowDown'));
+    harness.callbacks.onStep.mockClear();
+    harness.scene.update(135, 45);
+    expect(engine.state.active?.y).toBe(startY + 2);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+  });
+
+  it('releases gamepad soft drop on window blur and ignores it after destroy', () => {
+    const engine = makeEngine({ initialPiece: 'T' });
+    const harness = createHarness(engine);
+    const startY = engine.state.active?.y ?? 0;
+
+    harness.scene.setGamepadSoftDrop(true);
+    harness.scene.update(45, 45);
+    expect(engine.state.active?.y).toBe(startY + 1);
+
+    window.dispatchEvent(new Event('blur'));
+    harness.callbacks.onStep.mockClear();
+    harness.scene.update(90, 45);
+    expect(engine.state.active?.y).toBe(startY + 1);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+
+    harness.scene.setGamepadSoftDrop(true);
+    harness.scene.destroy();
+    harness.scene.setGamepadSoftDrop(true);
+    harness.scene.update(135, 45);
+    expect(engine.state.active?.y).toBe(startY + 1);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+  });
+
   it('locks a resting piece through step instead of waiting for gravity', () => {
     const board: Board = [
       ...emptyRows(18),

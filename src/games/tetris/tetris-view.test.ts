@@ -4,6 +4,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type {
+  GamepadEvent,
+  GamepadListener,
+  GamepadRuntime,
+  GamepadSubscriptionOptions,
+} from '../../core/gamepad';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import {
@@ -18,6 +24,10 @@ import {
 } from '../../share/best-score-lock';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
+import {
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import {
   keyboardKeycapFor,
   keyboardKeycapsFor,
@@ -83,6 +93,7 @@ const sceneState = vi.hoisted(() => ({
     getTimingSnapshot: Mock;
     restoreTimingSnapshot: Mock;
     flashClear: Mock;
+    setGamepadSoftDrop: Mock;
     destroy: Mock;
   },
   timing: { gravityClock: 0, softDropClock: 0 },
@@ -139,6 +150,7 @@ vi.mock('./scene', async (importOriginal) => {
         },
       );
       flashClear = vi.fn();
+      setGamepadSoftDrop = vi.fn();
       destroy = vi.fn();
 
       constructor(
@@ -488,6 +500,158 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
+class TrackingStore extends MemoryStore {
+  readonly written = new Set<string>();
+
+  override setItem(key: string, value: string): void {
+    this.written.add(key);
+    super.setItem(key, value);
+  }
+}
+
+/**
+ * Injected fake GamepadRuntime for deterministic gamepad tests. It mirrors the
+ * shared runtime's contract (connection events, press / release edges plus a
+ * non-repeating tap, held state, unsubscribe) without touching real hardware.
+ */
+class FakeGamepadRuntime implements GamepadRuntime {
+  private readonly pads = new Set<number>();
+  private readonly held = new Map<number, Set<GamepadAction>>();
+  private readonly listeners = new Set<GamepadListener>();
+  private lastListener: GamepadListener | null = null;
+  subscribeOptions: GamepadSubscriptionOptions | undefined;
+  subscribeCalls = 0;
+  unsubscribeCalls = 0;
+  destroyCalls = 0;
+
+  subscribe(
+    listener: GamepadListener,
+    options: GamepadSubscriptionOptions = {},
+  ): () => void {
+    this.subscribeCalls += 1;
+    this.subscribeOptions = options;
+    this.listeners.add(listener);
+    this.lastListener = listener;
+    for (const index of this.connectedIndices()) {
+      listener({
+        type: 'connection',
+        index,
+        connected: true,
+        connectedIndices: this.connectedIndices(),
+      });
+    }
+    let active = true;
+    return () => {
+      if (!active) {
+        return;
+      }
+      active = false;
+      this.unsubscribeCalls += 1;
+      this.listeners.delete(listener);
+    };
+  }
+
+  isPressed(index: number, action: GamepadAction): boolean {
+    return this.held.get(index)?.has(action) ?? false;
+  }
+
+  pressedActions(index: number): readonly GamepadAction[] {
+    const held = this.held.get(index);
+    return held === undefined ? Object.freeze([]) : Object.freeze(Array.from(held));
+  }
+
+  connectedIndices(): readonly number[] {
+    return Object.freeze(Array.from(this.pads).sort((left, right) => left - right));
+  }
+
+  destroy(): void {
+    this.destroyCalls += 1;
+    this.listeners.clear();
+    this.pads.clear();
+    this.held.clear();
+  }
+
+  connect(index: number): void {
+    if (this.pads.has(index)) {
+      return;
+    }
+    this.pads.add(index);
+    this.emit({
+      type: 'connection',
+      index,
+      connected: true,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  disconnect(index: number): void {
+    if (!this.pads.has(index)) {
+      return;
+    }
+    const held = this.held.get(index);
+    if (held !== undefined) {
+      for (const action of Array.from(held)) {
+        held.delete(action);
+        this.emitAction(index, action, 'release', false);
+      }
+    }
+    this.held.delete(index);
+    this.pads.delete(index);
+    this.emit({
+      type: 'connection',
+      index,
+      connected: false,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  press(index: number, action: GamepadAction): void {
+    if (!this.pads.has(index)) {
+      throw new Error(`Cannot press ${action} on disconnected pad ${index}`);
+    }
+    let held = this.held.get(index);
+    if (held === undefined) {
+      held = new Set<GamepadAction>();
+      this.held.set(index, held);
+    }
+    if (held.has(action)) {
+      return;
+    }
+    held.add(action);
+    this.emitAction(index, action, 'press', true);
+    this.emitAction(index, action, 'tap', true);
+  }
+
+  release(index: number, action: GamepadAction): void {
+    const held = this.held.get(index);
+    if (held === undefined || !held.has(action)) {
+      return;
+    }
+    held.delete(action);
+    this.emitAction(index, action, 'release', false);
+  }
+
+  /** Deliver an event even after unsubscribe, to prove stale events are ignored. */
+  deliverRaw(event: GamepadEvent): void {
+    this.lastListener?.(event);
+  }
+
+  private emit(event: GamepadEvent): void {
+    for (const listener of Array.from(this.listeners)) {
+      listener(event);
+    }
+  }
+
+  private emitAction(
+    index: number,
+    action: GamepadAction,
+    phase: 'press' | 'release' | 'tap',
+    pressed: boolean,
+  ): void {
+    this.emit({ type: 'action', index, action, phase, pressed });
+  }
+}
+
 /** A deterministic lock manager that runs callbacks one at a time in order. */
 class SerializingLockManager implements BestScoreLockManager {
   readonly requests: string[] = [];
@@ -577,9 +741,17 @@ async function flushBestScoreWrites(): Promise<void> {
   }
 }
 
-function createServices(store: MemoryStore): GameServices {
+function createServices(
+  store: MemoryStore,
+  gamepad?: GamepadRuntime,
+): GameServices {
   const storage = new StorageService(store);
-  return { storage, audio: new AudioService(storage), reduceMotion: true };
+  return {
+    storage,
+    audio: new AudioService(storage),
+    reduceMotion: true,
+    ...(gamepad === undefined ? {} : { gamepad }),
+  };
 }
 
 interface MountedView {
@@ -601,6 +773,25 @@ async function mountView(
   const handle = await mountTetris(
     root,
     createServices(store),
+    new AbortController().signal,
+    start,
+  );
+  mounted = { root, handle, store };
+  return mounted;
+}
+
+async function mountGamepadView(
+  hash: string,
+  gamepad: GamepadRuntime,
+  store = new MemoryStore(),
+  start?: GameStart,
+): Promise<MountedView> {
+  window.location.hash = hash;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handle = await mountTetris(
+    root,
+    createServices(store, gamepad),
     new AbortController().signal,
     start,
   );
@@ -4599,6 +4790,513 @@ describe('tetris keyboard closed loop', () => {
     expect(
       document.activeElement?.closest('[data-testid="overlay"]'),
     ).toBeNull();
+  });
+});
+
+describe('tetris gamepad input', () => {
+  const GAMEPAD_HASH = '#/games/tetris?debug=1&piece=T';
+  const DUEL_GAMEPAD_HASH = '#/games/tetris?debug=1&seed=37';
+  const DUEL_FIXED_HASH = '#/games/tetris?debug=1&seed=37&ticks=3';
+
+  interface GamepadDuelApi {
+    readonly gameId: 'tetris';
+    readonly getDuelState: () => TetrisDuelSnapshot | null;
+  }
+
+  function hintElements(root: HTMLElement): HTMLElement[] {
+    return [
+      ...root.querySelectorAll<HTMLElement>('[data-testid="gamepad-hint"]'),
+    ];
+  }
+
+  function duelState(): TetrisDuelSnapshot {
+    const api = (window as unknown as { __playground?: GamepadDuelApi })
+      .__playground;
+    const state = api?.getDuelState();
+    if (!state) {
+      throw new Error('a duel should be active');
+    }
+    return state;
+  }
+
+  function startDuel(view: MountedView): void {
+    const entry = view.root.querySelector<HTMLButtonElement>(
+      `[data-testid="${DUEL_TEST_IDS.start}"]`,
+    );
+    if (!entry) {
+      throw new Error('the duel entry should exist');
+    }
+    entry.click();
+  }
+
+  function duelKeyDown(code: string): void {
+    sceneState.config?.onKeyDown?.(
+      new KeyboardEvent('keydown', {
+        code,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+
+  function advanceDuelMs(total: number, step = 50): void {
+    let elapsed = 0;
+    while (elapsed < total) {
+      const delta = Math.min(step, total - elapsed);
+      sceneState.config?.onUpdate?.(1_000 + elapsed, delta);
+      elapsed += delta;
+    }
+  }
+
+  it('renders no hint without a gamepad runtime', async () => {
+    const view = await mountView(GAMEPAD_HASH);
+    expect(hintElements(view.root)).toEqual([]);
+  });
+
+  it('renders one hint while a gamepad is connected and removes it on disconnect', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    expect(gamepad.subscribeCalls).toBe(1);
+    expect(gamepad.subscribeOptions).toEqual({ gameId: 'tetris' });
+    expect(hintElements(view.root)).toEqual([]);
+
+    gamepad.connect(0);
+    const hints = hintElements(view.root);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]?.textContent).toBe(gamepadHintFor('tetris'));
+    expect(hints[0]?.closest('.tetris-panel')).not.toBeNull();
+    expect(hints[0]?.previousElementSibling?.classList.contains('tetris-hint')).toBe(
+      true,
+    );
+
+    gamepad.connect(1);
+    expect(hintElements(view.root)).toHaveLength(1);
+    gamepad.disconnect(0);
+    expect(hintElements(view.root)).toHaveLength(1);
+    gamepad.disconnect(1);
+    expect(hintElements(view.root)).toEqual([]);
+
+    gamepad.connect(4);
+    expect(hintElements(view.root)).toHaveLength(1);
+    view.handle.destroy();
+    expect(hintElements(view.root)).toEqual([]);
+    expect(gamepad.unsubscribeCalls).toBe(1);
+    expect(gamepad.destroyCalls).toBe(0);
+  });
+
+  it('shows the hint for a controller already connected when the view subscribes', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    gamepad.connect(0);
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    expect(hintElements(view.root)).toHaveLength(1);
+    expect(hintElements(view.root)[0]?.textContent).toBe(
+      gamepadHintFor('tetris'),
+    );
+  });
+
+  it('maps directions, A, Y and Start to the same single-player actions as the keyboard', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    gamepad.connect(0);
+    const engine = sceneState.engine as TetrisEngine;
+    expect(engine.state.status).toBe('ready');
+    expect(textOf(view.root, 'status')).toBe('待开始');
+
+    // A mirrors Space on READY: start the round.
+    gamepad.press(0, 'primary');
+    expect(engine.state.status).toBe('running');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    gamepad.release(0, 'primary');
+
+    // Directions mirror the arrow keys; the tap edge does not repeat them.
+    const startX = engine.state.active?.x ?? 0;
+    gamepad.press(0, 'left');
+    expect(engine.state.active?.x).toBe(startX - 1);
+    gamepad.press(0, 'right');
+    expect(engine.state.active?.x).toBe(startX);
+    const startRotation = engine.state.active?.rotation ?? 0;
+    gamepad.press(0, 'up');
+    expect(engine.state.active?.rotation).not.toBe(startRotation);
+
+    // Start mirrors P / Escape: toggle pause and continue.
+    gamepad.press(0, 'pause');
+    expect(engine.state.status).toBe('paused');
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    gamepad.release(0, 'pause');
+    gamepad.press(0, 'pause');
+    expect(engine.state.status).toBe('running');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    gamepad.release(0, 'pause');
+
+    // A mirrors Space while playing: hard drop locks the piece.
+    const beforeDrop = JSON.stringify(engine.state);
+    gamepad.press(0, 'primary');
+    expect(JSON.stringify(engine.state)).not.toBe(beforeDrop);
+    expect(engine.state.board.flat().some((cell) => cell !== null)).toBe(true);
+
+    // Y mirrors R: restart the round with an empty board.
+    gamepad.press(0, 'restart');
+    expect(engine.state.status).toBe('running');
+    expect(engine.state.board.flat().every((cell) => cell === null)).toBe(true);
+  });
+
+  it('holds soft drop on down press and releases it on release and disconnect', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    gamepad.connect(0);
+    gamepad.press(0, 'primary');
+    const engine = sceneState.engine as TetrisEngine;
+    const scene = sceneState.scene;
+    if (!scene) {
+      throw new Error('the scene should be mounted');
+    }
+    scene.setGamepadSoftDrop.mockClear();
+    const startY = engine.state.active?.y ?? 0;
+
+    gamepad.press(0, 'down');
+    expect(scene.setGamepadSoftDrop.mock.calls).toEqual([[true]]);
+    expect(engine.state.active?.y).toBe(startY + 1);
+
+    gamepad.release(0, 'down');
+    expect(scene.setGamepadSoftDrop.mock.calls).toEqual([[true], [false]]);
+
+    gamepad.press(0, 'down');
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(true);
+    gamepad.disconnect(0);
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(false);
+    expect(hintElements(view.root)).toEqual([]);
+  });
+
+  it('hands a held single-player soft drop to the next controller on disconnect', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    gamepad.connect(5);
+    gamepad.connect(2);
+    gamepad.press(5, 'primary');
+    gamepad.release(5, 'primary');
+    const engine = sceneState.engine as TetrisEngine;
+    const scene = sceneState.scene;
+    if (!scene) {
+      throw new Error('the scene should be mounted');
+    }
+    expect(engine.state.status).toBe('running');
+
+    // Both pads hold down, but only the seated first pad (5) drives soft drop.
+    gamepad.press(5, 'down');
+    gamepad.press(2, 'down');
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(true);
+    scene.setGamepadSoftDrop.mockClear();
+    const beforeDisconnect = engine.state.active?.y ?? 0;
+
+    // Disconnecting the seated pad releases its drop, then the still-held pad
+    // (2) takes the seat and resumes both the scene hold and the drop.
+    gamepad.disconnect(5);
+    expect(scene.setGamepadSoftDrop.mock.calls).toEqual([[false], [true]]);
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(true);
+    expect(engine.state.active?.y).toBe(beforeDisconnect + 1);
+
+    // Later runtime ticks keep reaching the scene while the new seat holds it.
+    scene.update.mockClear();
+    sceneState.config?.onUpdate?.(1_000, 45);
+    expect(scene.update).toHaveBeenCalledWith(1_000, 45);
+
+    gamepad.release(2, 'down');
+    expect(scene.setGamepadSoftDrop).toHaveBeenLastCalledWith(false);
+    expect(hintElements(view.root)).toHaveLength(1);
+  });
+
+  it('consumes only the first connected controller in single-player', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    gamepad.connect(5);
+    gamepad.connect(2);
+    const engine = sceneState.engine as TetrisEngine;
+
+    gamepad.press(2, 'primary');
+    gamepad.press(2, 'pause');
+    expect(engine.state.status).toBe('ready');
+    expect(textOf(view.root, 'status')).toBe('待开始');
+
+    gamepad.press(5, 'primary');
+    expect(engine.state.status).toBe('running');
+    const startX = engine.state.active?.x ?? 0;
+    gamepad.press(2, 'left');
+    expect(engine.state.active?.x).toBe(startX);
+    gamepad.press(5, 'left');
+    expect(engine.state.active?.x).toBe(startX - 1);
+
+    // After the first controller disconnects, the next connected one takes over.
+    gamepad.disconnect(5);
+    gamepad.press(2, 'right');
+    expect(engine.state.active?.x).toBe(startX);
+  });
+
+  it('dispatches no keyboard or click event, adds no storage key and makes no request', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const store = new TrackingStore();
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'))
+        : null;
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad, store);
+    gamepad.connect(0);
+    const dispatchSpy = vi.spyOn(EventTarget.prototype, 'dispatchEvent');
+    const clickSpy = vi.spyOn(HTMLButtonElement.prototype, 'click');
+
+    gamepad.press(0, 'primary');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    gamepad.release(0, 'primary');
+    gamepad.press(0, 'left');
+    gamepad.press(0, 'right');
+    gamepad.press(0, 'up');
+    gamepad.press(0, 'down');
+    gamepad.release(0, 'down');
+    gamepad.press(0, 'pause');
+    gamepad.release(0, 'pause');
+    gamepad.press(0, 'pause');
+    gamepad.release(0, 'pause');
+    gamepad.press(0, 'primary');
+    gamepad.press(0, 'restart');
+
+    const dispatched = dispatchSpy.mock.calls.map(([event]) => event);
+    expect(dispatched.some((event) => event instanceof KeyboardEvent)).toBe(false);
+    expect(
+      dispatched.some(
+        (event) => event instanceof MouseEvent && event.type === 'click',
+      ),
+    ).toBe(false);
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect(fetchSpy?.mock.calls ?? []).toEqual([]);
+    expect([...store.written].every((key) =>
+      [
+        'playground:v1:tetris.run',
+        'playground:v1:tetris.best.normal',
+        'playground:v1:tetris.difficulty',
+      ].includes(key),
+    )).toBe(true);
+    expect(store.written.has('playground:v1:tetris.run')).toBe(true);
+  });
+
+  it('stops responding and ignores stale events after destroy', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(GAMEPAD_HASH, gamepad);
+    gamepad.connect(0);
+    gamepad.press(0, 'primary');
+    const engine = sceneState.engine as TetrisEngine;
+    expect(engine.state.status).toBe('running');
+    const before = JSON.stringify(engine.state);
+
+    view.handle.destroy();
+    mounted = null;
+    expect(gamepad.unsubscribeCalls).toBe(1);
+    expect(hintElements(view.root)).toEqual([]);
+    gamepad.deliverRaw({
+      type: 'action',
+      index: 0,
+      action: 'left',
+      phase: 'press',
+      pressed: true,
+    });
+    gamepad.deliverRaw({
+      type: 'connection',
+      index: 0,
+      connected: false,
+      connectedIndices: [],
+    });
+    expect(JSON.stringify(engine.state)).toBe(before);
+    expect(hintElements(view.root)).toEqual([]);
+    view.root.remove();
+  });
+
+  it('seats two duel gamepads by connection order and keeps Start / Y shared', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(DUEL_GAMEPAD_HASH, gamepad);
+    gamepad.connect(5);
+    gamepad.connect(2);
+    startDuel(view);
+
+    const opening = duelState();
+    const p1X = opening.player1.active?.x ?? 0;
+    const p2X = opening.player2.active?.x ?? 0;
+    gamepad.press(5, 'left');
+    gamepad.press(2, 'right');
+    let state = duelState();
+    expect(state.player1.active?.x).toBe(p1X - 1);
+    expect(state.player2.active?.x).toBe(p2X + 1);
+
+    gamepad.press(5, 'up');
+    gamepad.press(2, 'up');
+    state = duelState();
+    expect(state.player1.active?.rotation).toBe(1);
+    expect(state.player2.active?.rotation).toBe(1);
+
+    const p2BeforeDrop = state.player2;
+    gamepad.press(5, 'primary');
+    state = duelState();
+    expect(state.player1.board.flat().some((cell) => cell !== null)).toBe(true);
+    expect(state.player2).toEqual(p2BeforeDrop);
+    gamepad.press(2, 'primary');
+    expect(duelState().player2.board.flat().some((cell) => cell !== null)).toBe(
+      true,
+    );
+
+    // Start from either controller toggles pause for the shared duel.
+    gamepad.press(5, 'pause');
+    expect(duelState().status).toBe('paused');
+    gamepad.press(2, 'pause');
+    expect(duelState().status).toBe('running');
+
+    // Y from either controller restarts both seats.
+    gamepad.press(2, 'restart');
+    state = duelState();
+    expect(state.status).toBe('running');
+    expect(state.player1.board.flat().every((cell) => cell === null)).toBe(true);
+    expect(state.player2.board.flat().every((cell) => cell === null)).toBe(true);
+    expect(hintElements(view.root)).toHaveLength(1);
+  });
+
+  it('keeps player 2 on the keyboard when only one duel gamepad is connected', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(DUEL_GAMEPAD_HASH, gamepad);
+    gamepad.connect(7);
+    startDuel(view);
+
+    const opening = duelState();
+    const p1X = opening.player1.active?.x ?? 0;
+    const p2X = opening.player2.active?.x ?? 0;
+    gamepad.press(7, 'left');
+    let state = duelState();
+    expect(state.player1.active?.x).toBe(p1X - 1);
+    expect(state.player2.active?.x).toBe(p2X);
+
+    duelKeyDown('KeyA');
+    duelKeyDown('KeyW');
+    duelKeyDown('KeyS');
+    state = duelState();
+    expect(state.player2.active?.x).toBe(p2X - 1);
+    expect(state.player2.active?.rotation).toBe(1);
+    expect(state.player2.softDropHeld).toBe(true);
+    sceneState.config?.onKeyUp?.(
+      new KeyboardEvent('keyup', { code: 'KeyS', bubbles: true }),
+    );
+    expect(duelState().player2.softDropHeld).toBe(false);
+
+    // Keyboard player-1 controls still work alongside the gamepad.
+    duelKeyDown('ArrowRight');
+    expect(duelState().player1.active?.x).toBe(p1X);
+  });
+
+  it('holds each duel seat soft drop across fixed ticks and stops it on release', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(DUEL_FIXED_HASH, gamepad);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    startDuel(view);
+    const opening = duelState();
+    const p1Y = opening.player1.active?.y ?? 0;
+    const p2Y = opening.player2.active?.y ?? 0;
+
+    gamepad.press(0, 'down');
+    gamepad.press(1, 'down');
+    sceneState.config?.onUpdate?.(0, 16);
+    let state = duelState();
+    expect(state.player1.active?.y).toBe(p1Y + 1);
+    expect(state.player2.active?.y).toBe(p2Y + 1);
+
+    // Restart re-arms the fixed-tick seam; only the still-held first pad drops.
+    const restart = view.root.querySelector<HTMLButtonElement>(
+      `[data-testid="${DUEL_TEST_IDS.restart}"]`,
+    );
+    if (!restart) {
+      throw new Error('the duel restart button should exist');
+    }
+    restart.click();
+    gamepad.release(0, 'down');
+    gamepad.release(1, 'down');
+    gamepad.press(0, 'down');
+    sceneState.config?.onUpdate?.(0, 16);
+    state = duelState();
+    expect(state.player1.active?.y).toBe(1);
+    expect(state.player2.active?.y).toBe(0);
+  });
+
+  it('moves a held duel soft drop to the remaining pad when the first disconnects', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(DUEL_GAMEPAD_HASH, gamepad);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    startDuel(view);
+    gamepad.press(0, 'down');
+    gamepad.press(1, 'down');
+    let state = duelState();
+    expect(state.player1.softDropHeld).toBe(true);
+    expect(state.player2.softDropHeld).toBe(true);
+
+    // Pad 0 leaves, so pad 1 moves from player 2's seat to player 1's seat.
+    // Its still-held down must release player 2 and re-press for player 1.
+    gamepad.disconnect(0);
+    state = duelState();
+    expect(state.player1.softDropHeld).toBe(true);
+    expect(state.player2.softDropHeld).toBe(false);
+
+    // Releasing the re-seated pad stops the new seat.
+    gamepad.release(1, 'down');
+    state = duelState();
+    expect(state.player1.softDropHeld).toBe(false);
+    expect(state.player2.softDropHeld).toBe(false);
+  });
+
+  it('stops one duel seat soft drop without affecting the other seat', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const view = await mountGamepadView(DUEL_GAMEPAD_HASH, gamepad);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    startDuel(view);
+    const opening = duelState();
+    const p1Y = opening.player1.active?.y ?? 0;
+    const p2Y = opening.player2.active?.y ?? 0;
+
+    gamepad.press(0, 'down');
+    gamepad.press(1, 'down');
+    advanceDuelMs(120);
+    let state = duelState();
+    expect(state.player1.active?.y).toBe(p1Y + 2);
+    expect(state.player2.active?.y).toBe(p2Y + 2);
+
+    gamepad.release(0, 'down');
+    advanceDuelMs(120);
+    state = duelState();
+    expect(state.player1.active?.y).toBe(p1Y + 2);
+    expect(state.player2.active?.y).toBe(p2Y + 5);
+  });
+
+  it('does not write storage or dispatch keyboard / click events during a gamepad duel', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    const store = new TrackingStore();
+    const view = await mountGamepadView(DUEL_GAMEPAD_HASH, gamepad, store);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    startDuel(view);
+    const dispatchSpy = vi.spyOn(EventTarget.prototype, 'dispatchEvent');
+    const clickSpy = vi.spyOn(HTMLButtonElement.prototype, 'click');
+
+    gamepad.press(0, 'left');
+    gamepad.press(1, 'right');
+    gamepad.press(0, 'up');
+    gamepad.press(1, 'primary');
+    gamepad.press(0, 'pause');
+    gamepad.press(1, 'pause');
+    gamepad.press(0, 'restart');
+
+    const dispatched = dispatchSpy.mock.calls.map(([event]) => event);
+    expect(dispatched.some((event) => event instanceof KeyboardEvent)).toBe(false);
+    expect(
+      dispatched.some(
+        (event) => event instanceof MouseEvent && event.type === 'click',
+      ),
+    ).toBe(false);
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect([...store.written]).toEqual([]);
   });
 });
 
