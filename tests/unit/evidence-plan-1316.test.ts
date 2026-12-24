@@ -1046,6 +1046,8 @@ describe('evidence/plan-1316-records README and docs source index', () => {
     for (const marker of [
       BEFORE_PRODUCT_COMMIT,
       BEFORE_PRODUCT_SHORT,
+      AFTER_PRODUCT_COMMIT,
+      AFTER_PRODUCT_SHORT,
       HISTORICAL_AFTER_PRODUCT_COMMIT,
       HISTORICAL_AFTER_SHORT,
       BEFORE_PRODUCT_TREE_SHA256,
@@ -1059,6 +1061,38 @@ describe('evidence/plan-1316-records README and docs source index', () => {
       'tests/unit/evidence-plan-1316.test.ts',
     ]) {
       expect(indexSection, `docs 索引缺少「${marker}」`).toContain(marker);
+    }
+    expect(indexSection, 'docs 索引缺少 Before 归档展开命令').toContain(
+      `git archive ${BEFORE_PRODUCT_COMMIT} | tar -x -C .plan/plan-1316-records-before`,
+    );
+    expect(indexSection, 'docs 索引缺少 After 归档展开命令').toContain(
+      `git archive ${AFTER_PRODUCT_COMMIT} | tar -x -C .plan/plan-1316-records-after`,
+    );
+    for (const historical of [
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(
+        indexSection,
+        `docs 索引不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        indexSection,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+    }
+    const docsPins = extractEvidenceReproPins(indexSection);
+    expect(docsPins.map((pin) => pin.commit), 'docs 索引的 git archive pin').toEqual(
+      [BEFORE_PRODUCT_COMMIT, AFTER_PRODUCT_COMMIT],
+    );
+    const docsPinSummary = assertEvidenceReproPinsReachable(docsPins, {
+      root: ROOT,
+    });
+    expect(
+      docsPinSummary.checked.length + docsPinSummary.skipped.length,
+    ).toBe(docsPins.length);
+    for (const verdict of docsPinSummary.skipped) {
+      expect(verdict.status).toBe('unknown');
     }
     for (const shot of SHOTS) {
       expect(indexSection, `docs 索引缺少 ${shot.file}`).toContain(shot.file);

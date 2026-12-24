@@ -59,6 +59,7 @@ const DOCS_README_PATH = join(DOCS_DIR, 'README.md');
 const BEFORE_COMMIT = '6b4bbe3e91d3a8bf935922653b0a5ff729a7126c';
 const BEFORE_SHORT = '6b4bbe3e';
 const AFTER_COMMIT = '7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f';
+const AFTER_SHORT = '7d930b42';
 const AFTER_PATCH = 'evidence/plan-814/after-product.patch';
 const AFTER_PATCH_SHA256 =
   '42600f8a3aa7c85b7e292466e0249bb8cd2aaaaf8f11f41dba9d9b81aa5314cb';
@@ -94,6 +95,15 @@ function archiveIsLocal(commit: string): boolean {
       env: GIT_ENV,
     }).status === 0
   );
+}
+
+function afterCommitPins(text: string): string[] {
+  return [
+    ...new Set(
+      [...text.matchAll(/--after-commit(?:[ \t]+|=)([0-9a-fA-F]{7,40})(?![0-9a-fA-F])/g)]
+        .map((match) => (match[1] ?? '').toLowerCase()),
+    ),
+  ];
 }
 
 const ARCHIVE_PARITY_AVAILABLE =
@@ -940,20 +950,48 @@ describe('evidence/plan-814', () => {
   it('documents the Before/After lanes, hashes and reproduction in the docs index', () => {
     expect(docs, 'docs 章节缺少 Before 完整 commit').toContain(BEFORE_COMMIT);
     expect(docs, 'docs 章节缺少 Before 短号').toContain(BEFORE_SHORT);
-    expect(docs, 'docs 章节缺少 After 完整 commit').toContain(
-      HISTORICAL_AFTER_COMMIT,
+    expect(docs, 'docs 章节缺少 After 完整 commit').toContain(AFTER_COMMIT);
+    expect(docs, 'docs 章节缺少 After 短号').toContain(AFTER_SHORT);
+    expect(docs, 'docs 章节缺少 After 归档命令').toContain(
+      `git archive ${AFTER_COMMIT}`,
     );
-    expect(docs, 'docs 章节缺少 After 短号').toContain(HISTORICAL_AFTER_SHORT);
     expect(docs, 'docs 章节缺少基线归档命令').toContain(
-      `git archive ${BEFORE_SHORT}`,
+      `git archive ${BEFORE_COMMIT}`,
     );
-    expect(docs, 'docs 章节缺少基线目录准备').toContain(
-      'mkdir -p .plan/plan-814-before',
+    expect(docs, 'docs 章节缺少归档目录准备').toContain(
+      'mkdir -p .plan/plan-814-before .plan/plan-814-after',
+    );
+    expect(docs, 'docs 章节缺少 After 补丁').toContain(AFTER_PATCH);
+    expect(docs, 'docs 章节缺少 After 补丁 sha256').toContain(
+      AFTER_PATCH_SHA256,
+    );
+    expect(docs, 'docs 章节缺少 After 补丁应用命令').toContain(
+      `git apply --directory=.plan/plan-814-after ${AFTER_PATCH}`,
     );
     expect(docs, 'docs 章节缺少复现命令').toContain(REPRODUCTION_COMMAND);
     expect(docs, 'docs 章节缺少 --after-commit').toContain(
-      `--after-commit ${HISTORICAL_AFTER_COMMIT}`,
+      `--after-commit ${AFTER_COMMIT}`,
     );
+    expect(docs, 'docs 章节缺少历史 After provenance 说明').toContain(
+      HISTORICAL_AFTER_COMMIT,
+    );
+    expect(docs, 'docs 章节缺少历史分支 provenance 说明').toContain(
+      HISTORICAL_BRANCH_COMMIT,
+    );
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+      HISTORICAL_BRANCH_COMMIT,
+    ]) {
+      expect(
+        docs,
+        `docs 章节不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        docs,
+        `docs 章节不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+    }
     expect(docs, 'docs 章节缺少 Before 产品树指纹配对').toContain(
       `Before 为 \`${BASELINE_PRODUCT_TREE_SHA256}\``,
     );
@@ -970,6 +1008,25 @@ describe('evidence/plan-814', () => {
       '../../evidence/plan-814/README.md',
     );
     expect(docs, 'docs 章节缺少 320×640').toContain('320×640');
+    const docsArchivePins = extractEvidenceReproPins(docs);
+    expect(
+      docsArchivePins.map((pin) => pin.commit),
+      'docs 章节的 git archive pin',
+    ).toEqual([BEFORE_COMMIT, AFTER_COMMIT]);
+    const docsAfterPins = afterCommitPins(docs);
+    expect(docsAfterPins, 'docs 章节的 --after-commit pin').toEqual([
+      AFTER_COMMIT,
+    ]);
+    const docsPinSummary = assertEvidenceReproPinsReachable(
+      [...docsArchivePins, ...docsAfterPins],
+      { root: ROOT },
+    );
+    expect(
+      docsPinSummary.checked.length + docsPinSummary.skipped.length,
+    ).toBe(docsArchivePins.length + docsAfterPins.length);
+    for (const verdict of docsPinSummary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
     for (const marker of [
       'DPR 1',
       '真实 Chromium',
