@@ -7,7 +7,8 @@
  *
  *   before: main 3b556a49ab49dde302585df575a463c64077b802, where the Tetris
  *           view ignores start.config difficulty and renders no selector;
- *   after:  the rebased t1 product revision (eb5b4519), which wires
+ *   after:  the main squash merge commit bb046fb7 (#1281), whose product
+ *           tree matches the rebased t1 revision eb5b4519: it wires
  *           difficulty.ts into the view, renders the three-tier selector and
  *           keeps the READY state unchanged for ordinary normal play.
  *
@@ -17,7 +18,7 @@
  *
  *   mkdir -p .plan/plan-1269-tetris-before .plan/plan-1269-tetris-after
  *   git archive 3b556a49ab49dde302585df575a463c64077b802 | tar -x -C .plan/plan-1269-tetris-before
- *   git archive <after> | tar -x -C .plan/plan-1269-tetris-after
+ *   git archive bb046fb788c33acedd56050796539da06f171dfe | tar -x -C .plan/plan-1269-tetris-after
  *   npm run screenshots:container -- evidence/plan-1269-tetris/capture.mjs
  *
  * The scenario is `#/games/tetris?debug=1&seed=135&piece=T&board=<fixed>` in
@@ -67,7 +68,7 @@ const BEFORE_ROOT = '.plan/plan-1269-tetris-before';
 const AFTER_ROOT = '.plan/plan-1269-tetris-after';
 const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
 const AFTER_COMMIT =
-  'eb5b45198c5d76388f88853afccd52973c84f10e';
+  'bb046fb788c33acedd56050796539da06f171dfe';
 const BEFORE_TREE_SHA256 =
   '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
 const AFTER_TREE_SHA256 =

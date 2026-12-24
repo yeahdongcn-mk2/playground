@@ -1,16 +1,23 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   Plan1446T2EvidenceError,
+  AFTER_PATCH,
+  AFTER_PATCH_SHA256,
   archivePinForPhase,
   assertPinnedArchiveTree,
   preparePinnedArchiveTree,
   resolveAfterCommitFlag,
   type Plan1446T2ArchivePhase,
 } from '../../scripts/lib/plan-1446-t2-evidence.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 /**
  * Structural guard for the 2048 terminal settlement overlay Before / After
@@ -31,8 +38,10 @@ const CONTRACT_PATH = join(ROOT, 'scripts', 'lib', 'plan-1446-t2-evidence.mjs');
 
 const BEFORE_COMMIT = 'c4b081cd85b10b1905ab2ecf950f925f6f528328';
 const BEFORE_SHORT = 'c4b081cd';
-const AFTER_COMMIT = 'ef01db10c42287115844dfe3753440baaac58c34';
-const AFTER_SHORT = 'ef01db10';
+const AFTER_COMMIT = 'c4b081cd85b10b1905ab2ecf950f925f6f528328';
+const AFTER_SHORT = 'c4b081cd';
+const HISTORICAL_AFTER_COMMIT = 'ef01db10c42287115844dfe3753440baaac58c34';
+const HISTORICAL_AFTER_SHORT = 'ef01db10';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '3e3397c521221c969f2cbc05cdb806c2260b7d9ae730b97d9492f0794d274455';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -59,6 +68,8 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly afterPatch: string;
+  readonly afterPatchSha256: string;
   readonly provenance: {
     readonly before: PinnedProvenance;
     readonly after: PinnedProvenance;
@@ -169,6 +180,10 @@ describe('plan-1446-t2 pinned archive contract', () => {
   it('validates both pinned archive phases and rejects sha256 / file count mismatches', () => {
     for (const { phase, ...provenance } of PINNED_PHASES) {
       const { commit, productTreeSha256, fileCount } = provenance;
+      const recovery =
+        phase === 'after'
+          ? `Re-extract git archive ${commit.slice(0, 8)} and apply ${AFTER_PATCH}.`
+          : `Re-extract git archive ${commit.slice(0, 8)}.`;
       expect(archivePinForPhase(phase)).toEqual(provenance);
       expect(
         assertPinnedArchiveTree(phase, productDigest(productTreeSha256, fileCount)),
@@ -181,7 +196,7 @@ describe('plan-1446-t2 pinned archive contract', () => {
       expect(shaMismatch).toContain(
         `expected the pinned ${commit.slice(0, 8)} tree ${productTreeSha256} (${fileCount} files)`,
       );
-      expect(shaMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+      expect(shaMismatch).toContain(recovery);
 
       // Matching sha256 but a different file count must fail too.
       const countMismatch = thrownMessage(() =>
@@ -190,13 +205,13 @@ describe('plan-1446-t2 pinned archive contract', () => {
       expect(countMismatch).toContain(
         `(${String(fileCount + 1)} files), expected the pinned ${commit.slice(0, 8)}`,
       );
-      expect(countMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+      expect(countMismatch).toContain(recovery);
 
       // Both dimensions wrong must fail and still name the fixed archive.
       const bothMismatch = thrownMessage(() =>
         assertPinnedArchiveTree(phase, productDigest('f'.repeat(64), fileCount - 1)),
       );
-      expect(bothMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+      expect(bothMismatch).toContain(recovery);
     }
   });
 
@@ -206,6 +221,10 @@ describe('plan-1446-t2 pinned archive contract', () => {
     ).toContain('Unknown archive phase "during"; expected "before" or "after".');
 
     for (const { phase, commit, productTreeSha256 } of PINNED_PHASES) {
+      const recovery =
+        phase === 'after'
+          ? `Re-extract git archive ${commit.slice(0, 8)} and apply ${AFTER_PATCH}.`
+          : `Re-extract git archive ${commit.slice(0, 8)}.`;
       for (const malformed of [
         null,
         undefined,
@@ -221,7 +240,7 @@ describe('plan-1446-t2 pinned archive contract', () => {
         expect(message).toContain(
           `expected the pinned ${commit.slice(0, 8)} tree ${productTreeSha256}`,
         );
-        expect(message).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+        expect(message).toContain(recovery);
       }
     }
   });
@@ -231,6 +250,13 @@ describe('plan-1446-t2 pinned archive contract', () => {
       const { phase, commit, root, productTreeSha256, fileCount } = expected;
       const hostRoot = `/repo/${root}`;
       const displayRoot = (path: string) => path.replace('/repo/', '');
+      const basePrepareCommand =
+        `mkdir -p ${root} && git archive ${commit.slice(0, 8)} | ` +
+        `tar -x -C ${root}`;
+      const prepareCommand =
+        phase === 'after'
+          ? `${basePrepareCommand} && git apply --unidiff-zero --directory=${root} ${AFTER_PATCH}`
+          : basePrepareCommand;
       const digestCalls: { root: string; prepareCommand: string }[] = [];
       const provenance = preparePinnedArchiveTree({
         phase,
@@ -252,9 +278,7 @@ describe('plan-1446-t2 pinned archive contract', () => {
       expect(digestCalls).toEqual([
         {
           root: hostRoot,
-          prepareCommand:
-            `mkdir -p ${root} && git archive ${commit.slice(0, 8)} | ` +
-            `tar -x -C ${root}`,
+          prepareCommand,
         },
       ]);
 
@@ -298,9 +322,13 @@ describe('plan-1446-t2 pinned archive contract', () => {
       );
       expect(missing).toContain(`Missing ${phase} product tree at ${root}.`);
       expect(missing).toContain(`git archive ${commit.slice(0, 8)}`);
-      expect(missing).not.toContain(
-        `git archive ${(phase === 'before' ? AFTER_COMMIT : BEFORE_COMMIT).slice(0, 8)}`,
-      );
+      if (phase === 'after') {
+        expect(missing).toContain(
+          `git apply --unidiff-zero --directory=${root} ${AFTER_PATCH}`,
+        );
+      } else {
+        expect(missing).not.toContain('git apply');
+      }
     }
   });
 
@@ -324,6 +352,7 @@ describe('plan-1446-t2 pinned archive contract', () => {
         `--after-commit ${otherCommit} does not match the pinned After archive commit ${AFTER_COMMIT}`,
       );
       expect(mismatch).toContain(`git archive ${AFTER_SHORT}`);
+      expect(mismatch).toContain(AFTER_PATCH);
       expect(mismatch).not.toContain(`git archive ${otherCommit.slice(0, 8)}`);
       expect(mismatch).not.toContain(`expected the pinned ${otherCommit.slice(0, 8)}`);
     }
@@ -349,6 +378,8 @@ describe('plan-1446-t2 fixed archive provenance', () => {
     expect(report.baselineShort).toBe(BEFORE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
+    expect(report.afterPatchSha256).toBe(AFTER_PATCH_SHA256);
     expect(report.provenance).toEqual(PINNED_PROVENANCE);
     expect(Object.keys(report.provenance).sort()).toEqual(['after', 'before']);
     expect(reportText).not.toContain('workingTree');
@@ -359,6 +390,8 @@ describe('plan-1446-t2 fixed archive provenance', () => {
     for (const expected of [
       BEFORE_COMMIT,
       AFTER_COMMIT,
+      AFTER_PATCH,
+      AFTER_PATCH_SHA256,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       `BEFORE_PRODUCT_FILE_COUNT = ${String(BEFORE_PRODUCT_FILE_COUNT)}`,
@@ -438,12 +471,17 @@ describe('plan-1446-t2 fixed archive provenance', () => {
     for (const expected of [
       BEFORE_COMMIT,
       AFTER_COMMIT,
+      AFTER_PATCH,
+      AFTER_PATCH_SHA256,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       '.plan/plan-1446-t2-before',
       '.plan/plan-1446-t2-after',
       `git archive ${BEFORE_SHORT} | tar -x -C .plan/plan-1446-t2-before`,
       `git archive ${AFTER_SHORT} | tar -x -C .plan/plan-1446-t2-after`,
+      `git apply --unidiff-zero --directory=.plan/plan-1446-t2-after ${AFTER_PATCH}`,
+      AFTER_PATCH_SHA256,
+      HISTORICAL_AFTER_SHORT,
       CAPTURE_COMMAND,
     ]) {
       expect(flatReadme, expected).toContain(expected);
@@ -452,12 +490,42 @@ describe('plan-1446-t2 fixed archive provenance', () => {
     expect(flatReadme).toContain('不是当前工作树');
     expect(flatReadme).toContain('不计算也不比较当前工作树');
     expect(flatReadme).toContain('任意当前 `main` 工作树');
-    expect(flatReadme).toContain('产品树可与 `ef01db10` 不同');
+    expect(flatReadme).toContain('产品树可与历史 `ef01db10` 不同');
 
     // Stale claims that recapture requires the current worktree to equal After.
     expect(flatReadme).not.toContain('与当前工作树产品树一致');
     expect(flatReadme).not.toMatch(/当前工作树[^。]{0,60}?(?:一致|相同|等于)/);
     expect(flatReadme).not.toMatch(/After[^。]{0,40}?与当前工作树/);
+  });
+});
+
+describe('plan-1446-t2 reproducible After patch and README pins', () => {
+  it('commits the reproducible After patch with its recorded sha256', () => {
+    const patchPath = join(ROOT, AFTER_PATCH);
+    const bytes = readFileSync(patchPath);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+      AFTER_PATCH_SHA256,
+    );
+    expect(AFTER_PATCH).toBe('evidence/plan-1446-t2/after-product.patch');
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
+    expect(report.afterPatchSha256).toBe(AFTER_PATCH_SHA256);
+  });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_SHORT]);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    expect(stripComments(captureSource)).not.toContain(
+      `AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`,
+    );
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
   });
 });
 

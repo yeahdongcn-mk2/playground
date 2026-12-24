@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   AFTER_FILE_COUNT,
+  AFTER_PATCH,
+  AFTER_PATCH_SHA256,
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_SHORT,
   AFTER_PRODUCT_TREE_SHA256,
@@ -14,6 +16,10 @@ import {
   BEFORE_PRODUCT_TREE_SHA256,
   digestProductTreeFiles,
 } from '../../evidence/plan-1446-t1/provenance.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 interface Rect {
   readonly x: number;
@@ -85,6 +91,8 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly afterPatch: string;
+  readonly afterPatchSha256: string;
   readonly provenance: {
     readonly before: ProvenanceLane;
     readonly after: ProvenanceLane;
@@ -136,6 +144,8 @@ interface ExpectedShot {
   readonly scrolled: boolean;
 }
 
+const HISTORICAL_AFTER_COMMIT = '4b1cee9b99ed03fc8ae1d4177b067b2a96b09610';
+const HISTORICAL_AFTER_SHORT = '4b1cee9b';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_RELATIVE = 'evidence/plan-1446-t1';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
@@ -177,6 +187,7 @@ const EXPECTED_FILES = [
   "after-levelclear-768x640.png",
   "after-levelclear-861x800.png",
   "after-product-tree.json",
+  "after-product.patch",
   "before-gameover-1024x768.png",
   "before-gameover-1280x720.png",
   "before-gameover-1440x1000.png",
@@ -526,6 +537,9 @@ describe('evidence/plan-1446-t1 committed files and PNG bytes', () => {
     expect(readme).toContain('不是 mockup');
     expect(readme).toContain(BEFORE_PRODUCT_COMMIT);
     expect(readme).toContain(AFTER_PRODUCT_COMMIT);
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    expect(readme).toContain(HISTORICAL_AFTER_SHORT);
     expect(readme).toContain(CAPTURE_COMMAND);
     expect(readme).toContain('深色主题');
     for (const viewport of VIEWPORT_NAMES) {
@@ -544,6 +558,8 @@ describe('evidence/plan-1446-t1 capture report provenance and environment', () =
     expect(report.baselineShort).toBe(BEFORE_PRODUCT_SHORT);
     expect(report.afterCommit).toBe(AFTER_PRODUCT_COMMIT);
     expect(report.afterShort).toBe(AFTER_PRODUCT_SHORT);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
+    expect(report.afterPatchSha256).toBe(AFTER_PATCH_SHA256);
     expect(report.provenance.before).toEqual({
       commit: BEFORE_PRODUCT_COMMIT,
       sha256: BEFORE_PRODUCT_TREE_SHA256,
@@ -724,6 +740,35 @@ describe('evidence/plan-1446-t1 settlement mask layout evidence', () => {
   });
 });
 
+describe('evidence/plan-1446-t1 reproducible After patch and README pins', () => {
+  it('commits the reproducible After patch with its recorded sha256', () => {
+    const patchPath = join(EVIDENCE_DIR, 'after-product.patch');
+    const bytes = readFileSync(patchPath);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+      AFTER_PATCH_SHA256,
+    );
+    expect(AFTER_PATCH).toBe('evidence/plan-1446-t1/after-product.patch');
+    const readme = readFileSync(README_PATH, 'utf8');
+    expect(readme).toContain(AFTER_PATCH);
+    expect(readme).toContain(AFTER_PATCH_SHA256);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
+    expect(report.afterPatchSha256).toBe(AFTER_PATCH_SHA256);
+  });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const readme = readFileSync(README_PATH, 'utf8');
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_PRODUCT_SHORT]);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  });
+});
+
 describe('evidence/plan-1446-t1 docs source index and manifest isolation', () => {
   it('indexes the evidence lane from docs/screenshots/README.md with the capture command', () => {
     const index = readFileSync(DOCS_SCREENSHOTS_README_PATH, 'utf8');
@@ -734,7 +779,8 @@ describe('evidence/plan-1446-t1 docs source index and manifest isolation', () =>
       '[`evidence/plan-1446-t1/`](../../evidence/plan-1446-t1/README.md)',
     );
     expect(index).toContain(BEFORE_PRODUCT_COMMIT);
-    expect(index).toContain(AFTER_PRODUCT_COMMIT);
+    expect(index).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(index).toContain(HISTORICAL_AFTER_SHORT);
     expect(index).toContain(CAPTURE_COMMAND);
     expect(index).toContain('tests/unit/evidence-plan-1446-t1.test.ts');
     for (const shot of SHOTS) {

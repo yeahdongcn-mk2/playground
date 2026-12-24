@@ -22,14 +22,18 @@
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
 | Before | `977777c26c31bcb76b10c51e399ff5fab42a66f4`（`977777c2`） | rebase 后的 `origin/main`：大厅次入口行只有「今日一局」与「战绩册」两枚链接。 |
-| After | `5a916e0396d53276edbadf95d4f677d2450544c8`（`5a916e03`） | PR #1139 的 head 分支 `agent/plan-1134-t0` 上的产品提交：同一行追加「幽灵墙 →」，指向 `#/ghosts`。 |
+| After | `977777c26c31bcb76b10c51e399ff5fab42a66f4`（`977777c2`，main 可达基线）+ 仓库内补丁 [`after-product.patch`](./after-product.patch) | 补丁把产品树重建为历史 PR 分支产品提交 `5a916e0396d53276edbadf95d4f677d2450544c8`（`5a916e03`）的同一棵树：同一行追加「幽灵墙 →」，指向 `#/ghosts`。 |
 
-两棵树都由 `git archive` 展开成固定产品树后独立构建；After 的截图不构建当前
-checkout 的未提交状态。证据文件本身在 After 产品提交之后的一个提交里加入，不参与
-Vite 构建（`PRODUCT_TREE_ROOTS` 不含 `evidence/`），因此采集到的 After 构建只由
-`5a916e03` 的产品源码决定。脚本用两棵树的 `.origin-commit` 与 `hub.ts` / `router.ts`
-/ `app.css` 的三处源码标记分别确认「没有入口」和「有入口」状态，标记不符会在构建前
-退出。
+两棵树都由 `git archive 977777c26c31bcb76b10c51e399ff5fab42a66f4` 展开成固定产品树后独立构建；After 的截图不构建当前
+checkout 的未提交状态。`origin/main` 上没有产品树与 `5a916e03` 完全相同的 squash 合并
+提交（PR #1139 的 squash 合并提交 `f8163500` 还带入了较新的 `public/social-preview.png`），
+因此 After 改为 main 可达基线 `977777c2` 加仓库内补丁 `after-product.patch`
+（sha256 `3e62483941d5fa2902b56008d9ad010efbf6ab1c4bf72f1e7df4e6d5811d422e`）重建同一产品树；`5a916e03` 只保留为历史产品提交说明，不再
+作为复现 pin。脚本用两棵树的 `.origin-commit`、产品树摘要（Before
+`bfa3db504057a3fac968321bd47918b5e6da86986de7a34acc0a953a4baf1f4d`，After
+`b2fd9b21d46fab013feea95ce3753e850a789d2ce5c91066fffd2a78bbca5cce`）与
+`hub.ts` / `router.ts` / `app.css` 的三处源码标记分别确认「没有入口」和「有入口」状态，
+标记或摘要不符会在构建前退出。
 
 ## 场景与断言
 
@@ -112,13 +116,13 @@ padding 收紧到 4px。上面的 390×844 对照就是这一档的 Before/After
 | 文件 | 版本 | 视口 / PNG 尺寸 | sha256 |
 | --- | --- | --- | --- |
 | `before-hub-ghosts-entry-breakout-1440x1000.png` | Before（`977777c2`） | 1440×1000 / 1440×1000 | `d81651689820aed801484991da3bbdcdb79d42a09ff803ba9fc01839a6ed458c` |
-| `after-hub-ghosts-entry-breakout-1440x1000.png` | After（`5a916e03`） | 1440×1000 / 1440×1000 | `ba8721f1f55b4f05b6bb369dc44bdfd6e9197da9619b9e169c84b6c0036f5581` |
+| `after-hub-ghosts-entry-breakout-1440x1000.png` | After（`977777c2` + 补丁） | 1440×1000 / 1440×1000 | `ba8721f1f55b4f05b6bb369dc44bdfd6e9197da9619b9e169c84b6c0036f5581` |
 | `before-hub-ghosts-entry-breakout-320x640.png` | Before（`977777c2`） | 320×640 / 640×1280 | `822672505aeaebadaae01743e90de048fd5904042b08e10546ac90eb488986b7` |
-| `after-hub-ghosts-entry-breakout-320x640.png` | After（`5a916e03`） | 320×640 / 640×1280 | `a384dcea3190404ab01dc05dd876284a994a86f114d3a2e31e9f9d83175348eb` |
+| `after-hub-ghosts-entry-breakout-320x640.png` | After（`977777c2` + 补丁） | 320×640 / 640×1280 | `a384dcea3190404ab01dc05dd876284a994a86f114d3a2e31e9f9d83175348eb` |
 | `before-hub-ghosts-entry-breakout-390x844.png` | Before（`977777c2`） | 390×844 / 780×1688 | `36216bdfd2ed4f186c7fccdbca6e6a5c3734b21d24a73aad6ea10032e6fabf40` |
-| `after-hub-ghosts-entry-breakout-390x844.png` | After（`5a916e03`） | 390×844 / 780×1688 | `d4feddf96e0981504c1d7a131dfd2b4c03a3969ae6164452d03240b6cf4b6dfd` |
+| `after-hub-ghosts-entry-breakout-390x844.png` | After（`977777c2` + 补丁） | 390×844 / 780×1688 | `d4feddf96e0981504c1d7a131dfd2b4c03a3969ae6164452d03240b6cf4b6dfd` |
 | `before-hub-ghosts-entry-tetris-320x640.png` | Before（`977777c2`） | 320×640 / 640×1280 | `bb394c9970ce2dcc45f7b71f01c3dba26c2b84151cbf17534bb407e9efca977e` |
-| `after-hub-ghosts-entry-tetris-320x640.png` | After（`5a916e03`） | 320×640 / 640×1280 | `dc4dce870e30c8dab62e15460278ed08c4e0b628de7e5d5b3953b7f0981529ec` |
+| `after-hub-ghosts-entry-tetris-320x640.png` | After（`977777c2` + 补丁） | 320×640 / 640×1280 | `dc4dce870e30c8dab62e15460278ed08c4e0b628de7e5d5b3953b7f0981529ec` |
 
 ## 1440×1000 对照（打砖块）
 
@@ -168,9 +172,10 @@ After：同一最宽日题，三枚入口仍同排、单行高度 45.55px，行�
 ```sh
 mkdir -p .plan/plan-1134-before .plan/plan-1134-after
 git archive 977777c26c31bcb76b10c51e399ff5fab42a66f4 | tar -x -C .plan/plan-1134-before
-git archive 5a916e0396d53276edbadf95d4f677d2450544c8 | tar -x -C .plan/plan-1134-after
+git archive 977777c26c31bcb76b10c51e399ff5fab42a66f4 | tar -x -C .plan/plan-1134-after
+git apply --unidiff-zero --directory=.plan/plan-1134-after evidence/plan-1134/after-product.patch
 printf '%s\n' 977777c26c31bcb76b10c51e399ff5fab42a66f4 > .plan/plan-1134-before/.origin-commit
-printf '%s\n' 5a916e0396d53276edbadf95d4f677d2450544c8 > .plan/plan-1134-after/.origin-commit
+printf '%s\n' 977777c26c31bcb76b10c51e399ff5fab42a66f4 > .plan/plan-1134-after/.origin-commit
 ln -s ../../node_modules .plan/plan-1134-before/node_modules
 ln -s ../../node_modules .plan/plan-1134-after/node_modules
 npm run deps:worktree
@@ -180,10 +185,12 @@ npm run deps:worktree
 
 ```sh
 npm run screenshots:container -- evidence/plan-1134/capture.mjs \
-  --after-commit 5a916e0396d53276edbadf95d4f677d2450544c8
+  --after-commit 977777c26c31bcb76b10c51e399ff5fab42a66f4
 ```
 
-`--after-commit` 是必填参数，且必须与 `.plan/plan-1134-after/.origin-commit`
-一致；脚本还会检查两棵树的 `hub.ts` / `router.ts` / `app.css` 是否分别处于
-「没有入口」和「有入口」状态，任一不符会在构建前退出。两份时钟分别来自
-`capture.mjs` 的 `SCENES`；复采会覆盖 8 张 PNG 与 `capture-report.json`。
+`--after-commit` 是必填参数，必须等于 `origin/main` 可达的 After 基线
+`977777c2`（After 树必须先应用 `after-product.patch`），并与两棵树的
+`.origin-commit` 一致；脚本还会校验 Before / After 产品树摘要与
+`hub.ts` / `router.ts` / `app.css` 是否分别处于「没有入口」和「有入口」状态，
+任一不符会在构建前退出。两份时钟分别来自 `capture.mjs` 的 `SCENES`；复采会覆盖
+8 张 PNG 与 `capture-report.json`。

@@ -5,8 +5,11 @@
  *
  *   before: baseline main ba82b0f4 (the overlay is only a fixed scrollable
  *           viewport layer under `@media (max-width: 860px), (max-height: 720px)`)
- *   after:  product commit 9d646865 (every gameover overlay is always a fixed
- *           scrollable viewport layer, regardless of viewport size)
+ *   after:  main-reachable baseline ba82b0f4 plus the in-repo patch
+ *           evidence/plan-1446-t3/after-product.patch, which reconstructs the
+ *           historical PR product commit 9d646865 (every gameover overlay is
+ *           always a fixed scrollable viewport layer, regardless of viewport
+ *           size)
  *
  * Prepare both trees on the host from git archives (the linked worktree's git
  * dir is not mounted in the capture container):
@@ -14,7 +17,8 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1446-t3-before .plan/plan-1446-t3-after
  *   git archive ba82b0f4 | tar -x -C .plan/plan-1446-t3-before
- *   git archive 9d646865 | tar -x -C .plan/plan-1446-t3-after
+ *   git archive ba82b0f4 | tar -x -C .plan/plan-1446-t3-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1446-t3-after evidence/plan-1446-t3/after-product.patch
  *
  * Then run through the container entry:
  *
@@ -76,8 +80,11 @@ const DEFAULT_PREVIEW_PORT = 4673;
 
 const BEFORE_COMMIT = 'ba82b0f4802a8f6ea3b0140f5741535a76c015d7';
 const BEFORE_SHORT = 'ba82b0f4';
-const AFTER_COMMIT = '9d64686530d6a28732ed4ee2f9fd32886c866c79';
-const AFTER_SHORT = '9d646865';
+const AFTER_COMMIT = BEFORE_COMMIT;
+const AFTER_SHORT = BEFORE_SHORT;
+const AFTER_PATCH = 'evidence/plan-1446-t3/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '5483060e492bcc62342bd7ba2a1ad7f8b481c3a11ed555d7daa4b51b177b7aba';
 const BEFORE_CSS_SHA256 =
   '940adb6e8bde113b0d56fd6d39db23f70d951669c5f275b03e564ad392eecd99';
 const AFTER_CSS_SHA256 =
@@ -174,10 +181,14 @@ function prepareRoot(root, phase) {
   const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
   const expectedCss =
     phase === 'before' ? BEFORE_CSS_SHA256 : AFTER_CSS_SHA256;
+  const patchStep =
+    phase === 'after'
+      ? ` and apply "git apply --unidiff-zero --directory=${displayRoot(root)} ${AFTER_PATCH}"`
+      : '';
   check(
     existsSync(join(root, 'package.json')),
     `missing ${phase} product tree at ${displayRoot(root)}; extract ` +
-      `"git archive ${commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}" on the host first.`,
+      `"git archive ${commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}"${patchStep} on the host first.`,
   );
   const cssPath = join(root, 'src', 'games', 'tetris', 'tetris.css');
   check(existsSync(cssPath), `${displayRoot(root)} is missing tetris.css.`);
@@ -187,7 +198,10 @@ function prepareRoot(root, phase) {
   check(
     cssSha256 === expectedCss,
     `${phase}: ${displayRoot(root)}/src/games/tetris/tetris.css sha256 ` +
-      `${cssSha256} != expected ${expectedCss}; re-extract the pinned archive.`,
+      `${cssSha256} != expected ${expectedCss}; ` +
+      (phase === 'after'
+        ? `apply ${AFTER_PATCH} to the ${BEFORE_SHORT} archive.`
+        : `re-extract the ${BEFORE_SHORT} archive.`),
   );
   return {
     commit,
@@ -772,6 +786,8 @@ try {
     baselineShort: BEFORE_SHORT,
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_SHORT,
+    afterPatch: AFTER_PATCH,
+    afterPatchSha256: AFTER_PATCH_SHA256,
     provenance: {
       before: beforeTree,
       after: afterTree,

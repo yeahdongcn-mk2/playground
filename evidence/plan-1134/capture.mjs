@@ -8,9 +8,11 @@
  * - `before`: the current `origin/main` baseline (977777c2). The arcade
  *   opening puts the copy first and the lobby's secondary row under the
  *   featured card holds only「今日一局」and「战绩册」.
- * - `after`: the pinned t1 product commit. The same row paints the third
- *   native link「幽灵墙 →` pointing at `#/ghosts`, including on an empty
- *   ledger.
+ * - `after`: the main-reachable baseline 977777c2 plus the in-repo patch
+ *   `evidence/plan-1134/after-product.patch`, which reconstructs the
+ *   historical PR branch product commit 5a916e03. The same row paints the
+ *   third native link「幽灵墙 →` pointing at `#/ghosts`, including on an
+ *   empty ledger.
  *
  * The lobby is captured with a fresh (empty) ghost ledger, so the entry is the
  * only difference in the scene. Every capture uses the same dark colour scheme,
@@ -32,10 +34,11 @@
  * Usage (prepare the pinned trees on the host first, see README.md):
  *
  *   mkdir -p .plan/plan-1134-before .plan/plan-1134-after
- *   git archive <before-sha> | tar -x -C .plan/plan-1134-before
- *   git archive <after-sha> | tar -x -C .plan/plan-1134-after
+ *   git archive 977777c26c31bcb76b10c51e399ff5fab42a66f4 | tar -x -C .plan/plan-1134-before
+ *   git archive 977777c26c31bcb76b10c51e399ff5fab42a66f4 | tar -x -C .plan/plan-1134-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1134-after evidence/plan-1134/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1134/capture.mjs \
- *     --after-commit <after-sha>
+ *     --after-commit 977777c26c31bcb76b10c51e399ff5fab42a66f4
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -69,6 +72,7 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1134/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1134';
@@ -76,6 +80,19 @@ const DEFAULT_PREVIEW_PORT = 4226;
 
 /** Pin the Before product commit the baseline screenshots serve. */
 const BEFORE_COMMIT = '977777c26c31bcb76b10c51e399ff5fab42a66f4';
+
+/**
+ * The After product tree is the same main-reachable baseline plus this
+ * in-repo patch, reconstructing the historical PR branch commit 5a916e03.
+ */
+const AFTER_COMMIT = BEFORE_COMMIT;
+const AFTER_PATCH = 'evidence/plan-1134/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  '3e62483941d5fa2902b56008d9ad010efbf6ab1c4bf72f1e7df4e6d5811d422e';
+const BEFORE_TREE_SHA256 =
+  'bfa3db504057a3fac968321bd47918b5e6da86986de7a34acc0a953a4baf1f4d';
+const AFTER_TREE_SHA256 =
+  'b2fd9b21d46fab013feea95ce3753e850a789d2ce5c91066fffd2a78bbca5cce';
 
 /** The lobby route and the documented document title. */
 const HUB_HASH = '#/';
@@ -170,15 +187,20 @@ function argumentValue(flag, fallback) {
   return value;
 }
 
-const AFTER_COMMIT = argumentValue('--after-commit', null);
-if (AFTER_COMMIT === null || !/^[0-9a-f]{40}$/.test(AFTER_COMMIT)) {
+const AFTER_COMMIT_ARG = argumentValue('--after-commit', null);
+if (AFTER_COMMIT_ARG === null || !/^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
   throw new Error(
-    '--after-commit <40-hex sha> is mandatory; it labels the pinned After ' +
-      'product tree that is built and captured.',
+    '--after-commit <40-hex sha> is mandatory; it labels the main-reachable ' +
+      'After baseline tree (plus the in-repo patch) that is built and captured.',
   );
 }
-if (AFTER_COMMIT === BEFORE_COMMIT) {
-  throw new Error('--after-commit must differ from the Before baseline commit.');
+if (AFTER_COMMIT_ARG !== AFTER_COMMIT) {
+  throw new Error(
+    `--after-commit must equal the main-reachable After baseline ${AFTER_COMMIT}; ` +
+      `${AFTER_COMMIT_ARG} is not a reachable product pin. Apply ` +
+      `${AFTER_PATCH} to that baseline archive instead of naming the historical ` +
+      'PR branch commit.',
+  );
 }
 
 const BEFORE_ROOT = resolve(
@@ -212,6 +234,7 @@ function assertProductTrees() {
       name: 'Before',
       root: BEFORE_ROOT,
       commit: BEFORE_COMMIT,
+      expectedTree: BEFORE_TREE_SHA256,
       hubHasEntry: false,
       routerHasHref: false,
       cssHasRowHook: false,
@@ -220,6 +243,7 @@ function assertProductTrees() {
       name: 'After',
       root: AFTER_ROOT,
       commit: AFTER_COMMIT,
+      expectedTree: AFTER_TREE_SHA256,
       hubHasEntry: true,
       routerHasHref: true,
       cssHasRowHook: true,
@@ -229,7 +253,9 @@ function assertProductTrees() {
     if (!existsSync(join(lane.root, 'package.json'))) {
       throw new Error(
         `${lane.name} tree ${lane.root} is missing. Prepare it from ` +
-          `\`git archive ${lane.commit.slice(0, 8)}\` as README.md describes.`,
+          `\`git archive ${lane.commit.slice(0, 8)}\`` +
+          (lane.name === 'After' ? ` plus \`git apply ${AFTER_PATCH}\`` : '') +
+          ' as README.md describes.',
       );
     }
     const markerPath = join(lane.root, '.origin-commit');
@@ -244,6 +270,16 @@ function assertProductTrees() {
       throw new Error(
         `${lane.name} tree ${lane.root} is not pinned to ${lane.commit} ` +
           `(marker ${JSON.stringify(marker)}).`,
+      );
+    }
+    const tree = computeProductTreeDigest(lane.root);
+    if (tree.sha256 !== lane.expectedTree) {
+      throw new Error(
+        `${lane.name} tree ${lane.root} product tree digest ${tree.sha256} ` +
+          `!= expected ${lane.expectedTree}; ` +
+          (lane.name === 'After'
+            ? `apply ${AFTER_PATCH} to the ${AFTER_COMMIT.slice(0, 8)} archive.`
+            : 're-extract the pinned archive.'),
       );
     }
 
@@ -862,6 +898,9 @@ async function captureBeforeAndAfter() {
       baselineShort: BEFORE_SHORT,
       afterCommit: AFTER_COMMIT,
       afterShort: AFTER_SHORT,
+      afterPatch: AFTER_PATCH,
+      afterPatchSha256: AFTER_PATCH_SHA256,
+      afterProductTreeSha256: AFTER_TREE_SHA256,
       captureCommand:
         `npm run screenshots:container -- ${SCRIPT_NAME} ` +
         `--after-commit ${AFTER_COMMIT}`,

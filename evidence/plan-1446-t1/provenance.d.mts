@@ -31,6 +31,8 @@ export interface AssertProductTreesInput {
 export const PRODUCT_TREE_ROOTS: readonly string[];
 export const BEFORE_PRODUCT_COMMIT: string;
 export const AFTER_PRODUCT_COMMIT: string;
+export const AFTER_PATCH: string;
+export const AFTER_PATCH_SHA256: string;
 export const BEFORE_PRODUCT_SHORT: string;
 export const AFTER_PRODUCT_SHORT: string;
 export const BEFORE_PRODUCT_TREE_MANIFEST_PATH: string;

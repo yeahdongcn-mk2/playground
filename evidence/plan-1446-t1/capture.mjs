@@ -5,8 +5,10 @@
  *
  *   before: baseline main 91ba0db8 (settlement overlay is a fixed scrollable
  *           layer only inside `@media (max-width: 560px)`)
- *   after:  PR #1467 product commit 4b1cee9b (levelclear / gameover overlay is
- *           always a fixed scrollable viewport layer)
+ *   after:  the same main-reachable baseline 91ba0db8 plus the in-repo patch
+ *           evidence/plan-1446-t1/after-product.patch, reconstructing the
+ *           historical PR #1467 product commit 4b1cee9b (levelclear / gameover
+ *           overlay is always a fixed scrollable viewport layer)
  *
  * Two fixed product trees are expanded with `git archive` on the host into the
  * gitignored `.plan/` directory because a linked worktree's `.git` file points
@@ -14,7 +16,8 @@
  *
  *   mkdir -p .plan/plan-1446-before .plan/plan-1446-after
  *   git archive 91ba0db8 | tar -x -C .plan/plan-1446-before
- *   git archive 4b1cee9b | tar -x -C .plan/plan-1446-after
+ *   git archive 91ba0db8 | tar -x -C .plan/plan-1446-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1446-after evidence/plan-1446-t1/after-product.patch
  *   npm run deps:worktree
  *
  * Run from the repository root through the fixed capture container:
@@ -74,6 +77,8 @@ import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
   PRODUCT_TREE_ROOTS,
   AFTER_FILE_COUNT,
+  AFTER_PATCH,
+  AFTER_PATCH_SHA256,
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_SHORT,
   AFTER_PRODUCT_TREE_SHA256,
@@ -209,10 +214,14 @@ function prepareRoot(root, phase) {
   const expectedTree =
     phase === 'before' ? BEFORE_PRODUCT_TREE_SHA256 : AFTER_PRODUCT_TREE_SHA256;
   const expectedCount = phase === 'before' ? BEFORE_FILE_COUNT : AFTER_FILE_COUNT;
+  const patchStep =
+    phase === 'after'
+      ? ` and apply "git apply --unidiff-zero --directory=${displayRoot(root)} ${AFTER_PATCH}"`
+      : '';
   check(
     existsSync(join(root, 'package.json')),
     `missing ${phase} product tree at ${displayRoot(root)}; extract ` +
-      `"git archive ${commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}" on the host first.`,
+      `"git archive ${commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}"${patchStep} on the host first.`,
   );
   const actual = computeProductTreeDigest(root);
   assertProductTrees({
@@ -834,6 +843,8 @@ try {
     baselineShort: BEFORE_PRODUCT_SHORT,
     afterCommit: AFTER_PRODUCT_COMMIT,
     afterShort: AFTER_PRODUCT_SHORT,
+    afterPatch: AFTER_PATCH,
+    afterPatchSha256: AFTER_PATCH_SHA256,
     provenance: {
       before: beforeTree,
       after: afterTree,

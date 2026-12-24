@@ -5,7 +5,7 @@
   "scene": "#/ (lobby hero first screen, scrollY = 0)",
   "change": "the .hero-secondary-entries row moves from below the featured card to above it",
   "beforeCommit": "e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea",
-  "afterCommit": "01b5824f1afdf4258a46c2c590d41a0d40a66472",
+  "afterCommit": "351efa8f558d12a6a37d71f473d964fc58551290",
   "beforeProductTreeSha256": "085b7c0630cd1af64776b81a6d82894c1b9536ec9eafaa0ec684f77ee90f5c51",
   "afterProductTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
   "fixedClock": "2026-12-12T12:00:00Z",

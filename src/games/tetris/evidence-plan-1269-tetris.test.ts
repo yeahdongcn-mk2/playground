@@ -3,6 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../../scripts/lib/evidence-provenance-pin.mjs';
 
 /**
  * Structure and provenance guard for the #1269 Tetris difficulty Before /
@@ -29,7 +33,8 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
-const AFTER_COMMIT = 'eb5b45198c5d76388f88853afccd52973c84f10e';
+const AFTER_COMMIT = 'bb046fb788c33acedd56050796539da06f171dfe';
+const HISTORICAL_AFTER_COMMIT = 'eb5b45198c5d76388f88853afccd52973c84f10e';
 const BEFORE_TREE_SHA256 =
   '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
 const AFTER_TREE_SHA256 =
@@ -221,6 +226,20 @@ describe('#1269 Tetris difficulty evidence', () => {
     expect(readme).toContain(
       'npm run screenshots:container -- evidence/plan-1269-tetris/capture.mjs',
     );
+  });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit).sort()).toEqual(
+      [BEFORE_COMMIT, AFTER_COMMIT].sort(),
+    );
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(script).not.toContain(`AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`);
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
   });
 
   it('matches each committed PNG byte length, dimensions and sha256 against the report and README', () => {

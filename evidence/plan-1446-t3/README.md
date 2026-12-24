@@ -11,10 +11,7 @@
   `.tetris-overlay` 仅在宽 ≤860px 或高 ≤720px 时为 `position: fixed`；在 1024×768 与
   861×800 上仍为舞台内 `position: absolute`（`z-index: 3`），结算卡被限制在
   1:2 且 `overflow: hidden` 的舞台宽度内。
-- **After 改动 revision（产品提交）**：`9d64686530d6a28732ed4ee2f9fd32886c866c79`（`9d646865`）。
-  `gameover` 遮罩在所有视口下均为 `position: fixed; inset: 0; z-index: 40` 的
-  `overflow-y: auto` 视口层，结算卡 `margin-block: auto`，舞台 `z-index: 30`
-  高于 `.site-header` 的 `z-index: 20`。
+- **After 改动 revision（产品树）**：`ba82b0f4802a8f6ea3b0140f5741535a76c015d7`（`ba82b0f4`，main 可达基线）+ 仓库内补丁 [`after-product.patch`](./after-product.patch)（sha256 `5483060e492bcc62342bd7ba2a1ad7f8b481c3a11ed555d7daa4b51b177b7aba`），重建历史 PR 分支产品提交 `9d646865` 的同一产品树。`origin/main` 上没有产品树与 `9d646865` 完全相同的 squash 合并提交（`11d1c05f` 还带入了 `src/games/snake/snake.css` 的后续改动），因此历史提交只作 provenance 说明，不再作为复现 pin。`gameover` 遮罩在所有视口下均为 `position: fixed; inset: 0; z-index: 40` 的 `overflow-y: auto` 视口层，结算卡 `margin-block: auto`，舞台 `z-index: 30` 高于 `.site-header` 的 `z-index: 20`。
 - **本次证据提交**：只新增 `evidence/plan-1446-t3/`；不改产品源码、测试或生成产物。
 - **锁定源码**：Before `src/games/tetris/tetris.css` sha256
   `940adb6e8bde113b0d56fd6d39db23f70d951669c5f275b03e564ad392eecd99`；
@@ -41,7 +38,8 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1446-t3-before .plan/plan-1446-t3-after
 git archive ba82b0f4 | tar -x -C .plan/plan-1446-t3-before
-git archive 9d646865 | tar -x -C .plan/plan-1446-t3-after
+git archive ba82b0f4 | tar -x -C .plan/plan-1446-t3-after
+git apply --unidiff-zero --directory=.plan/plan-1446-t3-after evidence/plan-1446-t3/after-product.patch
 npm run screenshots:container -- evidence/plan-1446-t3/capture.mjs
 ```
 
@@ -63,7 +61,7 @@ npm run screenshots:container -- evidence/plan-1446-t3/capture.mjs
 
 ## 7 视口 Before / After 对照
 
-| 视口 / 主题 | Before（`ba82b0f4`） | After（`9d646865`） |
+| 视口 / 主题 | Before（`ba82b0f4`） | After（`ba82b0f4` + 补丁） |
 | --- | --- | --- |
 | 320×640 / 深色 | ![Before 320x640](./before-320x640.png) | ![After 320x640](./after-320x640.png) |
 | 768×640 / 深色 | ![Before 768x640](./before-768x640.png) | ![After 768x640](./after-768x640.png) |

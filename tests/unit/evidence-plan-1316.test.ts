@@ -28,6 +28,10 @@ import {
   digestProductTreeFiles,
 } from '../../evidence/plan-1316-records/provenance.mjs';
 import { readProductTreeManifest } from '../../scripts/lib/product-tree-provenance.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 interface Box {
   readonly x: number;
@@ -236,6 +240,8 @@ function makeDriftedProductTree(): string {
   return root;
 }
 
+const HISTORICAL_AFTER_PRODUCT_COMMIT = 'c3e2b679807a622219d60a397451fcfeffeb749d';
+const HISTORICAL_AFTER_SHORT = 'c3e2b679';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_RELATIVE = 'evidence/plan-1316-records';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
@@ -817,10 +823,10 @@ describe('evidence/plan-1316-records provenance and environment', () => {
       'c304abcd9914dae5b18b99178b43da2b229076b7',
     );
     expect(AFTER_PRODUCT_COMMIT).toBe(
-      'c3e2b679807a622219d60a397451fcfeffeb749d',
+      'ac1cc989767dbf79995e47720eb6e6388126989b',
     );
     expect(BEFORE_PRODUCT_SHORT).toBe('c304abcd');
-    expect(AFTER_PRODUCT_SHORT).toBe('c3e2b679');
+    expect(AFTER_PRODUCT_SHORT).toBe('ac1cc989');
     expect(BEFORE_FILE_COUNT).toBe(156);
     expect(AFTER_FILE_COUNT).toBe(157);
     expect(BEFORE_PRODUCT_TREE_SHA256).toBe(
@@ -970,7 +976,7 @@ describe('evidence/plan-1316-records README and docs source index', () => {
       '44px',
       'tests/unit/evidence-plan-1316.test.ts',
       'git archive c304abcd9914dae5b18b99178b43da2b229076b7 | tar -x -C .plan/plan-1316-records-before',
-      'git archive c3e2b679807a622219d60a397451fcfeffeb749d | tar -x -C .plan/plan-1316-records-after',
+      'git archive ac1cc989767dbf79995e47720eb6e6388126989b | tar -x -C .plan/plan-1316-records-after',
     ]) {
       expect(readme, `README 缺少「${marker}」`).toContain(marker);
     }
@@ -1017,8 +1023,8 @@ describe('evidence/plan-1316-records README and docs source index', () => {
     for (const marker of [
       BEFORE_PRODUCT_COMMIT,
       BEFORE_PRODUCT_SHORT,
-      AFTER_PRODUCT_COMMIT,
-      AFTER_PRODUCT_SHORT,
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_SHORT,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       CAPTURE_COMMAND,
@@ -1082,6 +1088,23 @@ describe('evidence/plan-1316-records README and docs source index', () => {
     expect(evidenceReadme).toContain(BEFORE_PRODUCT_COMMIT);
     expect(evidenceReadme).toContain(AFTER_PRODUCT_COMMIT);
     expect(evidenceReadme).toContain(CAPTURE_COMMAND);
+  });
+});
+
+describe('evidence/plan-1316-records README reproduction pins', () => {
+  it('keeps every README git archive pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readFileSync(README_PATH, 'utf8'));
+    expect(pins.map((pin) => pin.commit).sort()).toEqual(
+      [BEFORE_PRODUCT_COMMIT, AFTER_PRODUCT_COMMIT].sort(),
+    );
+    expect(readFileSync(README_PATH, 'utf8')).not.toContain(
+      `git archive ${HISTORICAL_AFTER_PRODUCT_COMMIT}`,
+    );
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
   });
 });
 
@@ -1253,7 +1276,7 @@ describe('evidence/plan-1316-records provenance and phase-marker behavior', () =
         label: 'After',
         commit: AFTER_PRODUCT_COMMIT,
         sha256: AFTER_PRODUCT_TREE_SHA256,
-        archive: 'git archive c3e2b679',
+        archive: 'git archive ac1cc989',
       },
     ] as const) {
       const result = spawnSync(
@@ -1308,6 +1331,6 @@ describe('evidence/plan-1316-records provenance and phase-marker behavior', () =
     expect(missing.status, 'missing tree status').toBe(1);
     expect(missing.stdout).toBe('');
     expect(missing.stderr).toContain('is missing "index.html"');
-    expect(missing.stderr).toContain('git archive c3e2b679 | tar -x -C');
+    expect(missing.stderr).toContain('git archive ac1cc989 | tar -x -C');
   });
 });

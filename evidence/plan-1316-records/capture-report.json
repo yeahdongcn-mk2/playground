@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1316-records/capture.mjs",
   "baselineCommit": "c304abcd9914dae5b18b99178b43da2b229076b7",
   "baselineShort": "c304abcd",
-  "afterCommit": "c3e2b679807a622219d60a397451fcfeffeb749d",
-  "afterShort": "c3e2b679",
+  "afterCommit": "ac1cc989767dbf79995e47720eb6e6388126989b",
+  "afterShort": "ac1cc989",
   "provenance": {
     "before": {
       "commit": "c304abcd9914dae5b18b99178b43da2b229076b7",
@@ -15,7 +15,7 @@
       "fileCount": 156
     },
     "after": {
-      "commit": "c3e2b679807a622219d60a397451fcfeffeb749d",
+      "commit": "ac1cc989767dbf79995e47720eb6e6388126989b",
       "sha256": "d2bd77b9928781b15b10576fd3932bb4777f579369786a2081737a59fa52aa6b",
       "fileCount": 157
     },

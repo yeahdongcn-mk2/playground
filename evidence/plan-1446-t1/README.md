@@ -5,10 +5,10 @@
 所有截图均由固定 Playwright 容器内的真实 Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mockup，没有裁切或拼接。
 
 - **Before 基线**：`91ba0db8117db49ae19f74964e77eb02b30f9850`（`91ba0db8`，评审点名的基线 main）。终局遮罩定位为舞台内 `position: absolute`（`z-index: 3`），只有宽 ≤560px 才提升为固定层；667×375 的 `levelclear` / `gameover` 结算卡被 2:3 且 `overflow: hidden` 的舞台完全裁掉动作按钮。
-- **After 改动 revision**：`4b1cee9b99ed03fc8ae1d4177b067b2a96b09610`（`4b1cee9b`，PR #1467 的产品改动提交）。
-- **本次证据提交**：只新增 `evidence/plan-1446-t1/`、`docs/screenshots/README.md` 索引与 `tests/unit/evidence-plan-1446-t1.test.ts`，不改产品源码；`after-product-tree.json` 证明 After 产品树与 `4b1cee9b` 逐字节一致（`capture-report.json` 的 `afterBuildTree.productTreeSha256` 与 After 摘要相同）。
+- **After 改动 revision**：`91ba0db8117db49ae19f74964e77eb02b30f9850`（`91ba0db8`，main 可达基线）+ 仓库内补丁 [`after-product.patch`](./after-product.patch)（重建历史 PR #1467 产品改动提交 `4b1cee9b` 的同一产品树）。`origin/main` 上没有产品树与 `4b1cee9b` 完全相同的 squash 合并提交（`15c15493` 还包含其他游戏的后续改动），因此历史提交只作 provenance 说明，不再作为复现 pin。
+- **本次证据提交**：只新增 `evidence/plan-1446-t1/`、`docs/screenshots/README.md` 索引与 `tests/unit/evidence-plan-1446-t1.test.ts`，不改产品源码；`after-product-tree.json` 证明 After 产品树（基线 + 补丁）与历史 `4b1cee9b` 逐字节一致（`capture-report.json` 的 `afterBuildTree.productTreeSha256` 与 After 摘要相同）。
 - **Before 产品树**：`git archive 91ba0db8`，摘要 `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f`（161 文件）。
-- **After 产品树**：`git archive 4b1cee9b`，摘要 `44cc1fc987e1f9d6edcb36ff787860456401d71cf76415f95f8efad8007e91a0`（161 文件）。
+- **After 产品树**：`git archive 91ba0db8` + [`after-product.patch`](./after-product.patch)（sha256 `806bb29e9a88ce14970b0c4f14d766c244ab264aee3b248045d61227dc95c661`），摘要 `44cc1fc987e1f9d6edcb36ff787860456401d71cf76415f95f8efad8007e91a0`（161 文件）。
 - **采集环境**：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium 156.0.8078.80；深色主题、`reducedMotion: reduce`、`zh-CN`、UTC、DPR 1；视口截图（`fullPage: false`）。
 - **场景**：两阶段都在 `#/games/breakout?debug=1&...` 进入同一结算状态，并预置同一成就进度 `playground:v1:achievement.progress`（`breakout` 9 局、每日 2 天）。`levelclear` 用 `?bricks=0,0&ball=...` 清空第 1 关；`gameover` 用 `?lives=1&ball=240,740,0,50` 耗尽生命，双方都渲染保存战报、发起挑战；`gameover` 还渲染新解锁「打砖块·十局」「十局成就」与下一枚成就反馈。
 - **视口**：评审要求的 768×640、667×375、1280×720、1024×768、861×800 与一个宽屏 1440×1000。
@@ -18,11 +18,12 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1446-before .plan/plan-1446-after
 git archive 91ba0db8 | tar -x -C .plan/plan-1446-before
-git archive 4b1cee9b | tar -x -C .plan/plan-1446-after
+git archive 91ba0db8 | tar -x -C .plan/plan-1446-after
+git apply --unidiff-zero --directory=.plan/plan-1446-after evidence/plan-1446-t1/after-product.patch
 npm run screenshots:container -- evidence/plan-1446-t1/capture.mjs
 ```
 
-采集脚本在写入任何 PNG / 报告前校验两棵产品树的摘要与阶段源码标记；After 分支逐视口断言遮罩为 `position: fixed` 且覆盖整个视口、`z-index: 40` 高于粘性站点头部（`z-index: 20`）、`overflow-y: auto`、结算卡不被舞台裁切、无横向滚动，并把每个动作按钮滚入视口后断言可见高度 ≥44px 且中心点不被其他元素遮挡。667×375 的 After `gameover` 还额外拍摄了滚动到底的 `after-gameover-667x375-scrolled.png`。完整逐项断言与几何数据见 [`capture-report.json`](./capture-report.json)。
+两棵固定树都从 `origin/main` 可达的 `91ba0db8` 展开，After 再应用仓库内补丁 `after-product.patch` 重建历史 `4b1cee9b` 的同一产品树。采集脚本在写入任何 PNG / 报告前校验两棵产品树的摘要与阶段源码标记；After 分支逐视口断言遮罩为 `position: fixed` 且覆盖整个视口、`z-index: 40` 高于粘性站点头部（`z-index: 20`）、`overflow-y: auto`、结算卡不被舞台裁切、无横向滚动，并把每个动作按钮滚入视口后断言可见高度 ≥44px 且中心点不被其他元素遮挡。667×375 的 After `gameover` 还额外拍摄了滚动到底的 `after-gameover-667x375-scrolled.png`。完整逐项断言与几何数据见 [`capture-report.json`](./capture-report.json)。
 
 ## 关键实测差异
 
@@ -34,7 +35,7 @@ npm run screenshots:container -- evidence/plan-1446-t1/capture.mjs
 
 ## levelclear（过关结算）Before / After
 
-| 视口 / 主题 | Before（基线 `91ba0db8`） | After（改动 `4b1cee9b`） |
+| 视口 / 主题 | Before（基线 `91ba0db8`） | After（`91ba0db8` + 补丁） |
 | --- | --- | --- |
 | 768×640 / 深色 | ![Before levelclear 768x640](./before-levelclear-768x640.png) | ![After levelclear 768x640](./after-levelclear-768x640.png) |
 | 667×375 / 深色 | ![Before levelclear 667x375](./before-levelclear-667x375.png) | ![After levelclear 667x375](./after-levelclear-667x375.png) |
@@ -45,7 +46,7 @@ npm run screenshots:container -- evidence/plan-1446-t1/capture.mjs
 
 ## gameover（生命用完结算）Before / After
 
-| 视口 / 主题 | Before（基线 `91ba0db8`） | After（改动 `4b1cee9b`） |
+| 视口 / 主题 | Before（基线 `91ba0db8`） | After（`91ba0db8` + 补丁） |
 | --- | --- | --- |
 | 768×640 / 深色 | ![Before gameover 768x640](./before-gameover-768x640.png) | ![After gameover 768x640](./after-gameover-768x640.png) |
 | 667×375 / 深色 | ![Before gameover 667x375](./before-gameover-667x375.png) | ![After gameover 667x375](./after-gameover-667x375.png) |

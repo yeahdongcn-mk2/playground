@@ -5,9 +5,11 @@
  * A `#/games/zhen-sha?ghost=<code>` link with a corrupt code must be explained
  * beside the game instead of silently ignored. Before is the product commit of
  * `origin/main` (`a8986d5e…`) that this work item starts from; After is the
- * product commit the shell's ghost route adds, recorded in
- * `capture-report.json`. Both phases are built from their own pinned source
- * tree and previewed from `dist/` in the fixed Playwright container.
+ * same main-reachable baseline plus the in-repo patch
+ * `evidence/plan-1053-t5/after-product.patch`, which reconstructs the
+ * historical PR branch product commit d7fc7268. Both phases are built from
+ * their own fixed source trees and previewed from `dist/` in the fixed
+ * Playwright container.
  *
  * The captured route is `#/games/zhen-sha?debug=1&ghost=not-a-ghost-code`.
  * `?debug=1` pins the duel's frame loop so the canvas is identical in both
@@ -18,12 +20,15 @@
  * Prepare the baseline tree on the host first (the container cannot run git
  * against this worktree's `.git` file):
  *
- *   mkdir -p .plan/plan-1053-t5-before
+ *   mkdir -p .plan/plan-1053-t5-before .plan/plan-1053-t5-after
  *   git archive a8986d5e655649961e290e0fbe4beae8a82d4cf7 \
  *     | tar -x -C .plan/plan-1053-t5-before
+ *   git archive a8986d5e655649961e290e0fbe4beae8a82d4cf7 \
+ *     | tar -x -C .plan/plan-1053-t5-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1053-t5-after \
+ *     evidence/plan-1053-t5/after-product.patch
  *   npm run deps:worktree
- *   npm run screenshots:container -- evidence/plan-1053-t5/capture.mjs \
- *     --after-commit <product-commit>
+ *   npm run screenshots:container -- evidence/plan-1053-t5/capture.mjs
  *
  * The script validates both trees for their expected source markers before
  * building, so a drifted archive fails instead of being labelled with the
@@ -45,10 +50,6 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  COMMIT_SHA_PATTERN,
-  parseCommitFlagValue,
-} from '../../scripts/lib/capture-flags.mjs';
-import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
@@ -68,16 +69,26 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1053-t5/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1053-t5';
 const REPORT_NAME = 'capture-report.json';
 const DEFAULT_PREVIEW_PORT = 4362;
 const BEFORE_ROOT = '.plan/plan-1053-t5-before';
-const AFTER_COMMIT_MARKER = '.plan/plan-1053-t5-after-commit';
+const AFTER_ROOT = '.plan/plan-1053-t5-after';
 /** Product commit on `origin/main` before this work item. */
 const BASELINE_COMMIT = 'a8986d5e655649961e290e0fbe4beae8a82d4cf7';
 const BASELINE_SHORT = 'a8986d5e';
+/** Reconstructs the historical After product tree from the baseline. */
+const AFTER_COMMIT = BASELINE_COMMIT;
+const AFTER_PATCH = 'evidence/plan-1053-t5/after-product.patch';
+const AFTER_PATCH_SHA256 =
+  'a78008817cf14ae5cddb769c75348097dabec7c7fedb9c097d5ba32d4b0a5f7e';
+const BEFORE_TREE_SHA256 =
+  '1dc29025200546a1b402df939852f2c7ecb4737d4458185c3de5937322c0a809';
+const AFTER_TREE_SHA256 =
+  'c0eb021dc8bf8087fe621499796944ffeebb49b206081501da031ea72065d301';
 /** A present but undecodable ghost code; the route reports malformed-code. */
 const INVALID_GHOST_CODE = 'not-a-ghost-code';
 const GHOST_HASH = `#/games/zhen-sha?debug=1&ghost=${INVALID_GHOST_CODE}`;
@@ -97,7 +108,6 @@ if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(SCRIPT_NAME, DECLARED_CAPTURE_TARGETS, DEFAULT_PREVIEW_PORT);
 }
 
-const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 const ENGINE = parseCaptureEngine(ARGS);
 if (ENGINE !== CHROMIUM_ENGINE) {
   throw new Error(
@@ -112,29 +122,6 @@ const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PO
 const BEFORE_PORT = AFTER_PORT + 1;
 const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
 const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
-
-/** The product commit the After screenshots describe. */
-function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null) {
-    return AFTER_COMMIT_ARG;
-  }
-  const marker = resolve(REPO_ROOT, AFTER_COMMIT_MARKER);
-  if (existsSync(marker)) {
-    const value = readFileSync(marker, 'utf8').trim();
-    if (!COMMIT_SHA_PATTERN.test(value)) {
-      throw new Error(`${AFTER_COMMIT_MARKER} does not hold a 40-character sha`);
-    }
-    return value;
-  }
-  const value = execFileSync('git', ['rev-parse', 'HEAD'], {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-  }).trim();
-  if (!COMMIT_SHA_PATTERN.test(value)) {
-    throw new Error(`git rev-parse HEAD returned an unexpected commit "${value}"`);
-  }
-  return value;
-}
 
 /** Pin the baseline tree's source, so a drifted archive fails here. */
 function assertBeforeTree(root) {
@@ -187,15 +174,42 @@ function linkSharedDependencies(root) {
   symlinkSync(target, link, 'dir');
 }
 
-function prepareBeforeRoot(root) {
+function prepareRoot(root, phase) {
   if (!existsSync(join(root, 'package.json'))) {
+    const rootName = phase === 'before' ? BEFORE_ROOT : AFTER_ROOT;
+    const patchStep =
+      phase === 'after'
+        ? `\n  git apply --unidiff-zero --directory=${rootName} ${AFTER_PATCH}`
+        : '';
     throw new Error(
-      `Before worktree ${root} is missing. Prepare the task baseline first:\n` +
-        `  mkdir -p ${BEFORE_ROOT}\n` +
-        `  git archive ${BASELINE_COMMIT} | tar -x -C ${BEFORE_ROOT}`,
+      `${phase === 'before' ? 'Before' : 'After'} worktree ${root} is missing. ` +
+        `Prepare the fixed task tree first:\n` +
+        `  mkdir -p ${rootName}\n` +
+        `  git archive ${BASELINE_COMMIT} | tar -x -C ${rootName}` +
+        patchStep,
     );
   }
   linkSharedDependencies(root);
+}
+
+/** Verify one fixed product tree against its pinned digest and source markers. */
+function assertFixedTree(root, phase) {
+  const expected =
+    phase === 'before' ? BEFORE_TREE_SHA256 : AFTER_TREE_SHA256;
+  const actual = computeProductTreeDigest(root).sha256;
+  if (actual !== expected) {
+    throw new Error(
+      `${phase} tree ${root} product tree digest ${actual} != expected ${expected}; ` +
+        (phase === 'after'
+          ? `apply ${AFTER_PATCH} to the ${BASELINE_SHORT} archive.`
+          : `re-extract the ${BASELINE_SHORT} archive.`),
+    );
+  }
+  if (phase === 'before') {
+    assertBeforeTree(root);
+  } else {
+    assertAfterTree(root);
+  }
 }
 
 function buildTree(root, label) {
@@ -464,13 +478,14 @@ async function capturePhase(browser, origin, phase) {
 
 mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 
-const productCommit = afterCommit();
 const beforeRoot = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? BEFORE_ROOT);
-prepareBeforeRoot(beforeRoot);
-assertBeforeTree(beforeRoot);
-assertAfterTree(REPO_ROOT);
+const afterRoot = resolve(REPO_ROOT, process.env.AFTER_ROOT ?? AFTER_ROOT);
+prepareRoot(beforeRoot, 'before');
+prepareRoot(afterRoot, 'after');
+assertFixedTree(beforeRoot, 'before');
+assertFixedTree(afterRoot, 'after');
 buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(REPO_ROOT, `after (${productCommit.slice(0, 8)})`);
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch)`);
 
 let beforeServer = null;
 let afterServer = null;
@@ -492,7 +507,7 @@ try {
   await stopServer(beforeServer);
   beforeServer = null;
 
-  afterServer = startPreview(REPO_ROOT, AFTER_PORT);
+  afterServer = startPreview(afterRoot, AFTER_PORT);
   await waitForPreviewServer(afterServer, {
     origin: AFTER_ORIGIN,
     port: AFTER_PORT,
@@ -516,7 +531,11 @@ try {
     previewPort: AFTER_PORT,
     beforePort: BEFORE_PORT,
     beforeCommit: BASELINE_COMMIT,
-    afterCommit: productCommit,
+    afterCommit: AFTER_COMMIT,
+    afterPatch: AFTER_PATCH,
+    afterPatchSha256: AFTER_PATCH_SHA256,
+    beforeProductTreeSha256: BEFORE_TREE_SHA256,
+    afterProductTreeSha256: AFTER_TREE_SHA256,
     page: GHOST_HASH,
     invalidGhostCode: INVALID_GHOST_CODE,
     noticeText: GHOST_NOTICE_TEXT,
