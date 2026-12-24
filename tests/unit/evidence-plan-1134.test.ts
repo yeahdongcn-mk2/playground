@@ -19,6 +19,15 @@ import {
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
+/**
+ * Explicit budget for the README reproduction-pin guard: the shared
+ * reachability helper runs several synchronous git commands per pin against
+ * the complete history, which can exceed the Vitest default on a loaded host.
+ * The helper's own child git timeouts are unchanged; this only relaxes how
+ * long the case waits.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const T1_DIR = join(ROOT, 'evidence/plan-1134');
 const T1_SCRIPT_PATH = join(T1_DIR, 'capture.mjs');
@@ -346,13 +355,17 @@ describe('evidence/plan-1134 t1 main-reachable evidence guard', () => {
     );
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    expect(t1Readme).not.toContain(`git archive ${T1_HISTORICAL_AFTER_COMMIT}`);
-    expect(t1Readme).not.toContain(
-      `--after-commit ${T1_HISTORICAL_AFTER_COMMIT}`,
-    );
-    assertReachablePins(t1Readme, [T1_BEFORE_COMMIT]);
-  });
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    () => {
+      expect(t1Readme).not.toContain(`git archive ${T1_HISTORICAL_AFTER_COMMIT}`);
+      expect(t1Readme).not.toContain(
+        `--after-commit ${T1_HISTORICAL_AFTER_COMMIT}`,
+      );
+      assertReachablePins(t1Readme, [T1_BEFORE_COMMIT]);
+    },
+    README_PIN_CASE_TIMEOUT_MS,
+  );
 
   it('matches every t1 PNG signature, IHDR size, byte length, sha256 and report row', () => {
     for (const shot of T1_SHOTS) {
@@ -397,13 +410,17 @@ describe('evidence/plan-1134 t0-first-screen main-reachable evidence guard', () 
     expect(t0Readme).toContain(`--after-commit ${T0_AFTER_COMMIT}`);
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    expect(t0Readme).not.toContain(`git archive ${T0_HISTORICAL_AFTER_COMMIT}`);
-    expect(t0Readme).not.toContain(
-      `--after-commit ${T0_HISTORICAL_AFTER_COMMIT}`,
-    );
-    assertReachablePins(t0Readme, [T0_BEFORE_COMMIT, T0_AFTER_COMMIT]);
-  });
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    () => {
+      expect(t0Readme).not.toContain(`git archive ${T0_HISTORICAL_AFTER_COMMIT}`);
+      expect(t0Readme).not.toContain(
+        `--after-commit ${T0_HISTORICAL_AFTER_COMMIT}`,
+      );
+      assertReachablePins(t0Readme, [T0_BEFORE_COMMIT, T0_AFTER_COMMIT]);
+    },
+    README_PIN_CASE_TIMEOUT_MS,
+  );
 
   it('matches every t0 PNG signature, IHDR size, byte length, sha256 and report row', () => {
     for (const shot of T0_SHOTS) {

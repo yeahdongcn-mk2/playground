@@ -19,6 +19,15 @@ import {
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
+/**
+ * Explicit budget for the README reproduction-pin guard: the shared
+ * reachability helper runs several synchronous git commands per pin against
+ * the complete history, which can exceed the Vitest default on a loaded host.
+ * The helper's own child git timeouts are unchanged; this only relaxes how
+ * long the case waits.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence/plan-1053-t5');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
@@ -193,17 +202,21 @@ describe('evidence/plan-1053-t5 main-reachable evidence guard', () => {
     expect(readme).toContain('git apply --unidiff-zero --directory=.plan/plan-1053-t5-after');
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    const pins = extractEvidenceReproPins(readme);
-    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT]);
-    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
-    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
-    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
-    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
-    for (const verdict of summary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
-  });
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    () => {
+      const pins = extractEvidenceReproPins(readme);
+      expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT]);
+      expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+      expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+      const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+      expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+      for (const verdict of summary.skipped) {
+        expect(verdict.status).toBe('unknown');
+      }
+    },
+    README_PIN_CASE_TIMEOUT_MS,
+  );
 
   it('matches every PNG signature, IHDR size, byte length, sha256 and report row', () => {
     for (const shot of SHOTS) {
