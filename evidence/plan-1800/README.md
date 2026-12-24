@@ -6,17 +6,22 @@
 「再来一局」「返回大厅」）。
 
 Before 是 `572d08f6c5c9194e4a825217bebf8131b41338a3`（本子任务开始时的
-`main`，ready 层还没有双人入口）；After 是产品提交
-`f3ac3d9953c91eb46acb782cd41c0506d520c656`（本证据目录在其后的提交里加入，
-不再改产品源码）。所有 PNG 都来自固定 Playwright 容器内真实 Chromium
-headless 对两棵产品构建树的生产 `dist` 预览截图，不是 mockup，也不是手工
-拼接或替换过的替代图。
+`main`，ready 层还没有双人入口）；After 是 `origin/main` 上的 squash 合并提交
+`c104da91a1fb663375e13304f5114549232b5882`（PR #1801，本证据目录在其后的提交里
+加入，不再改产品源码）。After 的产品树与历史 PR 分支提交
+`f3ac3d9953c91eb46acb782cd41c0506d520c656` 逐字节一致（171 个产品文件，
+`scripts/lib/product-tree-provenance.mjs` 摘要
+`958d06a4532e70162d8d5dbddd1eb31a31c808fbe1f265b76ba701aa3c9905cd`）；历史分支
+提交只作 provenance 说明，不再作为复现 pin。所有 PNG 都来自固定 Playwright 容器内
+真实 Chromium headless 对两棵产品构建树的生产 `dist` 预览截图，不是 mockup，也不是
+手工拼接或替换过的替代图。
 
 ## 对比口径
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `572d08f6c5c9194e4a825217bebf8131b41338a3` | `f3ac3d9953c91eb46acb782cd41c0506d520c656` |
+| 产品代码 | `572d08f6c5c9194e4a825217bebf8131b41338a3` | `c104da91a1fb663375e13304f5114549232b5882` |
+| 产品树 sha256（171 文件） | `57e0967b3ee1b261ff9db725d6a8e385ba51b6171aed346a8f62d1f641e354b2` | `958d06a4532e70162d8d5dbddd1eb31a31c808fbe1f265b76ba701aa3c9905cd` |
 | `src/games/snake/snake-view.ts` sha256 | `05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f` | `fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e` |
 | `src/games/snake/snake.css` sha256 | `5c2deb2a6464af0e4028544f9eb87f4ae3a193d8e0e5180c157169b3a169a08b` | `1cc791957cf8ef68905c86637485728153b4d69f664d65cdebfce26b5c7d941c` |
 | 场景 URL | `#/games/snake?debug=1&seed=37` | 同左 |
@@ -62,7 +67,7 @@ Before 树与 After 树都由 `git archive <commit>` 在宿主准备到
 ```bash
 mkdir -p .plan/plan-1800-before .plan/plan-1800-after
 git archive 572d08f6c5c9194e4a825217bebf8131b41338a3 | tar -x -C .plan/plan-1800-before
-git archive f3ac3d9953c91eb46acb782cd41c0506d520c656 | tar -x -C .plan/plan-1800-after
+git archive c104da91a1fb663375e13304f5114549232b5882 | tar -x -C .plan/plan-1800-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1800/capture.mjs
 ```

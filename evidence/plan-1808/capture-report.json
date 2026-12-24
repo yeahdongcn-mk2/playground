@@ -2,15 +2,15 @@
   "title": "Snake hub card controls copy Before / After evidence (Issue #1808)",
   "baselineCommit": "9dc73ec779a4b80cc7f59f660160fc88c41ab2b1",
   "baselineShort": "9dc73ec7",
-  "afterCommit": "676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a",
-  "afterShort": "676f6ea5",
+  "afterCommit": "da941e2e2f5fad1ef3f883ab430a2111ce326b29",
+  "afterShort": "da941e2e",
   "provenance": {
     "before": {
       "commit": "9dc73ec779a4b80cc7f59f660160fc88c41ab2b1",
       "indexSha256": "c30d2c947a6a9151d28b0fcbf180b64d15480242b7bbecd82e236628e666364d"
     },
     "after": {
-      "commit": "676f6ea5719a4f8ebdefc0d8b3e5ef86f3d7dc3a",
+      "commit": "da941e2e2f5fad1ef3f883ab430a2111ce326b29",
       "indexSha256": "054bc3662dc0e9e69e5e114aa9ea5622046da0a870df3a988ea78fc71da50805"
     }
   },
