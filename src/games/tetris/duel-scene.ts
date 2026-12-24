@@ -140,11 +140,20 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
   private disposed = false;
   private handledKeyEvents = new WeakSet<KeyboardEvent>();
   private handledKeyUpEvents = new WeakSet<KeyboardEvent>();
+  /**
+   * Soft-drop sources are tracked per player so a keyboard release cannot stop
+   * a gamepad hold (and vice versa); the duel keeps accelerated fall running
+   * while either source is held.
+   */
+  private readonly keyboardSoftDrop = new Set<DuelPlayer>();
+  private readonly gamepadSoftDrop = new Set<DuelPlayer>();
 
   private readonly handleWindowBlur = (): void => {
     if (this.disposed) {
       return;
     }
+    this.keyboardSoftDrop.clear();
+    this.gamepadSoftDrop.clear();
     this.duel.setSoftDrop('player1', false);
     this.duel.setSoftDrop('player2', false);
   };
@@ -348,6 +357,19 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
     this.applyAction(action, false);
   }
 
+  /**
+   * Apply one logical gamepad action produced by the view from the shared
+   * GamepadRuntime. Seat assignment and event mapping stay in the view; the
+   * scene applies the same action paths as the keyboard, with an independent
+   * soft-drop source and no synthesized keyboard or click event.
+   */
+  gamepadAction(action: DuelKeyAction): void {
+    if (this.disposed) {
+      return;
+    }
+    this.applyAction(action, false, 'gamepad');
+  }
+
   /** Called by the view when the runtime painted its first frame. */
   notifyReady(): void {
     if (this.readyNotified || this.disposed) {
@@ -365,12 +387,18 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
     this.disposed = true;
     this.runtime = null;
     this.fixedTicks = null;
+    this.keyboardSoftDrop.clear();
+    this.gamepadSoftDrop.clear();
     window.removeEventListener('blur', this.handleWindowBlur);
     this.handledKeyEvents = new WeakSet<KeyboardEvent>();
     this.handledKeyUpEvents = new WeakSet<KeyboardEvent>();
   }
 
-  private applyAction(action: DuelKeyAction, repeat: boolean): void {
+  private applyAction(
+    action: DuelKeyAction,
+    repeat: boolean,
+    source: 'keyboard' | 'gamepad' = 'keyboard',
+  ): void {
     switch (action.type) {
       case 'move':
         if (action.direction === 'left') {
@@ -387,13 +415,25 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
         this.duel.rotate(action.player);
         this.callbacks.onAction(action);
         break;
-      case 'soft-drop':
+      case 'soft-drop': {
         if (repeat) {
           return;
         }
-        this.duel.setSoftDrop(action.player, action.phase === 'press');
+        const sourceSet =
+          source === 'gamepad' ? this.gamepadSoftDrop : this.keyboardSoftDrop;
+        if (action.phase === 'press') {
+          sourceSet.add(action.player);
+        } else {
+          sourceSet.delete(action.player);
+        }
+        this.duel.setSoftDrop(
+          action.player,
+          this.keyboardSoftDrop.has(action.player) ||
+            this.gamepadSoftDrop.has(action.player),
+        );
         this.callbacks.onAction(action);
         break;
+      }
       case 'hard-drop':
         if (repeat) {
           return;

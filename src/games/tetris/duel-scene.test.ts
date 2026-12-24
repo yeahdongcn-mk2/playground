@@ -547,6 +547,113 @@ describe('TetrisDuelScene input routing', () => {
     expect(duel.snapshot().player2).not.toEqual(p2BeforeDrop);
   });
 
+  it('applies gamepad actions per seat with independent soft-drop sources', () => {
+    const duel = new TetrisDuel({
+      seed: 70,
+      initialPiece: {
+        player1: { type: 'O', x: 3, y: 0 },
+        player2: { type: 'O', x: 3, y: 0 },
+      },
+    });
+    duel.start();
+    const { api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new TetrisDuelScene(duel, callbacks);
+    scene.attach(api);
+
+    const opening = duel.snapshot();
+    scene.gamepadAction({ type: 'move', player: 'player1', direction: 'left' });
+    scene.gamepadAction({ type: 'move', player: 'player2', direction: 'right' });
+    let state = duel.snapshot();
+    expect(state.player1.active?.x).toBe((opening.player1.active?.x ?? 0) - 1);
+    expect(state.player2.active?.x).toBe((opening.player2.active?.x ?? 0) + 1);
+    expect(spies.onAction).toHaveBeenLastCalledWith({
+      type: 'move',
+      player: 'player2',
+      direction: 'right',
+    });
+
+    scene.gamepadAction({ type: 'rotate', player: 'player1' });
+    scene.gamepadAction({ type: 'hard-drop', player: 'player2' });
+    state = duel.snapshot();
+    expect(state.player1.active?.rotation).toBe(1);
+    expect(state.player2.board.flat().some((cell) => cell !== null)).toBe(true);
+
+    // Keyboard and gamepad holds are independent for the same seat.
+    scene.keyDown(keydown('ArrowDown'));
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player1',
+      phase: 'press',
+    });
+    expect(duel.snapshot().player1.softDropHeld).toBe(true);
+    scene.keyUp(keyup('ArrowDown'));
+    expect(duel.snapshot().player1.softDropHeld).toBe(true);
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player1',
+      phase: 'release',
+    });
+    expect(duel.snapshot().player1.softDropHeld).toBe(false);
+    expect(duel.snapshot().player2.softDropHeld).toBe(false);
+
+    // A destroyed scene ignores later gamepad actions.
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player1',
+      phase: 'press',
+    });
+    scene.destroy();
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player2',
+      phase: 'press',
+    });
+    expect(duel.snapshot().player2.softDropHeld).toBe(false);
+  });
+
+  it('holds and releases gamepad soft drop through fixed ticks', () => {
+    const duel = new TetrisDuel({
+      seed: 71,
+      initialPiece: {
+        player1: { type: 'O', x: 3, y: 0 },
+        player2: { type: 'O', x: 3, y: 0 },
+      },
+    });
+    duel.start();
+    const { api } = createRecordingRuntime();
+    const { callbacks } = createCallbacks();
+    const scene = new TetrisDuelScene(duel, callbacks);
+    scene.attach(api);
+
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player1',
+      phase: 'press',
+    });
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player2',
+      phase: 'press',
+    });
+    scene.requestFixedTicks(3);
+    scene.update(0, 16);
+    let state = duel.snapshot();
+    expect(state.player1.active?.y).toBe(1);
+    expect(state.player2.active?.y).toBe(1);
+
+    scene.gamepadAction({
+      type: 'soft-drop',
+      player: 'player1',
+      phase: 'release',
+    });
+    scene.requestFixedTicks(3);
+    scene.update(0, 16);
+    state = duel.snapshot();
+    expect(state.player1.active?.y).toBe(1);
+    expect(state.player2.active?.y).toBe(2);
+  });
+
   it('pauses, resumes, restarts and ignores repeated one-shot presses', () => {
     const duel = new TetrisDuel({ seed: 8 });
     duel.start();
