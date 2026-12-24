@@ -216,6 +216,14 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1877/t2/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1877.test.ts` 只读校验 4 张 PNG 的清单 / 签名 / 尺寸 / sha256、报告契约与两阶段来源（含 DOM 状态与 `gamepad-hint` 自身可见性）、`navigator.getGamepads` 探测、README 复采命令与来源链接、以及本节来源索引的不可变链接；不启动浏览器或容器。
 
+## 六款游戏手柄连接提示 Before/After 来源（Issue #1878 / 子任务 t2）
+
+- 目的：记录六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷、镇煞）接入手柄后的真实 Before / After 证据：Before 基线没有共享手柄运行时，即使连接手柄也不渲染 `gamepad-hint`；After 产品提交在六款游戏就绪 / 初始场景各渲染唯一连接提示，贪食蛇与俄罗斯方块的双人入口（`snake-duel-start` / `tetris-duel-start`）与进行中对局同时提供两把标准手柄的座位映射。
+- 证据入口与逐图说明：[`evidence/plan-1878/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1878/README.md)（仓库内相对入口 [`evidence/plan-1878/`](../../evidence/plan-1878/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json` 与 **22 张 PNG**（桌面 `1440×1000` 六款游戏 READY / 初始 Before / After 12 张、贪食蛇与俄罗斯方块双人入口 / 进行中 Before / After 8 张、手机 `320×640` 无手柄提示 Before / After 2 张）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a`（`3c2316d8`，本任务起点 `main`），产品树摘要 `df4937ed32c0ead965a0a84092677c0116c45685c81a68a2128dfb23960cd1b8`（176 个文件），源码固定链接：[Before `app.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a/src/app/app.ts)。After：产品提交 `15546480dc67b4ac93cc57ed9211a50b7f0e6027`（`15546480`，含六款游戏手柄接入；`src/` 与最终 PR head 逐字节相同），产品树摘要 `65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047`（178 个文件），源码固定链接：[After `gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/share/gamepad-controls.ts)、[After `gamepad.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/core/gamepad.ts)。两阶段注入相同标准手柄（桌面就绪 1 把；双人入口 / 进行中 2 把；手机 0 把），深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；Before 六款就绪 / 初始场景断言 `gamepad-hint` 为 0，After 断言每款恰好 1 个且文案匹配共享契约，双人对局断言两位玩家均在运行且 HUD 显示「玩家 1」「玩家 2」。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1878/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1878.test.ts` 只读校验 22 张 PNG 的清单 / 签名 / 尺寸 / sha256、报告逐项断言与两阶段来源（产品树与 `src/` 摘要、关键源码 sha256）、README 复采命令与来源链接、证据脚本的固定 commit / 树校验顺序、以及本节来源索引的不可变链接；不启动浏览器或容器。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。

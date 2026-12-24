@@ -1,8 +1,22 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import { gamepadHintFor } from '../../src/share/gamepad-controls';
 
 /**
@@ -11,13 +25,13 @@ import { gamepadHintFor } from '../../src/share/gamepad-controls';
  *
  * The four PNGs are produced by `evidence/plan-1877/t1/capture.mjs` inside the
  * fixed Playwright container from two git-archive product trees: Before is the
- * main baseline be7968ed and After is the implementation commit 77ca00c1.
- * Both trees receive the same
- * injected fake standard gamepad. This suite never runs the capture; it
- * re-reads the committed bytes and fails when the file list, PNG dimensions /
- * sha256 values, commit identifiers, provenance, README recipe, injected
- * gamepad scenario or asserted hint copy drifts. It also keeps the merged
- * evidence revision 77ca00c1 tied to the current Minesweeper view: the view
+ * main baseline be7968ed and After is the main squash merge 4de690f6, whose
+ * product tree is byte-identical to the historical PR branch commit 77ca00c1.
+ * Both trees receive the same injected fake standard gamepad. This suite never
+ * runs the capture; it re-reads the committed bytes and fails when the file
+ * list, PNG dimensions / sha256 values, commit identifiers, provenance, README
+ * recipe, injected gamepad scenario or asserted hint copy drifts. It also keeps
+ * the merged evidence revision tied to the current Minesweeper view: the view
  * must keep rendering the shared `gamepadHintFor('minesweeper')` copy as the
  * single `gamepad-hint` element shown in the After captures.
  */
@@ -33,8 +47,17 @@ const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 
 const BEFORE_COMMIT = 'be7968ed38d26f5715206852d44a01e0a231d50a';
 const BEFORE_SHORT = 'be7968ed';
-const AFTER_COMMIT = '77ca00c19eac4729aa2582b15c8d72ec42c360c9';
-const AFTER_SHORT = '77ca00c1';
+const AFTER_COMMIT = '4de690f6cd49b7cbaa542968aefea1399dab3417';
+const AFTER_SHORT = '4de690f6';
+/** Historical PR branch commit; same product tree, never a reproduction pin. */
+const HISTORICAL_AFTER_COMMIT = '77ca00c19eac4729aa2582b15c8d72ec42c360c9';
+const HISTORICAL_AFTER_SHORT = '77ca00c1';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '1c9fd1c9f15169cc70770b3c8bd3bf9e4ec44573dca5f74f3678c101568733bf';
+/** Same digest as the historical PR branch commit 77ca00c1. */
+const AFTER_PRODUCT_TREE_SHA256 =
+  '7419ffdaf6a748a74a6492bcdd576334c351da7b5b46c5b907a2306a70dd99a8';
+const PRODUCT_FILE_COUNT = 178;
 const PINNED_FILES = {
   view: 'src/games/minesweeper/view.ts',
   css: 'src/games/minesweeper/minesweeper.css',
@@ -217,6 +240,49 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/** True when `git archive` can expand the commit without a lazy fetch. */
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * `git archive` parity needs both pinned commits to be proven reachable from
+ * `origin/main`, their objects present and `git archive` able to expand them
+ * without a lazy fetch. Unknown verdicts (shallow clone, missing ref or
+ * object) or a partial clone missing blobs skip this
+ * check instead of failing on history the checkout cannot inspect; a real
+ * unreachable pin is reported by the reachability guard below.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(
+    (commit) => checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable',
+  ) &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(archiveIsLocal);
+
 describe('evidence/plan-1877/t1 evidence guard', () => {
   it('commits the capture script, report, README and exactly four PNGs', () => {
     for (const file of EXPECTED_FILES) {
@@ -253,9 +319,10 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
       after: { commit: AFTER_COMMIT, hashes: AFTER_HASHES },
     });
 
-    // The After captures come from 77ca00c1, whose product source matches the
-    // current hint implementation: the shared contract still yields the
-    // captured copy, and the view renders exactly one `gamepad-hint` with it.
+    // The After captures come from 4de690f6, whose product source matches the
+    // historical 77ca00c1 tree and the current hint implementation: the shared
+    // contract still yields the captured copy, and the view renders exactly one
+    // `gamepad-hint` with it.
     expect(gamepadHintFor('minesweeper'), 'shared minesweeper hint copy').toBe(
       HINT_COPY,
     );
@@ -279,6 +346,8 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
       BEFORE_SHORT,
       AFTER_COMMIT,
       AFTER_SHORT,
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
       CAPTURE_COMMAND,
       '.plan/plan-1877-t1-before',
       '.plan/plan-1877-t1-after',
@@ -403,6 +472,76 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
       }
     }
   });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit).sort()).toEqual(
+      [BEFORE_COMMIT, AFTER_COMMIT].sort(),
+    );
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(captureSource).not.toContain(
+      `AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`,
+    );
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  });
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'digests the pinned main-reachable archives and matches the capture source hashes',
+    () => {
+      for (const [lane, commit, expectedTreeSha256, expectedHashes] of [
+        ['before', BEFORE_COMMIT, BEFORE_PRODUCT_TREE_SHA256, BEFORE_HASHES],
+        ['after', AFTER_COMMIT, AFTER_PRODUCT_TREE_SHA256, AFTER_HASHES],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-1877-t1-${lane}-archive-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            [
+              '-c',
+              `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`,
+            ],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            },
+          );
+          expect(
+            extracted.status,
+            `git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} archived product tree`).toBe(
+            expectedTreeSha256,
+          );
+          expect(
+            Object.keys(tree.files),
+            `${lane} archived product file count`,
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+
+          for (const [key, file] of Object.entries(PINNED_FILES)) {
+            const actual = createHash('sha256')
+              .update(readFileSync(join(root, file)))
+              .digest('hex');
+            expect(actual, `${lane} ${file} sha256`).toBe(
+              expectedHashes[key as keyof typeof expectedHashes],
+            );
+          }
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    120_000,
+  );
 
   it('keeps every committed PNG at its recorded dimensions and sha256', () => {
     for (const shot of SHOTS) {
