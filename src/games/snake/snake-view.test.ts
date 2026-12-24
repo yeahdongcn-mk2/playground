@@ -5700,6 +5700,19 @@ describe('snake gamepad input', () => {
     expect(scene.engine.currentStatus).toBe('paused');
   });
 
+  it('uses the first connected controller by list order in single-player', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(3);
+    gamepad.connect(1);
+    const { scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    tapGamepadAction(gamepad, 3, 'primary');
+    expect(scene.engine.currentStatus).toBe('ready');
+    tapGamepadAction(gamepad, 1, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+  });
+
   it('stops responding after destroy, even to a stale runtime callback', async () => {
     const gamepad = new FakeGamepadRuntime();
     services = createServicesWithGamepad(gamepad);
@@ -5843,6 +5856,34 @@ describe('snake gamepad input', () => {
     });
   });
 
+  it('seats duel controllers by list order and re-seats after disconnect', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(3);
+    gamepad.connect(1);
+    const { root } = await mount(DUEL_HASH);
+    press(button(root, `[data-testid="${DUEL_TEST_IDS.start}"]`));
+    expect(duelState().status).toBe('running');
+    const opening = duelState();
+
+    tapGamepadAction(gamepad, 3, 'down');
+    tickDuel();
+    const afterFirstTap = duelState();
+    expect(afterFirstTap.player2.direction).toBe('down');
+    expect(afterFirstTap.player1.direction).toBe(opening.player1.direction);
+
+    tapGamepadAction(gamepad, 1, 'up');
+    tickDuel();
+    const afterSecondTap = duelState();
+    expect(afterSecondTap.player1.direction).toBe('up');
+    expect(afterSecondTap.player2.direction).toBe('down');
+
+    gamepad.disconnect(1);
+    tapGamepadAction(gamepad, 3, 'left');
+    tickDuel();
+    expect(duelState().player1.direction).toBe('left');
+  });
+
   it('keeps player 2 on the keyboard when the duel has one gamepad', async () => {
     const gamepad = new FakeGamepadRuntime();
     services = createServicesWithGamepad(gamepad);
@@ -5882,9 +5923,22 @@ describe('snake gamepad input', () => {
     tickDuel(2);
     expect(duelState().player1.score).toBeGreaterThan(0);
 
+    // A (primary) has no duel keyboard equivalent: Space / Enter are unmapped
+    // there, so neither controller may pause or restart the shared round.
+    const beforePrimary = duelState();
+    tapGamepadAction(gamepad, 0, 'primary');
+    expect(gameRoot?.dataset.status).toBe('running');
+    tapGamepadAction(gamepad, 1, 'primary');
+    expect(gameRoot?.dataset.status).toBe('running');
+    expect(duelState()).toEqual(beforePrimary);
+
     tapGamepadAction(gamepad, 1, 'pause');
     expect(gameRoot?.dataset.status).toBe('paused');
     const paused = duelState();
+    tapGamepadAction(gamepad, 0, 'primary');
+    expect(gameRoot?.dataset.status).toBe('paused');
+    tapGamepadAction(gamepad, 1, 'primary');
+    expect(gameRoot?.dataset.status).toBe('paused');
     tapGamepadAction(gamepad, 0, 'up');
     tapGamepadAction(gamepad, 1, 'down');
     tickDuel(2);
