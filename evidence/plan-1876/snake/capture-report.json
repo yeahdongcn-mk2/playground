@@ -1,0 +1,274 @@
+{
+  "title": "Snake gamepad hint Before / After evidence (Issue #1876 t1)",
+  "issue": "yeahdongcn-mk2/playground#1876",
+  "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+  "baselineShort": "3d82e8f6",
+  "afterCommit": "b980c13a3826e794bdb686bae399647a0f2c2ef2",
+  "afterShort": "b980c13a",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1876-snake-before",
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+      "short": "3d82e8f6",
+      "productTreeSha256": "098cd677f0d3fefa4d5470671bfe3ab6200842c44e60d287455490244492f063",
+      "fileCount": 178
+    },
+    "after": {
+      "root": ".plan/plan-1876-snake-after",
+      "commit": "b980c13a3826e794bdb686bae399647a0f2c2ef2",
+      "short": "b980c13a",
+      "productTreeSha256": "dfa0ade2365415d5695dfcde3a0171838427a1280a6bfa2acc168df06f67c4ec",
+      "fileCount": 178
+    },
+    "snakeViewSha256": {
+      "before": "fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e",
+      "after": "19e54112f985127a52b641792b36fe3e40da261fa09d85c553a1ff2f0fc14772"
+    },
+    "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+    "gamepadRuntimeSha256": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c"
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1876/snake/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "environment": {
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenario": {
+    "hash": "#/games/snake?debug=1&food=11,10",
+    "input": "standard gamepad with no pressed buttons, injected through navigator.getGamepads",
+    "expectedHint": "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始"
+  },
+  "records": [
+    {
+      "file": "evidence/plan-1876/snake/before-connected-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 324178,
+      "sha256": "78598bd1a80ec6747da42e27ba040cadb0f2ad9999f3bb27e200c229988b1ba6",
+      "state": {
+        "href": "http://127.0.0.1:4787/#/games/snake?debug=1&food=11,10",
+        "title": "贪食蛇 · Playground Arcade",
+        "gameRoot": true,
+        "status": "ready",
+        "hintCount": 0,
+        "hintText": null,
+        "hintInPanel": false,
+        "hintBeforeExistingHint": false,
+        "hintVisible": false,
+        "hintInViewport": false,
+        "existingHintCount": 1,
+        "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+        "gamepads": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollY": 246,
+          "scrollHeight": 1246,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "afterDisconnectHintCount": 0,
+      "reconnectHintCount": 0,
+      "errors": [],
+      "assertions": [
+        "game root ready",
+        "standard gamepad injected",
+        "existing hint stays untouched",
+        "no horizontal overflow",
+        "hint count matches the phase",
+        "no page errors",
+        "PNG width matches the viewport",
+        "PNG height covers the viewport",
+        "disconnect removes the hint",
+        "reconnect matches the phase",
+        "no page errors after reconnect"
+      ]
+    },
+    {
+      "file": "evidence/plan-1876/snake/before-connected-mobile-320x640.png",
+      "phase": "before",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "width": 640,
+      "height": 3728,
+      "bytes": 516548,
+      "sha256": "c8a3dc5a27db07dba8c14ccd1b1368e8c74d845a5297715c7634caadc6946a4c",
+      "state": {
+        "href": "http://127.0.0.1:4787/#/games/snake?debug=1&food=11,10",
+        "title": "贪食蛇 · Playground Arcade",
+        "gameRoot": true,
+        "status": "ready",
+        "hintCount": 0,
+        "hintText": null,
+        "hintInPanel": false,
+        "hintBeforeExistingHint": false,
+        "hintVisible": false,
+        "hintInViewport": false,
+        "existingHintCount": 1,
+        "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+        "gamepads": 1,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollY": 0,
+          "scrollHeight": 1864,
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "afterDisconnectHintCount": 0,
+      "reconnectHintCount": 0,
+      "errors": [],
+      "assertions": [
+        "game root ready",
+        "standard gamepad injected",
+        "existing hint stays untouched",
+        "no horizontal overflow",
+        "hint count matches the phase",
+        "no page errors",
+        "PNG width matches the viewport",
+        "PNG height covers the viewport",
+        "disconnect removes the hint",
+        "reconnect matches the phase",
+        "no page errors after reconnect"
+      ]
+    },
+    {
+      "file": "evidence/plan-1876/snake/after-connected-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 305182,
+      "sha256": "2cecdfd57483ae266ad9251abed173f94f1f5fc4aad624859c1038981049c630",
+      "state": {
+        "href": "http://127.0.0.1:4786/#/games/snake?debug=1&food=11,10",
+        "title": "贪食蛇 · Playground Arcade",
+        "gameRoot": true,
+        "status": "ready",
+        "hintCount": 1,
+        "hintText": "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "hintInPanel": true,
+        "hintBeforeExistingHint": true,
+        "hintVisible": true,
+        "hintInViewport": true,
+        "existingHintCount": 1,
+        "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+        "gamepads": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollY": 297,
+          "scrollHeight": 1297,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "afterDisconnectHintCount": 0,
+      "reconnectHintCount": 1,
+      "errors": [],
+      "assertions": [
+        "game root ready",
+        "standard gamepad injected",
+        "existing hint stays untouched",
+        "no horizontal overflow",
+        "hint count matches the phase",
+        "hint copy comes from gamepadHintFor(snake)",
+        "hint sits in the operation panel before the existing hint",
+        "no page errors",
+        "PNG width matches the viewport",
+        "PNG height covers the viewport",
+        "disconnect removes the hint",
+        "reconnect matches the phase",
+        "no page errors after reconnect"
+      ]
+    },
+    {
+      "file": "evidence/plan-1876/snake/after-connected-mobile-320x640.png",
+      "phase": "after",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "width": 640,
+      "height": 3830,
+      "bytes": 531834,
+      "sha256": "8eb59cac6269e8359fbe8fb3261c83c5cd0efe1b4ebe5eda5624cb48f7276093",
+      "state": {
+        "href": "http://127.0.0.1:4786/#/games/snake?debug=1&food=11,10",
+        "title": "贪食蛇 · Playground Arcade",
+        "gameRoot": true,
+        "status": "ready",
+        "hintCount": 1,
+        "hintText": "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "hintInPanel": true,
+        "hintBeforeExistingHint": true,
+        "hintVisible": true,
+        "hintInViewport": false,
+        "existingHintCount": 1,
+        "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+        "gamepads": 1,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollY": 0,
+          "scrollHeight": 1915,
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "afterDisconnectHintCount": 0,
+      "reconnectHintCount": 1,
+      "errors": [],
+      "assertions": [
+        "game root ready",
+        "standard gamepad injected",
+        "existing hint stays untouched",
+        "no horizontal overflow",
+        "hint count matches the phase",
+        "hint copy comes from gamepadHintFor(snake)",
+        "hint sits in the operation panel before the existing hint",
+        "no page errors",
+        "PNG width matches the viewport",
+        "PNG height covers the viewport",
+        "disconnect removes the hint",
+        "reconnect matches the phase",
+        "no page errors after reconnect"
+      ]
+    }
+  ]
+}
