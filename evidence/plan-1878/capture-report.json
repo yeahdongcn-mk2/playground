@@ -1,0 +1,2013 @@
+{
+  "title": "六款游戏手柄连接提示 Before / After 证据 (Issue #1878 / t2)",
+  "issue": "yeahdongcn-mk2/playground#1878",
+  "subtask": "t2",
+  "script": "evidence/plan-1878/capture.mjs",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1878/capture.mjs",
+  "baselineCommit": "3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a",
+  "baselineShort": "3c2316d8",
+  "afterCommit": "15546480dc67b4ac93cc57ed9211a50b7f0e6027",
+  "afterShort": "15546480",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1878-before",
+      "commit": "3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a",
+      "short": "3c2316d8",
+      "productTreeSha256": "df4937ed32c0ead965a0a84092677c0116c45685c81a68a2128dfb23960cd1b8",
+      "fileCount": 176,
+      "srcSha256": "dfb70de66daac9e28dcbb00d86f49c3e519ddca0f781b2c4aa8da087e93bf750"
+    },
+    "after": {
+      "root": ".plan/plan-1878-after",
+      "commit": "15546480dc67b4ac93cc57ed9211a50b7f0e6027",
+      "short": "15546480",
+      "productTreeSha256": "65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047",
+      "fileCount": 178,
+      "srcSha256": "98fdbe5f9aa83c44cd831eb664742c447fb8941c2acd1d338b602d5aeada7e71"
+    },
+    "sources": {
+      "src/app/app.ts": {
+        "before": "f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b",
+        "after": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
+      },
+      "src/core/gamepad.ts": {
+        "before": null,
+        "after": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c"
+      },
+      "src/share/gamepad-controls.ts": {
+        "before": null,
+        "after": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119"
+      },
+      "src/games/snake/snake-view.ts": {
+        "before": "fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e",
+        "after": "19e54112f985127a52b641792b36fe3e40da261fa09d85c553a1ff2f0fc14772"
+      },
+      "src/games/tetris/tetris-view.ts": {
+        "before": "1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d",
+        "after": "2968a0ce5429d9a1f1dd1e3b79d16927caec5b734c86b8c88d675e9ea25f6772"
+      },
+      "src/games/2048/view.ts": {
+        "before": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5",
+        "after": "88a1ee591518443e5dc62941b402a171fbed1673f40467ebac5401518ecf20ae"
+      },
+      "src/games/breakout/view.ts": {
+        "before": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
+        "after": "ce5a5b96292516e9292030c6e3ef67594128469221cd43159b4ec029c30ee9d0"
+      },
+      "src/games/minesweeper/view.ts": {
+        "before": "998e2f7bc41f7eed290ef2bc8f6f6864eba74a97d82447696f6931ce07780add",
+        "after": "e5df9d867ee55495a55bb7bef3969e0d59519d3142c24add63381eb86699fb0f"
+      },
+      "src/games/zhen-sha/zhen-sha-view.ts": {
+        "before": "2f398a3719873bd734aecf3c821e9a2d947db24feaf87df544eadfaa64e3918e",
+        "after": "48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed"
+      }
+    }
+  },
+  "environment": {
+    "engine": "chromium",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "desktopDpr": 1,
+    "mobileDpr": 2
+  },
+  "clock": "2026-12-22T12:00:00Z",
+  "scenarios": [
+    {
+      "kind": "ready",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 1,
+      "url": "#/games/snake?debug=1&seed=37&food=11,10"
+    },
+    {
+      "kind": "ready",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 1,
+      "url": "#/games/tetris?debug=1&seed=37"
+    },
+    {
+      "kind": "ready",
+      "game": "2048",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 1,
+      "url": "#/games/2048?debug=1&seed=135&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C."
+    },
+    {
+      "kind": "ready",
+      "game": "breakout",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 1,
+      "url": "#/games/breakout?debug=1&seed=99"
+    },
+    {
+      "kind": "ready",
+      "game": "minesweeper",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 1,
+      "url": "#/games/minesweeper?debug=1&seed=37"
+    },
+    {
+      "kind": "ready",
+      "game": "zhen-sha",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 1,
+      "url": "#/games/zhen-sha?debug=1&seed=37"
+    },
+    {
+      "kind": "duel-entry",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 2,
+      "url": "#/games/snake?debug=1&seed=37&food=11,10"
+    },
+    {
+      "kind": "duel-playing",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 2,
+      "url": "#/games/snake?debug=1&seed=37&food=11,10"
+    },
+    {
+      "kind": "duel-entry",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 2,
+      "url": "#/games/tetris?debug=1&seed=37"
+    },
+    {
+      "kind": "duel-playing",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "gamepadCount": 2,
+      "url": "#/games/tetris?debug=1&seed=37"
+    },
+    {
+      "kind": "mobile-ready",
+      "game": "snake",
+      "viewport": "mobile-320x640",
+      "gamepadCount": 0,
+      "url": "#/games/snake?debug=1&seed=37&food=11,10"
+    }
+  ],
+  "records": [
+    {
+      "name": "before-snake-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1246
+      },
+      "bytes": 456282,
+      "sha256": "fd88c9a955a1e24191036299cf1125a8498f1a49d588cdea570c79a5b16c587b",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-tetris-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1445
+      },
+      "bytes": 412360,
+      "sha256": "be32e3649451a95b63bf769fd35c74da97b54581ce8dba87f61c7b43fa26cbf1",
+      "state": {
+        "gameId": "tetris",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-2048-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "game": "2048",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1203
+      },
+      "bytes": 420015,
+      "sha256": "4d32bd625d6918b6240a8441730f70172f07eca420ef58e0ce6b5a3dbc971f88",
+      "state": {
+        "gameId": "2048",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "准备开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-breakout-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "game": "breakout",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1280
+      },
+      "bytes": 422039,
+      "sha256": "d97e629c308b4f4f823cd1281ff533fce9f88808807a50733d5ed363fbf379b9",
+      "state": {
+        "gameId": "breakout",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-minesweeper-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "game": "minesweeper",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 2104
+      },
+      "bytes": 378853,
+      "sha256": "8dd4b2b2e4f0d1a11de1fcdcfffc74537193afd23778857beba1796ec73d9cb8",
+      "state": {
+        "gameId": "minesweeper",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-zhen-sha-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "game": "zhen-sha",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1175
+      },
+      "bytes": 609631,
+      "sha256": "4508a27e4869f78fa0e46be91faa72bb74dfb36108c8d018fb2f92478762ed74",
+      "state": {
+        "gameId": "zhen-sha",
+        "gameRootPresent": true,
+        "dataStatus": "playing",
+        "statusText": "进行中",
+        "judgement": "杀招将至 · 看准再点",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-initial-state",
+        "initial-overlay-hidden",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-snake-duel-entry-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "duel-entry",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1246
+      },
+      "bytes": 456282,
+      "sha256": "fd88c9a955a1e24191036299cf1125a8498f1a49d588cdea570c79a5b16c587b",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "ready-overlay-visible",
+        "duel-entry-visible",
+        "duel-hud-hidden",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-snake-duel-playing-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "duel-playing",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1246
+      },
+      "bytes": 308669,
+      "sha256": "3dd7c68af1929b4b15b4e25685531c9f0de31374de62b0836ab357949d6ddfa6",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "running",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": false,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "10",
+          "player2Score": "0"
+        },
+        "duel": {
+          "status": "running",
+          "winner": null,
+          "player1": {
+            "alive": true,
+            "score": 10,
+            "snakeLength": 4,
+            "head": {
+              "x": 8,
+              "y": 10
+            }
+          },
+          "player2": {
+            "alive": true,
+            "score": 0,
+            "snakeLength": 3,
+            "head": {
+              "x": 11,
+              "y": 10
+            }
+          }
+        },
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "duel-running",
+        "duel-two-players-alive",
+        "duel-hud-visible",
+        "duel-snake-opening-state",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-tetris-duel-entry-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "duel-entry",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1445
+      },
+      "bytes": 412360,
+      "sha256": "be32e3649451a95b63bf769fd35c74da97b54581ce8dba87f61c7b43fa26cbf1",
+      "state": {
+        "gameId": "tetris",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "duel-entry-visible",
+        "duel-hud-hidden",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-tetris-duel-playing-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "duel-playing",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1445
+      },
+      "bytes": 335817,
+      "sha256": "fe64ac027c136cf60afc786fb6363c35d7eb31a5956349c57ba5b3509f41d55d",
+      "state": {
+        "gameId": "tetris",
+        "gameRootPresent": true,
+        "dataStatus": "running",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": {
+          "status": "running",
+          "winner": null,
+          "player1": {
+            "alive": true,
+            "score": 0,
+            "lines": 0,
+            "active": true
+          },
+          "player2": {
+            "alive": true,
+            "score": 0,
+            "lines": 0,
+            "active": true
+          }
+        },
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "duel-running",
+        "duel-two-players-alive",
+        "duel-hud-visible",
+        "duel-tetris-opening-state",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "before-snake-ready-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "mobile-ready",
+      "game": "snake",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3728
+      },
+      "bytes": 516548,
+      "sha256": "c8a3dc5a27db07dba8c14ccd1b1368e8c74d845a5297715c7634caadc6946a4c",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": false,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 0,
+          "connectedIndices": [],
+          "firstPadMapping": null
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "game-ready-status",
+        "ready-overlay-visible",
+        "duel-entry-hidden-on-mobile",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    },
+    {
+      "name": "after-snake-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1297
+      },
+      "bytes": 462127,
+      "sha256": "63dd8d406f3a9238e9d2a9b0f7f97e40ecb92a59ade8dc8cd176aa174915bcb1",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 919,
+          "y": 1013.5625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-tetris-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1496
+      },
+      "bytes": 418889,
+      "sha256": "b047b3c5c299fcef57e0cdf27bb123d1f3aa84d67d40ed7ff39bcf5dbc131ed2",
+      "state": {
+        "gameId": "tetris",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 789,
+          "y": 1263.0625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-2048-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "game": "2048",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1254
+      },
+      "bytes": 425627,
+      "sha256": "f162f64885afbb0848c05f6854ac924fad749e48b7cfa02318209963659b6739",
+      "state": {
+        "gameId": "2048",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "准备开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 859,
+          "y": 970.0625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-breakout-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "game": "breakout",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1331
+      },
+      "bytes": 427614,
+      "sha256": "12771e812ce10f7a969dd9193a71dd96149e0387c96ec3235c0faceb83246c1d",
+      "state": {
+        "gameId": "breakout",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 859,
+          "y": 1098.125,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-minesweeper-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "game": "minesweeper",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 2157
+      },
+      "bytes": 384311,
+      "sha256": "7b564bce2b058abb6804841b6f1a5e1fb1f8001b5b786a4576edbf0915514925",
+      "state": {
+        "gameId": "minesweeper",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 880,
+          "y": 692.203125,
+          "width": 258,
+          "height": 41.1875
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-zhen-sha-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "game": "zhen-sha",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1225
+      },
+      "bytes": 604878,
+      "sha256": "a9d5c62b2a9bc09700e9d842dbd3948dc02a63e5e49486d166c3457a0fbfe657",
+      "state": {
+        "gameId": "zhen-sha",
+        "gameRootPresent": true,
+        "dataStatus": "playing",
+        "statusText": "进行中",
+        "judgement": "杀招将至 · 看准再点",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "text": ""
+        },
+        "duelHud": {
+          "present": false,
+          "hidden": null,
+          "visible": false,
+          "player1Label": "",
+          "player2Label": "",
+          "player1Score": "",
+          "player2Score": ""
+        },
+        "duel": null,
+        "gamepadHints": [
+          "A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 351,
+          "y": 941.78125,
+          "width": 420,
+          "height": 41.03125
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "connectedIndices": [
+            0
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-initial-state",
+        "initial-overlay-hidden",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-snake-duel-entry-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "duel-entry",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1297
+      },
+      "bytes": 462127,
+      "sha256": "63dd8d406f3a9238e9d2a9b0f7f97e40ecb92a59ade8dc8cd176aa174915bcb1",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 919,
+          "y": 1013.5625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "ready-overlay-visible",
+        "duel-entry-visible",
+        "duel-hud-hidden",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-snake-duel-playing-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "duel-playing",
+      "game": "snake",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1297
+      },
+      "bytes": 319735,
+      "sha256": "3a529a0a1ed5a9195067a695a4d829d5af6870d09bd91641c4eb3c595bf4dcb4",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "running",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": false,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "10",
+          "player2Score": "0"
+        },
+        "duel": {
+          "status": "running",
+          "winner": null,
+          "player1": {
+            "alive": true,
+            "score": 10,
+            "snakeLength": 4,
+            "head": {
+              "x": 8,
+              "y": 10
+            }
+          },
+          "player2": {
+            "alive": true,
+            "score": 0,
+            "snakeLength": 3,
+            "head": {
+              "x": 11,
+              "y": 10
+            }
+          }
+        },
+        "gamepadHints": [
+          "方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 919,
+          "y": 1013.5625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "duel-running",
+        "duel-two-players-alive",
+        "duel-hud-visible",
+        "duel-snake-opening-state",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-tetris-duel-entry-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "duel-entry",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1496
+      },
+      "bytes": 418889,
+      "sha256": "b047b3c5c299fcef57e0cdf27bb123d1f3aa84d67d40ed7ff39bcf5dbc131ed2",
+      "state": {
+        "gameId": "tetris",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [
+          "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 789,
+          "y": 1263.0625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "game-ready-status",
+        "game-status-text",
+        "ready-overlay-visible",
+        "duel-entry-visible",
+        "duel-hud-hidden",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-tetris-duel-playing-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "duel-playing",
+      "game": "tetris",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": true,
+      "png": {
+        "width": 1440,
+        "height": 1496
+      },
+      "bytes": 339524,
+      "sha256": "13a8eedc5cfb44c96c644f20e519e329ba8ceff1a3055b1762256d08ec9b8831",
+      "state": {
+        "gameId": "tetris",
+        "gameRootPresent": true,
+        "dataStatus": "running",
+        "statusText": "待开始",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": true,
+          "visible": false
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": false,
+          "visible": true,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": {
+          "status": "running",
+          "winner": null,
+          "player1": {
+            "alive": true,
+            "score": 0,
+            "lines": 0,
+            "active": true
+          },
+          "player2": {
+            "alive": true,
+            "score": 0,
+            "lines": 0,
+            "active": true
+          }
+        },
+        "gamepadHints": [
+          "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始"
+        ],
+        "gamepadHintBox": {
+          "x": 789,
+          "y": 1263.0625,
+          "width": 300,
+          "height": 39.0625
+        },
+        "gamepadHintVisible": true,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 2,
+          "connectedIndices": [
+            0,
+            1
+          ],
+          "firstPadMapping": "standard"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "first-pad-mapping",
+        "duel-running",
+        "duel-two-players-alive",
+        "duel-hud-visible",
+        "duel-tetris-opening-state",
+        "gamepad-hint-count",
+        "gamepad-hint-copy",
+        "gamepad-hint-visible"
+      ]
+    },
+    {
+      "name": "after-snake-ready-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "mobile-ready",
+      "game": "snake",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3728
+      },
+      "bytes": 516548,
+      "sha256": "c8a3dc5a27db07dba8c14ccd1b1368e8c74d845a5297715c7634caadc6946a4c",
+      "state": {
+        "gameId": "snake",
+        "gameRootPresent": true,
+        "dataStatus": "ready",
+        "statusText": "",
+        "judgement": "",
+        "overlay": {
+          "present": true,
+          "hidden": false,
+          "visible": true
+        },
+        "duelStart": {
+          "present": true,
+          "hidden": false,
+          "visible": false,
+          "text": "双人对战"
+        },
+        "duelHud": {
+          "present": true,
+          "hidden": true,
+          "visible": false,
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0"
+        },
+        "duel": null,
+        "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadHintVisible": false,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 0,
+          "connectedIndices": [],
+          "firstPadMapping": null
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": [
+        "png-width",
+        "png-height",
+        "game-root-present",
+        "no-page-errors",
+        "no-horizontal-overflow",
+        "gamepad-api-available",
+        "connected-gamepads",
+        "game-ready-status",
+        "ready-overlay-visible",
+        "duel-entry-hidden-on-mobile",
+        "gamepad-hint-count",
+        "gamepad-hint-absent"
+      ]
+    }
+  ]
+}
