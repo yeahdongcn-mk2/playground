@@ -509,9 +509,10 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
       progress.sha256,
     );
 
-    // The resampler pins the committed sha256 values and replays each scene on
-    // a fresh page through the shared fresh-page helper, writing only to the
-    // temporary capture directory and never accepting new bytes on a miss.
+    // The resampler pins the committed sha256 values and delegates the fresh-page
+    // sampling loop, hash comparison and close handling to the shared helper.
+    // The script only supplies openPage/prepare/write hooks; prepare returns
+    // the `{ probe, errors }` sample and write targets the temporary directory.
     expect(captureSource).toContain('captureManifestedScreenshot,');
     expect(captureSource).toContain('MANIFEST_CAPTURE_ATTEMPTS,');
     expect(captureSource).toContain(
@@ -521,10 +522,17 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
       `const DUEL_RESULT_SHA256 =\n  '${result.sha256}';`,
     );
     const resampler = functionSource('resampleDuelScreenshot');
-    expect(resampler).toContain('await captureManifestedScreenshot({');
+    expect(resampler).toContain('return captureManifestedScreenshot({');
     expect(resampler).toContain('expectedSha256,');
     expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
     expect(resampler).toContain('missHint: DUEL_MISS_HINT,');
+    expect(resampler).toContain('openPage,');
+    expect(resampler).toContain('prepare: preparePage,');
+    expect(resampler).toContain('closePage: (page) => page.context().close(),');
+    expect(resampler).toContain('write: writeScreenshot,');
+    expect([
+      ...captureSource.matchAll(/captureManifestedScreenshot\(/g),
+    ]).toHaveLength(1);
     expect(captureSource).toContain('const DUEL_MISS_HINT =');
     for (const fragment of MISS_HINT_FRAGMENTS) {
       expect(captureSource, `missHint fragment ${fragment}`).toContain(fragment);
@@ -532,11 +540,25 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
     expect(resampler).toContain('preparePage = async (page) => {');
     expect(resampler).toContain('await replay(page);');
-    expect(resampler).toContain('closePage: (page) => page.context().close(),');
+    expect(resampler).toContain(
+      'return { probe: await page.evaluate(snakeProbe), errors };',
+    );
     expect(captureSource).toContain('export async function resampleDuelScreenshot(');
     expect(resampler).toContain('captureScreenshot(page, fileName, {');
     expect(resampler).toContain('outputDir: TEMP_PATH,');
     expect(resampler).toContain('capturedBytes: bytes,');
+    // No local attempt loop, hash comparison, screenshot or filesystem write:
+    // those belong to captureManifestedScreenshot / the write hook.
+    expect(resampler).not.toMatch(/\bfor\s*\(|\bwhile\s*\(/);
+    expect(resampler).not.toContain('let sample');
+    expect(resampler).not.toContain('sample =');
+    expect(resampler).not.toContain('check(sample');
+    expect(resampler).not.toContain('createHash');
+    expect(resampler).not.toContain('sha256');
+    expect(resampler).not.toContain('writeFileSync');
+    expect(resampler).not.toContain('renameSync');
+    expect(resampler).not.toContain('page.screenshot');
+    expect(resampler).not.toContain('newPage');
     expect(resampler).not.toContain('outputDir: EVIDENCE_DIR,');
     expect(resampler).not.toContain('outputDir: EVIDENCE_PATH,');
     expect(resampler).not.toContain('allowNewBytes');
@@ -717,6 +739,14 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
       expect(existsSync(tempPath)).toBe(true);
       expect(readFileSync(tempPath).equals(progressBytes)).toBe(true);
       expect(snapshotEvidence()).toEqual(evidenceBefore);
+      for (const shot of [progress, result]) {
+        expect(
+          createHash('sha256')
+            .update(readFileSync(join(EVIDENCE_DIR, shot.file)))
+            .digest('hex'),
+          `${shot.file} committed sha256 after resampling`,
+        ).toBe(shot.sha256);
+      }
     } finally {
       warn.mockRestore();
       log.mockRestore();
