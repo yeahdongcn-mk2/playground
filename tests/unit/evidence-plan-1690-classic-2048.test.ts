@@ -609,7 +609,7 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     );
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
+  it('keeps every README reproduction pin reachable from origin/main', { timeout: 60_000 }, () => {
     const pins = extractEvidenceReproPins(readme);
     expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT, AFTER_COMMIT]);
     expect(

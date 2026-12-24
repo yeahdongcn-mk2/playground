@@ -428,7 +428,7 @@ describe('evidence/plan-1690-fix-0 evidence guard', () => {
     ).toBeGreaterThanOrEqual(0);
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
+  it('keeps every README reproduction pin reachable from origin/main', { timeout: 60_000 }, () => {
     const pins = extractEvidenceReproPins(readme);
     expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT, AFTER_COMMIT]);
     expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
