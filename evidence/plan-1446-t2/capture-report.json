@@ -3,11 +3,13 @@
   "issue": 1446,
   "subtask": "t2",
   "title": "2048 terminal settlement overlay Before / After evidence (Issue #1446 t2)",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1446-t2/capture.mjs --after-commit ef01db10c42287115844dfe3753440baaac58c34",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1446-t2/capture.mjs --after-commit c4b081cd85b10b1905ab2ecf950f925f6f528328",
   "baselineCommit": "c4b081cd85b10b1905ab2ecf950f925f6f528328",
   "baselineShort": "c4b081cd",
-  "afterCommit": "ef01db10c42287115844dfe3753440baaac58c34",
-  "afterShort": "ef01db10",
+  "afterCommit": "c4b081cd85b10b1905ab2ecf950f925f6f528328",
+  "afterShort": "c4b081cd",
+  "afterPatch": "evidence/plan-1446-t2/after-product.patch",
+  "afterPatchSha256": "cc1bcdc5c7bdae6a06badff8eb1a1439f9d30d7ce95acfa3e921185337a3f3db",
   "provenance": {
     "before": {
       "commit": "c4b081cd85b10b1905ab2ecf950f925f6f528328",
@@ -16,7 +18,7 @@
       "fileCount": 161
     },
     "after": {
-      "commit": "ef01db10c42287115844dfe3753440baaac58c34",
+      "commit": "c4b081cd85b10b1905ab2ecf950f925f6f528328",
       "root": ".plan/plan-1446-t2-after",
       "productTreeSha256": "04f1fbabb20dd0039661ad95fb3555a371463624ac29f218ad0e35598acdb0f2",
       "fileCount": 161

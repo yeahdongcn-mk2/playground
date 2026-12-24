@@ -13,10 +13,13 @@
  * commits and the aggregate digests of `before-product-tree.json` /
  * `after-product-tree.json`.
  *
- * The manifests are `git archive 91ba0db8` (the merge base main the review
- * names as Before, with the settlement mask only inside `@media (max-width:
- * 560px)`) and `git archive 4b1cee9b` (the PR #1467 product commit, where
- * levelclear/gameover overlays are always a fixed scrollable viewport layer).
+ * The Before manifest is `git archive 91ba0db8` (the merge base main the
+ * review names as Before, with the settlement mask only inside `@media
+ * (max-width: 560px)`). The After manifest is the same main-reachable baseline
+ * `git archive 91ba0db8` plus the repository patch
+ * `evidence/plan-1446-t1/after-product.patch`, which reconstructs the
+ * historical PR #1467 product commit 4b1cee9b (levelclear/gameover overlays are
+ * always a fixed scrollable viewport layer).
  *
  * Re-check one pinned tree with:
  *
@@ -50,13 +53,17 @@ export {
 export const BEFORE_PRODUCT_COMMIT =
   '91ba0db8117db49ae19f74964e77eb02b30f9850';
 
-/** After product commit: PR #1467 product commit `4b1cee9b`. */
-export const AFTER_PRODUCT_COMMIT =
-  '4b1cee9b99ed03fc8ae1d4177b067b2a96b09610';
+/** After product commit: main-reachable baseline `91ba0db8` plus AFTER_PATCH. */
+export const AFTER_PRODUCT_COMMIT = BEFORE_PRODUCT_COMMIT;
+
+/** Repository patch reconstructing the historical PR branch After product tree. */
+export const AFTER_PATCH = 'evidence/plan-1446-t1/after-product.patch';
+export const AFTER_PATCH_SHA256 =
+  '806bb29e9a88ce14970b0c4f14d766c244ab264aee3b248045d61227dc95c661';
 
 /** Short forms used in prose. */
 export const BEFORE_PRODUCT_SHORT = '91ba0db8';
-export const AFTER_PRODUCT_SHORT = '4b1cee9b';
+export const AFTER_PRODUCT_SHORT = '91ba0db8';
 
 /** Aggregate sha256 over the pinned Before product tree. */
 export const BEFORE_PRODUCT_TREE_SHA256 =
@@ -118,18 +125,23 @@ export const AFTER_PRODUCT_TREE = Object.freeze({
   files: AFTER_PRODUCT_TREE_FILES,
 });
 
-function pinnedTreeOptions(root, { name, commit }) {
+function pinnedTreeOptions(root, { name, commit, patch = null }) {
+  const archive = `git archive ${commit.slice(0, 8)} | tar -x -C ${root}`;
+  const applyPatch =
+    patch === null
+      ? ''
+      : ` && git apply --unidiff-zero --directory=${root} ${patch}`;
   return {
     commit,
-    label: `the pinned #1446/t1 ${name} product tree (${commit})`,
+    label: `the pinned #1446/t1 ${name} product tree (${commit}${patch === null ? '' : ` + ${patch}`})`,
     recovery:
-      `Check out \`git archive ${commit.slice(0, 8)}\` or update the pinned ` +
-      'commit, manifest and digest together before re-capturing.',
-    ...(root === undefined
-      ? {}
-      : {
-          prepareCommand: `git archive ${commit.slice(0, 8)} | tar -x -C ${root}`,
-        }),
+      patch === null
+        ? `Check out \`git archive ${commit.slice(0, 8)}\` or update the pinned ` +
+          'commit, manifest and digest together before re-capturing.'
+        : `Check out \`git archive ${commit.slice(0, 8)} | tar -x -C ${root}\` ` +
+          `and apply \`${patch}\`, or update the pinned commit, patch, manifest ` +
+          'and digest together before re-capturing.',
+    ...(root === undefined ? {} : { prepareCommand: `${archive}${applyPatch}` }),
   };
 }
 
@@ -156,6 +168,7 @@ export function assertAfterProductTree(
     ...pinnedTreeOptions(root, {
       name: 'After',
       commit: AFTER_PRODUCT_COMMIT,
+      patch: AFTER_PATCH,
     }),
     ...options,
   });
@@ -279,6 +292,7 @@ const LANES = Object.freeze({
   after: {
     name: 'After',
     commit: AFTER_PRODUCT_COMMIT,
+    patch: AFTER_PATCH,
     tree: AFTER_PRODUCT_TREE,
   },
 });
@@ -323,6 +337,7 @@ function main(argv) {
     const options = pinnedTreeOptions(root, {
       name: lane.name,
       commit: lane.commit,
+      patch: lane.patch ?? null,
     });
     const actual = computeProductTreeDigest(root, options);
     assertSharedProductTree(root, lane.tree, { ...options, actual });

@@ -7,8 +7,8 @@
  *
  *   before: main 3b556a49ab49dde302585df575a463c64077b802, before Breakout
  *           had difficulty tiers (no selector, fixed normal pacing);
- *   after:  the branch commit that adds Breakout's selector, local preference,
- *           challenge tier and engine reconfiguration on top of main.
+ *   after:  the main squash merge commit 0a16bbd5 (#1283) that adds Breakout's
+ *           selector, local preference, challenge tier and engine reconfiguration.
  *
  * Both trees are extracted from git archive on the host into `.plan/` before
  * the fixed capture container runs, because a linked worktree's `.git` file
@@ -16,7 +16,7 @@
  *
  *   mkdir -p .plan/plan-1269-breakout-before .plan/plan-1269-breakout-after
  *   git archive 3b556a49ab49dde302585df575a463c64077b802 | tar -x -C .plan/plan-1269-breakout-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1269-breakout-after
+ *   git archive 0a16bbd500952b7f8d4ae7c7cca8f2716a0dd41f | tar -x -C .plan/plan-1269-breakout-after
  *   npm run screenshots:container -- evidence/plan-1269-breakout/capture.mjs
  *
  * The scenario is `#/games/breakout?debug=1&seed=135` in the READY overlay
@@ -76,7 +76,7 @@ const DEFAULT_PREVIEW_PORT = 4492;
 const BEFORE_ROOT = '.plan/plan-1269-breakout-before';
 const AFTER_ROOT = '.plan/plan-1269-breakout-after';
 const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
-const AFTER_COMMIT = 'd3c8ec6ef6f30d4dcc5e687d25754126f91bc832';
+const AFTER_COMMIT = '0a16bbd500952b7f8d4ae7c7cca8f2716a0dd41f';
 const BEFORE_TREE_SHA256 =
   '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
 const AFTER_TREE_SHA256 =

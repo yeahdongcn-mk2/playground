@@ -34,7 +34,7 @@
  *
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-1134/t0-first-screen/capture.mjs \
- *     --after-commit <after-commit>
+ *     --after-commit 351efa8f558d12a6a37d71f473d964fc58551290
  *
  * A pure `--print-capture-targets` query without `--after-commit` must not
  * materialise the two ~137 MB product trees. Manual `mkdir -p` +
@@ -92,7 +92,7 @@ const AFTER_ROOT = '.plan/plan-1134-t0-after';
 const BEFORE_COMMIT = 'e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea';
 // The product commit of this ticket (the row order move); the evidence commit
 // that adds this directory has the same product tree.
-const PINNED_AFTER_COMMIT = '01b5824f1afdf4258a46c2c590d41a0d40a66472';
+const PINNED_AFTER_COMMIT = '351efa8f558d12a6a37d71f473d964fc58551290';
 // Aggregate digests of each pinned product tree (src/, index.html, package
 // files, vite config, public/, plus the controlled scripts/ build inputs;
 // test files excluded). They stop a stale `.plan` extraction from being built

@@ -1,13 +1,15 @@
 # #1053 work0-t5：非法幽灵链接的 Before / After
 
 本目录是 Issue #1053 第 5 条子任务「幽灵链接路由：解析 `?ghost=` 并透传到镇煞开局」
-的视觉证据。Before 是本任务改动前的 `origin/main`（`a8986d5e…`），After 是本任务
-的产品提交（`d7fc7268…`），两版都从各自源码树的 `dist/` 预览，在同一固定 Playwright
-容器内用同一组上下文、视口、主题与等待条件截取，只差产品构建。
+的视觉证据。Before 是本任务改动前的 `origin/main`（`a8986d5e…`），After 由同一 `origin/main` 可达基线加
+仓库内补丁 [`after-product.patch`](./after-product.patch) 重建历史 PR 分支产品提交
+`d7fc7268` 的同一产品树，两版都从各自固定源码树的 `dist/` 预览，在同一固定 Playwright
+容器内用同一组上下文、视口、主题与等待条件截取，只差产品构建。历史提交只作
+provenance 说明，不再作为复现 pin。
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `a8986d5e655649961e290e0fbe4beae8a82d4cf7`（origin/main，t5 改动前） | `d7fc72688a79ddf7854a88024cac3820013a2b62`（t5 产品提交） |
+| 产品代码 | `a8986d5e655649961e290e0fbe4beae8a82d4cf7`（origin/main，t5 改动前） | `a8986d5e655649961e290e0fbe4beae8a82d4cf7`（main 可达基线）+ [`after-product.patch`](./after-product.patch)（重建历史 `d7fc7268` 产品树） |
 | 路由 | `#/games/zhen-sha?debug=1&ghost=not-a-ghost-code` | 同左 |
 | 非法幽灵码 | `not-a-ghost-code`（base64url 可用但内容不是幽灵记录，路由判为 `malformed-code`） | 同左 |
 | 期望可见结果 | 页面忽略 `?ghost=`，只显示镇煞对局，没有提示 | 对局上方显示独立、polite 的 `ghost-notice`：「幽灵链接不可用幽灵记录已损坏，本局未加载幽灵。」，对局照常打开 |
@@ -44,7 +46,7 @@ After 提示框几何（采集脚本断言它完整落在视口内）：
 
 ![Before 非法幽灵链接 320x640](before-invalid-ghost-320x640.png)
 
-## After（t5 `d7fc7268`，显示原因提示）
+## After（main 基线 `a8986d5e` + `after-product.patch`，显示原因提示）
 
 ![After 非法幽灵链接 1440x1000](after-invalid-ghost-1440x1000.png)
 
@@ -69,15 +71,22 @@ invalid 显示提示且仍挂载、与 `?daily=` / `?challenge=` 同现、无 gh
 ## 复现
 
 ```sh
-mkdir -p .plan/plan-1053-t5-before
+mkdir -p .plan/plan-1053-t5-before .plan/plan-1053-t5-after
 git archive a8986d5e655649961e290e0fbe4beae8a82d4cf7 \
   | tar -x -C .plan/plan-1053-t5-before
+git archive a8986d5e655649961e290e0fbe4beae8a82d4cf7 \
+  | tar -x -C .plan/plan-1053-t5-after
+git apply --unidiff-zero --directory=.plan/plan-1053-t5-after \
+  evidence/plan-1053-t5/after-product.patch
 npm run deps:worktree
-npm run screenshots:container -- evidence/plan-1053-t5/capture.mjs \
-  --after-commit d7fc72688a79ddf7854a88024cac3820013a2b62
+npm run screenshots:container -- evidence/plan-1053-t5/capture.mjs
 ```
 
-采集脚本在容器内分别构建 Before 与 After 的 `dist/` 并托管两个预览端口
-（After 4362 / Before 4363，均可用 `PREVIEW_PORT` 覆盖 After 端口）。它只接受
-Chromium；WebKit 标志会被拒绝。没有 `--after-commit` 时读取
-`.plan/plan-1053-t5-after-commit` 标记。
+两棵固定树都从 `origin/main` 可达的 `a8986d5e` 展开；After 再应用仓库内补丁
+`after-product.patch`（sha256 `a78008817cf14ae5cddb769c75348097dabec7c7fedb9c097d5ba32d4b0a5f7e`）
+重建历史 `d7fc7268` 的同一产品树。采集脚本在构建前校验两棵树的摘要（Before
+`1dc29025200546a1b402df939852f2c7ecb4737d4458185c3de5937322c0a809`，After
+`c0eb021dc8bf8087fe621499796944ffeebb49b206081501da031ea72065d301`）与源码标记，
+不再构建当前 checkout。脚本在容器内分别构建 Before 与 After 的 `dist/` 并托管两个
+预览端口（After 4362 / Before 4363，均可用 `PREVIEW_PORT` 覆盖 After 端口）。它只接受
+Chromium；WebKit 标志会被拒绝。

@@ -14,7 +14,8 @@
  * `before-product-tree.json` / `after-product-tree.json`.
  *
  * The manifests are `git archive c304abcd` (the Issue's starting main) and
- * `git archive c3e2b679` (the merged #1323 product commit) filtered to the
+ * `git archive ac1cc989` (the main squash merge commit of PR #1323, whose
+ * product tree matches the historical PR branch commit c3e2b679) filtered to the
  * shared product roots and committed as `before-product-tree.json` /
  * `after-product-tree.json`, so the checks never depend on git history inside
  * the capture container. Test files are excluded because Vite never bundles
@@ -59,13 +60,13 @@ export {
 export const BEFORE_PRODUCT_COMMIT =
   'c304abcd9914dae5b18b99178b43da2b229076b7';
 
-/** After product commit the change screenshots serve (`git archive c3e2b679`). */
+/** After product commit the change screenshots serve (`git archive ac1cc989`, main squash merge of PR #1323). */
 export const AFTER_PRODUCT_COMMIT =
-  'c3e2b679807a622219d60a397451fcfeffeb749d';
+  'ac1cc989767dbf79995e47720eb6e6388126989b';
 
 /** Short forms used in prose. */
 export const BEFORE_PRODUCT_SHORT = 'c304abcd';
-export const AFTER_PRODUCT_SHORT = 'c3e2b679';
+export const AFTER_PRODUCT_SHORT = 'ac1cc989';
 
 /**
  * Aggregate sha256 over `BEFORE_PRODUCT_TREE_FILES`: paths sorted, each file

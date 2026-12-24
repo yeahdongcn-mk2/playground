@@ -7,21 +7,25 @@
  *           viewport-fixed scroller at <=860px wide or <=720px tall; at
  *           1024x768 and 861x800 the finished card overflows the clipped square
  *           stage with no way to scroll to the bottom actions.
- *   after:  PR product commit — the gameover overlay is always a vertical flex
- *           scroller (centred when it fits, top-aligned and scrollable when it
- *           does not), while the viewport-fixed promotion stays behind the
- *           narrow/short breakpoint so the desktop side panel stays uncovered.
+ *   after:  main-reachable baseline c4b081cd plus the in-repo patch
+ *           evidence/plan-1446-t2/after-product.patch, which reconstructs the
+ *           historical PR product commit ef01db10 — the gameover overlay is
+ *           always a vertical flex scroller (centred when it fits, top-aligned
+ *           and scrollable when it does not), while the viewport-fixed
+ *           promotion stays behind the narrow/short breakpoint so the desktop
+ *           side panel stays uncovered.
  *
- * Prepare both fixed archive trees from git archives on the host (the Before
- * baseline c4b081cd and the pinned After commit ef01db10), then run through
- * the container entry:
+ * Prepare both fixed archive trees from the main-reachable baseline on the
+ * host (the After tree additionally applies the in-repo patch), then run
+ * through the container entry:
  *
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1446-t2-before .plan/plan-1446-t2-after
  *   git archive c4b081cd | tar -x -C .plan/plan-1446-t2-before
- *   git archive ef01db10 | tar -x -C .plan/plan-1446-t2-after
+ *   git archive c4b081cd | tar -x -C .plan/plan-1446-t2-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1446-t2-after evidence/plan-1446-t2/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1446-t2/capture.mjs \
- *     --after-commit ef01db10c42287115844dfe3753440baaac58c34
+ *     --after-commit c4b081cd85b10b1905ab2ecf950f925f6f528328
  *
  * `--after-commit` must equal the pinned After archive commit and is validated
  * before any tree is built. Both archive trees have pinned product-tree
@@ -72,6 +76,8 @@ import {
 } from '../../scripts/lib/capture-targets.mjs';
 import {
   AFTER_COMMIT,
+  AFTER_PATCH,
+  AFTER_PATCH_SHA256,
   BASELINE_COMMIT,
   archivePinForPhase,
   preparePinnedArchiveTree,
@@ -881,6 +887,8 @@ try {
     baselineShort: BASELINE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
+    afterPatchSha256: AFTER_PATCH_SHA256,
     provenance: {
       before: beforeTree,
       after: afterTree,

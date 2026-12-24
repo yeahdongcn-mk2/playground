@@ -5,8 +5,11 @@
 
 /** Pinned Before baseline commit (`main` before PR #1446). */
 export const BASELINE_COMMIT: string;
-/** Pinned After archive commit (rebased PR #1446 product tree). */
+/** Pinned After archive commit: the main-reachable baseline plus AFTER_PATCH. */
 export const AFTER_COMMIT: string;
+/** Repository patch reconstructing the historical PR branch After product tree. */
+export const AFTER_PATCH: string;
+export const AFTER_PATCH_SHA256: string;
 /** Product-tree digest of the Before baseline. */
 export const BEFORE_PRODUCT_TREE_SHA256: string;
 /** Product-tree file count of the Before baseline. */

@@ -1,0 +1,763 @@
+diff --git a/src/app/app.test.ts b/src/app/app.test.ts
+index 4a04e14f..f9b6e418 100644
+--- a/src/app/app.test.ts
++++ b/src/app/app.test.ts
+@@ -6,0 +7 @@ import type { GameModule, GameStart } from '../core/game';
++import { GHOST_ROUTE_DEFAULT_START } from '../games/ghost-start';
+@@ -9,0 +11,2 @@ import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/dai
++import type { GhostRun } from '../share/ghost-contract';
++import { encodeGhostLink } from '../share/ghost-link';
+@@ -87,0 +91,13 @@ const DAILY_CARD: ReportCard = {
++/** One valid recording a `?ghost=` route hands to the game mount. */
++const GHOST_RUN: GhostRun = {
++  version: 1,
++  seed: 7,
++  firstTelegraphTicks: 180,
++  inputs: [
++    { action: 'block', tick: 180 },
++    { action: 'charge', tick: 560 },
++    { action: 'strike', tick: 570 },
++  ],
++  result: { status: 'won', elapsedMs: 4758.333333333333, perfects: 1 },
++};
++
+@@ -273,0 +290,10 @@ function challengeNotice(root: HTMLElement): HTMLElement | null {
++/**
++ * The visible ghost notice shown beside a game opened from a bad ghost link.
++ *
++ * Query within the app root instead of `#view …`: some cases mount two app
++ * roots, and jsdom's id map then resolves `#view` to the first root.
++ */
++function ghostNotice(root: HTMLElement): HTMLElement | null {
++  return root.querySelector<HTMLElement>('[data-testid="ghost-notice"]');
++}
++
+@@ -1326,0 +1353,166 @@ describe('App daily game route', () => {
++describe('App ghost game route', () => {
++  /** One valid ghost code; only Zhen Sha may replay it. */
++  const GHOST_CODE = encodeGhostLink(GHOST_RUN);
++
++  /** The valid ghost-only route the shell must hand to Zhen Sha's mount. */
++  const GHOST_HASH = `#/games/zhen-sha?ghost=${GHOST_CODE}`;
++
++  it('passes the decoded recording to mount beside the default opening', async () => {
++    const { root, calls } = await startWithFakeGame(GHOST_HASH, 'zhen-sha');
++
++    expect(root.dataset.route).toBe('game');
++    expect(calls).toHaveLength(1);
++    // A ghost-only link still needs a `GameStart`: the local opening keeps the
++    // game's ordinary defaults while the recording rides along.
++    expect(calls[0]?.start).toEqual({
++      seed: GHOST_ROUTE_DEFAULT_START.seed,
++      config: GHOST_ROUTE_DEFAULT_START.config,
++      ghost: GHOST_RUN,
++    });
++    expect(ghostNotice(root)).toBeNull();
++  });
++
++  it('keeps the ordinary opening and shows no ghost notice without the parameter', async () => {
++    const { root, calls } = await startWithFakeGame('#/games/zhen-sha', 'zhen-sha');
++
++    expect(calls).toHaveLength(1);
++    expect(calls[0]?.start).toBeUndefined();
++    expect(ghostNotice(root)).toBeNull();
++  });
++
++  it.each([
++    ['empty', '', '链接里没有幽灵记录'],
++    ['undecodable', 'not-a-ghost-code', '幽灵记录已损坏'],
++  ])(
++    'explains an %s ghost code and still mounts the game',
++    async (_label, code, reason) => {
++      const { root, calls } = await startWithFakeGame(
++        `#/games/zhen-sha?ghost=${code}`,
++        'zhen-sha',
++      );
++
++      // An unusable ghost never changes the local opening: the game still
++      // mounts with its ordinary random opening.
++      expect(calls).toHaveLength(1);
++      expect(calls[0]?.start).toBeUndefined();
++      const notice = ghostNotice(root);
++      expect(notice).not.toBeNull();
++      expect(notice?.getAttribute('role')).toBe('status');
++      expect(notice?.textContent).toBe(
++        `幽灵链接不可用${reason}，本局未加载幽灵。`,
++      );
++      // The notice must not repeat the opening outcome a challenge/daily
++      // notice already owns; it only explains the ghost itself.
++      expect(notice?.textContent).not.toContain('已按普通随机开局');
++      expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
++      // The notice sits beside the game container, not inside it: the game
++      // replaces its own container on mount.
++      expect(
++        root.querySelector('#view .game-mount')?.contains(notice ?? null),
++      ).toBe(false);
++    },
++  );
++
++  it('reports unsupported-game on a non-zhen-sha route', async () => {
++    const { root, calls } = await startWithFakeGame(
++      `#/games/snake?ghost=${GHOST_CODE}`,
++      'snake',
++    );
++
++    expect(calls).toHaveLength(1);
++    expect(calls[0]?.start).toBeUndefined();
++    const notice = ghostNotice(root);
++    expect(notice?.getAttribute('role')).toBe('status');
++    expect(notice?.textContent).toContain('幽灵链接不可用');
++    expect(notice?.textContent).toContain('这款游戏不支持幽灵同场');
++  });
++
++  it('appends the ghost to a daily opening without replacing it', async () => {
++    const plan = dailyPlanFor(DAILY_TODAY);
++    if (!plan.ok) {
++      throw new Error(`expected a valid daily plan for ${DAILY_TODAY}`);
++    }
++
++    const { root, calls } = await startWithFakeGame(
++      `#/games/zhen-sha?daily=${DAILY_TODAY}&ghost=${GHOST_CODE}`,
++      'zhen-sha',
++    );
++
++    expect(calls).toHaveLength(1);
++    expect(calls[0]?.start).toEqual({
++      seed: plan.seed,
++      config: plan.config,
++      daily: DAILY_TODAY,
++      ghost: GHOST_RUN,
++    });
++    expect(ghostNotice(root)).toBeNull();
++  });
++
++  it('appends the ghost to a challenge opening without replacing it', async () => {
++    const challengeCode = encodeChallengeLink({
++      gameId: 'zhen-sha',
++      seed: 11,
++      config: { difficulty: 'normal' },
++      card: DAILY_CARD,
++    });
++
++    const { root, calls } = await startWithFakeGame(
++      `#/games/zhen-sha?challenge=${challengeCode}&ghost=${GHOST_CODE}`,
++      'zhen-sha',
++    );
++
++    expect(calls).toHaveLength(1);
++    expect(calls[0]?.start).toEqual({
++      seed: 11,
++      config: { difficulty: 'normal' },
++      challenge: { card: DAILY_CARD },
++      ghost: GHOST_RUN,
++    });
++    expect(challengeNotice(root)).toBeNull();
++    expect(ghostNotice(root)).toBeNull();
++  });
++
++  it('adds the ghost notice beside the daily notice without repeating it', async () => {
++    const { root, calls } = await startWithFakeGame(
++      '#/games/zhen-sha?daily=&ghost=not-a-ghost-code',
++      'zhen-sha',
++    );
++
++    expect(calls).toHaveLength(1);
++    expect(calls[0]?.start).toBeUndefined();
++    const daily = root.querySelector<HTMLElement>('[data-testid="daily-notice"]');
++    const ghost = ghostNotice(root);
++    expect(daily).not.toBeNull();
++    expect(ghost).not.toBeNull();
++    expect(root.querySelectorAll('[role="status"]')).toHaveLength(2);
++    // Each notice explains only its own parameter.
++    expect(daily?.textContent).toContain('每日一局不可用');
++    expect(daily?.textContent).not.toContain('幽灵');
++    expect(ghost?.textContent).toContain('幽灵链接不可用');
++    expect(ghost?.textContent).not.toContain('每日');
++  });
++
++  it('clears the ghost notice on navigation and re-parses the next hash', async () => {
++    const { root, calls } = await startWithFakeGame(
++      '#/games/zhen-sha?ghost=',
++      'zhen-sha',
++    );
++    expect(ghostNotice(root)).not.toBeNull();
++
++    navigate('#/games/zhen-sha');
++    await vi.waitFor(() => {
++      expect(calls).toHaveLength(2);
++    });
++    expect(root.dataset.route).toBe('game');
++    expect(ghostNotice(root)).toBeNull();
++    expect(calls[1]?.start).toBeUndefined();
++
++    navigate(`#/games/zhen-sha?ghost=${GHOST_CODE}`);
++    await vi.waitFor(() => {
++      expect(calls).toHaveLength(3);
++    });
++    expect(ghostNotice(root)).toBeNull();
++    expect(calls[2]?.start?.ghost).toEqual(GHOST_RUN);
++  });
++});
++
+diff --git a/src/app/app.ts b/src/app/app.ts
+index af3aae1a..4eca0b1b 100644
+--- a/src/app/app.ts
++++ b/src/app/app.ts
+@@ -12,0 +13,5 @@ import {
++import {
++  GHOST_ROUTE_DEFAULT_START,
++  parseGhostRoute,
++  type GhostRouteInvalidReason,
++} from '../games/ghost-start';
+@@ -551,0 +557,5 @@ export class App {
++    //
++    // The ghost parameter is parsed after both and is orthogonal to them: a
++    // valid ghost is appended to whichever local opening they selected (or to
++    // the game's default opening when it is the only parameter), while an
++    // unusable ghost leaves that opening untouched.
+@@ -553,0 +564 @@ export class App {
++    const ghostRoute = parseGhostRoute(hash, game.meta.id);
+@@ -588,0 +600,15 @@ export class App {
++    if (ghostRoute.status === 'valid') {
++      // The recording replays beside this round, so append it instead of
++      // replacing the local seed/config. A ghost-only link still needs a
++      // `GameStart`, which uses the game's ordinary opening defaults.
++      start =
++        start === undefined
++          ? { ...GHOST_ROUTE_DEFAULT_START, ghost: ghostRoute.run }
++          : { ...start, ghost: ghostRoute.run };
++    } else if (ghostRoute.status === 'invalid') {
++      // The ghost notice only explains the ghost: stating the opening outcome
++      // here as well would announce the same random/daily/challenge round a
++      // second time beside the notice that already owns it.
++      notices.push(renderGhostNotice(ghostRoute.reason));
++    }
++
+@@ -792,0 +819,31 @@ function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
++/** Player-facing explanation for each unusable ghost route. */
++const GHOST_INVALID_REASON: Readonly<
++  Record<GhostRouteInvalidReason, string>
++> = {
++  'unsupported-game': '这款游戏不支持幽灵同场',
++  'empty-code': '链接里没有幽灵记录',
++  'malformed-code': '幽灵记录已损坏',
++};
++
++/**
++ * Visible, polite notice shown beside a game opened from an unusable ghost
++ * link. The game still mounts with the local opening the other parameters (or
++ * defaults) select; the notice only explains why the recording was not
++ * replayed. Its copy deliberately omits "已按普通随机开局": when a challenge
++ * or daily notice is also present, that notice already states the opening, and
++ * repeating it here would announce the same outcome twice.
++ */
++function renderGhostNotice(reason: GhostRouteInvalidReason): HTMLElement {
++  const notice = document.createElement('p');
++  notice.className = 'challenge-notice';
++  notice.dataset.testid = 'ghost-notice';
++  notice.setAttribute('role', 'status');
++
++  const title = document.createElement('strong');
++  title.textContent = '幽灵链接不可用';
++  const detail = document.createElement('span');
++  detail.textContent = `${GHOST_INVALID_REASON[reason]}，本局未加载幽灵。`;
++  notice.append(title, detail);
++  return notice;
++}
++
+diff --git a/src/games/ghost-start.ts b/src/games/ghost-start.ts
+new file mode 100644
+index 00000000..42920e05
+--- /dev/null
++++ b/src/games/ghost-start.ts
+@@ -0,0 +1,144 @@
++/**
++ * Route-to-mount bridge for a Zhen Sha ghost run ("幽灵同场").
++ *
++ * The share codec in `src/share/ghost-link.ts` owns the wire format. This
++ * module is the small contract layer between a `#/games/zhen-sha?ghost=<code>`
++ * hash and the game's mount call: it extracts the code, decodes it and hands
++ * the game layer the friend's finished recording.
++ *
++ * {@link parseGhostRoute} reports the route in three states, so the shell can
++ * tell "no ghost at all" from "a ghost that could not be replayed":
++ *
++ * - `none`: the hash carries no `ghost` parameter, keep the ordinary opening
++ *   and show nothing;
++ * - `valid`: the code decodes into one recorded run, replay it beside this
++ *   round without replacing the local seed or start configuration;
++ * - `invalid`: the parameter is present but empty, malformed, or names a game
++ *   other than {@link GHOST_LINK_GAME_ID}. Ghost links only belong to Zhen Sha,
++ *   so every other route reports `unsupported-game`.
++ *
++ * The ghost is orthogonal to the local opening: it never replaces the local
++ * seed/config, so a `?ghost=` may appear alone or beside `?daily=` /
++ * `?challenge=`. {@link GHOST_ROUTE_DEFAULT_START} supplies the local opening
++ * when a ghost is the only parameter, mirroring the game's ordinary round.
++ *
++ * The parse is pure. It reads the hash string it is given and never touches
++ * the page, the clock, storage or the network, so a route render can call it
++ * without side effects. {@link decodeGhostLink} never throws: every malformed
++ * code becomes a stable `invalid` verdict instead of an exception.
++ */
++
++import type { GameStart } from '../core/game';
++import type { GhostRun } from '../share/ghost-contract';
++import { GHOST_LINK_GAME_ID, decodeGhostLink } from '../share/ghost-link';
++
++/** Query parameter that carries the ghost code on a game hash route. */
++export const GHOST_QUERY_PARAM = 'ghost';
++
++/**
++ * Local opening used when a ghost link is the only opening parameter.
++ *
++ * A ghost link carries no local seed or configuration ("只有幽灵在旁并行回放"),
++ * so the shell has to supply the opening `GameStart` requires. These values
++ * mirror Zhen Sha's ordinary round: it records seed 1 and the codec-required
++ * normal difficulty when no challenge/daily link supplies them, and the duel
++ * has no randomness, so the default changes no visible behaviour.
++ */
++export const GHOST_ROUTE_DEFAULT_START: Omit<GameStart, 'ghost'> = {
++  seed: 1,
++  config: { difficulty: 'normal' },
++};
++
++/** Why a present `ghost` parameter could not be opened. */
++export type GhostRouteInvalidReason =
++  | 'unsupported-game'
++  | 'empty-code'
++  | 'malformed-code';
++
++/** The route carries no ghost parameter at all. */
++export interface GhostRouteNone {
++  readonly status: 'none';
++}
++
++/** The route carries a present but unusable ghost parameter. */
++export interface GhostRouteInvalid {
++  readonly status: 'invalid';
++  readonly reason: GhostRouteInvalidReason;
++}
++
++/** The route carries a valid recording to replay beside this round. */
++export interface GhostRouteValid {
++  readonly status: 'valid';
++  readonly run: GhostRun;
++}
++
++/** Three-state outcome of {@link parseGhostRoute}. */
++export type GhostRoute =
++  | GhostRouteNone
++  | GhostRouteInvalid
++  | GhostRouteValid;
++
++/**
++ * Read the `ghost` query value out of a raw hash, or `null` when the hash
++ * carries no such parameter.
++ *
++ * The search text starts at the first `?`; every other parameter, and the
++ * route path before the query, is ignored. The first `ghost` parameter wins
++ * when the query repeats it, matching `URLSearchParams`. The value is returned
++ * verbatim: ghost codes use the base64url alphabet, whose characters never
++ * need percent-decoding.
++ */
++function ghostCodeFromHash(hash: string): string | null {
++  const queryStart = hash.indexOf('?');
++  if (queryStart === -1) {
++    return null;
++  }
++
++  const query = hash.slice(queryStart + 1);
++  for (const pair of query.split('&')) {
++    const separator = pair.indexOf('=');
++    const name = separator === -1 ? pair : pair.slice(0, separator);
++    if (name !== GHOST_QUERY_PARAM) {
++      continue;
++    }
++    return separator === -1 ? '' : pair.slice(separator + 1);
++  }
++  return null;
++}
++
++/**
++ * Parse one game hash route into the three-state ghost outcome.
++ *
++ * `hash` is the raw `window.location.hash` value (with or without the leading
++ * `#`) and `gameId` is the game the route resolved to.
++ *
++ * The `ghost` parameter is read before the game id is checked, so a route
++ * without the parameter is `none` even for a game that does not support
++ * ghosts. Once the parameter is present, an unusable one is `invalid` instead
++ * of silently opening without it, which lets the shell show the ghost notice.
++ * The only replayable game is {@link GHOST_LINK_GAME_ID}; every other route
++ * reports `unsupported-game` before the code is decoded.
++ */
++export function parseGhostRoute(hash: string, gameId: string): GhostRoute {
++  const code = ghostCodeFromHash(hash);
++  if (code === null) {
++    return { status: 'none' };
++  }
++
++  if (gameId !== GHOST_LINK_GAME_ID) {
++    return { status: 'invalid', reason: 'unsupported-game' };
++  }
++
++  if (code === '') {
++    return { status: 'invalid', reason: 'empty-code' };
++  }
++
++  const decoded = decodeGhostLink(code);
++  if (!decoded.ok) {
++    // Every codec/contract rejection (transport problem or bad recording) is
++    // one unusable ghost to the route layer, so the shell has one explanation.
++    return { status: 'invalid', reason: 'malformed-code' };
++  }
++
++  return { status: 'valid', run: decoded.run };
++}
+diff --git a/tests/unit/ghost-start.test.ts b/tests/unit/ghost-start.test.ts
+new file mode 100644
+index 00000000..9aad7014
+--- /dev/null
++++ b/tests/unit/ghost-start.test.ts
+@@ -0,0 +1,340 @@
++import { readFileSync } from 'node:fs';
++import { dirname, join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { describe, expect, it } from 'vitest';
++import type { GameStart } from '../../src/core/game';
++import {
++  GHOST_QUERY_PARAM,
++  GHOST_ROUTE_DEFAULT_START,
++  parseGhostRoute,
++  type GhostRoute,
++} from '../../src/games/ghost-start';
++import type { GhostAction, GhostRun } from '../../src/share/ghost-contract';
++import {
++  GHOST_LINK_GAME_ID,
++  GHOST_LINK_MAX_CODE_LENGTH,
++  GHOST_LINK_VERSION,
++  decodeGhostLink,
++  encodeGhostLink,
++} from '../../src/share/ghost-link';
++
++const GHOST_START_SOURCE = join(
++  dirname(fileURLToPath(import.meta.url)),
++  '..',
++  '..',
++  'src',
++  'games',
++  'ghost-start.ts',
++);
++
++const WON_RUN: GhostRun = {
++  version: GHOST_LINK_VERSION,
++  seed: 7,
++  firstTelegraphTicks: 180,
++  inputs: [
++    { action: 'block', tick: 180 },
++    { action: 'charge', tick: 560 },
++    { action: 'strike', tick: 570 },
++  ],
++  result: { status: 'won', elapsedMs: 4758.333333333333, perfects: 1 },
++};
++
++const LOST_RUN: GhostRun = {
++  version: GHOST_LINK_VERSION,
++  seed: -42,
++  firstTelegraphTicks: 240,
++  inputs: [
++    { action: 'charge', tick: 240 },
++    { action: 'strike', tick: 245 },
++  ],
++  result: { status: 'lost', elapsedMs: 0, perfects: 0 },
++};
++
++const EMPTY_RUN: GhostRun = {
++  version: GHOST_LINK_VERSION,
++  seed: 0,
++  firstTelegraphTicks: 1,
++  inputs: [],
++  result: { status: 'lost', elapsedMs: 600_000, perfects: 0 },
++};
++
++/** The action spelling only exists so the fixtures stay typed; index helper. */
++const ACTIONS: readonly GhostAction[] = ['block', 'charge', 'strike'];
++
++/** Encode one fixture and decode it through the same codec the route uses. */
++function codeFor(run: GhostRun): string {
++  return encodeGhostLink(run);
++}
++
++/** The validated run {@link decodeGhostLink} rebuilds from a code. */
++function decodedRun(code: string): GhostRun {
++  const decoded = decodeGhostLink(code);
++  if (!decoded.ok) {
++    throw new Error(`expected a decodable ghost code, got ${decoded.code}`);
++  }
++  return decoded.run;
++}
++
++function hashFor(gameId: string, code: string): string {
++  return `#/games/${gameId}?ghost=${code}`;
++}
++
++describe('ghost route three states', () => {
++  it('reports none when the hash carries no ghost parameter', () => {
++    const cases = [
++      '',
++      '#',
++      '#/',
++      '#/games/zhen-sha',
++      '#/games/zhen-sha?debug=1',
++      '#/games/zhen-sha?other=value',
++      '#/games/zhen-sha?seed=3&inputs=block@180',
++    ];
++
++    for (const hash of cases) {
++      const route: GhostRoute = parseGhostRoute(hash, 'zhen-sha');
++      expect(route).toEqual({ status: 'none' });
++    }
++
++    // A non-ghost route without the parameter is still `none`: the shell must
++    // not show the ghost notice for an ordinary route.
++    expect(parseGhostRoute('#/games/snake', 'snake')).toEqual({
++      status: 'none',
++    });
++    expect(parseGhostRoute('#/games/blank', 'blank')).toEqual({
++      status: 'none',
++    });
++  });
++
++  it('reports valid with the decoded run for every fixture', () => {
++    for (const run of [WON_RUN, LOST_RUN, EMPTY_RUN]) {
++      const code = codeFor(run);
++      const hash = hashFor('zhen-sha', code);
++
++      expect(parseGhostRoute(hash, 'zhen-sha')).toEqual({
++        status: 'valid',
++        run: decodedRun(code),
++      });
++      // The decoded run goes back through the contract, so it must still be a
++      // usable recording rather than a partially decoded wire object.
++      expect(decodedRun(code)).toEqual(run);
++    }
++  });
++
++  it('reads the code beside other parameters and without a leading #', () => {
++    const code = codeFor(WON_RUN);
++
++    expect(
++      parseGhostRoute(`/games/zhen-sha?ghost=${code}`, 'zhen-sha'),
++    ).toEqual({ status: 'valid', run: decodedRun(code) });
++    expect(
++      parseGhostRoute(
++        `#/games/zhen-sha?debug=1&seed=3&ghost=${code}`,
++        'zhen-sha',
++      ),
++    ).toEqual({ status: 'valid', run: decodedRun(code) });
++    expect(
++      parseGhostRoute(
++        `#/games/zhen-sha?ghost=${code}&debug=1`,
++        'zhen-sha',
++      ),
++    ).toEqual({ status: 'valid', run: decodedRun(code) });
++  });
++
++  it('reports invalid for an empty ghost value', () => {
++    const cases = [
++      hashFor('zhen-sha', ''),
++      '#/games/zhen-sha?ghost',
++      '#/games/zhen-sha?debug=1&ghost=',
++      '#/games/zhen-sha?ghost=&seed=3',
++    ];
++
++    for (const hash of cases) {
++      expect(parseGhostRoute(hash, 'zhen-sha')).toEqual({
++        status: 'invalid',
++        reason: 'empty-code',
++      });
++    }
++  });
++
++  it('reports invalid for a corrupt or truncated code', () => {
++    const code = codeFor(WON_RUN);
++    const cases = [
++      'not-a-ghost-code',
++      '%2F',
++      'e30',
++      'e30=',
++      'AA',
++      'AAAA',
++      'A'.repeat(GHOST_LINK_MAX_CODE_LENGTH + 1),
++      code.slice(0, -1),
++    ];
++
++    for (const broken of cases) {
++      expect(parseGhostRoute(hashFor('zhen-sha', broken), 'zhen-sha')).toEqual({
++        status: 'invalid',
++        reason: 'malformed-code',
++      });
++    }
++  });
++
++  it('reports unsupported-game for every route that is not Zhen Sha', () => {
++    const code = codeFor(WON_RUN);
++
++    for (const gameId of ['snake', 'tetris', 'blank', '', 'not-a-game']) {
++      expect(parseGhostRoute(hashFor(gameId, code), gameId)).toEqual({
++        status: 'invalid',
++        reason: 'unsupported-game',
++      });
++    }
++
++    // The game check precedes the empty-code check, mirroring the challenge
++    // and daily route parsers: an empty code on another game is still "this
++    // game has no ghosts" rather than a transport problem.
++    expect(parseGhostRoute('#/games/snake?ghost=', 'snake')).toEqual({
++      status: 'invalid',
++      reason: 'unsupported-game',
++    });
++  });
++
++  it('reads the first ghost parameter when the query repeats it', () => {
++    const code = codeFor(WON_RUN);
++
++    expect(
++      parseGhostRoute(`#/games/zhen-sha?ghost=&ghost=${code}`, 'zhen-sha'),
++    ).toEqual({ status: 'invalid', reason: 'empty-code' });
++    expect(
++      parseGhostRoute(`#/games/zhen-sha?ghost=${code}&ghost=`, 'zhen-sha'),
++    ).toEqual({ status: 'valid', run: decodedRun(code) });
++    expect(
++      parseGhostRoute(
++        `#/games/zhen-sha?ghost=${code}&ghost=not-a-code`,
++        'zhen-sha',
++      ),
++    ).toEqual({ status: 'valid', run: decodedRun(code) });
++  });
++
++  it('never throws and keeps a stable verdict for hostile hashes', () => {
++    const hashes = [
++      '',
++      '????',
++      '#/games/zhen-sha?&=&ghost',
++      '#/games/zhen-sha?ghost=%',
++      '#/games/zhen-sha?ghost=%%%%',
++      '#/games/zhen-sha?ghost=AAAA',
++      `#/games/zhen-sha?ghost=${'A'.repeat(GHOST_LINK_MAX_CODE_LENGTH)}`,
++    ];
++
++    for (const hash of hashes) {
++      for (const gameId of ['zhen-sha', 'snake', '']) {
++        let first: GhostRoute | undefined;
++        expect(() => {
++          first = parseGhostRoute(hash, gameId);
++        }).not.toThrow();
++        // The same input always yields the same verdict object value.
++        expect(parseGhostRoute(hash, gameId)).toEqual(first);
++      }
++    }
++  });
++});
++
++describe('ghost route contract', () => {
++  it('exports the documented query parameter and only-game id', () => {
++    expect(GHOST_QUERY_PARAM).toBe('ghost');
++    expect(GHOST_LINK_GAME_ID).toBe('zhen-sha');
++  });
++
++  it('supplies the ordinary local opening for a ghost-only link', () => {
++    expect(GHOST_ROUTE_DEFAULT_START).toEqual({
++      seed: 1,
++      config: { difficulty: 'normal' },
++    });
++  });
++
++  it('composes a valid route into the mount start contract', () => {
++    const code = codeFor(WON_RUN);
++    const route = parseGhostRoute(hashFor('zhen-sha', code), 'zhen-sha');
++    if (route.status !== 'valid') {
++      throw new Error('expected a valid ghost route');
++    }
++
++    const start: GameStart = {
++      ...GHOST_ROUTE_DEFAULT_START,
++      ghost: route.run,
++    };
++
++    expect(start.seed).toBe(1);
++    expect(start.config).toEqual({ difficulty: 'normal' });
++    expect(start.ghost).toEqual(decodedRun(code));
++    // A ghost-only start never grows the challenge/daily fields.
++    expect(start).not.toHaveProperty('challenge');
++    expect(start).not.toHaveProperty('daily');
++  });
++
++  it('keeps the recorded action spelling readable by the engine contract', () => {
++    const code = codeFor(WON_RUN);
++    const route = parseGhostRoute(hashFor('zhen-sha', code), 'zhen-sha');
++    if (route.status !== 'valid') {
++      throw new Error('expected a valid ghost route');
++    }
++
++    expect(route.run.inputs.map((input) => input.action)).toEqual(
++      WON_RUN.inputs.map((input) => input.action),
++    );
++    for (const input of route.run.inputs) {
++      expect(ACTIONS).toContain(input.action);
++    }
++  });
++});
++
++describe('ghost start source purity', () => {
++  const source = readFileSync(GHOST_START_SOURCE, 'utf8');
++  /** Source with comments removed, so prose cannot satisfy a check either. */
++  const code = source
++    .replace(/\/\*[\s\S]*?\*\//g, '')
++    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
++
++  it('does not read the page, the clock, storage or the network', () => {
++    const forbidden = [
++      /\bdocument\b/,
++      /\bwindow\b/,
++      /\bfetch\b/,
++      /\bDate\b/,
++      /\bperformance\b/,
++      /\blocalStorage\b/,
++      /\bsessionStorage\b/,
++      /\bindexedDB\b/,
++      /\bnavigator\b/,
++      /\bXMLHttpRequest\b/,
++      /\bMath\s*\.\s*random\b/,
++      /\bcrypto\b/,
++      /\bprocess\b/,
++      /\bIntl\b/,
++      /\batob\b/,
++      /\bbtoa\b/,
++    ];
++
++    for (const pattern of forbidden) {
++      expect(code).not.toMatch(pattern);
++    }
++  });
++
++  it('imports only the mount and ghost contracts, and no dynamic module', () => {
++    const specifiers = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
++      (match) => match[1],
++    );
++
++    expect(specifiers.sort()).toEqual([
++      '../core/game',
++      '../share/ghost-contract',
++      '../share/ghost-link',
++    ]);
++    expect(code).toMatch(
++      /import\s+type\s+\{[^}]*\bGameStart\b[^}]*\}\s+from\s+'\.\.\/core\/game'/,
++    );
++    expect(code).toMatch(
++      /import\s+type\s+\{[^}]*\bGhostRun\b[^}]*\}\s+from\s+'\.\.\/share\/ghost-contract'/,
++    );
++    expect(code).not.toMatch(/\bimport\s*\(/);
++  });
++});

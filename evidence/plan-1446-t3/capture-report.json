@@ -6,8 +6,10 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1446-t3/capture.mjs",
   "baselineCommit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
   "baselineShort": "ba82b0f4",
-  "afterCommit": "9d64686530d6a28732ed4ee2f9fd32886c866c79",
-  "afterShort": "9d646865",
+  "afterCommit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+  "afterShort": "ba82b0f4",
+  "afterPatch": "evidence/plan-1446-t3/after-product.patch",
+  "afterPatchSha256": "5483060e492bcc62342bd7ba2a1ad7f8b481c3a11ed555d7daa4b51b177b7aba",
   "provenance": {
     "before": {
       "commit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
@@ -15,8 +17,8 @@
       "tetrisCssSha256": "940adb6e8bde113b0d56fd6d39db23f70d951669c5f275b03e564ad392eecd99"
     },
     "after": {
-      "commit": "9d64686530d6a28732ed4ee2f9fd32886c866c79",
-      "short": "9d646865",
+      "commit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+      "short": "ba82b0f4",
       "tetrisCssSha256": "6fb77295dd17f9e99346cad7f1c32001879eeb5bc06a2fcd1a5ab0549608d9de"
     }
   },

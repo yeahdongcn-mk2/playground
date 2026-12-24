@@ -2,8 +2,10 @@
  * Pure pinned-archive contract for the Issue #1446 t2 Before / After evidence.
  *
  * The 2048 terminal-settlement evidence line builds two fixed `git archive`
- * trees (`c4b081cd` Before, `ef01db10` After) and must reject any extracted
- * tree whose product-tree sha256 or file count differs from its pin. The
+ * trees (both from the main-reachable baseline `c4b081cd`; the After tree then
+ * applies `evidence/plan-1446-t2/after-product.patch` to reconstruct the
+ * historical PR product commit `ef01db10`) and must reject any extracted tree
+ * whose product-tree sha256 or file count differs from its pin. The
  * capture script delegates both phases to {@link preparePinnedArchiveTree},
  * which validates through {@link assertPinnedArchiveTree}, so the guard suite
  * can exercise the real validation (matching and mismatching trees for both
@@ -27,8 +29,12 @@ export class Plan1446T2EvidenceError extends Error {
 
 /** Pinned Before baseline commit (`main` before PR #1446). */
 export const BASELINE_COMMIT = 'c4b081cd85b10b1905ab2ecf950f925f6f528328';
-/** Pinned After archive commit (rebased PR #1446 product tree). */
-export const AFTER_COMMIT = 'ef01db10c42287115844dfe3753440baaac58c34';
+/** Pinned After archive commit: the main-reachable baseline plus AFTER_PATCH. */
+export const AFTER_COMMIT = BASELINE_COMMIT;
+/** Repository patch reconstructing the historical PR branch After product tree. */
+export const AFTER_PATCH = 'evidence/plan-1446-t2/after-product.patch';
+export const AFTER_PATCH_SHA256 =
+  'cc1bcdc5c7bdae6a06badff8eb1a1439f9d30d7ce95acfa3e921185337a3f3db';
 /** Product-tree digest of the Before baseline. */
 export const BEFORE_PRODUCT_TREE_SHA256 =
   '3e3397c521221c969f2cbc05cdb806c2260b7d9ae730b97d9492f0794d274455';
@@ -101,11 +107,15 @@ export function assertPinnedArchiveTree(phase, digest, options = {}) {
       ? String(digest.sha256)
       : 'missing';
   if (actualSha256 !== pin.productTreeSha256 || fileCount !== pin.fileCount) {
+    const recovery =
+      phase === 'after'
+        ? `Re-extract git archive ${pin.commit.slice(0, 8)} and apply ${AFTER_PATCH}.`
+        : `Re-extract git archive ${pin.commit.slice(0, 8)}.`;
     throw new Plan1446T2EvidenceError(
       `${phase}: product tree at ${root} has sha256 ${actualSha256} ` +
         `(${String(fileCount)} files), expected the pinned ${pin.commit.slice(0, 8)} ` +
         `tree ${pin.productTreeSha256} (${String(pin.fileCount)} files). ` +
-        `Re-extract git archive ${pin.commit.slice(0, 8)}.`,
+        recovery,
     );
   }
   return {
@@ -118,10 +128,12 @@ export function assertPinnedArchiveTree(phase, digest, options = {}) {
 
 function archivePreparationCommand(phase, displayRoot) {
   const pin = archivePinForPhase(phase);
-  return (
+  const archive =
     `mkdir -p ${displayRoot} && git archive ${pin.commit.slice(0, 8)} | ` +
-    `tar -x -C ${displayRoot}`
-  );
+    `tar -x -C ${displayRoot}`;
+  return phase === 'after'
+    ? `${archive} && git apply --unidiff-zero --directory=${displayRoot} ${AFTER_PATCH}`
+    : archive;
 }
 
 /**
@@ -191,8 +203,8 @@ export function resolveAfterCommitFlag(argv) {
     throw new Plan1446T2EvidenceError(
       `${AFTER_COMMIT_FLAG} ${value} does not match the pinned After archive ` +
         `commit ${AFTER_COMMIT}; the After tree is pinned to git archive ` +
-        `${AFTER_COMMIT.slice(0, 8)}. Pass ${AFTER_COMMIT} or update the pinned ` +
-        'commit and digest together before re-capturing.',
+        `${AFTER_COMMIT.slice(0, 8)} plus ${AFTER_PATCH}. Pass ${AFTER_COMMIT} ` +
+        'or update the pinned commit, patch and digest together before re-capturing.',
     );
   }
   return AFTER_COMMIT;

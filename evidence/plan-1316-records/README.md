@@ -17,10 +17,10 @@
 | 阶段 | 产品提交 | 简短 | 产品树 digest | 文件数 |
 | --- | --- | --- | --- | --- |
 | Before | `c304abcd9914dae5b18b99178b43da2b229076b7` | `c304abcd` | `4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df` | 156 |
-| After | `c3e2b679807a622219d60a397451fcfeffeb749d` | `c3e2b679` | `d2bd77b9928781b15b10576fd3932bb4777f579369786a2081737a59fa52aa6b` | 157 |
+| After | `ac1cc989767dbf79995e47720eb6e6388126989b` | `ac1cc989` | `d2bd77b9928781b15b10576fd3932bb4777f579369786a2081737a59fa52aa6b` | 157 |
 
 - Before 是 Issue #1316 指定的起点 main `c304abcd`，尚无 `src/share/best-scores.ts`，战绩册也不渲染「本机最高分」。
-- After 是继续 PR #1323 并同步当前 main 后的产品提交 `c3e2b679`（包含 `#1323` 的本机最高分区与窄屏布局调整）；随后只新增证据、索引与守卫测试的提交不会改变产品树（共享 `PRODUCT_TREE_ROOTS`：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，以及受控的 `scripts/` 构建输入 `scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；共享哈希实现还会纳入根目录 `.env*`，本次两棵树均无该文件），因此 After 构建仍对应最终 PR head 的产品源码。
+- After 是 PR #1323 在 `origin/main` 上的 squash 合并提交 `ac1cc989`（包含本机最高分区与窄屏布局调整）；其产品树与历史 PR 分支提交 `c3e2b679` 逐字节一致，历史提交只作 provenance 说明，不再作为复现 pin。随后只新增证据、索引与守卫测试的提交不会改变产品树（共享 `PRODUCT_TREE_ROOTS`：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，以及受控的 `scripts/` 构建输入 `scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；共享哈希实现还会纳入根目录 `.env*`，本次两棵树均无该文件），因此 After 构建仍对应最终 PR head 的产品源码。
 - 两棵树都在构建前通过 `evidence/plan-1316-records/provenance.mjs` 校验固定 manifest 与聚合 digest，并检查阶段源码标记：Before 不存在 `src/share/best-scores.ts`，`src/app/records-page.ts` 不含 `records-best` / `readBestScores` / `本机最高分`，`src/app/records-page.css` 不含 `.records-page__best`；After 必须存在 `src/share/best-scores.ts`，`src/app/records-page.ts` 包含 `records-best`、`readBestScores`、`本机最高分`，`src/app/records-page.css` 包含 `.records-page__best` 与窄屏 `@media (max-width: 560px)`。任一漂移都会在 `vite build` 之前失败，不会覆盖现有 PNG 或报告。
 - 复核一棵已展开的固定归档（只读，不启动浏览器）：
 
@@ -56,7 +56,7 @@ After 的 12 个实际渲染值（`capture-report.json` 的 `scenario.expectedBe
 ## 画面差异与几何断言
 
 - Before（`c304abcd`）：`#/records` 只有战绩列表 / 空状态与动作区，没有 `data-testid="records-best"` 分区，页面文案也不含「本机最高分」。320×640 下动作区位于战绩列表之后（「导出存档」从 y≈508.59 开始，「返回大厅」延伸至 y≈776.33，超出视口），没有 12 个最高分读数。
-- After（`c3e2b679`）：动作区在战绩列表之前，随后是「本机最高分」分区（四款游戏各一行、每行三档难度），最后是战绩列表。12 个值的中文游戏名和难度标签分别为 贪食蛇 / 俄罗斯方块 / 2048 / 打砖块 与 简单 / 普通 / 困难；实际渲染值精确等于上表的 12 个预期值（其中 2048 普通档因 legacy 旧键取大显示 `65536`）。
+- After（`ac1cc989`）：动作区在战绩列表之前，随后是「本机最高分」分区（四款游戏各一行、每行三档难度），最后是战绩列表。12 个值的中文游戏名和难度标签分别为 贪食蛇 / 俄罗斯方块 / 2048 / 打砖块 与 简单 / 普通 / 困难；实际渲染值精确等于上表的 12 个预期值（其中 2048 普通档因 legacy 旧键取大显示 `65536`）。
 - 320×640 的 After 几何（报告 `rows[].state` 保存完整盒模型）：
   - `document.documentElement` 的 `scrollWidth === clientWidth === 320`，无横向滚动；`scrollY = 0`。
   - 五个动作控件高度均约 `45.55px`（≥44px）：导出存档 / 导入存档 / 清空战绩 / 成就墙 / 返回大厅，全部完整位于 320×640 视口内。
@@ -69,7 +69,7 @@ After 的 12 个实际渲染值（`capture-report.json` 的 `scenario.expectedBe
 | 阶段 | 1440×1000 | 320×640 |
 | --- | --- | --- |
 | Before（`c304abcd`） | ![Before 1440×1000](./before-records-1440x1000.png) | ![Before 320×640](./before-records-320x640.png) |
-| After（`c3e2b679`） | ![After 1440×1000](./after-records-1440x1000.png) | ![After 320×640](./after-records-320x640.png) |
+| After（`ac1cc989`） | ![After 1440×1000](./after-records-1440x1000.png) | ![After 320×640](./after-records-320x640.png) |
 
 ## 文件与 sha256
 
@@ -89,7 +89,7 @@ After 的 12 个实际渲染值（`capture-report.json` 的 `scenario.expectedBe
 ```sh
 mkdir -p .plan/plan-1316-records-before .plan/plan-1316-records-after
 git archive c304abcd9914dae5b18b99178b43da2b229076b7 | tar -x -C .plan/plan-1316-records-before
-git archive c3e2b679807a622219d60a397451fcfeffeb749d | tar -x -C .plan/plan-1316-records-after
+git archive ac1cc989767dbf79995e47720eb6e6388126989b | tar -x -C .plan/plan-1316-records-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1316-records/capture.mjs
 ```

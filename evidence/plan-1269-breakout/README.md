@@ -2,15 +2,15 @@
 
 Before/After visual evidence for the Breakout three-tier difficulty selector.
 The Before build is the pre-feature main baseline; the After build is the
-branch commit that adds the selector, local preference, challenge tier and
-engine reconfiguration on top of main.
+main squash merge commit `0a16bbd5` (#1283) that adds the selector, local
+preference, challenge tier and engine reconfiguration.
 
 ## Pinned revisions
 
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
 | Before (main) | `3b556a49ab49dde302585df575a463c64077b802` | `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f` | 151 |
-| After (branch) | `d3c8ec6ef6f30d4dcc5e687d25754126f91bc832` | `d7ebc62a3b4f0a4a34abb8f5a734313f31fc2d872b019f13d819051e182eca99` | 156 |
+| After (main) | `0a16bbd500952b7f8d4ae7c7cca8f2716a0dd41f` | `d7ebc62a3b4f0a4a34abb8f5a734313f31fc2d872b019f13d819051e182eca99` | 156 |
 
 Both commits are checked against the pinned product-tree digest and
 phase-specific source markers before building: Before has no
@@ -41,7 +41,7 @@ Before (`3b556a49`):
 
 ![Breakout before desktop 1440x1000](before-breakout-difficulty-1440x1000.png)
 
-After (`d3c8ec6e`):
+After (`0a16bbd5`):
 
 ![Breakout after desktop 1440x1000](after-breakout-difficulty-1440x1000.png)
 
@@ -51,7 +51,7 @@ Before (`3b556a49`):
 
 ![Breakout before 320x640](before-breakout-difficulty-320x640.png)
 
-After (`d3c8ec6e`):
+After (`0a16bbd5`):
 
 ![Breakout after 320x640](after-breakout-difficulty-320x640.png)
 
@@ -78,7 +78,7 @@ gitignored `.plan/` directory):
 ```bash
 mkdir -p .plan/plan-1269-breakout-before .plan/plan-1269-breakout-after
 git archive 3b556a49ab49dde302585df575a463c64077b802 | tar -x -C .plan/plan-1269-breakout-before
-git archive d3c8ec6ef6f30d4dcc5e687d25754126f91bc832 | tar -x -C .plan/plan-1269-breakout-after
+git archive 0a16bbd500952b7f8d4ae7c7cca8f2716a0dd41f | tar -x -C .plan/plan-1269-breakout-after
 ```
 
 Then run the fixed screenshot container entry from the repository root:

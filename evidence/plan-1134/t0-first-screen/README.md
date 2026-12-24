@@ -11,16 +11,16 @@
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
 | Before | `e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea`（`e1dc1625`） | 本任务开始时的已合入 main：幽灵墙入口已存在，但 `.hero-secondary-entries` 行仍排在 featured card 之后，320×640 首屏内看不到 `enter-ghosts`。 |
-| After | `01b5824f1afdf4258a46c2c590d41a0d40a66472`（`01b5824f`） | 本任务的产品提交：次入口行移到 `.hero-visual` 内 featured card 之前，视觉顺序与 DOM 顺序一致（没有 `order` 覆盖）。 |
+| After | `351efa8f558d12a6a37d71f473d964fc58551290`（`351efa8f`） | PR #1191 在 `origin/main` 上的 squash 合并提交，产品树与历史 PR 分支提交 `01b5824f` 逐字节一致：次入口行移到 `.hero-visual` 内 featured card 之前，视觉顺序与 DOM 顺序一致（没有 `order` 覆盖）。 |
 
 两棵树都由 `git archive` 展开成固定产品树后独立构建；After 的截图不构建当前
 checkout 的未提交状态。证据文件本身在 After 产品提交之后加入，不参与 Vite 构建，
-因此采集到的 After 构建只由 `01b5824f` 的产品源码决定。
+因此采集到的 After 构建只由 `351efa8f` 的产品源码决定；历史分支提交 `01b5824f` 只作 provenance 说明，不再作为复现 pin。
 
 | 产品树 | 提交 | `computeProductTreeDigest` sha256 |
 | --- | --- | --- |
 | Before | `e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea` | `085b7c0630cd1af64776b81a6d82894c1b9536ec9eafaa0ec684f77ee90f5c51` |
-| After | `01b5824f1afdf4258a46c2c590d41a0d40a66472` | `c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e` |
+| After | `351efa8f558d12a6a37d71f473d964fc58551290` | `c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e` |
 
 脚本在 `vite build` 之前校验产品树摘要与 `src/app/hub.ts` 的 hero 标记，并断言
 Before 的次入口行在 featured card 之后、After 的在之前；旧树、错提交或产品树漂移
@@ -119,13 +119,13 @@ After：`enter-ghosts` 的 bottom 是 `622.08 < 667`，完整在首屏内。
 
 ## 复采命令
 
-`--after-commit` 必填，且必须是本目录固定的 After 产品提交；容器入口会先在宿主
+`--after-commit` 必填，且必须是本目录固定的、`origin/main` 可达的 After 产品提交；容器入口会先在宿主
 执行声明预检并自动展开缺失的固定产品树，因此干净工作树可以直接运行：
 
 ```sh
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1134/t0-first-screen/capture.mjs \
-  --after-commit 01b5824f1afdf4258a46c2c590d41a0d40a66472
+  --after-commit 351efa8f558d12a6a37d71f473d964fc58551290
 ```
 
 宿主不能运行预检时可手工展开（`.plan/` 已被 gitignore，不提交）：
@@ -133,9 +133,9 @@ npm run screenshots:container -- evidence/plan-1134/t0-first-screen/capture.mjs 
 ```sh
 mkdir -p .plan/plan-1134-t0-before .plan/plan-1134-t0-after
 git archive e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea | tar -x -C .plan/plan-1134-t0-before
-git archive 01b5824f1afdf4258a46c2c590d41a0d40a66472 | tar -x -C .plan/plan-1134-t0-after
+git archive 351efa8f558d12a6a37d71f473d964fc58551290 | tar -x -C .plan/plan-1134-t0-after
 npm run screenshots:container -- evidence/plan-1134/t0-first-screen/capture.mjs \
-  --after-commit 01b5824f1afdf4258a46c2c590d41a0d40a66472
+  --after-commit 351efa8f558d12a6a37d71f473d964fc58551290
 ```
 
 重复运行会重写 6 张 PNG 与 `capture-report.json`；固定容器内截图逐字节可复现。

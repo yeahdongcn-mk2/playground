@@ -25,9 +25,15 @@ import {
   PRODUCT_TREE_ROOTS,
   assertPhaseMarkers,
   assertProductTrees,
+  computeProductTreeDigest,
   digestProductTreeFiles,
 } from '../../evidence/plan-1316-records/provenance.mjs';
 import { readProductTreeManifest } from '../../scripts/lib/product-tree-provenance.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 interface Box {
   readonly x: number;
@@ -236,6 +242,8 @@ function makeDriftedProductTree(): string {
   return root;
 }
 
+const HISTORICAL_AFTER_PRODUCT_COMMIT = 'c3e2b679807a622219d60a397451fcfeffeb749d';
+const HISTORICAL_AFTER_SHORT = 'c3e2b679';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_RELATIVE = 'evidence/plan-1316-records';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
@@ -246,6 +254,27 @@ const PROVENANCE_PATH = join(EVIDENCE_DIR, 'provenance.mjs');
 const DOCS_SCREENSHOTS_DIR = join(ROOT, 'docs', 'screenshots');
 const DOCS_SCREENSHOTS_README_PATH = join(DOCS_SCREENSHOTS_DIR, 'README.md');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+function archiveIsLocal(commit: string): boolean {
+  if (process.platform === 'win32') return false;
+  if (checkEvidenceReproPin(commit, { root: ROOT }).status !== 'reachable') {
+    return false;
+  }
+  return (
+    spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0 &&
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const SOURCE_INDEX_HEADING =
   '## 战绩册本机最高分区 Before/After 来源（Issue #1316 / 子任务 1）';
@@ -817,10 +846,10 @@ describe('evidence/plan-1316-records provenance and environment', () => {
       'c304abcd9914dae5b18b99178b43da2b229076b7',
     );
     expect(AFTER_PRODUCT_COMMIT).toBe(
-      'c3e2b679807a622219d60a397451fcfeffeb749d',
+      'ac1cc989767dbf79995e47720eb6e6388126989b',
     );
     expect(BEFORE_PRODUCT_SHORT).toBe('c304abcd');
-    expect(AFTER_PRODUCT_SHORT).toBe('c3e2b679');
+    expect(AFTER_PRODUCT_SHORT).toBe('ac1cc989');
     expect(BEFORE_FILE_COUNT).toBe(156);
     expect(AFTER_FILE_COUNT).toBe(157);
     expect(BEFORE_PRODUCT_TREE_SHA256).toBe(
@@ -970,7 +999,7 @@ describe('evidence/plan-1316-records README and docs source index', () => {
       '44px',
       'tests/unit/evidence-plan-1316.test.ts',
       'git archive c304abcd9914dae5b18b99178b43da2b229076b7 | tar -x -C .plan/plan-1316-records-before',
-      'git archive c3e2b679807a622219d60a397451fcfeffeb749d | tar -x -C .plan/plan-1316-records-after',
+      'git archive ac1cc989767dbf79995e47720eb6e6388126989b | tar -x -C .plan/plan-1316-records-after',
     ]) {
       expect(readme, `README 缺少「${marker}」`).toContain(marker);
     }
@@ -1017,8 +1046,8 @@ describe('evidence/plan-1316-records README and docs source index', () => {
     for (const marker of [
       BEFORE_PRODUCT_COMMIT,
       BEFORE_PRODUCT_SHORT,
-      AFTER_PRODUCT_COMMIT,
-      AFTER_PRODUCT_SHORT,
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_SHORT,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       CAPTURE_COMMAND,
@@ -1083,6 +1112,60 @@ describe('evidence/plan-1316-records README and docs source index', () => {
     expect(evidenceReadme).toContain(AFTER_PRODUCT_COMMIT);
     expect(evidenceReadme).toContain(CAPTURE_COMMAND);
   });
+});
+
+describe('evidence/plan-1316-records README reproduction pins', () => {
+  it('keeps every README git archive pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readFileSync(README_PATH, 'utf8'));
+    expect(pins.map((pin) => pin.commit).sort()).toEqual(
+      [BEFORE_PRODUCT_COMMIT, AFTER_PRODUCT_COMMIT].sort(),
+    );
+    expect(readFileSync(README_PATH, 'utf8')).not.toContain(
+      `git archive ${HISTORICAL_AFTER_PRODUCT_COMMIT}`,
+    );
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  });
+
+  it.skipIf(
+    !archiveIsLocal(BEFORE_PRODUCT_COMMIT) ||
+      !archiveIsLocal(AFTER_PRODUCT_COMMIT),
+  )(
+    'digests the pinned archives against the recorded Before and After manifests',
+    () => {
+      for (const [lane, commit, expected, expectedFiles] of [
+        [
+          'before',
+          BEFORE_PRODUCT_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          BEFORE_FILE_COUNT,
+        ],
+        [
+          'after',
+          AFTER_PRODUCT_COMMIT,
+          AFTER_PRODUCT_TREE_SHA256,
+          AFTER_FILE_COUNT,
+        ],
+      ] as const) {
+        const root = temporaryDirectory(`plan-1316-${lane}-archive-`);
+        const extracted = spawnSync(
+          'sh',
+          ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+          { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+        );
+        expect(extracted.status, extracted.stderr).toBe(0);
+        const tree = computeProductTreeDigest(root);
+        expect(tree.sha256, lane).toBe(expected);
+        expect(Object.keys(tree.files), `${lane} file count`).toHaveLength(
+          expectedFiles,
+        );
+      }
+    },
+    180_000,
+  );
 });
 
 describe('evidence/plan-1316-records capture script guards', () => {
@@ -1253,7 +1336,7 @@ describe('evidence/plan-1316-records provenance and phase-marker behavior', () =
         label: 'After',
         commit: AFTER_PRODUCT_COMMIT,
         sha256: AFTER_PRODUCT_TREE_SHA256,
-        archive: 'git archive c3e2b679',
+        archive: 'git archive ac1cc989',
       },
     ] as const) {
       const result = spawnSync(
@@ -1308,6 +1391,6 @@ describe('evidence/plan-1316-records provenance and phase-marker behavior', () =
     expect(missing.status, 'missing tree status').toBe(1);
     expect(missing.stdout).toBe('');
     expect(missing.stderr).toContain('is missing "index.html"');
-    expect(missing.stderr).toContain('git archive c3e2b679 | tar -x -C');
+    expect(missing.stderr).toContain('git archive ac1cc989 | tar -x -C');
   });
 });

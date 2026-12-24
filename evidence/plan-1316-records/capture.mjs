@@ -6,7 +6,8 @@
  * The same `#/records` scene is captured from two pinned product trees:
  *
  *   before: the Issue's starting main `c304abcd` (no best-scores section);
- *   after:  the merged #1323 product commit `c3e2b679` with the four games ×
+ *   after:  the main squash merge commit `ac1cc989` (#1323), whose product tree
+ *           matches the historical PR branch commit c3e2b679, with the four games ×
  *           three tiers best-scores board and the narrow-screen layout.
  *
  * Both trees are extracted from git archive on the host into `.plan/` before
@@ -15,7 +16,7 @@
  *
  *   mkdir -p .plan/plan-1316-records-before .plan/plan-1316-records-after
  *   git archive c304abcd9914dae5b18b99178b43da2b229076b7 | tar -x -C .plan/plan-1316-records-before
- *   git archive c3e2b679807a622219d60a397451fcfeffeb749d | tar -x -C .plan/plan-1316-records-after
+ *   git archive ac1cc989767dbf79995e47720eb6e6388126989b | tar -x -C .plan/plan-1316-records-after
  *   npm run screenshots:container -- evidence/plan-1316-records/capture.mjs
  *
  * Both trees are checked against their committed product-tree manifests and

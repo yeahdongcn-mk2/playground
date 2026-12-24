@@ -6,8 +6,10 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1446-t1/capture.mjs",
   "baselineCommit": "91ba0db8117db49ae19f74964e77eb02b30f9850",
   "baselineShort": "91ba0db8",
-  "afterCommit": "4b1cee9b99ed03fc8ae1d4177b067b2a96b09610",
-  "afterShort": "4b1cee9b",
+  "afterCommit": "91ba0db8117db49ae19f74964e77eb02b30f9850",
+  "afterShort": "91ba0db8",
+  "afterPatch": "evidence/plan-1446-t1/after-product.patch",
+  "afterPatchSha256": "806bb29e9a88ce14970b0c4f14d766c244ab264aee3b248045d61227dc95c661",
   "provenance": {
     "before": {
       "commit": "91ba0db8117db49ae19f74964e77eb02b30f9850",
@@ -15,7 +17,7 @@
       "fileCount": 161
     },
     "after": {
-      "commit": "4b1cee9b99ed03fc8ae1d4177b067b2a96b09610",
+      "commit": "91ba0db8117db49ae19f74964e77eb02b30f9850",
       "sha256": "44cc1fc987e1f9d6edcb36ff787860456401d71cf76415f95f8efad8007e91a0",
       "fileCount": 161
     },
