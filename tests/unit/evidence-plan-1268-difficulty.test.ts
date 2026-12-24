@@ -18,6 +18,15 @@ import {
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
+/**
+ * Explicit budget for the README reproduction-pin guard: the shared
+ * reachability helper runs several synchronous git commands per pin against
+ * the complete history, which can exceed the Vitest default on a loaded host.
+ * The helper's own child git timeouts are unchanged; this only relaxes how
+ * long the case waits.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_RELATIVE = 'evidence/plan-1268-difficulty';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
@@ -170,25 +179,29 @@ describe('evidence/plan-1268-difficulty guard', () => {
     expect(readme).toContain(String(AFTER_FILE_COUNT));
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    const pins = extractEvidenceReproPins(readme);
-    expect(pins.map((pin) => pin.commit)).toEqual([
-      BEFORE_COMMIT,
-      AFTER_COMMIT,
-    ]);
-    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
-    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
-    for (const verdict of summary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
-    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
-    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
-    expect(script).not.toContain(
-      `const AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}';`,
-    );
-    expect(readme).toContain('3e1a653e8d4ce80a14db7c348ef771db841ef254');
-    expect(report.afterCommit?.commit).not.toBe(HISTORICAL_AFTER_COMMIT);
-  });
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    () => {
+      const pins = extractEvidenceReproPins(readme);
+      expect(pins.map((pin) => pin.commit)).toEqual([
+        BEFORE_COMMIT,
+        AFTER_COMMIT,
+      ]);
+      const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+      expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+      for (const verdict of summary.skipped) {
+        expect(verdict.status).toBe('unknown');
+      }
+      expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+      expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+      expect(script).not.toContain(
+        `const AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}';`,
+      );
+      expect(readme).toContain('3e1a653e8d4ce80a14db7c348ef771db841ef254');
+      expect(report.afterCommit?.commit).not.toBe(HISTORICAL_AFTER_COMMIT);
+    },
+    README_PIN_CASE_TIMEOUT_MS,
+  );
 
   it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
     'rebuilds both pinned product trees from origin/main',

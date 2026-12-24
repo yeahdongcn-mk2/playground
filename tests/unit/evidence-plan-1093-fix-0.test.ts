@@ -18,6 +18,15 @@ import {
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
+/**
+ * Explicit budget for the README reproduction-pin guard: the shared
+ * reachability helper runs several synchronous git commands per pin against
+ * the complete history, which can exceed the Vitest default on a loaded host.
+ * The helper's own child git timeouts are unchanged; this only relaxes how
+ * long the case waits.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_RELATIVE = 'evidence/plan-1093-fix-0';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
@@ -145,31 +154,35 @@ describe('evidence/plan-1093-fix-0 provenance', () => {
     expect(readme).not.toMatch(/capture-report\.json/);
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    const pins = extractEvidenceReproPins(readme);
-    expect(pins.map((pin) => pin.commit)).toEqual([
-      BEFORE_COMMIT,
-      AFTER_COMMIT,
-    ]);
-    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
-    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
-    for (const verdict of summary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
-    for (const historical of [
-      HISTORICAL_BEFORE_COMMIT,
-      HISTORICAL_AFTER_COMMIT,
-    ]) {
-      expect(readme).not.toContain(`git archive ${historical}`);
-      expect(readme).not.toContain(`--after-commit ${historical}`);
-    }
-    expect(readme).toContain(FAILURE_TREE_SHA256);
-    expect(readme).toContain(BEFORE_TREE_SHA256);
-    expect(readme).toContain(AFTER_TREE_SHA256);
-    expect(readme).toContain(PATCH_SHA256);
-    expect(readme).toContain('before-failure-product.patch');
-    expect(readme).toContain(String(TREE_FILE_COUNT));
-  });
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    () => {
+      const pins = extractEvidenceReproPins(readme);
+      expect(pins.map((pin) => pin.commit)).toEqual([
+        BEFORE_COMMIT,
+        AFTER_COMMIT,
+      ]);
+      const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+      expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+      for (const verdict of summary.skipped) {
+        expect(verdict.status).toBe('unknown');
+      }
+      for (const historical of [
+        HISTORICAL_BEFORE_COMMIT,
+        HISTORICAL_AFTER_COMMIT,
+      ]) {
+        expect(readme).not.toContain(`git archive ${historical}`);
+        expect(readme).not.toContain(`--after-commit ${historical}`);
+      }
+      expect(readme).toContain(FAILURE_TREE_SHA256);
+      expect(readme).toContain(BEFORE_TREE_SHA256);
+      expect(readme).toContain(AFTER_TREE_SHA256);
+      expect(readme).toContain(PATCH_SHA256);
+      expect(readme).toContain('before-failure-product.patch');
+      expect(readme).toContain(String(TREE_FILE_COUNT));
+    },
+    README_PIN_CASE_TIMEOUT_MS,
+  );
 
   it('pins the main-reachable scripts and never builds the current checkout as After', () => {
     for (const [name, script] of [
