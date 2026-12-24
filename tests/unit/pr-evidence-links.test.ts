@@ -27,6 +27,7 @@ const EVIDENCE_PATH = 'evidence/plan-1480/README.md';
 const PURE_RULE_PATHS = [
   'src/app/router.ts',
   'src/core/game.ts',
+  'src/core/gamepad.ts',
   'src/core/input.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
@@ -72,6 +73,7 @@ const PURE_RULE_PATHS = [
   'src/share/challenge-link.ts',
   'src/share/daily-record.ts',
   'src/share/date-key.ts',
+  'src/share/gamepad-controls.ts',
   'src/share/ghost-contract.ts',
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
@@ -607,6 +609,61 @@ describe('classifyPrEvidenceChangedFile', () => {
     ]) {
       expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
       const mixedFiles = [contract, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
+  it('classifies the shared gamepad contract and runtime as pure-rule while real game views and CSS still require evidence', () => {
+    const contract = 'src/share/gamepad-controls.ts';
+    const runtime = 'src/core/gamepad.ts';
+    const contractTest = 'src/share/gamepad-controls.test.ts';
+    const runtimeTest = 'src/core/gamepad.test.ts';
+
+    for (const file of [contract, runtime]) {
+      expect(PURE_RULE_PATHS).toContain(file);
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('pure-rule');
+    }
+    for (const file of [contractTest, runtimeTest]) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
+    }
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        contract,
+        runtime,
+        contractTest,
+        runtimeTest,
+      ]),
+    ).toBe(false);
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [contract, runtime, contractTest, runtimeTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const uiPath of [
+      'src/games/snake/snake-view.ts',
+      'src/games/2048/view.ts',
+      'src/games/snake/snake.css',
+      'src/app/app.ts',
+      'src/games/minesweeper/view.ts',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [contract, runtime, uiPath];
       const label = mixedFiles.join(', ');
       expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
       const result = validatePrEvidenceLinks('No links.', {

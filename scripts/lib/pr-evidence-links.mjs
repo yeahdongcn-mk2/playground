@@ -143,6 +143,7 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
   'src/core/game.ts',
+  'src/core/gamepad.ts',
   'src/core/input.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
@@ -188,6 +189,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/share/challenge-link.ts',
   'src/share/daily-record.ts',
   'src/share/date-key.ts',
+  'src/share/gamepad-controls.ts',
   'src/share/ghost-contract.ts',
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
