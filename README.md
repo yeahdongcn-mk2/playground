@@ -147,6 +147,23 @@ hero 与游戏大厅之间还有「本机幽灵」区块（`data-testid="hub-gho
 
 端到端测试通过 hash 路由后的 query `?debug=1`（例如 `/#/games/tetris?debug=1`；开发服务器默认启用，生产构建需要在路由后显式带上）读取只读状态并固定首块 / 初始棋盘；正常入口不会出现调试 UI。
 
+### 双人同屏
+
+俄罗斯方块支持桌面键盘限定的双人同屏对战：两块独立 10 × 20 棋盘，两名玩家各用一套键位同时下落方块。
+
+| 项目 | 规则 |
+| --- | --- |
+| 输入 | 玩家 1 使用方向键移动 / 旋转 / 软降 + `空格` 硬降；玩家 2 使用 `W A S D` 移动 / 旋转 / 软降 + `Enter` 硬降；`P` / `Esc` 暂停 / 继续，`R` 重开 |
+| 攻击 | 一次消 2 / 3 / 4 行向对手发送 1 / 2 / 4 行垃圾行；消 1 行不攻击 |
+| 垃圾行 | 每行 9 个实心格 + 1 个空洞 |
+| 判负 | 堆到顶判负 |
+| 平局 | 同一 tick 双方都死亡判平局 |
+
+- 仅桌面键盘，手机 / 窄屏不显示双人入口。
+- 双人局不写入单人续玩、最高分、难度偏好、战绩、成就、每日、挑战与幽灵记录，全程不联网。
+
+完整共享约定见 [docs/framework.md](docs/framework.md) 的「双人同屏共享约定」小节。
+
 ## 2048 玩法
 
 ![2048 游玩中](docs/screenshots/after-2048-playing-desktop.png)
@@ -638,10 +655,10 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 8138 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.74 KB (21.51 KB gzip)
-# All JS chunks: 168.69 KB gzip (2D game budget 180 KB)
+# Entry JS: 74.86 KB (21.54 KB gzip)
+# All JS chunks: 168.70 KB gzip (2D game budget 180 KB)
 # CSS: 28.18 KB gzip
-# Zhen Sha view JS: zhen-sha-view-DfUNypBt.js 16.48 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-CUm7YDnt.js 16.48 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -788,6 +805,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 贪食蛇固定 20×20，没有穿墙、障碍物、特殊道具或在线排行榜；最高分只保存在本机浏览器。
 - 贪食蛇双人同屏为桌面键盘限定，仅支持两人共用一套键盘：手机 / 窄屏没有双人入口，双人局不进记录与成就，也不写入单人续玩、最高分、难度偏好、每日与挑战数据。
 - 俄罗斯方块固定 10×20，没有暂存（hold）、多块预览、T-spin 计分或在线排行榜。
+- 俄罗斯方块双人同屏为桌面键盘限定：手机 / 窄屏没有双人入口，双人局不进记录与成就。
 - 2048 固定 4×4，没有撤销、存档读档或在线排行榜；最高分只保存在本机浏览器。
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度由三档难度参数（生命、挡板宽度与球速）以及随关卡增加的砖块行数与球速决定。
 - 扫雷提供初级 / 中级 / 高级三档预设与 5–30 行、5–30 列的自定义棋盘，但没有撤销、问号标记、道具或在线排行榜；最高用时只在本地浏览器保存（不跨设备），手机端轻点翻开、长按插旗 / 取消旗，桌面右键行为保留。

@@ -37,6 +37,8 @@ const SERVICES_HEADING = '## 9. 共享服务';
 const KEYBOARD_HEADING =
   '### 键盘与读屏契约（`src/share/keyboard-controls.ts` 与六款游戏视图）';
 const DUEL_HEADING = '### 双人同屏共享约定';
+const SNAKE_DUEL_HEADING = '#### 贪食蛇';
+const TETRIS_DUEL_HEADING = '#### 俄罗斯方块';
 const README_SNAKE_HEADING = '## 贪食蛇玩法';
 const README_DUEL_HEADING = '### 双人同屏';
 
@@ -237,10 +239,20 @@ function headingLevel(line: string): number {
   return /^(#{1,6})\s/.exec(line)?.[1]?.length ?? 0;
 }
 
-/** Body of one heading-delimited section, excluding the heading itself. */
-function sectionBody(text: string, heading: string): string | null {
-  const lines = text.split(/\r?\n/u);
-  const start = lines.findIndex((line) => line.trim() === heading);
+interface SectionRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+function sectionRange(
+  lines: readonly string[],
+  heading: string,
+  from = 0,
+  to = lines.length,
+): SectionRange | null {
+  const start = lines.findIndex(
+    (line, index) => index >= from && index < to && line.trim() === heading,
+  );
   if (start === -1) {
     return null;
   }
@@ -248,15 +260,25 @@ function sectionBody(text: string, heading: string): string | null {
   if (level === 0) {
     return null;
   }
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index += 1) {
+  let end = to;
+  for (let index = start + 1; index < to; index += 1) {
     const candidate = headingLevel(lines[index] ?? '');
     if (candidate > 0 && candidate <= level) {
       end = index;
       break;
     }
   }
-  return lines.slice(start + 1, end).join('\n').trim();
+  return { start, end };
+}
+
+/** Body of one heading-delimited section, excluding the heading itself. */
+function sectionBody(text: string, heading: string): string | null {
+  const lines = text.split(/\r?\n/u);
+  const range = sectionRange(lines, heading);
+  if (range === null) {
+    return null;
+  }
+  return lines.slice(range.start + 1, range.end).join('\n').trim();
 }
 
 function replaceSectionBody(
@@ -264,11 +286,23 @@ function replaceSectionBody(
   heading: string,
   replace: (body: string) => string,
 ): string {
-  const body = sectionBody(text, heading);
-  if (body === null) {
+  const lines = text.split(/\r?\n/u);
+  const range = sectionRange(lines, heading);
+  if (range === null) {
     throw new Error(`找不到小节：${heading}`);
   }
-  return text.replace(body, replace(body));
+  const body = lines.slice(range.start + 1, range.end).join('\n');
+  return [
+    ...lines.slice(0, range.start + 1),
+    ...replace(body).split('\n'),
+    ...lines.slice(range.end),
+  ].join('\n');
+}
+
+/** Snake sub-subsection body inside the shared duel contract. */
+function snakeDuelBody(framework: string): string {
+  const shared = sectionBody(framework, DUEL_HEADING) ?? '';
+  return sectionBody(shared, SNAKE_DUEL_HEADING) ?? '';
 }
 
 /** Expected mapping rows derived from the real `DUEL_KEY_BINDINGS`. */
@@ -362,9 +396,28 @@ function collectProblems(framework: string): string[] {
     }
   }
 
-  const body = sectionBody(framework, DUEL_HEADING);
-  if (body === null) {
+  const shared = sectionBody(framework, DUEL_HEADING);
+  if (shared === null) {
     problems.push('docs/framework.md 缺少「双人同屏共享约定」小节');
+    return problems;
+  }
+  if (shared.length === 0) {
+    problems.push('docs/framework.md「双人同屏共享约定」小节正文为空');
+    return problems;
+  }
+  if (!shared.includes(SNAKE_DUEL_HEADING)) {
+    problems.push(
+      `docs/framework.md「双人同屏共享约定」小节缺少「${SNAKE_DUEL_HEADING}」子节`,
+    );
+  }
+
+  // 共享约定小节并列贪食蛇与俄罗斯方块两段；贪食蛇的键位表与事实只在
+  // 「#### 贪食蛇」子节内校验，俄罗斯方块的事实不能替代它们。
+  const body = sectionBody(shared, SNAKE_DUEL_HEADING);
+  if (body === null) {
+    problems.push(
+      `docs/framework.md「双人同屏共享约定」小节缺少「${SNAKE_DUEL_HEADING}」子节`,
+    );
     return problems;
   }
   if (body.length === 0) {
@@ -407,7 +460,7 @@ function readmeDuelProblems(readme: string): string[] {
     problems.push('README.md「## 贪食蛇玩法」小节缺少「### 双人同屏」小节');
     return problems;
   }
-  if ((sectionBody(readme, README_DUEL_HEADING) ?? '').length === 0) {
+  if ((sectionBody(snake, README_DUEL_HEADING) ?? '').length === 0) {
     problems.push('README.md「### 双人同屏」小节正文为空');
   }
   return problems;
@@ -419,8 +472,8 @@ describe('framework snake duel docs guard', () => {
   });
 
   it('keeps the documented keyboard table derived from DUEL_KEY_BINDINGS', () => {
-    const body = sectionBody(FRAMEWORK, DUEL_HEADING);
-    expect(body).not.toBeNull();
+    const body = snakeDuelBody(FRAMEWORK);
+    expect(body).not.toBe('');
     expect(expectedDuelRows()).toHaveLength(11);
     expect(expectedDuelRows().map((row) => row[0])).toEqual([
       '`ArrowUp`',
@@ -441,7 +494,7 @@ describe('framework snake duel docs guard', () => {
   });
 
   it('matches the documented storage keys to their source modules', () => {
-    const body = sectionBody(FRAMEWORK, DUEL_HEADING) ?? '';
+    const body = snakeDuelBody(FRAMEWORK);
     expect(runSaveStorageKey('snake')).toBe('snake.run');
     expect(bestScoreStorageKey('snake', 'easy')).toBe('snake.best.easy');
     expect(LEGACY_BEST_SCORE_KEYS.snake).toBe('snake.highscore');
@@ -465,7 +518,7 @@ describe('framework snake duel docs guard', () => {
   });
 
   it('keeps the documented debug seam and source files aligned', () => {
-    const body = sectionBody(FRAMEWORK, DUEL_HEADING) ?? '';
+    const body = snakeDuelBody(FRAMEWORK);
     const snakeView = read('src/games/snake/snake-view.ts');
     expect(snakeView).toContain('window.__playground = {');
     expect(snakeView).toContain('getDuelState: readDuelSnapshot');
@@ -524,7 +577,7 @@ describe('framework snake duel docs guard', () => {
   });
 
   it('wires the shared duel e2e module on three entries with no new skip', () => {
-    const body = sectionBody(FRAMEWORK, DUEL_HEADING) ?? '';
+    const body = snakeDuelBody(FRAMEWORK);
     expect(body).toContain('`tests/e2e/snake-duel-cases.ts`');
     for (const { path, define } of E2E_SPECS) {
       const source = read(path);
@@ -542,7 +595,7 @@ describe('framework snake duel docs guard', () => {
   });
 
   it('links README and snake-design.md sections that actually exist', () => {
-    const body = sectionBody(FRAMEWORK, DUEL_HEADING) ?? '';
+    const body = snakeDuelBody(FRAMEWORK);
     expect(body).toContain('[README.md](../README.md)');
     expect(body).toContain('[docs/snake-design.md](./snake-design.md)');
     expect(body).toContain('「双人同屏」');
@@ -589,8 +642,10 @@ describe('framework snake duel docs guard', () => {
 
   it('fails when any single required contract fact is deleted', () => {
     for (const fact of REQUIRED_FACTS) {
-      const mutated = replaceSectionBody(FRAMEWORK, DUEL_HEADING, (body) =>
-        body.split(fact).join(''),
+      const mutated = replaceSectionBody(
+        FRAMEWORK,
+        SNAKE_DUEL_HEADING,
+        (body) => body.split(fact).join(''),
       );
       expect(mutated, `删除「${fact}」后文档没有变化`).not.toBe(FRAMEWORK);
       expect(
@@ -608,8 +663,10 @@ describe('framework snake duel docs guard', () => {
 
   it('fails when any core contract fact is weakened instead of stated', () => {
     for (const { label, from, to } of WEAKENED_FACTS) {
-      const mutated = replaceSectionBody(FRAMEWORK, DUEL_HEADING, (body) =>
-        body.split(from).join(to),
+      const mutated = replaceSectionBody(
+        FRAMEWORK,
+        SNAKE_DUEL_HEADING,
+        (body) => body.split(from).join(to),
       );
       expect(mutated, `弱化「${label}」后文档没有变化`).not.toBe(FRAMEWORK);
       expect(
@@ -620,7 +677,7 @@ describe('framework snake duel docs guard', () => {
   });
 
   it('fails when a mapping row drifts from DUEL_KEY_BINDINGS', () => {
-    const edited = replaceSectionBody(FRAMEWORK, DUEL_HEADING, (body) =>
+    const edited = replaceSectionBody(FRAMEWORK, SNAKE_DUEL_HEADING, (body) =>
       body.replace(
         '| `KeyW` | 玩家 2 向上转向 |',
         '| `KeyW` | 玩家 1 向上转向 |',
@@ -634,7 +691,7 @@ describe('framework snake duel docs guard', () => {
       ]),
     );
 
-    const removed = replaceSectionBody(FRAMEWORK, DUEL_HEADING, (body) =>
+    const removed = replaceSectionBody(FRAMEWORK, SNAKE_DUEL_HEADING, (body) =>
       body.replace('| `KeyR` | 重开 |\n', ''),
     );
     expect(removed).not.toBe(FRAMEWORK);
@@ -657,5 +714,24 @@ describe('framework snake duel docs guard', () => {
     const outside = `${emptied}\n\n## 附录\n\n${REQUIRED_FACTS.join('\n')}\n`;
     expect(outside).not.toBe(FRAMEWORK);
     expect(collectProblems(outside)).not.toEqual([]);
+  });
+
+  it('cannot be satisfied by the Tetris subsection alone', () => {
+    const shared = sectionBody(FRAMEWORK, DUEL_HEADING) ?? '';
+    const tetrisBody = sectionBody(shared, TETRIS_DUEL_HEADING);
+    expect(tetrisBody).not.toBeNull();
+    const replaced = replaceSectionBody(
+      FRAMEWORK,
+      SNAKE_DUEL_HEADING,
+      () => tetrisBody ?? '',
+    );
+    expect(replaced).not.toBe(FRAMEWORK);
+    expect(collectProblems(replaced)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md「双人同屏共享约定」小节缺少必需内容',
+        ),
+      ]),
+    );
   });
 });

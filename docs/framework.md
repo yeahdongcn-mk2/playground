@@ -629,6 +629,10 @@ const vector = directions.vector(); // 对角线已归一化
 
 ### 双人同屏共享约定
 
+贪食蛇与俄罗斯方块各自提供桌面键盘限定的同屏对战；下面两小节并列固定各自与共享框架之间的边界，互不覆盖。
+
+#### 贪食蛇
+
 贪食蛇双人同屏是桌面键盘限定的同屏对战；用户视角的入口与存储边界见 [README.md](../README.md) 的「双人同屏」说明，规则细节、状态机与测试计划见 [docs/snake-design.md](./snake-design.md) 的「双人同屏」小节。本节固定它与共享框架之间的边界：
 
 - **规则边界**：双人规则只在 `src/games/snake/duel.ts`，是框架无关的纯规则引擎：只依赖 `engine.ts` 的方向、默认配置与 RNG，不依赖渲染、存储或网络，只接收纯数据选项并返回可序列化的 `SnakeDuelSnapshot`。`snapshot()` 返回防御性副本（逐格复制蛇身与果实）；视图渲染路径 `renderDuel()` 与 `duel-scene.ts` 的绘制 / `snapshot()` 直接使用 `duel.snapshot()` 返回的未冻结防御性副本，只有调试接缝 `readDuelSnapshot()` 再调用 `freezeDuelSnapshot()` 逐层 `Object.freeze` 成只读快照，外部改动不会影响实时规则状态。`duel-scene.ts` 负责 Canvas 2D 绘制与键位路由，还负责 `update()` 推进 tick（含 `requestFixedTicks()` 固定 tick 接缝）、暂停状态（`paused` / `setPaused()` / P 与 Escape 切换）、重开时 `resetRunState()` 重置瞬态并暴露只读 `snapshot()`。
@@ -652,6 +656,36 @@ const vector = directions.vector(); // 对角线已归一化
 - **存储边界**：双人局不读写单人续玩 `snake.run`、分档最高分 `snake.best.*` 与旧键 `snake.highscore`、难度偏好 `snake.difficulty`、战绩 `report.history`、成就 `achievement.progress`、每日 `daily.history`、挑战 `ghost.history`；进入、结算、重开与返回大厅都不改 localStorage，也不发起 fetch / XHR / WebSocket。
 - **平台限制**：双人同屏桌面键盘限定（两名玩家共用一套键盘，无触屏、联机或观战）；入口 `snake-duel-start` 在桌面显示，在手机 / 窄屏（`max-width: 560px`）与粗指针设备隐藏，320×640 无横向溢出。
 - **测试覆盖**：双人单测由 `src/games/snake/duel.test.ts`、`duel-view-contract.test.ts`、`duel-view-copy.test.ts`、`duel-view-css.test.ts`、`duel-scene.test.ts` 与 `snake-view.test.ts` 的 `snake duel view` 组覆盖；端到端共享模块 `tests/e2e/snake-duel-cases.ts` 的 `defineSnakeDuelDesktopCases()` 在桌面 Chromium、`defineSnakeDuelMobileCases()` 在 Chromium 手机与 WebKit 手机三端接线（`tests/e2e/snake.spec.ts`、`tests/e2e/snake.mobile.spec.ts`、`tests/e2e/snake.mobile.webkit.spec.ts`），无新增 skip。本小节由 `tests/unit/framework-snake-duel-docs.test.ts` 守卫。
+
+#### 俄罗斯方块
+
+俄罗斯方块双人同屏同样是桌面键盘限定的同屏对战；用户视角的入口与存储边界见 [README.md](../README.md) 的「双人同屏」说明。本小节固定它与共享框架之间的边界：
+
+- **规则边界**：双人规则只在 `src/games/tetris/duel.ts`，是框架无关的纯规则引擎：不依赖渲染、存储或网络，只接收纯数据选项并返回可序列化的 `TetrisDuelSnapshot`。两名玩家各有一块独立 10 × 20 棋盘、一块当前方块与下一块；一次消 2 / 3 / 4 行向对手发送 1 / 2 / 4 行垃圾行（消 1 行不攻击），每行垃圾行为 9 个实心格 + 1 个空洞；方块堆到顶判负，同一 tick 双方都死判平局。`snapshot()` 返回防御性副本；只有调试接缝 `getDuelState()` 再 `Object.freeze` 成只读快照，外部改动不会影响实时规则状态。`duel-scene.ts` 负责 Canvas 2D 绘制、键位路由、`update()` 推进 tick 与 `requestFixedTicks()` 固定 tick 接缝，以及暂停 / 重开瞬态的 `resetRunState()`。
+- **输入映射**：`src/games/tetris/duel-view-contract.ts` 的 `DUEL_KEY_BINDINGS` 与 `resolveDuelKeyAction()` 是唯一双人键盘契约，按下表按物理 `KeyboardEvent.code` 映射（不受 Caps Lock 或键盘布局影响）；13 个 code 覆盖玩家 1 方向键移动 / 旋转 / 软降 + `Space` 硬降、玩家 2 WASD 移动 / 旋转 / 软降 + `Enter` 硬降、`KeyP` / `Escape` 暂停 / 继续与 `KeyR` 重开；未映射键返回 `null` 并被忽略。
+
+| `KeyboardEvent.code` | 俄罗斯方块双人动作 |
+| --- | --- |
+| `ArrowLeft` | 玩家 1 向左移动 |
+| `ArrowRight` | 玩家 1 向右移动 |
+| `ArrowUp` | 玩家 1 顺时针旋转 |
+| `ArrowDown` | 玩家 1 软降（按下开始 / 松开停止） |
+| `Space` | 玩家 1 硬降 |
+| `KeyA` | 玩家 2 向左移动 |
+| `KeyD` | 玩家 2 向右移动 |
+| `KeyW` | 玩家 2 顺时针旋转 |
+| `KeyS` | 玩家 2 软降（按下开始 / 松开停止） |
+| `Enter` | 玩家 2 硬降 |
+| `KeyP` | 暂停 / 继续 |
+| `Escape` | 暂停 / 继续 |
+| `KeyR` | 重开 |
+
+- **焦点与原生激活**：焦点位于可编辑目标（`input` / `textarea` / `select` / `contenteditable` / `role=textbox`）时忽略全部双人键位；链接、按钮与 ARIA 控件只保留 `Space` / `Enter` 原生激活、不触发硬降，其他映射键仍路由；软降 keyup release 永不被吞。
+- **调试接缝**：生产构建默认不安装 `window.__playground`，只有带 `?debug=1` 或开发服务器（dev）时才安装；`getDuelState()` 在双人局激活时返回深度冻结的只读 `TetrisDuelSnapshot`，未进入或销毁后返回 `null`，且不改变单人 `getState()` 的语义。`seed` 固定双人开局种子，`p1Board` / `p2Board`、`p1Piece` / `p2Piece`、`p1Next` / `p2Next` 固定双人局面，`ticks` 固定步数。
+- **存储边界**：双人局不读写单人续玩 `tetris.run`、分档最高分 `tetris.best.*`、难度偏好 `tetris.difficulty`、战绩 `report.history`、成就 `achievement.progress`、每日 `daily.history`、挑战 `ghost.history`；进入、结算、重开与返回大厅都不改 localStorage，也不发起 fetch / XHR / WebSocket。
+- **平台限制**：双人同屏桌面键盘限定（仅支持桌面键盘）；入口 `tetris-duel-start` 在桌面显示，在手机 / 窄屏（`max-width: 560px`）与粗指针设备隐藏，320×640 无横向溢出。
+- **单人回归口径**：进入 / 退出双人后单人入口、难度选择器与触屏控制恢复可用，单人引擎与 `getState()` 的语义不变。
+- **测试覆盖**：双人单测由 `src/games/tetris/duel.test.ts`、`duel-view-contract.test.ts`、`duel-view-copy.test.ts`、`duel-view-css.test.ts`、`duel-scene.test.ts` 与 `tetris-view.test.ts` 的 `tetris duel view` 组覆盖；端到端共享模块 `tests/e2e/tetris-duel-cases.ts` 的 `defineTetrisDuelDesktopCases()` 在桌面 Chromium、`defineTetrisDuelMobileCases()` 在 Chromium 手机与 WebKit 手机三端接线（`tests/e2e/tetris.spec.ts`、`tests/e2e/tetris.mobile.spec.ts`、`tests/e2e/tetris.mobile.webkit.spec.ts`），无新增 skip。本小节由 `tests/unit/framework-tetris-duel-docs.test.ts` 守卫。
 
 ## 10. 新增一个 2D 游戏
 
@@ -835,7 +869,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含任何 2D 引擎；当前所有 2D 游戏都使用自研 Canvas 2D 运行时，旧 Phaser 适配层与依赖已移除，本地构建不再产出 Phaser chunk；扫雷与镇煞等 DOM 游戏不加载任何 2D 引擎。
-- 入口 JS 约 21.51 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 168.69 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 16.48 KB gzip）；当前文件名 `zhen-sha-view-DfUNypBt.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 21.54 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 168.70 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 16.48 KB gzip）；当前文件名 `zhen-sha-view-CUm7YDnt.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Canvas 2D 运行时。
