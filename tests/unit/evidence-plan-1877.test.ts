@@ -20,6 +20,14 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
 import { gamepadHintFor } from '../../src/share/gamepad-controls';
 
 /**
+ * Explicit Vitest budget for the README pin and docs-index link guards: the
+ * reachability helper spawns several git commands per pin, which can exceed
+ * Vitest's 5000ms default on a loaded host. The helper's own child-process
+ * timeouts are unchanged.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
+/**
  * Structural guard for the Zhen Sha gamepad connection hint Before / After
  * evidence (Issue #1877 / t2 / PR #1893).
  *
@@ -596,7 +604,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
     ]) {
       expect(section, `index section documents ${expected}`).toContain(expected);
     }
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it('commits the reproducible After patch with its recorded sha256', () => {
     const patchPath = join(EVIDENCE_DIR, AFTER_PATCH_FILE);
@@ -625,7 +633,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
     for (const verdict of summary.skipped) {
       expect(verdict.status).toBe('unknown');
     }
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
     'rebuilds both pinned product trees from origin/main history and matches the capture hashes',

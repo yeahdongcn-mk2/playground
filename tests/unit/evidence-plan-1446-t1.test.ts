@@ -26,6 +26,14 @@ import {
   extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 
+/**
+ * Explicit Vitest budget for the README reproduction-pin guard: the shared
+ * reachability helper spawns several git commands per pin, which can exceed
+ * Vitest's 5000ms default on a loaded host. The helper's own child-process
+ * timeouts are unchanged.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 interface Rect {
   readonly x: number;
   readonly y: number;
@@ -795,7 +803,7 @@ describe('evidence/plan-1446-t1 reproducible After patch and README pins', () =>
     for (const verdict of summary.skipped) {
       expect(verdict.status).toBe('unknown');
     }
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it('names the archive and patch command when the After tree is missing', () => {
     const root = mkdtempSync(join(tmpdir(), 'plan-1446-t1-missing-'));

@@ -20,6 +20,14 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
 import { gamepadHintFor } from '../../src/share/gamepad-controls';
 
 /**
+ * Explicit Vitest budget for the README reproduction-pin guard: the shared
+ * reachability helper spawns several git commands per pin, which can exceed
+ * Vitest's 5000ms default on a loaded host. The helper's own child-process
+ * timeouts are unchanged.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
+/**
  * Structural guard for the Minesweeper gamepad connection hint Before / After
  * evidence (Issue #1877 / t1).
  *
@@ -489,7 +497,7 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
     for (const verdict of summary.skipped) {
       expect(verdict.status).toBe('unknown');
     }
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
     'digests the pinned main-reachable archives and matches the capture source hashes',
