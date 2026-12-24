@@ -7,10 +7,12 @@
  *           the gesture token, so a page scroll that changed the offset before
  *           the timer without delivering its window scroll event still flags
  *           the held cell.
- *   after:  PR #1813 head 7a44336a — the timer compares window.scrollX /
- *           scrollY with the offset captured on pointerdown; the changed
- *           offset cancels the hold instead of flagging, and the following
- *           real tap on a safe cell still reveals it and starts the game.
+ *   after:  PR #1813 squash merge 0e818f38 on main (product tree equivalent
+ *           to the historical PR head 7a44336a) — the timer compares
+ *           window.scrollX / scrollY with the offset captured on pointerdown;
+ *           the changed offset cancels the hold instead of flagging, and the
+ *           following real tap on a safe cell still reveals it and starts the
+ *           game.
  *
  * Both product trees are fixed `git archive` checkouts prepared on the host,
  * pinned by the sha256 of `src/games/minesweeper/view.ts`, built with Vite +
@@ -28,7 +30,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1814-before .plan/plan-1814-after
  *   git archive a1bf544222577a64829cd31b96c8f68772921a2f | tar -x -C .plan/plan-1814-before
- *   git archive 7a44336a38b3ba86b3d07ac910e0c6931af6d7ab | tar -x -C .plan/plan-1814-after
+ *   git archive 0e818f38bb1570370acfe3ba8193be7a04947c14 | tar -x -C .plan/plan-1814-after
  *   npm run screenshots:container -- evidence/plan-1814/capture.mjs
  */
 import { createHash } from 'node:crypto';
@@ -76,7 +78,7 @@ const DEFAULT_PREVIEW_PORT = 4840;
 const BEFORE_ROOT = '.plan/plan-1814-before';
 const AFTER_ROOT = '.plan/plan-1814-after';
 const BEFORE_COMMIT = 'a1bf544222577a64829cd31b96c8f68772921a2f';
-const AFTER_COMMIT = '7a44336a38b3ba86b3d07ac910e0c6931af6d7ab';
+const AFTER_COMMIT = '0e818f38bb1570370acfe3ba8193be7a04947c14';
 const VIEW_FILE = 'src/games/minesweeper/view.ts';
 const BEFORE_VIEW_SHA256 =
   'b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de';
@@ -131,7 +133,7 @@ const TREE_OPTIONS = Object.freeze({
       const source = readSource(VIEW_FILE);
       assert(
         sha256Text(source) === AFTER_VIEW_SHA256,
-        `${phase}: ${shownRoot} view.ts sha256 drifted from the PR head commit.`,
+        `${phase}: ${shownRoot} view.ts sha256 drifted from the main-reachable After commit.`,
       );
       assert(
         source.includes('window.scrollX !== gesture.startScrollX') &&

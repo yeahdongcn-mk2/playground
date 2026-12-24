@@ -1,8 +1,22 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import {
   findPrEvidenceLinkIssues,
   parsePrEvidenceLinks,
@@ -18,8 +32,10 @@ import {
  * the hold and still accepts the next tap), and the README Before / After
  * evidence groups with immutable GitHub links.
  *
- * The suite only reads committed text and PNG bytes: no browser, build or
- * container runs.
+ * The suite reads committed text and PNG bytes and, when the local clone has
+ * the pinned commits, extracts the two fixed product trees from `git archive`
+ * to verify their recorded product-tree digests. It never launches a browser,
+ * build or capture container.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -30,7 +46,9 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BEFORE_COMMIT = 'a1bf544222577a64829cd31b96c8f68772921a2f';
-const AFTER_COMMIT = '7a44336a38b3ba86b3d07ac910e0c6931af6d7ab';
+const AFTER_COMMIT = '0e818f38bb1570370acfe3ba8193be7a04947c14';
+const HISTORICAL_AFTER_COMMIT =
+  '7a44336a38b3ba86b3d07ac910e0c6931af6d7ab';
 const VIEW_FILE = 'src/games/minesweeper/view.ts';
 const BEFORE_VIEW_SHA256 =
   'b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de';
@@ -45,6 +63,42 @@ const CAPTURE_COMMAND =
 const SCENARIO_HASH =
   '#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1' +
   '&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8';
+const PRODUCT_FILE_COUNT = 171;
+const PIN_TEST_TIMEOUT_MS = 60_000;
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
 
 interface Box {
   readonly left: number;
@@ -122,6 +176,13 @@ interface PhaseStates {
   readonly released: SceneState;
   readonly nextTap: SceneState;
   readonly files: readonly string[];
+  readonly productTree?: {
+    readonly root: string;
+    readonly commit: string;
+    readonly short: string;
+    readonly productTreeSha256: string;
+    readonly fileCount: number;
+  };
 }
 
 interface CaptureReport {
@@ -130,7 +191,9 @@ interface CaptureReport {
   readonly subtask: string;
   readonly pullRequest: number;
   readonly baselineCommit: string;
+  readonly baselineShort: string;
   readonly afterCommit: string;
+  readonly afterShort: string;
   readonly provenance: {
     readonly before: {
       readonly commit: string;
@@ -335,24 +398,44 @@ describe('evidence/plan-1814 PNGs', () => {
 });
 
 describe('evidence/plan-1814 provenance', () => {
-  it('pins the Before main baseline and the After PR head revision', () => {
+  it('pins the Before main baseline and the main-reachable After commit', () => {
     expect(report.issue).toBe(1814);
     expect(report.subtask).toBe('t1');
     expect(report.pullRequest).toBe(1813);
     expect(report.baselineCommit).toBe(BEFORE_COMMIT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.baselineShort).toBe(BEFORE_COMMIT.slice(0, 8));
+    expect(report.afterShort).toBe(AFTER_COMMIT.slice(0, 8));
     expect(report.provenance.before).toMatchObject({
       commit: BEFORE_COMMIT,
+      short: BEFORE_COMMIT.slice(0, 8),
       viewSha256: BEFORE_VIEW_SHA256,
       productTreeSha256: BEFORE_TREE_SHA256,
       fileCount: 171,
     });
     expect(report.provenance.after).toMatchObject({
       commit: AFTER_COMMIT,
+      short: AFTER_COMMIT.slice(0, 8),
       viewSha256: AFTER_VIEW_SHA256,
       productTreeSha256: AFTER_TREE_SHA256,
       fileCount: 171,
     });
+    for (const [phase, commit, digest] of [
+      ['before', BEFORE_COMMIT, BEFORE_TREE_SHA256],
+      ['after', AFTER_COMMIT, AFTER_TREE_SHA256],
+    ] as const) {
+      expect(report.phases[phase].productTree, `${phase} productTree`).toMatchObject({
+        commit,
+        short: commit.slice(0, 8),
+        productTreeSha256: digest,
+        fileCount: PRODUCT_FILE_COUNT,
+      });
+    }
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(JSON.stringify(report)).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).toContain(HISTORICAL_AFTER_COMMIT);
     for (const value of [
       BEFORE_COMMIT,
       AFTER_COMMIT,
@@ -389,6 +472,84 @@ describe('evidence/plan-1814 provenance', () => {
       "source.includes('window.scrollY !== gesture.startScrollY')",
     );
   });
+
+  it('pins every reproduction commit to origin/main-reachable history', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+    ]);
+    const allPins = extractAllEvidenceReproPins(readme);
+    expect(allPins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+    ]);
+    expect(allPins.map((pin) => pin.commit)).not.toContain(
+      HISTORICAL_AFTER_COMMIT,
+    );
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const refs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    for (const ref of new Set(refs)) {
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+  }, PIN_TEST_TIMEOUT_MS);
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds both pinned product trees from origin/main',
+    () => {
+      for (const [lane, commit, expectedSha] of [
+        ['before', BEFORE_COMMIT, BEFORE_TREE_SHA256],
+        ['after', AFTER_COMMIT, AFTER_TREE_SHA256],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-1814-${lane}-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            },
+          );
+          expect(
+            extracted.status,
+            `${lane} git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} product tree`).toBe(expectedSha);
+          expect(
+            Object.keys(tree.files),
+            `${lane} product file count`,
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+          expect(
+            createHash('sha256')
+              .update(readFileSync(join(root, VIEW_FILE)))
+              .digest('hex'),
+            `${lane} view.ts`,
+          ).toBe(lane === 'before' ? BEFORE_VIEW_SHA256 : AFTER_VIEW_SHA256);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    120_000,
+  );
 });
 
 describe('evidence/plan-1814 shared scene', () => {
