@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameModule, GameStart } from '../core/game';
+import type { GameModule, GameServices, GameStart } from '../core/game';
+import {
+  GamepadService,
+  type GamepadEvent,
+  type GamepadRuntime,
+} from '../core/gamepad';
 import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
@@ -249,8 +254,9 @@ async function startAt(
   return startWithApp(App, hash, options);
 }
 
-/** One recorded `GameModule.mount` call, including the optional start. */
+/** One recorded `GameModule.mount` call, its services and optional start. */
 interface FakeMountCall {
+  readonly services: GameServices;
   readonly start: GameStart | undefined;
 }
 
@@ -278,7 +284,7 @@ async function startWithFakeGame(
   gameId = 'snake',
   extraGameIds: readonly string[] = [],
   options: FakeGameMountOptions = {},
-): Promise<{ root: HTMLElement; calls: FakeMountCall[] }> {
+): Promise<{ root: HTMLElement; calls: FakeMountCall[]; app: App }> {
   const calls: FakeMountCall[] = [];
   const fakeGames: GameModule[] = [gameId, ...extraGameIds].map((id) => ({
     meta: {
@@ -291,8 +297,8 @@ async function startWithFakeGame(
       accent: '#a3e635',
       controls: [],
     },
-    async mount(root, _services, _signal, start) {
-      calls.push({ start });
+    async mount(root, services, _signal, start) {
+      calls.push({ services, start });
       // Real games replace their container on mount. Clear the loading status
       // here too, so `role="status"` counts describe the mounted page instead
       // of the transient loading placeholder.
@@ -323,14 +329,14 @@ async function startWithFakeGame(
 
   try {
     const { App: MockedApp } = await import('./app');
-    const { root } = await startWithApp(MockedApp, hash);
+    const { root, app } = await startWithApp(MockedApp, hash);
     await vi.waitFor(
       () => {
         expect(calls).toHaveLength(1);
       },
       { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
     );
-    return { root, calls };
+    return { root, calls, app };
   } finally {
     vi.doUnmock('../games/registry');
     vi.resetModules();
@@ -3832,6 +3838,211 @@ describe('App report route', () => {
     expect(root.querySelector('#view')?.textContent).toContain(
       '战报链接与页面中的游戏不一致',
     );
+  });
+});
+
+describe('App shared gamepad service', () => {
+  it('creates one GamepadService and passes the same instance to every game mount', async () => {
+    const constructions: GamepadRuntime[] = [];
+    vi.doMock('../core/gamepad', () => {
+      class CountingGamepadService {
+        constructor() {
+          constructions.push(this);
+        }
+
+        subscribe(): () => void {
+          return () => undefined;
+        }
+
+        isPressed(): boolean {
+          return false;
+        }
+
+        pressedActions(): readonly never[] {
+          return Object.freeze([]);
+        }
+
+        connectedIndices(): readonly number[] {
+          return Object.freeze([]);
+        }
+
+        destroy(): void {}
+      }
+
+      return { GamepadService: CountingGamepadService };
+    });
+
+    try {
+      const { calls, app } = await startWithFakeGame(
+        '#/games/snake',
+        'snake',
+        ['tetris'],
+      );
+
+      // Constructing the app creates the shared runtime exactly once, and the
+      // first mounted game receives it through GameServices.
+      expect(constructions).toHaveLength(1);
+      const shared = calls[0]?.services.gamepad;
+      expect(shared).toBeDefined();
+      expect(shared).toBe(constructions[0]);
+
+      // A later route change hands out that same instance, not a fresh one.
+      navigate('#/games/tetris');
+      await vi.waitFor(
+        () => {
+          expect(calls).toHaveLength(2);
+        },
+        { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+      );
+
+      expect(calls[1]?.services.gamepad).toBe(shared);
+      expect(constructions).toHaveLength(1);
+
+      // Stopping the app destroys the instance it owns.
+      const destroy = vi.spyOn(constructions[0]!, 'destroy');
+      app.stop();
+      expect(destroy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('../core/gamepad');
+      vi.resetModules();
+    }
+  });
+
+  it('destroys the shared service on App.stop and stops polling, events and listeners', async () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 1;
+    const requestFrame = vi.fn((callback: FrameRequestCallback): number => {
+      const handle = nextFrame;
+      nextFrame += 1;
+      frames.set(handle, callback);
+      return handle;
+    });
+    const cancelFrame = vi.fn((handle: number): void => {
+      frames.delete(handle);
+    });
+    vi.stubGlobal('requestAnimationFrame', requestFrame);
+    vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+
+    const pad = {
+      index: 0,
+      connected: true,
+      buttons: Array.from({ length: 16 }, (_, index) => ({
+        pressed: index === 0,
+      })),
+      axes: [0, 0],
+    };
+    const getGamepads = vi.fn(() => [pad]);
+    const originalGetGamepads = Object.getOwnPropertyDescriptor(
+      navigator,
+      'getGamepads',
+    );
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: getGamepads,
+    });
+
+    try {
+      const { calls, app } = await startWithFakeGame('#/games/snake');
+      const gamepad = calls[0]?.services.gamepad;
+      expect(gamepad).toBeDefined();
+
+      const events: GamepadEvent[] = [];
+      const unsubscribe = gamepad!.subscribe((event) => events.push(event), {
+        gameId: 'snake',
+      });
+      const eventsBeforeStop = events.length;
+      expect(eventsBeforeStop).toBeGreaterThan(0);
+      expect(requestFrame).toHaveBeenCalled();
+      const readsBeforeStop = getGamepads.mock.calls.length;
+
+      const destroy = vi.spyOn(gamepad!, 'destroy');
+      const removeListener = vi.spyOn(window, 'removeEventListener');
+      app.stop();
+
+      expect(destroy).toHaveBeenCalledTimes(1);
+      // destroy() cancelled the pending poll frame and removed the controller
+      // event listeners it attached.
+      expect(frames.size).toBe(0);
+      expect(removeListener).toHaveBeenCalledWith(
+        'gamepadconnected',
+        expect.any(Function),
+      );
+      expect(removeListener).toHaveBeenCalledWith(
+        'gamepaddisconnected',
+        expect.any(Function),
+      );
+
+      // A late connection event and any stale frame must neither poll again
+      // nor reach the subscriber that was registered before stop().
+      const connected = new Event('gamepadconnected');
+      Object.defineProperty(connected, 'gamepad', { value: pad });
+      window.dispatchEvent(connected);
+      for (const callback of frames.values()) {
+        callback(0);
+      }
+      expect(getGamepads).toHaveBeenCalledTimes(readsBeforeStop);
+      expect(events).toHaveLength(eventsBeforeStop);
+      expect(gamepad!.connectedIndices()).toEqual([]);
+      expect(gamepad!.pressedActions(0)).toEqual([]);
+
+      unsubscribe();
+      expect(events).toHaveLength(eventsBeforeStop);
+    } finally {
+      if (originalGetGamepads === undefined) {
+        Reflect.deleteProperty(navigator, 'getGamepads');
+      } else {
+        Object.defineProperty(navigator, 'getGamepads', originalGetGamepads);
+      }
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not read or subscribe to the gamepad service on the blank route', async () => {
+    const subscribe = vi.spyOn(GamepadService.prototype, 'subscribe');
+    const isPressed = vi.spyOn(GamepadService.prototype, 'isPressed');
+    const pressedActions = vi.spyOn(GamepadService.prototype, 'pressedActions');
+    const connectedIndices = vi.spyOn(
+      GamepadService.prototype,
+      'connectedIndices',
+    );
+    const getGamepads = vi.fn(() => []);
+    const originalGetGamepads = Object.getOwnPropertyDescriptor(
+      navigator,
+      'getGamepads',
+    );
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: getGamepads,
+    });
+
+    try {
+      const { root, app } = await startAt('#/games/blank');
+      await vi.waitFor(
+        () => {
+          expect(
+            root.querySelector('[data-testid="blank-game"]'),
+          ).not.toBeNull();
+        },
+        { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+      );
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+      expect(subscribe).not.toHaveBeenCalled();
+      expect(isPressed).not.toHaveBeenCalled();
+      expect(pressedActions).not.toHaveBeenCalled();
+      expect(connectedIndices).not.toHaveBeenCalled();
+      expect(getGamepads).not.toHaveBeenCalled();
+
+      app.stop();
+      expect(subscribe).not.toHaveBeenCalled();
+      expect(getGamepads).not.toHaveBeenCalled();
+    } finally {
+      if (originalGetGamepads === undefined) {
+        Reflect.deleteProperty(navigator, 'getGamepads');
+      } else {
+        Object.defineProperty(navigator, 'getGamepads', originalGetGamepads);
+      }
+    }
   });
 });
 

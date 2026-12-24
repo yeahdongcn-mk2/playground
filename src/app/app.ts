@@ -1,6 +1,7 @@
 import { AudioService } from '../core/audio';
 import { escapeHtml, query } from '../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../core/game';
+import { GamepadService } from '../core/gamepad';
 import { createBrowserStorage } from '../core/storage';
 import {
   parseChallengeRoute,
@@ -135,6 +136,7 @@ export class App {
   private readonly root: HTMLElement;
   private readonly storage = createBrowserStorage();
   private readonly audio: AudioService;
+  private readonly gamepad: GamepadService;
   private readonly playHistory: PlayHistory;
   private readonly reduceMotion: boolean;
   private readonly reload: () => void;
@@ -155,6 +157,7 @@ export class App {
     this.reload = options.reload ?? (() => window.location.reload());
     this.now = options.now ?? (() => new Date());
     this.audio = new AudioService(this.storage);
+    this.gamepad = new GamepadService();
     this.playHistory = new PlayHistory(this.storage);
     this.reduceMotion = prefersReducedMotion();
     this.loadOnlineRoom = options.loadOnlineRoom ?? loadOnlineRoomClient;
@@ -180,6 +183,7 @@ export class App {
     window.removeEventListener('hashchange', this.handleHashChange);
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
     this.destroyCurrentRoute();
+    this.gamepad.destroy();
   }
 
   private readonly handleHashChange = (): void => {
@@ -759,6 +763,7 @@ export class App {
     const services: GameServices = {
       storage: this.storage,
       audio: this.audio,
+      gamepad: this.gamepad,
       reduceMotion: this.reduceMotion,
     };
 
