@@ -8,18 +8,24 @@
  * so the screenshots compare the game while keeping the rules, layout, colors
  * and overlay identical.
  *
- * The Before tree is a git archive of the pinned baseline commit, prepared on
- * the host because this container does not mount the linked worktree's git
- * dir:
+ * Both trees are git archives of main-reachable baselines prepared on the host
+ * because this container does not mount the linked worktree's git dir. The
+ * After tree starts from the main squash commit 812dced8 and applies the
+ * in-repo patch `after-product.patch`, which reconstructs the historical PR
+ * branch product tree 7ee4c9bb:
  *
- *   mkdir -p .plan/plan-1204-snake-before
+ *   mkdir -p .plan/plan-1204-snake-before .plan/plan-1204-snake-after
  *   git archive 56fc6fbc4a431f4598515e7ac54448d291200dde \
  *     | tar -x -C .plan/plan-1204-snake-before
+ *   git archive 812dced86986193f8c273239f58b270cad813c0d \
+ *     | tar -x -C .plan/plan-1204-snake-after
+ *   git apply --directory=.plan/plan-1204-snake-after \
+ *     evidence/plan-1204-snake/after-product.patch
  *
- * Then run through the container entry with the product commit under test:
+ * Then run through the container entry with the pinned After baseline commit:
  *
  *   npm run screenshots:container -- evidence/plan-1204-snake/capture.mjs \
- *     --after-commit <40-hex product commit>
+ *     --after-commit 812dced86986193f8c273239f58b270cad813c0d
  *
  * Both trees are built with Vite inside this process and served sequentially.
  * The script writes the PNGs, capture-report.json and checks real canvas
@@ -61,12 +67,25 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1204-snake/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1204-snake';
 const DEFAULT_PREVIEW_PORT = 4488;
 const BASELINE_COMMIT = '56fc6fbc4a431f4598515e7ac54448d291200dde';
 const BEFORE_ROOT = '.plan/plan-1204-snake-before';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_BASELINE_COMMIT = '812dced86986193f8c273239f58b270cad813c0d';
+const AFTER_ROOT = '.plan/plan-1204-snake-after';
+const AFTER_PATCH = `${EVIDENCE_DIR}/after-product.patch`;
+/** Historical PR-branch commit whose product tree the patch reconstructs. */
+const HISTORICAL_AFTER_COMMIT =
+  '7ee4c9bb4c88c28ecbb2313ceb545e62a277594c';
+const BASELINE_TREE_SHA256 =
+  'b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f';
+const AFTER_TREE_SHA256 =
+  'b189b1c19e3e1f8997a9db59c75fd70bf1d299035ef1b46d515da548ad7aff51';
+const TREE_FILE_COUNT = 152;
 const FOOD = '11,10';
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -109,7 +128,13 @@ if (isPrintCaptureTargetsRequested(process.argv.slice(2))) {
 const AFTER_COMMIT = parseCommitFlagValue(process.argv.slice(2));
 if (AFTER_COMMIT === null) {
   throw new Error(
-    'Pass --after-commit <40-hex sha> naming the product commit built as After.',
+    'Pass --after-commit <40-hex sha> naming the pinned After baseline commit.',
+  );
+}
+if (AFTER_COMMIT !== AFTER_BASELINE_COMMIT) {
+  throw new Error(
+    `--after-commit ${AFTER_COMMIT} does not match the pinned After baseline ` +
+      `commit ${AFTER_BASELINE_COMMIT}.`,
   );
 }
 
@@ -133,6 +158,19 @@ function ensureNodeModules(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
+function assertProductTree(root, phase, expectedSha256, commit) {
+  const tree = computeProductTreeDigest(root);
+  const fileCount = Object.keys(tree.files).length;
+  if (tree.sha256 !== expectedSha256 || fileCount !== TREE_FILE_COUNT) {
+    throw new Error(
+      `${phase}: ${root} product tree digest ${tree.sha256} (${fileCount} files) ` +
+        `!= expected ${expectedSha256} (${TREE_FILE_COUNT} files) for ${commit}; ` +
+        `re-prepare the tree from the host recipe before capturing.`,
+    );
+  }
+  return { commit, sha256: tree.sha256, fileCount };
+}
+
 function getBaselineTree() {
   const root = resolve(CAPTURE_REPO_ROOT, process.env.BEFORE_ROOT ?? BEFORE_ROOT);
   if (!existsSync(join(root, 'package.json'))) {
@@ -142,6 +180,12 @@ function getBaselineTree() {
         `  git archive ${BASELINE_COMMIT} | tar -x -C ${BEFORE_ROOT}`,
     );
   }
+  const provenance = assertProductTree(
+    root,
+    'before',
+    BASELINE_TREE_SHA256,
+    BASELINE_COMMIT,
+  );
   const scene = readFileSync(join(root, 'src/games/snake/scene.ts'), 'utf8');
   const view = readFileSync(join(root, 'src/games/snake/snake-view.ts'), 'utf8');
   if (!scene.includes("from 'phaser'") || !view.includes('phaser2d')) {
@@ -149,7 +193,25 @@ function getBaselineTree() {
       `Baseline tree ${root} is not the Phaser Snake baseline (${BASELINE_COMMIT}).`,
     );
   }
-  return root;
+  return { root, provenance };
+}
+
+function getAfterTree() {
+  const root = resolve(CAPTURE_REPO_ROOT, process.env.AFTER_ROOT ?? AFTER_ROOT);
+  if (!existsSync(join(root, 'package.json'))) {
+    throw new Error(
+      `Missing After tree ${root}. Prepare it on the host with:\n` +
+        `  mkdir -p ${AFTER_ROOT}\n` +
+        `  git archive ${AFTER_COMMIT} | tar -x -C ${AFTER_ROOT}\n` +
+        `  git apply --directory=${AFTER_ROOT} ${AFTER_PATCH}`,
+    );
+  }
+  const provenance = {
+    ...assertProductTree(root, 'after', AFTER_TREE_SHA256, AFTER_COMMIT),
+    patch: AFTER_PATCH,
+  };
+  assertAfterTree(root);
+  return { root, provenance };
 }
 
 function assertAfterTree(root) {
@@ -403,8 +465,10 @@ async function captureTree(browser, root, port, phase) {
   }
 }
 
-const beforeRoot = getBaselineTree();
-assertAfterTree(CAPTURE_REPO_ROOT);
+const beforeTree = getBaselineTree();
+const afterTree = getAfterTree();
+const beforeRoot = beforeTree.root;
+const afterRoot = afterTree.root;
 const beforePort = parsePreviewPort(
   process.env.PREVIEW_PORT,
   DEFAULT_PREVIEW_PORT,
@@ -412,7 +476,7 @@ const beforePort = parsePreviewPort(
 const afterPort = beforePort + 1;
 
 buildTree(beforeRoot, 'before (main baseline Phaser)');
-buildTree(CAPTURE_REPO_ROOT, `after (${AFTER_COMMIT.slice(0, 8)} Canvas 2D)`);
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch Canvas 2D)`);
 
 await assertPortAvailable(beforePort, '127.0.0.1', { serverName: 'preview' });
 await assertPortAvailable(afterPort, '127.0.0.1', { serverName: 'preview' });
@@ -421,12 +485,7 @@ mkdirSync(resolve(CAPTURE_REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 const browser = await launchCaptureBrowser('chromium');
 try {
   const before = await captureTree(browser, beforeRoot, beforePort, 'before');
-  const after = await captureTree(
-    browser,
-    CAPTURE_REPO_ROOT,
-    afterPort,
-    'after',
-  );
+  const after = await captureTree(browser, afterRoot, afterPort, 'after');
   assertAllDeclaredCaptureTargets(DECLARED_TARGETS, { source: SCRIPT_NAME });
 
   const report = {
@@ -435,6 +494,12 @@ try {
     subtask: 'work0-t3',
     baselineCommit: BASELINE_COMMIT,
     afterCommit: AFTER_COMMIT,
+    afterPatch: AFTER_PATCH,
+    provenance: {
+      before: beforeTree.provenance,
+      after: afterTree.provenance,
+      historicalAfterCommit: HISTORICAL_AFTER_COMMIT,
+    },
     branchEngine: 'canvas2d',
     scenario: {
       route: '#/games/snake',

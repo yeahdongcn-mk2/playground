@@ -3,10 +3,10 @@
  * Shared main-reachability contract for evidence reproduction pins (Issue #1908).
  *
  * An evidence README records how to rebuild its Before / After trees with
- * commands of the form `git archive <commit> | tar -x -C <dir>`. A pin that is
- * a PR-branch commit cannot be expanded from a default clone after the PR is
- * squash-merged, even though its product tree may no longer exist on
- * `origin/main`. Guards therefore need one shared answer to three questions:
+ * commands of the form `git archive <commit> | tar -x -C <dir>` or flags of the
+ * form `--after-commit <commit>`. A pin that is a PR-branch commit cannot be
+ * expanded from a default clone after the PR is squash-merged, even though its
+ * product tree may no longer exist on `origin/main`. Guards therefore need one shared answer to three questions:
  *
  * - which commits are reproduction pins in a README
  *   ({@link extractEvidenceReproPins});
@@ -50,6 +50,10 @@ export const EVIDENCE_PIN_UNKNOWN_REASONS = Object.freeze({
 /** `git archive <commit>` reproduction pins: 7-40 hexadecimal object name. */
 const ARCHIVE_PIN_PATTERN =
   /\bgit[ \t]+archive[ \t]+(["']?)([0-9a-fA-F]{7,40})\1(?![0-9a-fA-F])/g;
+
+/** `--after-commit <commit>` / `--after-commit=<commit>` reproduction pins. */
+const AFTER_COMMIT_PIN_PATTERN =
+  /--after-commit(?:[ \t]+|=)(["']?)([0-9a-fA-F]{7,40})\1(?![0-9a-fA-F])/g;
 
 /** A commit accepted by git: unambiguous 4-40 hexadecimal object name. */
 const COMMIT_PATTERN = /^[0-9a-fA-F]{4,40}$/;
@@ -102,12 +106,13 @@ function unknownVerdict(base, reason) {
 }
 
 /**
- * Extract every unique `git archive <commit>` reproduction pin, in README order.
+ * Extract every unique reproduction pin, in README order.
  *
- * Matching is deliberately limited to the literal `git archive <commit>` form
- * used by evidence recipes; commands with extra `git archive` options are not
- * guessed at. Pins are returned as lower-case hexadecimal strings as written
- * (they may be abbreviated), with an 8-character display short form.
+ * Matching covers the literal `git archive <commit>` recipes and the
+ * `--after-commit <commit>` / `--after-commit=<commit>` flags used by evidence
+ * capture scripts; commands with extra `git archive` options are not guessed
+ * at. Pins are returned as lower-case hexadecimal strings as written (they may
+ * be abbreviated), with an 8-character display short form.
  */
 export function extractEvidenceReproPins(readmeText) {
   const pins = [];
@@ -115,8 +120,14 @@ export function extractEvidenceReproPins(readmeText) {
   if (typeof readmeText !== 'string') {
     return pins;
   }
-  for (const match of readmeText.matchAll(ARCHIVE_PIN_PATTERN)) {
-    const commit = match[2].toLowerCase();
+  const matches = [];
+  for (const pattern of [ARCHIVE_PIN_PATTERN, AFTER_COMMIT_PIN_PATTERN]) {
+    for (const match of readmeText.matchAll(pattern)) {
+      matches.push({ index: match.index ?? 0, commit: match[2].toLowerCase() });
+    }
+  }
+  matches.sort((left, right) => left.index - right.index);
+  for (const { commit } of matches) {
     if (seen.has(commit)) {
       continue;
     }

@@ -9,9 +9,10 @@
     "fileCount": 151
   },
   "afterCommit": {
-    "commit": "8f45d28046bab03dc88670dd8683d0d7c29ae563",
+    "commit": "2bd16a4c368359e495341df91aac631a1ffec1f6",
     "sha256": "6bf35dc469ae0f8c376ff88be3e99a6eee1c9de90c38f708163f7de9f82e7ff2",
-    "fileCount": 151
+    "fileCount": 151,
+    "patch": "evidence/plan-1207-t2/after-product.patch"
   },
   "scenario": {
     "routes": [

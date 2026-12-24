@@ -1,8 +1,23 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Cross-game structural guard for the #1204 Canvas 2D migration of 2048 and
@@ -36,8 +51,95 @@ const EVIDENCE_DIRS = [
   { dir: 'evidence/plan-1204-snake', game: 'snake' },
 ] as const;
 
+const BASELINE_COMMIT = '56fc6fbc4a431f4598515e7ac54448d291200dde';
+const BASELINE_TREE_SHA256 =
+  'b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f';
+
+const EVIDENCE_PINS: Record<
+  (typeof EVIDENCE_DIRS)[number]['dir'],
+  {
+    readonly beforeCommit: string;
+    readonly beforeTreeSha256: string;
+    readonly afterCommit: string;
+    readonly afterTreeSha256: string;
+    readonly afterPatch: string | null;
+    readonly afterPatchSha256: string | null;
+    readonly historicalAfterCommit: string;
+    readonly treeFileCount: number;
+  }
+> = {
+  'evidence/plan-1204-2048': {
+    beforeCommit: BASELINE_COMMIT,
+    beforeTreeSha256: BASELINE_TREE_SHA256,
+    afterCommit: BASELINE_COMMIT,
+    afterTreeSha256:
+      'aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6',
+    afterPatch: 'evidence/plan-1204-2048/after-product.patch',
+    afterPatchSha256:
+      'dcab1b3eefa183ffeb4378d5f737b0627c6782e1c1b18e2094f04e91cd5c15d4',
+    historicalAfterCommit: '0cded1201b4ddfee3427a4ff073f877bc77730fa',
+    treeFileCount: 152,
+  },
+  'evidence/plan-1204-snake': {
+    beforeCommit: BASELINE_COMMIT,
+    beforeTreeSha256: BASELINE_TREE_SHA256,
+    afterCommit: '812dced86986193f8c273239f58b270cad813c0d',
+    afterTreeSha256:
+      'b189b1c19e3e1f8997a9db59c75fd70bf1d299035ef1b46d515da548ad7aff51',
+    afterPatch: 'evidence/plan-1204-snake/after-product.patch',
+    afterPatchSha256:
+      '9332d3a484676672e84aaaa7c5d3fd112afd2138d3c8d16cd22432929bf020ed',
+    historicalAfterCommit: '7ee4c9bb4c88c28ecbb2313ceb545e62a277594c',
+    treeFileCount: 152,
+  },
+};
+
 const VIEWPORTS = ['1440x1000', '320x640'] as const;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
+
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * `git archive` parity needs every pinned baseline reachable from `origin/main`,
+ * its object present and `git archive` able to expand it without a lazy fetch.
+ * Unknown verdicts (shallow clone, missing ref or object) or a partial clone
+ * missing blobs skip this check instead of failing on history the checkout
+ * cannot inspect; a real unreachable pin is reported by the reachability guard.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  Object.values(EVIDENCE_PINS).every((pins) =>
+    [pins.beforeCommit, pins.afterCommit].every(
+      (commit) =>
+        checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+        archiveIsLocal(commit),
+    ),
+  );
 
 function gameDir(game: (typeof GAMES)[number]): string {
   return join(ROOT, 'src', 'games', game);
@@ -194,6 +296,14 @@ describe('Canvas 2D migration structure for 2048 and snake (#1204)', () => {
       const report = JSON.parse(
         readFileSync(join(ROOT, dir, 'capture-report.json'), 'utf8'),
       ) as {
+        baselineCommit?: string;
+        afterCommit?: string | { commit?: string; sha256?: string; fileCount?: number; patch?: string };
+        afterPatch?: string;
+        provenance?: {
+          before?: { commit?: string; sha256?: string; fileCount?: number };
+          after?: { commit?: string; sha256?: string; fileCount?: number; patch?: string };
+          historicalAfterCommit?: string;
+        };
         captures?: Array<{ phase?: string; viewport?: string; file?: string; sha256?: string }>;
       };
       const captures = report.captures ?? [];
@@ -226,4 +336,141 @@ describe('Canvas 2D migration structure for 2048 and snake (#1204)', () => {
       }
     }
   });
+});
+
+describe('Canvas 2D migration evidence provenance (#1204)', () => {
+  for (const { dir, game } of EVIDENCE_DIRS) {
+    const pins = EVIDENCE_PINS[dir];
+    const readme = readFileSync(join(ROOT, dir, 'README.md'), 'utf8');
+    const script = readFileSync(join(ROOT, dir, 'capture.mjs'), 'utf8');
+    const report = JSON.parse(
+      readFileSync(join(ROOT, dir, 'capture-report.json'), 'utf8'),
+    ) as {
+      baselineCommit?: string;
+      afterCommit?: string | { commit?: string; sha256?: string; fileCount?: number; patch?: string };
+      afterPatch?: string;
+      provenance?: {
+        before?: { commit?: string; sha256?: string; fileCount?: number };
+        after?: { commit?: string; sha256?: string; fileCount?: number; patch?: string };
+        historicalAfterCommit?: string;
+      };
+    };
+
+    it(`${dir}: keeps every README pin reachable from origin/main`, () => {
+      const extracted = extractEvidenceReproPins(readme);
+      const expectedPins = Array.from(
+        new Set([pins.beforeCommit, pins.afterCommit]),
+      );
+      expect(extracted.map((pin) => pin.commit).sort()).toEqual(
+        [...expectedPins].sort(),
+      );
+      const summary = assertEvidenceReproPinsReachable(
+        [
+          ...extracted,
+          { commit: pins.beforeCommit, short: pins.beforeCommit.slice(0, 8) },
+          { commit: pins.afterCommit, short: pins.afterCommit.slice(0, 8) },
+        ],
+        { root: ROOT },
+      );
+      expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
+        expectedPins.length,
+      );
+      expect(readme).not.toContain(`git archive ${pins.historicalAfterCommit}`);
+      expect(readme).not.toContain(`--after-commit ${pins.historicalAfterCommit}`);
+      expect(readme, 'README records the patch path').toContain(
+        pins.afterPatch ?? '',
+      );
+      expect(readme, 'README records the patch sha256').toContain(
+        pins.afterPatchSha256 ?? '',
+      );
+    });
+
+    it(`${dir}: records the main-reachable pins in capture-report.json`, () => {
+      if (dir === 'evidence/plan-1204-2048') {
+        expect(report.baselineCommit).toBeUndefined();
+        expect(report.afterCommit).toEqual({
+          commit: pins.afterCommit,
+          sha256: pins.afterTreeSha256,
+          fileCount: pins.treeFileCount,
+          patch: pins.afterPatch,
+        });
+        expect(report.provenance).toBeUndefined();
+      } else {
+        expect(report.baselineCommit).toBe(pins.beforeCommit);
+        expect(report.afterCommit).toBe(pins.afterCommit);
+        expect(report.afterPatch).toBe(pins.afterPatch);
+        expect(report.provenance?.before).toEqual({
+          commit: pins.beforeCommit,
+          sha256: pins.beforeTreeSha256,
+          fileCount: pins.treeFileCount,
+        });
+        expect(report.provenance?.after).toEqual({
+          commit: pins.afterCommit,
+          sha256: pins.afterTreeSha256,
+          fileCount: pins.treeFileCount,
+          patch: pins.afterPatch,
+        });
+        expect(report.provenance?.historicalAfterCommit).toBe(
+          pins.historicalAfterCommit,
+        );
+      }
+      expect(script, `${dir} capture pin`).toContain(
+        `const ${game === 'snake' ? 'AFTER_BASELINE_COMMIT' : 'AFTER_COMMIT'} = '${pins.afterCommit}';`,
+      );
+    });
+
+    it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+      `${dir}: rebuilds the pinned product trees from origin/main and the patch`,
+      () => {
+        const patchPath = join(ROOT, pins.afterPatch ?? '');
+        expect(
+          createHash('sha256').update(readFileSync(patchPath)).digest('hex'),
+          `${dir} patch sha256`,
+        ).toBe(pins.afterPatchSha256);
+        for (const [lane, commit, patch, expectedSha] of [
+          ['before', pins.beforeCommit, null, pins.beforeTreeSha256],
+          ['after', pins.afterCommit, pins.afterPatch, pins.afterTreeSha256],
+        ] as const) {
+          const root = mkdtempSync(join(tmpdir(), `plan-1204-${game}-${lane}-`));
+          try {
+            const extracted = spawnSync(
+              'sh',
+              ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+              {
+                cwd: ROOT,
+                encoding: 'utf8',
+                timeout: 120_000,
+                env: GIT_ENV,
+              },
+            );
+            expect(
+              extracted.status,
+              `${dir} ${lane} git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+            ).toBe(0);
+            if (patch !== null) {
+              const applied = spawnSync('git', ['apply', join(ROOT, patch)], {
+                cwd: root,
+                encoding: 'utf8',
+                timeout: 120_000,
+                env: GIT_ENV,
+              });
+              expect(
+                applied.status,
+                `${dir} ${lane} git apply ${patch} failed: ${applied.stderr ?? ''}`,
+              ).toBe(0);
+            }
+            const tree = computeProductTreeDigest(root);
+            expect(tree.sha256, `${dir} ${lane} product tree`).toBe(expectedSha);
+            expect(
+              Object.keys(tree.files),
+              `${dir} ${lane} product file count`,
+            ).toHaveLength(pins.treeFileCount);
+          } finally {
+            rmSync(root, { recursive: true, force: true });
+          }
+        }
+      },
+      120_000,
+    );
+  }
 });

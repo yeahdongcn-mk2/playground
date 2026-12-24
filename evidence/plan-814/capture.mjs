@@ -2,14 +2,17 @@
 /**
  * Capture the Before / After evidence for Issue #814: the Snake settlement at
  * 320×640 is clipped by the square, `overflow: hidden` stage on the baseline
- * (`6b4bbe3e`) and becomes a fixed, vertically scrollable layer on this branch.
+ * (`6b4bbe3e`) and becomes a fixed, vertically scrollable layer on the After
+ * tree.
  *
- * Both phases build their own tree inside the fixed Playwright container:
+ * Both phases build their own fixed tree inside the fixed Playwright container:
  *
  * - Before: `6b4bbe3e`, the defect version (main at the task start), extracted
  *   by the caller into `.plan/plan-814-before`.
- * - After: the current checkout, whose product sources must equal the recorded
- *   product commit `ca38c3aa` (evidence-only commits on top are fine).
+ * - After: the main-reachable baseline `7d930b42` extracted into
+ *   `.plan/plan-814-after`, plus the in-repo `after-product.patch` whose
+ *   resulting product tree is identical to the historical PR branch commit
+ *   `ca38c3aa`.
  *
  * Provenance is verified by pinned product-tree digests in `provenance.mjs`
  * rather than `git rev-parse HEAD`: a linked worktree's `.git` file points at a
@@ -33,15 +36,15 @@
  * (its centre cannot be hit); After asserts that the block and the three
  * settlement actions are reachable by scrolling inside the fixed overlay.
  *
- * Usage (see README.md for the baseline extraction step):
+ * Usage (see README.md for the extraction steps):
  *
  *   npm run screenshots:container -- evidence/plan-814/capture.mjs \
- *     --after-commit <product commit>
+ *     --after-commit 7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f
  *
- * `--after-commit` must equal the pinned After product commit `ca38c3aa`; any
- * other value is rejected before the build. The checkout's product tree must
- * also match the pinned After digest, and the extracted Before tree must match
- * the pinned baseline digest.
+ * `--after-commit` must equal the pinned main-reachable baseline `7d930b42`; any
+ * other value is rejected before the build. Both extracted trees must match
+ * their pinned product-tree digests (After after applying `after-product.patch`);
+ * the current checkout is never built as After.
  *
  * A failing assertion removes every temporary file and never renames anything
  * over committed evidence; the PNGs are published only after all four captures
@@ -85,6 +88,7 @@ import {
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
+  AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE_SHA256,
   BASELINE_PRODUCT_COMMIT,
   BASELINE_PRODUCT_TREE_SHA256,
@@ -97,9 +101,12 @@ const SCRIPT_NAME = 'evidence/plan-814/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-814';
 const DEFAULT_PREVIEW_PORT = 4210;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-814-before';
+const DEFAULT_AFTER_ROOT = '.plan/plan-814-after';
+const AFTER_PATCH = `${EVIDENCE_DIR}/after-product.patch`;
 
 /** Task-start main. This is the defect version, not a mockup. */
 const BASELINE_SHORT = BASELINE_PRODUCT_COMMIT.slice(0, 8);
+const AFTER_SHORT = AFTER_PRODUCT_COMMIT.slice(0, 8);
 
 /** The shared `tests/e2e/challenge.spec.ts` fixture seed. */
 const SEED = 6;
@@ -204,9 +211,9 @@ function challengeHash(codec) {
   return `#/games/snake?challenge=${code}`;
 }
 
-/** Point the baseline tree at this checkout's node_modules (same lockfile). */
-function linkSharedDependencies(beforeRoot) {
-  const link = join(beforeRoot, 'node_modules');
+/** Point an extracted tree at this checkout's node_modules (same lockfile). */
+function linkSharedDependencies(root) {
+  const link = join(root, 'node_modules');
   const target = join(REPO_ROOT, 'node_modules');
   try {
     const stats = lstatSync(link);
@@ -233,6 +240,19 @@ function prepareBeforeRoot(beforeRoot) {
   }
   assertProductTree(beforeRoot, BASELINE_PRODUCT_TREE_SHA256, `Before (${BASELINE_SHORT})`);
   linkSharedDependencies(beforeRoot);
+}
+
+function prepareAfterRoot(afterRoot) {
+  if (!existsSync(join(afterRoot, 'package.json'))) {
+    throw new Error(
+      `After worktree ${afterRoot} is missing. Prepare the pinned product tree first:\n` +
+        `  mkdir -p ${DEFAULT_AFTER_ROOT}\n` +
+        `  git archive ${AFTER_PRODUCT_COMMIT} | tar -x -C ${DEFAULT_AFTER_ROOT}\n` +
+        `  git apply --directory=${DEFAULT_AFTER_ROOT} ${AFTER_PATCH}`,
+    );
+  }
+  assertProductTree(afterRoot, AFTER_PRODUCT_TREE_SHA256, `After (${AFTER_SHORT})`);
+  linkSharedDependencies(afterRoot);
 }
 
 function buildTree(root, label) {
@@ -787,7 +807,7 @@ async function captureScenario(session, phase, scenario) {
 
 async function runPhase(phase, port, origin, hash) {
   const server = startPreview(
-    phase === 'before' ? BEFORE_ROOT : REPO_ROOT,
+    phase === 'before' ? BEFORE_ROOT : AFTER_ROOT,
     port,
   );
   const records = [];
@@ -904,6 +924,7 @@ function publish(records, afterCommitValue) {
  */
 const AFTER_COMMIT_VALUE = assertRecordedAfterCommit(AFTER_COMMIT_ARG);
 const BEFORE_ROOT = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT);
+const AFTER_ROOT = resolve(REPO_ROOT, process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT);
 const codec = await loadProductCodec();
 const CHALLENGE_HASH = challengeHash(codec);
 const tempFiles = new Set();
@@ -912,13 +933,9 @@ let published = false;
 
 mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 prepareBeforeRoot(BEFORE_ROOT);
-assertProductTree(
-  REPO_ROOT,
-  AFTER_PRODUCT_TREE_SHA256,
-  `After (${AFTER_COMMIT_VALUE.slice(0, 8)})`,
-);
+prepareAfterRoot(AFTER_ROOT);
 buildTree(BEFORE_ROOT, `before (${BASELINE_SHORT})`);
-buildTree(REPO_ROOT, `after (${AFTER_COMMIT_VALUE.slice(0, 8)})`);
+buildTree(AFTER_ROOT, `after (${AFTER_COMMIT_VALUE.slice(0, 8)})`);
 
 let records = [];
 try {

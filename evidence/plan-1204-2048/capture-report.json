@@ -9,9 +9,10 @@
     "fileCount": 152
   },
   "afterCommit": {
-    "commit": "0cded1201b4ddfee3427a4ff073f877bc77730fa",
+    "commit": "56fc6fbc4a431f4598515e7ac54448d291200dde",
     "sha256": "aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6",
-    "fileCount": 152
+    "fileCount": 152,
+    "patch": "evidence/plan-1204-2048/after-product.patch"
   },
   "scenario": {
     "route": "#/games/2048",

@@ -7,7 +7,9 @@
  *
  *   before: main 56fc6fbc4a431f4598515e7ac54448d291200dde, where the 2048
  *           scene extends Phaser.Scene and the view uses createPhaser2DGame;
- *   after:  branch 0cded1201b4ddfee3427a4ff073f877bc77730fa, which moves both
+ *   after:  the same main-reachable baseline 56fc6fbc plus the in-repo patch
+ *           evidence/plan-1204-2048/after-product.patch, which reconstructs
+ *           the historical branch product tree 0cded120 and moves both files
  *           to createCanvas2D / Game2048Scene without touching the rules,
  *           layout, palette or the visible HUD.
  *
@@ -17,7 +19,8 @@
  *
  *   mkdir -p .plan/plan-1204-2048-before .plan/plan-1204-2048-after
  *   git archive 56fc6fbc4a431f4598515e7ac54448d291200dde | tar -x -C .plan/plan-1204-2048-before
- *   git archive 0cded1201b4ddfee3427a4ff073f877bc77730fa | tar -x -C .plan/plan-1204-2048-after
+ *   git archive 56fc6fbc4a431f4598515e7ac54448d291200dde | tar -x -C .plan/plan-1204-2048-after
+ *   git apply --directory=.plan/plan-1204-2048-after evidence/plan-1204-2048/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1204-2048/capture.mjs
  *
  * The scenario is `#/games/2048?debug=1&board=<fixed>&seed=135&renderer=canvas`
@@ -78,7 +81,9 @@ const DEFAULT_PREVIEW_PORT = 4484;
 const BEFORE_ROOT = '.plan/plan-1204-2048-before';
 const AFTER_ROOT = '.plan/plan-1204-2048-after';
 const BEFORE_COMMIT = '56fc6fbc4a431f4598515e7ac54448d291200dde';
-const AFTER_COMMIT = '0cded1201b4ddfee3427a4ff073f877bc77730fa';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = '56fc6fbc4a431f4598515e7ac54448d291200dde';
+const AFTER_PATCH = `${EVIDENCE_DIR}/after-product.patch`;
 const BEFORE_TREE_SHA256 =
   'b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f';
 const AFTER_TREE_SHA256 =
@@ -208,6 +213,16 @@ function assertPhaseMarkers(root, phase) {
   );
 }
 
+/** Host commands that materialise one pinned product tree. */
+function prepareCommand(phase) {
+  const root = phase === 'before' ? BEFORE_ROOT : AFTER_ROOT;
+  const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
+  const base = `  mkdir -p ${root}\n  git archive ${commit} | tar -x -C ${root}`;
+  return phase === 'after'
+    ? `${base}\n  git apply --directory=${root} ${AFTER_PATCH}`
+    : base;
+}
+
 /** Validate one prepared tree against its pinned product commit and markers. */
 function prepareRoot(root, phase) {
   const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
@@ -215,8 +230,7 @@ function prepareRoot(root, phase) {
   check(
     existsSync(join(root, 'package.json')),
     `${phase}: missing ${displayRoot(root)}. Prepare it on the host with:\n` +
-      `  mkdir -p ${phase === 'before' ? BEFORE_ROOT : AFTER_ROOT}\n` +
-      `  git archive ${commit} | tar -x -C ${phase === 'before' ? BEFORE_ROOT : AFTER_ROOT}`,
+      prepareCommand(phase),
   );
   const tree = computeProductTreeDigest(root);
   const actualCount = Object.keys(tree.files).length;
@@ -224,11 +238,13 @@ function prepareRoot(root, phase) {
     tree.sha256 === expectedTree && actualCount === TREE_FILE_COUNT,
     `${phase}: ${displayRoot(root)} product tree digest ${tree.sha256} ` +
       `(${actualCount} files) != expected ${expectedTree} (${TREE_FILE_COUNT} files); ` +
-      `remove the stale tree and re-extract "git archive ${commit} | tar -x -C ` +
-      `${phase === 'before' ? BEFORE_ROOT : AFTER_ROOT}".`,
+      `remove the stale tree and re-prepare on the host with:\n` +
+      prepareCommand(phase),
   );
   assertPhaseMarkers(root, phase);
-  return { commit, sha256: tree.sha256, fileCount: actualCount };
+  return phase === 'after'
+    ? { commit, sha256: tree.sha256, fileCount: actualCount, patch: AFTER_PATCH }
+    : { commit, sha256: tree.sha256, fileCount: actualCount };
 }
 
 function buildTree(root, label) {
@@ -512,7 +528,7 @@ const beforeTree = prepareRoot(beforeRoot, 'before');
 const afterTree = prepareRoot(afterRoot, 'after');
 
 buildTree(beforeRoot, 'before (main 56fc6fbc Phaser)');
-buildTree(afterRoot, 'after (0cded120 Canvas 2D)');
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch Canvas 2D)`);
 
 await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
 await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });

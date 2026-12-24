@@ -9,8 +9,12 @@
 ## 对照口径
 
 - Before：`6b4bbe3e91d3a8bf935922653b0a5ff729a7126c`（任务起点 main，缺陷版本，短号 `6b4bbe3e`）。
-- After：`ca38c3aae61dce26af5f6e23c83798723f81e3d9`（本分支产品代码，短号 `ca38c3aa`）。在它之上
-  的证据提交只新增证据与结构守卫，不改变被构建的产品源码。
+- After：`7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f`（`origin/main` 上包含 #814 产品改动的
+  提交，短号 `7d930b42`）加本目录内 [`after-product.patch`](./after-product.patch)
+  （sha256 `42600f8a3aa7c85b7e292466e0249bb8cd2aaaaf8f11f41dba9d9b81aa5314cb`），重建出历史 PR
+  分支提交 `ca38c3aae61dce26af5f6e23c83798723f81e3d9`（`ca38c3aa`）与
+  `1f322e50dbbb3d627df065cbfd57baecfee14981`（`1f322e50`）的精确产品树。`ca38c3aa` 只保留为
+  历史说明和未改动的 `docs/screenshots/README.md` 中的旧记录，不再作为复采 pin。
 - 产品树 provenance：`--after-commit` 不是只写进报告的标签。`capture.mjs` 在构建前用
   [`provenance.mjs`](provenance.mjs) 对两棵树做确定性 sha256 校验：构建输入根见该模块的
   `PRODUCT_TREE_ROOTS`（含受控的 `scripts/` 构建输入；本 lane 的两棵历史归档早于这些
@@ -19,11 +23,11 @@
   - Before 产品树 sha256：`5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`
     （`6b4bbe3e` 的构建输入）。
   - After 产品树 sha256：`db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`
-    （`ca38c3aa` 的产品源码）。
-  `--after-commit` 还必须等于固定的产品提交 `ca38c3aa`，否则在构建前失败；不同 checkout、未提交
-  的产品改动或错误的 label 都不会产出声称属于该提交的截图。容器里 linked worktree 的 `.git`
-  指向未挂载的 gitdir，所以这里校验源码字节而不是 `git rev-parse HEAD`；证据提交只改不参与构建的
-  测试、文档与证据脚本，指纹不变。
+    （`7d930b42` 加补丁重建出的历史产品源码）。
+  `--after-commit` 还必须等于固定的产品提交 `7d930b42`，否则在构建前失败；不同 checkout、未提交
+  的产品改动或错误的 label 都不会产出声称属于该提交的截图。Before 与 After 都从固定提交归档
+  （After 再加仓库内补丁）到 `.plan/`，不再把当前 checkout 作为 After 构建。容器里 linked worktree 的 `.git`
+  指向未挂载的 gitdir，所以这里校验源码字节而不是 `git rev-parse HEAD`。
 - 游戏与预置：贪食蛇，seed `6`。种子 6 的首个果实就在开局蛇头正前方，所以「点开始游戏后不转向」
   会先吃到该果实（10 分）再撞右墙进入 `gameover`；两版使用完全相同的开始与撞墙序列。
 - 普通结算：两版都打开 `#/games/snake?debug=1&seed=6`，点「开始游戏」并等待撞墙。
@@ -74,27 +78,29 @@
 `elementFromPoint` 结果、`pageerror` 和横向溢出。`capture.mjs` 在断言全部通过后才把临时文件
 重命名并写出报告；任何失败都不会覆盖已提交的 PNG。
 
-复现命令（Before 树由同一 baseline 提交导出，After 树就是当前分支）：
+复现命令（Before / After 树都从 `origin/main` 可达提交导出到 `.plan/`）：
 
 ```sh
-mkdir -p .plan/plan-814-before
-git archive 6b4bbe3e | tar -x -C .plan/plan-814-before
+mkdir -p .plan/plan-814-before .plan/plan-814-after
+git archive 6b4bbe3e91d3a8bf935922653b0a5ff729a7126c | tar -x -C .plan/plan-814-before
+git archive 7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f | tar -x -C .plan/plan-814-after
+git apply --directory=.plan/plan-814-after evidence/plan-814/after-product.patch
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-814/capture.mjs \
-  --after-commit ca38c3aae61dce26af5f6e23c83798723f81e3d9
+  --after-commit 7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f
 ```
 
 脚本会在固定容器内分别构建 Before 与 After，启动两个 preview 端口（4210 / 4211），按
 `普通结算 → 挑战重开结算` 的顺序各截一张，并再次执行 Before 裁切 / After 可读的断言。
 证据的哈希会随结算时间标签变化而变化；上表是本次提交的实际字节。
 
-上面的 After 树就是当前 checkout；`--after-commit` 必须写成固定的产品提交 `ca38c3aa`（其他 sha
-会被拒绝），脚本再用上节固定的产品树指纹确认当前源码确实等于该提交（证据提交叠加在它之上不影响
-指纹）。Before / After 任一指纹不符都会在构建前报错。需要单独核对某棵树时：
+`--after-commit` 必须写成固定的产品提交 `7d930b42`（其他 sha 会被拒绝），脚本再用上节固定的
+产品树指纹确认两棵归档树确实等于记录的提交。Before / After 任一指纹不符都会在构建前报错。
+需要单独核对某棵树时：
 
 ```sh
 node evidence/plan-814/provenance.mjs .plan/plan-814-before   # Before 产品树指纹
-node evidence/plan-814/provenance.mjs .                        # After 产品树指纹
+node evidence/plan-814/provenance.mjs .plan/plan-814-after    # After 产品树指纹
 ```
 
 结构守卫是 [`tests/unit/evidence-plan-814.test.ts`](../../tests/unit/evidence-plan-814.test.ts)：

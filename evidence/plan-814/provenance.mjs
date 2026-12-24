@@ -44,20 +44,22 @@ export const BASELINE_PRODUCT_COMMIT =
   '6b4bbe3e91d3a8bf935922653b0a5ff729a7126c';
 
 /**
- * Product commit `ca38c3aa`, whose narrow-screen terminal CSS the After lane
- * captures. Evidence-only commits on top of it keep this commit and the digest
- * below unchanged.
+ * Main-reachable commit `7d930b42`, the baseline the After lane starts from.
+ * The README's in-repo `after-product.patch` restores the exact historical
+ * product tree shared by PR branch commits `ca38c3aa` / `1f322e50`; those
+ * commits remain only as historical provenance notes in the README and docs
+ * index and are not reproduction pins.
  */
 export const AFTER_PRODUCT_COMMIT =
-  'ca38c3aae61dce26af5f6e23c83798723f81e3d9';
+  '7d930b422a1cf1e25f3d06f3b31b5a3c3e59102f';
 
 /**
  * Product-tree digests for the two lanes.
  *
  * Computed with `node evidence/plan-814/provenance.mjs <root>` from
- * `git archive 6b4bbe3e` and `git archive ca38c3aa` respectively. Re-capturing
- * against another product tree means updating the commit label and its digest
- * together.
+ * `git archive 6b4bbe3e` and `git archive 7d930b42` plus the recorded patch
+ * respectively. Re-capturing against another product tree means updating the
+ * commit label and its digest together.
  */
 export const BASELINE_PRODUCT_TREE_SHA256 =
   '5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079';

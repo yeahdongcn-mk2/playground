@@ -1,0 +1,9 @@
+diff --git a/src/games/snake/snake-view.ts b/src/games/snake/snake-view.ts
+index 5f0e3029..8148e345 100644
+--- a/src/games/snake/snake-view.ts
++++ b/src/games/snake/snake-view.ts
+@@ -741,3 +741,4 @@ function debugFoodFromHash(): Cell | undefined {
+   }
+   return { x, y };
+ }
++

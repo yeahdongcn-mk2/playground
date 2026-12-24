@@ -12,14 +12,20 @@ still show `2D · 街机 · Phaser 4`).
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
 | Before (main, Phaser) | `7f7b5f48261f056ba88a036d28245869d42e75e0` | `ce40a340f61e8a78cd035aba83c4e9133c077a3e9b3eeefb05e1f27a8ca0e5a4` | 152 |
-| After (branch, Canvas 2D) | `646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0` | `2e76b36c0d53928f208109d932423f680a8aeb6baf15579c40235cdc98e24025` | 152 |
+| After (main baseline + patch, Canvas 2D) | `b094ad8b5ebeda075040e07c5c4894f447e91b05` + [`after-product.patch`](./after-product.patch) | `2e76b36c0d53928f208109d932423f680a8aeb6baf15579c40235cdc98e24025` | 152 |
 
-The After commit contains the production changes; this evidence directory is
-excluded from the product-tree digest. Both commits are checked against the
-pinned digest and phase-specific source markers before building. The Before
-tree imports `phaser` in `scene.ts` and `phaser2d` / `createPhaser2DGame` in
-`tetris-view.ts`; the After tree dynamically imports only
-`../../engine/canvas2d` and `./scene` and has no runtime Phaser reference.
+Historical PR-branch commit `646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0`
+(`646bacb3`) has no product-tree-identical squash commit on `origin/main`: the
+main commit `b094ad8b` differs only in two snake comment files merged in
+between. Per Issue #1908, After is rebuilt from main-reachable baseline
+`b094ad8b` plus the in-repo `after-product.patch` (sha256
+`9ad1fa0119593facb3e0a5578319af6aae4ab614e6024732ba42575c216b16cf`), which restores the exact historical product tree and digest;
+`646bacb3` remains only as a historical provenance note and is not a
+reproduction pin. Both trees are checked against the pinned digest and
+phase-specific source markers before building. The Before tree imports `phaser`
+in `scene.ts` and `phaser2d` / `createPhaser2DGame` in `tetris-view.ts`; the
+After tree dynamically imports only `../../engine/canvas2d` and `./scene` and
+has no runtime Phaser reference.
 
 ## Scenario
 
@@ -70,7 +76,8 @@ gitignored `.plan/` directory):
 ```bash
 mkdir -p .plan/plan-1205-tetris-before .plan/plan-1205-tetris-after
 git archive 7f7b5f48261f056ba88a036d28245869d42e75e0 | tar -x -C .plan/plan-1205-tetris-before
-git archive 646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0 | tar -x -C .plan/plan-1205-tetris-after
+git archive b094ad8b5ebeda075040e07c5c4894f447e91b05 | tar -x -C .plan/plan-1205-tetris-after
+git apply --directory=.plan/plan-1205-tetris-after evidence/plan-1205-tetris/after-product.patch
 ```
 
 Then run the fixed screenshot container entry from the repository root:

@@ -1,8 +1,23 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Cross-game structural guard for the #1205 Canvas 2D migration of Tetris and
@@ -39,9 +54,61 @@ const EVIDENCE_DIRS = [
 ] as const;
 
 const BASELINE_COMMIT = '7f7b5f48261f056ba88a036d28245869d42e75e0';
-const MIGRATED_COMMIT = '646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = 'b094ad8b5ebeda075040e07c5c4894f447e91b05';
+const HISTORICAL_MIGRATED_COMMIT =
+  '646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0';
+const BEFORE_TREE_SHA256 =
+  'ce40a340f61e8a78cd035aba83c4e9133c077a3e9b3eeefb05e1f27a8ca0e5a4';
+const AFTER_TREE_SHA256 =
+  '2e76b36c0d53928f208109d932423f680a8aeb6baf15579c40235cdc98e24025';
+const AFTER_PATCH_SHA256 =
+  '9ad1fa0119593facb3e0a5578319af6aae4ab614e6024732ba42575c216b16cf';
+const TREE_FILE_COUNT = 152;
 const VIEWPORTS = ['1440x1000', '320x640'] as const;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
+
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * `git archive` parity needs every pinned baseline reachable from `origin/main`,
+ * its object present and `git archive` able to expand it without a lazy fetch.
+ * Unknown verdicts (shallow clone, missing ref or object) or a partial clone
+ * missing blobs skip this check instead of failing on history the checkout
+ * cannot inspect; a real unreachable pin is reported by the reachability guard.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BASELINE_COMMIT, AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
 
 interface EvidenceCapture {
   phase?: string;
@@ -58,7 +125,12 @@ interface EvidenceCapture {
 
 interface EvidenceReport {
   beforeCommit?: { commit?: string; sha256?: string; fileCount?: number };
-  afterCommit?: { commit?: string; sha256?: string; fileCount?: number };
+  afterCommit?: {
+    commit?: string;
+    sha256?: string;
+    fileCount?: number;
+    patch?: string;
+  };
   scenario?: { state?: string; theme?: string; reducedMotion?: string };
   captures?: EvidenceCapture[];
 }
@@ -243,7 +315,7 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
 
       expect(report.beforeCommit?.commit, `${dir} before commit`).toBe(BASELINE_COMMIT);
       expect(report.beforeCommit?.sha256, `${dir} before tree`).toMatch(/^[0-9a-f]{64}$/);
-      expect(report.afterCommit?.commit, `${dir} after commit`).toBe(MIGRATED_COMMIT);
+      expect(report.afterCommit?.commit, `${dir} after commit`).toBe(AFTER_COMMIT);
       expect(report.afterCommit?.sha256, `${dir} after tree`).toMatch(/^[0-9a-f]{64}$/);
       expect(script, `${dir} script pins the before commit`).toContain(
         report.beforeCommit?.commit ?? '',
@@ -256,6 +328,15 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
       );
       expect(script, `${dir} script pins the after tree digest`).toContain(
         report.afterCommit?.sha256 ?? '',
+      );
+      expect(report.afterCommit?.sha256, `${dir} after tree`).toBe(
+        AFTER_TREE_SHA256,
+      );
+      expect(report.beforeCommit?.sha256, `${dir} before tree`).toBe(
+        BEFORE_TREE_SHA256,
+      );
+      expect(report.afterCommit?.patch, `${dir} after patch`).toBe(
+        `evidence/plan-1205-${game}/after-product.patch`,
       );
       expect(readme, `${dir} README pins both commits and tree digests`).toContain(
         report.beforeCommit?.commit ?? '',
@@ -315,4 +396,101 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
       }
     }
   });
+});
+
+describe('Canvas 2D migration evidence provenance (#1205)', () => {
+  for (const { dir, game } of EVIDENCE_DIRS) {
+    const readme = readFileSync(join(ROOT, dir, 'README.md'), 'utf8');
+    const script = readFileSync(join(ROOT, dir, 'capture.mjs'), 'utf8');
+    const report = JSON.parse(
+      readFileSync(join(ROOT, dir, 'capture-report.json'), 'utf8'),
+    ) as EvidenceReport;
+    const patchPath = `evidence/plan-1205-${game}/after-product.patch`;
+
+    it(`${dir}: keeps every README pin reachable from origin/main`, () => {
+      const extracted = extractEvidenceReproPins(readme);
+      expect(extracted.map((pin) => pin.commit).sort()).toEqual(
+        [BASELINE_COMMIT, AFTER_COMMIT].sort(),
+      );
+      const summary = assertEvidenceReproPinsReachable(
+        [
+          ...extracted,
+          { commit: BASELINE_COMMIT, short: BASELINE_COMMIT.slice(0, 8) },
+          { commit: AFTER_COMMIT, short: AFTER_COMMIT.slice(0, 8) },
+        ],
+        { root: ROOT },
+      );
+      expect(summary.checked.length + summary.skipped.length).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(readme).not.toContain(`git archive ${HISTORICAL_MIGRATED_COMMIT}`);
+      expect(readme).not.toContain(`--after-commit ${HISTORICAL_MIGRATED_COMMIT}`);
+      expect(readme).toContain(patchPath);
+      expect(readme).toContain(AFTER_PATCH_SHA256);
+      expect(readme).toContain(`git apply --directory=.plan/plan-1205-${game}-after`);
+      expect(script).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
+      expect(script).toContain(`const AFTER_PATCH = \`\${EVIDENCE_DIR}/after-product.patch\`;`);
+      expect(report.beforeCommit?.commit).toBe(BASELINE_COMMIT);
+      expect(report.beforeCommit?.sha256).toBe(BEFORE_TREE_SHA256);
+      expect(report.beforeCommit?.fileCount).toBe(TREE_FILE_COUNT);
+      expect(report.afterCommit?.commit).toBe(AFTER_COMMIT);
+      expect(report.afterCommit?.sha256).toBe(AFTER_TREE_SHA256);
+      expect(report.afterCommit?.fileCount).toBe(TREE_FILE_COUNT);
+      expect(report.afterCommit?.patch).toBe(patchPath);
+    });
+
+    it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+      `${dir}: rebuilds the pinned product trees from origin/main and the patch`,
+      () => {
+        const patchFile = join(ROOT, patchPath);
+        expect(
+          createHash('sha256').update(readFileSync(patchFile)).digest('hex'),
+          `${dir} patch sha256`,
+        ).toBe(AFTER_PATCH_SHA256);
+        for (const [lane, commit, patch, expectedSha] of [
+          ['before', BASELINE_COMMIT, null, BEFORE_TREE_SHA256],
+          ['after', AFTER_COMMIT, patchPath, AFTER_TREE_SHA256],
+        ] as const) {
+          const root = mkdtempSync(join(tmpdir(), `plan-1205-${game}-${lane}-`));
+          try {
+            const extracted = spawnSync(
+              'sh',
+              ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+              {
+                cwd: ROOT,
+                encoding: 'utf8',
+                timeout: 120_000,
+                env: GIT_ENV,
+              },
+            );
+            expect(
+              extracted.status,
+              `${dir} ${lane} git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+            ).toBe(0);
+            if (patch !== null) {
+              const applied = spawnSync('git', ['apply', join(ROOT, patch)], {
+                cwd: root,
+                encoding: 'utf8',
+                timeout: 120_000,
+                env: GIT_ENV,
+              });
+              expect(
+                applied.status,
+                `${dir} ${lane} git apply ${patch} failed: ${applied.stderr ?? ''}`,
+              ).toBe(0);
+            }
+            const tree = computeProductTreeDigest(root);
+            expect(tree.sha256, `${dir} ${lane} product tree`).toBe(expectedSha);
+            expect(
+              Object.keys(tree.files),
+              `${dir} ${lane} product file count`,
+            ).toHaveLength(TREE_FILE_COUNT);
+          } finally {
+            rmSync(root, { recursive: true, force: true });
+          }
+        }
+      },
+      120_000,
+    );
+  }
 });

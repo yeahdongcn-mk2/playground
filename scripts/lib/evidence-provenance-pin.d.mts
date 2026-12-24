@@ -9,7 +9,10 @@ export type EvidencePinUnknownReason =
   | 'git-error';
 
 export interface EvidenceReproPin {
-  /** Commit as written in the README, lower-case and possibly abbreviated. */
+  /**
+   * Commit as written in a `git archive` recipe or `--after-commit` flag,
+   * lower-case and possibly abbreviated.
+   */
   readonly commit: string;
   /** First eight characters of the pin for display. */
   readonly short: string;

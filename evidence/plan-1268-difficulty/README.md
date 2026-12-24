@@ -9,10 +9,13 @@ the branch commit that adds Snake's tiers on top of main's 2048 tiers.
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
 | Before (main) | `3b556a49ab49dde302585df575a463c64077b802` | `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f` | 151 |
-| After (branch) | `3e1a653e8d4ce80a14db7c348ef771db841ef254` | `0f85cd18c0516239643186c4ef1e0f11f63844b66e6de1e324af975548d86a14` | 156 |
+| After (main squash) | `65f6c0117955b36accf62132076aabb1d0004645` | `0f85cd18c0516239643186c4ef1e0f11f63844b66e6de1e324af975548d86a14` | 156 |
 
-Both commits are checked against the pinned product-tree digest and
-phase-specific source markers before building: Before has no
+Historical PR branch commit `3e1a653e8d4ce80a14db7c348ef771db841ef254`
+(`3e1a653e`) has the same product tree and digest as the main-reachable squash
+commit `65f6c011`; `3e1a653e` remains only as a historical provenance note and
+is not a reproduction pin. Both commits are checked against the pinned
+product-tree digest and phase-specific source markers before building: Before has no
 `src/games/{snake,2048}/difficulty.ts` and no difficulty selector in either
 view; After has both difficulty tables, the selector contract and the
 preference wiring.
@@ -42,7 +45,7 @@ Before (`3b556a49`):
 
 ![Snake before desktop 1440x1000](before-snake-difficulty-1440x1000.png)
 
-After (`3e1a653e`):
+After (`65f6c011`):
 
 ![Snake after desktop 1440x1000](after-snake-difficulty-1440x1000.png)
 
@@ -52,7 +55,7 @@ Before (`3b556a49`):
 
 ![Snake before 320x640](before-snake-difficulty-320x640.png)
 
-After (`3e1a653e`):
+After (`65f6c011`):
 
 ![Snake after 320x640](after-snake-difficulty-320x640.png)
 
@@ -62,7 +65,7 @@ Before (`3b556a49`):
 
 ![2048 before desktop 1440x1000](before-2048-difficulty-1440x1000.png)
 
-After (`3e1a653e`):
+After (`65f6c011`):
 
 ![2048 after desktop 1440x1000](after-2048-difficulty-1440x1000.png)
 
@@ -72,7 +75,7 @@ Before (`3b556a49`):
 
 ![2048 before 320x640](before-2048-difficulty-320x640.png)
 
-After (`3e1a653e`):
+After (`65f6c011`):
 
 ![2048 after 320x640](after-2048-difficulty-320x640.png)
 
@@ -103,7 +106,7 @@ gitignored `.plan/` directory):
 ```bash
 mkdir -p .plan/plan-1268-difficulty-before .plan/plan-1268-difficulty-after
 git archive 3b556a49ab49dde302585df575a463c64077b802 | tar -x -C .plan/plan-1268-difficulty-before
-git archive 3e1a653e8d4ce80a14db7c348ef771db841ef254 | tar -x -C .plan/plan-1268-difficulty-after
+git archive 65f6c0117955b36accf62132076aabb1d0004645 | tar -x -C .plan/plan-1268-difficulty-after
 ```
 
 Then run the fixed screenshot container entry from the repository root:

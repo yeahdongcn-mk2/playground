@@ -136,6 +136,27 @@ describe('extractEvidenceReproPins', () => {
     ]);
   });
 
+  it('extracts unique --after-commit flags in README order alongside archives', () => {
+    const readme = [
+      'git archive 0123456789abcdef0123456789abcdef01234567 | tar -x -C .plan/before',
+      'npm run screenshots:container -- evidence/example/capture.mjs \\',
+      '  --after-commit abcdef1234567890abcdef1234567890abcdef12',
+      '--after-commit=0123456789abcdef0123456789abcdef01234567',
+      '--after-commit <not-a-pin>',
+      '--after-commit origin/main',
+    ].join('\n');
+    expect(extractEvidenceReproPins(readme)).toEqual([
+      {
+        commit: '0123456789abcdef0123456789abcdef01234567',
+        short: '01234567',
+      },
+      {
+        commit: 'abcdef1234567890abcdef1234567890abcdef12',
+        short: 'abcdef12',
+      },
+    ]);
+  });
+
   it('returns no pins for an absent or pin-free README', () => {
     expect(extractEvidenceReproPins('')).toEqual([]);
     expect(

@@ -1,0 +1,193 @@
+diff --git a/package.json b/package.json
+index 3b7104f6..5586f3f2 100644
+--- a/package.json
++++ b/package.json
+@@ -3,7 +3,7 @@
+   "private": true,
+   "version": "0.1.0",
+   "type": "module",
+-  "description": "Reusable web game shell with lazily loaded 2D games: Snake, Tetris, 2048, Breakout (Phaser), Minesweeper and Zhen Sha (DOM), plus a blank canvas example.",
++  "description": "Reusable web game shell with lazily loaded 2D games: Snake, Tetris, 2048, Breakout (Canvas 2D), Minesweeper and Zhen Sha (DOM), plus a blank canvas example.",
+   "engines": {
+     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+   },
+diff --git a/src/app/about-page.ts b/src/app/about-page.ts
+index 6570e946..6388dedd 100644
+--- a/src/app/about-page.ts
++++ b/src/app/about-page.ts
+@@ -42,7 +42,7 @@ const FRAMEWORK_FEATURES = [
+   {
+     index: '01',
+     title: '主循环与场景',
+-    body: 'Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。',
++    body: '自研 Canvas 2D 运行时统一接管 update 循环与场景生命周期，随游戏按需加载；页面隐藏时主循环休眠。',
+   },
+   {
+     index: '02',
+@@ -67,7 +67,7 @@ const FRAMEWORK_FEATURES = [
+   {
+     index: '06',
+     title: '2D / 3D 扩展',
+-    body: '契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。',
++    body: '契约与引擎无关：2D 使用自研 Canvas 2D 运行时或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。',
+   },
+ ] as const;
+
+diff --git a/src/app/app.ts b/src/app/app.ts
+index cabc0566..56612789 100644
+--- a/src/app/app.ts
++++ b/src/app/app.ts
+@@ -105,7 +105,7 @@ const SHELL_HTML = `
+     <div class="footer-links">
+       <a href="${REPO_URL}" target="_blank" rel="noreferrer">GitHub</a>
+       <a href="${FRAMEWORK_DOC_URL}" target="_blank" rel="noreferrer">框架说明</a>
+-      <span>Vite 8 · TypeScript 7 · Phaser 4</span>
++      <span>Vite 8 · TypeScript 7 · Canvas 2D</span>
+     </div>
+   </footer>
+ `;
+diff --git a/src/app/hub.ts b/src/app/hub.ts
+index 1174ca5b..f35495df 100644
+--- a/src/app/hub.ts
++++ b/src/app/hub.ts
+@@ -744,8 +744,8 @@ function renderCardArt(art: CardArt): string {
+
+ function engineLabel(engine: GameModule['meta']['engine']): string {
+   switch (engine) {
+-    case 'phaser':
+-      return 'Phaser 4';
++    case 'canvas2d':
++      return 'Canvas 2D';
+     case 'three':
+       return 'Three.js';
+     case 'dom':
+diff --git a/src/core/game.ts b/src/core/game.ts
+index 801e6878..01260539 100644
+--- a/src/core/game.ts
++++ b/src/core/game.ts
+@@ -8,7 +8,7 @@ import type { ReportCard } from '../share/report-card';
+  * Engines are loaded lazily by each game module. The shell and core layers never
+  * import them, so adding a 3D game does not grow the 2D bundle (and vice versa).
+  */
+-export type GameEngine = 'phaser' | 'three' | 'dom';
++export type GameEngine = 'canvas2d' | 'three' | 'dom';
+
+ export interface GameMeta {
+   readonly id: string;
+diff --git a/src/games/2048/index.ts b/src/games/2048/index.ts
+index 2a7591cf..c5efe21e 100644
+--- a/src/games/2048/index.ts
++++ b/src/games/2048/index.ts
+@@ -13,7 +13,7 @@ export const game2048: GameModule = {
+     englishTitle: 'Twenty Forty-Eight',
+     description:
+       '滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。',
+-    engine: 'phaser',
++    engine: 'canvas2d',
+     genre: '益智 · 数字',
+     accent: '#fbbf24',
+     controls: ['方向键 / WASD 滑动', '触屏在棋盘上滑动', 'R 开始 / 重新开始'],
+diff --git a/src/games/2048/view.ts b/src/games/2048/view.ts
+index bca18e0b..243da3c4 100644
+--- a/src/games/2048/view.ts
++++ b/src/games/2048/view.ts
+@@ -38,7 +38,7 @@ const VIEW_HTML = `
+         <span aria-hidden="true">←</span> 返回大厅
+       </a>
+       <div class="game-heading-copy">
+-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 益智 · Phaser 4</p>
++        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 益智 · Canvas 2D</p>
+         <h1>2048 <span>Twenty Forty-Eight</span></h1>
+       </div>
+       <dl class="game-2048-hud" aria-label="游戏数据">
+diff --git a/src/games/blank/index.ts b/src/games/blank/index.ts
+index 8de05a91..6bc9320f 100644
+--- a/src/games/blank/index.ts
++++ b/src/games/blank/index.ts
+@@ -13,7 +13,7 @@ export const blankGame: GameModule = {
+     englishTitle: 'Blank Canvas',
+     description:
+       '框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。',
+-    engine: 'phaser',
++    engine: 'canvas2d',
+     genre: '框架演示',
+     accent: '#22d3ee',
+     controls: ['方向键 / WASD 移动', '鼠标或触屏点击、拖动', '重置位置并返回大厅'],
+diff --git a/src/games/breakout/index.ts b/src/games/breakout/index.ts
+index b094320f..3f22b7ee 100644
+--- a/src/games/breakout/index.ts
++++ b/src/games/breakout/index.ts
+@@ -13,7 +13,7 @@ export const breakoutGame: GameModule = {
+     englishTitle: 'Breakout',
+     description:
+       '移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。',
+-    engine: 'phaser',
++    engine: 'canvas2d',
+     genre: '街机 · 经典',
+     accent: '#22d3ee',
+     controls: ['← / → 或 A / D 移动挡板', '空格发球 / 继续', '触屏在球场上拖动挡板'],
+diff --git a/src/games/breakout/view.ts b/src/games/breakout/view.ts
+index ce19f4b3..bd28fd04 100644
+--- a/src/games/breakout/view.ts
++++ b/src/games/breakout/view.ts
+@@ -44,7 +44,7 @@ const VIEW_HTML = `
+         <span aria-hidden="true">←</span> 返回大厅
+       </a>
+       <div class="game-heading-copy">
+-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Phaser 4</p>
++        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
+         <h1>打砖块 <span>Breakout</span></h1>
+       </div>
+       <dl class="breakout-hud" aria-label="游戏数据">
+diff --git a/src/games/snake/index.ts b/src/games/snake/index.ts
+index adc90417..1efbde21 100644
+--- a/src/games/snake/index.ts
++++ b/src/games/snake/index.ts
+@@ -7,7 +7,7 @@ export const snakeGame: GameModule = {
+     englishTitle: 'Snake',
+     description:
+       '吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。',
+-    engine: 'phaser',
++    engine: 'canvas2d',
+     genre: '街机',
+     accent: '#a3e635',
+     controls: ['方向键 / WASD 转向', '空格 / P / Esc 暂停', '触屏滑动或 D-pad 转向'],
+diff --git a/src/games/snake/snake-view.ts b/src/games/snake/snake-view.ts
+index 5f0e3029..b734becb 100644
+--- a/src/games/snake/snake-view.ts
++++ b/src/games/snake/snake-view.ts
+@@ -46,7 +46,7 @@ const VIEW_HTML = `
+         <span aria-hidden="true">←</span> 返回大厅
+       </a>
+       <div class="game-heading-copy">
+-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机</p>
++        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
+         <h1>贪食蛇 <span>Snake</span></h1>
+       </div>
+       <dl class="snake-hud" aria-label="游戏数据">
+diff --git a/src/games/tetris/index.ts b/src/games/tetris/index.ts
+index dfad6bc7..e73bab0a 100644
+--- a/src/games/tetris/index.ts
++++ b/src/games/tetris/index.ts
+@@ -13,7 +13,7 @@ export const tetrisGame: GameModule = {
+     englishTitle: 'Tetris',
+     description:
+       '七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。',
+-    engine: 'phaser',
++    engine: 'canvas2d',
+     genre: '街机 · 益智',
+     accent: '#c084fc',
+     controls: ['方向键 / WASD 移动旋转', '空格硬降 · P 暂停 · R 重开', '触屏方向与硬降按钮'],
+diff --git a/src/games/tetris/tetris-view.ts b/src/games/tetris/tetris-view.ts
+index f7ae0c3a..f8679097 100644
+--- a/src/games/tetris/tetris-view.ts
++++ b/src/games/tetris/tetris-view.ts
+@@ -58,7 +58,7 @@ const VIEW_HTML = `
+         <span aria-hidden="true">←</span> 返回大厅
+       </a>
+       <div class="game-heading-copy">
+-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Phaser 4</p>
++        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
+         <h1>俄罗斯方块 <span>Tetris</span></h1>
+       </div>
+       <dl class="tetris-hud" aria-label="游戏数据">

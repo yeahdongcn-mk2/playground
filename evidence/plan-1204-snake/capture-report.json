@@ -3,7 +3,7 @@
   "issue": 1204,
   "subtask": "work0-t3",
   "baselineCommit": "56fc6fbc4a431f4598515e7ac54448d291200dde",
-  "afterCommit": "7ee4c9bb4c88c28ecbb2313ceb545e62a277594c",
+  "afterCommit": "812dced86986193f8c273239f58b270cad813c0d",
   "branchEngine": "canvas2d",
   "scenario": {
     "route": "#/games/snake",
@@ -78,8 +78,8 @@
         "head": 0.0005329748261849444,
         "body": 0.00040027497150216235,
         "fruit": 0.0004198536385865073,
-        "leaf": 0.000013052444722896599,
-        "eye": 0.00003698192671487369
+        "leaf": 1.3052444722896599e-05,
+        "eye": 3.698192671487369e-05
       },
       "overflow": 0
     },
@@ -109,12 +109,27 @@
         "canvas": 0.10062647507982785,
         "board": 0.7173457818501551,
         "head": 0.0004078161876995696,
-        "body": 0.00006941552131056504,
+        "body": 6.941552131056504e-05,
         "fruit": 0.0003326160396131242,
-        "leaf": 0.00001156925355176084,
+        "leaf": 1.156925355176084e-05,
         "eye": 0.00016486186311259198
       },
       "overflow": 0
     }
-  ]
+  ],
+  "afterPatch": "evidence/plan-1204-snake/after-product.patch",
+  "provenance": {
+    "before": {
+      "commit": "56fc6fbc4a431f4598515e7ac54448d291200dde",
+      "sha256": "b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f",
+      "fileCount": 152
+    },
+    "after": {
+      "commit": "812dced86986193f8c273239f58b270cad813c0d",
+      "sha256": "b189b1c19e3e1f8997a9db59c75fd70bf1d299035ef1b46d515da548ad7aff51",
+      "fileCount": 152,
+      "patch": "evidence/plan-1204-snake/after-product.patch"
+    },
+    "historicalAfterCommit": "7ee4c9bb4c88c28ecbb2313ceb545e62a277594c"
+  }
 }

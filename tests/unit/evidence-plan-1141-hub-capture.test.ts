@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 /**
  * Guard for the #1141 lobby-tail evidence capture's archive handling.
@@ -45,7 +49,9 @@ const ABOUT_GUARD_PATH = join(
 
 const SCRIPT_NAME = 'evidence/plan-1141-hub/capture.mjs';
 const BEFORE_COMMIT = '7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf';
-const AFTER_COMMIT = '9a95ce701b4464e49541040f03e4738663ee1f5f';
+const AFTER_COMMIT = 'e1a5e66550eaa049c1a5c70a12b214010601aca1';
+/** Historical PR-branch commit with the same product tree, not a reproduction pin. */
+const HISTORICAL_AFTER_COMMIT = '9a95ce701b4464e49541040f03e4738663ee1f5f';
 const PREVIEW_PORT = 4370;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const CAPTURE_COMMIT_ARG = `--after-commit ${AFTER_COMMIT}`;
@@ -285,6 +291,24 @@ describe('evidence/plan-1141-hub README recapture guide', () => {
         ).toBeGreaterThan(commandIndex);
       }
     }
+  });
+
+  it('pins every README reproduction commit to origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit).sort()).toEqual(
+      [BEFORE_COMMIT, AFTER_COMMIT].sort(),
+    );
+    assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(readme).not.toContain(`--after-commit ${HISTORICAL_AFTER_COMMIT}`);
+  });
+
+  it('records the main-reachable After commit in capture-report.json', () => {
+    const report = JSON.parse(
+      readFileSync(join(ROOT, EVIDENCE_RELATIVE, 'capture-report.json'), 'utf8'),
+    ) as { afterCommit?: string; beforeCommit?: string };
+    expect(report.beforeCommit).toBe(BEFORE_COMMIT);
+    expect(report.afterCommit).toBe(AFTER_COMMIT);
   });
 
   it('keeps the pinned commits, 4 PNG sizes and sha256 rows unchanged', () => {
