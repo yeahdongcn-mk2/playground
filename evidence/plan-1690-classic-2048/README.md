@@ -18,9 +18,9 @@
 | `src/share/keyboard-controls.ts` | 不存在（基线未引入共享契约） | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
 | `src/app/app.ts` | `632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7` | `ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de` |
 
-上表的 `src/app/app.ts` 行只作为固定 Before / After 归档树的历史 provenance：采集脚本构建前校验的是 `git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc` / `git archive 93c2af37782671bde0459954bd8bf00675ddc3e3` 两棵树里的 `src/app/app.ts`，其 sha256 不随当前工作树的 `src/app/app.ts` 变化。当前源码漂移守卫（`tests/unit/evidence-plan-1690-classic-2048.test.ts` 的 `CURRENT_SOURCE_PATHS`）只钉住 `src/games/2048/view.ts`、`src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts`，不包含 `src/app/app.ts`。
+上表的 `src/games/2048/view.ts` 与 `src/app/app.ts` 行只作为固定 Before / After 归档树的历史 provenance：采集脚本构建前校验的是 `git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc` / `git archive 93c2af37782671bde0459954bd8bf00675ddc3e3` 两棵树里的 `src/games/2048/view.ts` 与 `src/app/app.ts`，其 sha256 不随当前工作树变化。当前源码漂移守卫（`tests/unit/evidence-plan-1690-classic-2048.test.ts` 的 `CURRENT_SOURCE_PATHS`）只钉住 `src/games/2048/scene.ts`、`src/games/2048/2048.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts`，不包含 `src/games/2048/view.ts` 与 `src/app/app.ts`。
 
-后续 app 外壳改动（例如 `GameServices` 接线）无需重采本目录证据，也无需同步本目录守卫；挂载后的 ready 主按钮焦点行为由 `src/app/app.test.ts` 覆盖。仅修改 `src/app/app.ts` 的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA（或 `main`）的 Before / After 链接，但不再被迫改动 `evidence/**`。
+后续 2048 视图改动（例如手柄输入接线）与 app 外壳改动（例如 `GameServices` 接线）无需重采本目录证据，也无需同步本目录守卫；键盘操作面板与暂停闭环由 `src/games/2048/view.test.ts` 覆盖，挂载后的 ready 主按钮焦点行为由 `src/app/app.test.ts` 覆盖。仅修改 `src/games/2048/view.ts` 或 `src/app/app.ts` 的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA（或 `main`）的 Before / After 链接，但不再被迫改动 `evidence/**`。
 
 ## 同一采集场景
 
