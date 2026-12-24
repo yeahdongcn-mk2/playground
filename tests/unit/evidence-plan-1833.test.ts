@@ -199,13 +199,22 @@ describe('evidence gate classification for the unwired scene', () => {
     ).toEqual(['before', 'after']);
   });
 
-  it('keeps the colocated test and this evidence directory classified correctly', () => {
+  it('keeps the colocated test, evidence notes/scripts and visual artifacts classified correctly', () => {
     expect(classifyPrEvidenceChangedFile(SCENE_TEST_PATH)).toBe('test');
     expect(requiresPrEvidenceForChangedFiles([SCENE_TEST_PATH])).toBe(false);
     expect(classifyPrEvidenceChangedFile(`${EVIDENCE_RELATIVE}/README.md`)).toBe(
-      'evidence',
+      'other',
     );
     expect(requiresPrEvidenceForChangedFiles([`${EVIDENCE_RELATIVE}/README.md`])).toBe(
+      false,
+    );
+    expect(classifyPrEvidenceChangedFile(`${EVIDENCE_RELATIVE}/capture.mjs`)).toBe(
+      'other',
+    );
+    expect(classifyPrEvidenceChangedFile(`${EVIDENCE_RELATIVE}/before.png`)).toBe(
+      'evidence',
+    );
+    expect(requiresPrEvidenceForChangedFiles([`${EVIDENCE_RELATIVE}/before.png`])).toBe(
       true,
     );
   });

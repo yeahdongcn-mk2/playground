@@ -768,10 +768,18 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
-  it('classifies evidence, screenshots, public assets and index.html as requiring evidence', () => {
-    expect(classifyPrEvidenceChangedFile('evidence/plan-1704/before.png')).toBe(
-      'evidence',
-    );
+  it('classifies evidence artifacts, screenshots, public assets and index.html as requiring evidence', () => {
+    for (const file of [
+      'evidence/plan-1704/before.png',
+      'evidence/plan-1704/manifest.json',
+      'evidence/plan-1704/capture-report.json',
+      'evidence/plan-1704/before-product-tree.json',
+      'evidence/plan-1704/harness.html',
+      'evidence/plan-1704/capture-environment.txt',
+      'evidence/plan-1704/e2e.log',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('evidence');
+    }
     expect(classifyPrEvidenceChangedFile('docs/screenshots/snake.png')).toBe(
       'evidence',
     );
@@ -785,6 +793,26 @@ describe('classifyPrEvidenceChangedFile', () => {
       classifyPrEvidenceChangedFile('public/__tests__/icon.test.ts'),
     ).toBe('evidence');
     expect(classifyPrEvidenceChangedFile('index.html')).toBe('ui');
+  });
+
+  it('classifies evidence scripts, source/declarations and Markdown notes as other', () => {
+    const exemptFiles = [
+      'evidence/plan-1882/capture.mjs',
+      'evidence/plan-1882/helper.js',
+      'evidence/plan-1882/helper.cjs',
+      'evidence/plan-1882/harness.ts',
+      'evidence/plan-1882/helper.mts',
+      'evidence/plan-1882/helper.cts',
+      'evidence/plan-1882/helper.jsx',
+      'evidence/plan-1882/helper.tsx',
+      'evidence/plan-1882/provenance.d.mts',
+      'evidence/plan-1882/README.md',
+      'evidence/plan-1882/t2/README.md',
+    ];
+    for (const file of exemptFiles) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('other');
+    }
+    expect(requiresPrEvidenceForChangedFiles(exemptFiles)).toBe(false);
   });
 
   it('normalizes leading ./ and Windows separators and keeps unrelated paths other', () => {
@@ -830,7 +858,7 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/minesweeper/online/client/store.ts',
       'src/games/future-game/palette.ts',
       'src/share/unlisted-contract.ts',
-      'evidence/plan-1704/README.md',
+      'evidence/plan-1704/capture-report.json',
       'docs/screenshots/snake.png',
       'public/icon.png',
       'index.html',
@@ -885,6 +913,14 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'docs/framework.md',
       ]),
     ).toBe(false);
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'evidence/plan-1882/capture.mjs',
+        'evidence/plan-1882/helper.ts',
+        'evidence/plan-1882/provenance.d.mts',
+        'evidence/plan-1882/README.md',
+      ]),
+    ).toBe(false);
   });
 
   it('requires evidence for UI, evidence and mixed changes', () => {
@@ -913,6 +949,11 @@ describe('requiresPrEvidenceForChangedFiles', () => {
       'src/games/minesweeper/online/client/store.ts',
       'src/games/future-game/unknown.ts',
       'evidence/plan-1704/after.png',
+      'evidence/plan-1704/capture-report.json',
+      'evidence/plan-1704/manifest.json',
+      'evidence/plan-1704/harness.html',
+      'evidence/plan-1704/capture-environment.txt',
+      'evidence/plan-1704/e2e.log',
       'docs/screenshots/after.png',
       'public/logo.png',
       'index.html',
@@ -923,6 +964,20 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     expect(
       requiresPrEvidenceForChangedFiles([
         'src/games/snake/duel.ts',
+        'src/games/snake/snake-view.ts',
+      ]),
+    ).toBe(true);
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'evidence/plan-1882/capture.mjs',
+        'evidence/plan-1882/README.md',
+        'evidence/plan-1882/capture-report.json',
+      ]),
+    ).toBe(true);
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'evidence/plan-1882/capture.mjs',
+        'evidence/plan-1882/README.md',
         'src/games/snake/snake-view.ts',
       ]),
     ).toBe(true);
@@ -1134,9 +1189,23 @@ describe('validatePrEvidenceLinks', () => {
     ]);
 
     const evidencePr = validatePrEvidenceLinks('No links.', {
-      changedFiles: ['evidence/plan-1622/README.md'],
+      changedFiles: ['evidence/plan-1622/capture-report.json'],
     });
     expect(evidencePr.requiresEvidence).toBe(true);
+
+    const evidenceScriptPr = validatePrEvidenceLinks('No links.', {
+      changedFiles: [
+        'evidence/plan-1622/capture.mjs',
+        'evidence/plan-1622/provenance.d.mts',
+        'evidence/plan-1622/README.md',
+      ],
+    });
+    expect(evidenceScriptPr).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
 
     const nonUiPr = validatePrEvidenceLinks('No links.', {
       changedFiles: [
@@ -1274,7 +1343,10 @@ describe('validatePrEvidenceLinks', () => {
   it('still requires Before/After evidence for evidence, docs/screenshots, public and index.html changes', () => {
     const evidenceChanges = [
       ['evidence/plan-1704/before.png'],
+      ['evidence/plan-1704/capture-report.json'],
+      ['evidence/plan-1704/harness.html'],
       ['evidence/plan-1704/capture.test.ts'],
+      ['evidence/plan-1704/README.md', 'evidence/plan-1704/before.png'],
       ['docs/screenshots/snake.png'],
       ['public/icons/icon.png'],
       ['public/__tests__/icon.test.ts'],

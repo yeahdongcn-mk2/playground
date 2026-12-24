@@ -455,10 +455,38 @@ describe('main evidence validation', () => {
     expect(result.stderr).toContain('missing group: after');
   });
 
-  it('fails an evidence/ changed path PR without evidence links', async () => {
+  it('skips evidence-only script, declaration and Markdown note changes', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No evidence links.',
+      changedFiles: [
+        'evidence/plan-1882/capture.mjs',
+        'evidence/plan-1882/helper.js',
+        'evidence/plan-1882/helper.cjs',
+        'evidence/plan-1882/harness.ts',
+        'evidence/plan-1882/provenance.d.mts',
+        'evidence/plan-1882/README.md',
+      ],
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
+  it('fails an evidence artifact path PR without evidence links', async () => {
     const { bodyFile, changedFilesFile } = makeInputs({
       body: 'No links.',
-      changedFiles: ['evidence/plan-1622/README.md'],
+      changedFiles: [
+        'evidence/plan-1622/capture-report.json',
+        'evidence/plan-1622/manifest.json',
+        'evidence/plan-1622/before.png',
+      ],
     });
     const result = await runCli([
       '--body-file',
@@ -470,6 +498,32 @@ describe('main evidence validation', () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('missing group: before');
     expect(result.stderr).toContain('missing group: after');
+  });
+
+  it('still fails a mixed evidence script and artifact or UI PR without evidence links', async () => {
+    for (const changedFiles of [
+      [
+        'evidence/plan-1882/capture.mjs',
+        'evidence/plan-1622/capture-report.json',
+      ],
+      ['evidence/plan-1882/README.md', UI_FILE],
+    ]) {
+      const label = changedFiles.join(', ');
+      const { bodyFile, changedFilesFile } = makeInputs({
+        body: 'No links.',
+        changedFiles,
+      });
+      const result = await runCli([
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+      ]);
+
+      expect(result.code, label).toBe(1);
+      expect(result.stderr, label).toContain('missing group: before');
+      expect(result.stderr, label).toContain('missing group: after');
+    }
   });
 
   it('reports every mutable branch link with its concrete URL and ref', async () => {

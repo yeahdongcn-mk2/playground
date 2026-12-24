@@ -15,11 +15,14 @@
  *   for links whose ref can change or disappear when a branch is cleaned up.
  * - `classifyPrEvidenceChangedFile(file)` and
  *   `requiresPrEvidenceForChangedFiles(files)` decide whether changed paths
- *   make a PR a UI/evidence PR: `evidence/`, `docs/screenshots/`, `public/`,
- *   `index.html` and every non-test module under `src/` require Before /
- *   After evidence by default. Only explicitly allow-listed pure-rule, contract
- *   or display-data paths under `src/` and colocated tests skip the
- *   requirement.
+ *   make a PR a UI/evidence PR: `docs/screenshots/`, `public/`, `index.html`,
+ *   every non-test module under `src/` and visual evidence artifacts under
+ *   `evidence/` require Before / After evidence by default. Non-test scripts,
+ *   source/declaration files and Markdown notes under `evidence/` (`.mjs`,
+ *   `.js`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx`, `.tsx`, `.md`) are
+ *   classified as `other` because they produce no visual evidence. Only
+ *   explicitly allow-listed pure-rule, contract or display-data paths under
+ *   `src/` and colocated tests skip the requirement.
  * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
  *   it reports every non-immutable evidence link and, for a UI/evidence PR,
  *   reports which of the Before / After evidence groups is missing. The caller
@@ -106,6 +109,15 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
   'docs/screenshots/',
   'public/',
 ]);
+
+/**
+ * Script, source/declaration and Markdown note extensions under `evidence/`
+ * that do not themselves produce visual evidence and classify as `other`.
+ * Image, manifest, capture-report/provenance JSON, HTML and txt/log evidence
+ * artifacts keep the `evidence` category and still require Before / After.
+ */
+const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
+  /\.(?:mjs|js|cjs|ts|mts|cts|jsx|tsx|md)$/i;
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
@@ -359,13 +371,16 @@ function normalizeChangedFilePath(file) {
 /**
  * Classify one changed repository path for PR evidence applicability.
  *
- * `evidence/`, `docs/screenshots/` and `public/` are evidence regardless of
- * filename; `index.html` is UI; every non-test path under `src/` is UI unless
- * it is explicitly listed in the pure-rule allow-list (those skip Before /
- * After evidence; test-only importers are never inferred automatically); any
- * other path matching a test file pattern (`.test.`,
- * `.spec.` or `__tests__/`) is `test` and never requires evidence; everything
- * else is `other`.
+ * `docs/screenshots/` and `public/` are evidence regardless of filename;
+ * `evidence/` is evidence except non-test script, source/declaration and
+ * Markdown note files (`.mjs`, `.js`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx`,
+ * `.tsx`, `.md`), which are `other` because they produce no visual evidence.
+ * Test files under `evidence/` keep the existing `evidence` classification.
+ * `index.html` is UI; every non-test path under `src/` is UI unless it is
+ * explicitly listed in the pure-rule allow-list (those skip Before / After
+ * evidence; test-only importers are never inferred automatically); any other
+ * path matching a test file pattern (`.test.`, `.spec.` or `__tests__/`) is
+ * `test` and never requires evidence; everything else is `other`.
  *
  * @param {string} file Changed file path, using `/` or `\` separators.
  * @returns {'ui' | 'evidence' | 'pure-rule' | 'test' | 'other'}
@@ -376,6 +391,13 @@ export function classifyPrEvidenceChangedFile(file) {
   }
   const normalized = normalizeChangedFilePath(file);
   if (EVIDENCE_PATH_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    if (
+      normalized.startsWith('evidence/') &&
+      !TEST_FILE_PATTERN.test(normalized) &&
+      EVIDENCE_NON_VISUAL_EXTENSION_PATTERN.test(normalized)
+    ) {
+      return 'other';
+    }
     return 'evidence';
   }
   if (TEST_FILE_PATTERN.test(normalized)) {
@@ -598,10 +620,12 @@ function missingEvidenceReason(group) {
  *
  * The caller decides whether the PR is a UI/evidence PR: pass
  * `requiresEvidence` for an explicit decision, or `changedFiles` to derive it
- * from the changed paths. `evidence/`, `docs/screenshots/`, `public/`,
- * `index.html` and every non-test module under `src/` require evidence by
- * default; only explicitly allow-listed pure-rule/contract paths under `src/`
- * and colocated test files skip it. When both are provided,
+ * from the changed paths. `docs/screenshots/`, `public/`, `index.html`, every
+ * non-test module under `src/` and visual evidence artifacts under `evidence/`
+ * require evidence by default; non-test scripts, source/declarations and
+ * Markdown notes under `evidence/` classify as `other`, and only explicitly
+ * allow-listed pure-rule/contract paths under `src/` and colocated test files
+ * skip it. When both are provided,
  * `requiresEvidence` wins. At least one of the two must be present; an empty
  * context is rejected instead of silently skipping the check.
  *
