@@ -3,13 +3,17 @@
  * Shared main-reachability contract for evidence reproduction pins (Issue #1908).
  *
  * An evidence README records how to rebuild its Before / After trees with
- * commands of the form `git archive <commit> | tar -x -C <dir>`. A pin that is
- * a PR-branch commit cannot be expanded from a default clone after the PR is
- * squash-merged, even though its product tree may no longer exist on
- * `origin/main`. Guards therefore need one shared answer to three questions:
+ * commands of the form `git archive <commit> | tar -x -C <dir>` and pins its
+ * After product commit with `--after-commit <commit>` (or the equals form
+ * `--after-commit=<commit>`). A pin that is a PR-branch commit cannot be
+ * expanded from a default clone after the PR is squash-merged, even though its
+ * product tree may no longer exist on `origin/main`. Guards therefore need one
+ * shared answer to three questions:
  *
  * - which commits are reproduction pins in a README
- *   ({@link extractEvidenceReproPins});
+ *   ({@link extractEvidenceReproPins} for archive pins,
+ *   {@link extractEvidenceAfterCommitPins} for `--after-commit` pins, and
+ *   {@link extractAllEvidenceReproPins} for both forms together);
  * - is one commit an ancestor of the complete `origin/main` history
  *   ({@link checkEvidenceReproPin});
  * - what should a guard do with the answer
@@ -47,9 +51,22 @@ export const EVIDENCE_PIN_UNKNOWN_REASONS = Object.freeze({
   GIT_ERROR: 'git-error',
 });
 
+/** Reproduction pin syntaxes found in evidence README recipes. */
+export const EVIDENCE_PIN_KINDS = Object.freeze({
+  GIT_ARCHIVE: 'git-archive',
+  AFTER_COMMIT: 'after-commit',
+});
+
 /** `git archive <commit>` reproduction pins: 7-40 hexadecimal object name. */
 const ARCHIVE_PIN_PATTERN =
   /\bgit[ \t]+archive[ \t]+(["']?)([0-9a-fA-F]{7,40})\1(?![0-9a-fA-F])/g;
+
+/**
+ * `--after-commit <commit>` / `--after-commit=<commit>` reproduction pins:
+ * 7-40 hexadecimal object name, optionally quoted.
+ */
+const AFTER_COMMIT_PIN_PATTERN =
+  /--after-commit(?:[ \t]+|=)(["']?)([0-9a-fA-F]{7,40})\1(?![0-9a-fA-F])/g;
 
 /** A commit accepted by git: unambiguous 4-40 hexadecimal object name. */
 const COMMIT_PATTERN = /^[0-9a-fA-F]{4,40}$/;
@@ -101,6 +118,23 @@ function unknownVerdict(base, reason) {
   return { ...base, status: EVIDENCE_PIN_STATUS.UNKNOWN, reason };
 }
 
+function extractUniquePins(readmeText, pattern) {
+  const pins = [];
+  const seen = new Set();
+  if (typeof readmeText !== 'string') {
+    return Object.freeze(pins);
+  }
+  for (const match of readmeText.matchAll(pattern)) {
+    const commit = match[2].toLowerCase();
+    if (seen.has(commit)) {
+      continue;
+    }
+    seen.add(commit);
+    pins.push(Object.freeze({ commit, short: shortCommit(commit) }));
+  }
+  return Object.freeze(pins);
+}
+
 /**
  * Extract every unique `git archive <commit>` reproduction pin, in README order.
  *
@@ -110,18 +144,56 @@ function unknownVerdict(base, reason) {
  * (they may be abbreviated), with an 8-character display short form.
  */
 export function extractEvidenceReproPins(readmeText) {
+  return extractUniquePins(readmeText, ARCHIVE_PIN_PATTERN);
+}
+
+/**
+ * Extract every unique `--after-commit` reproduction pin, in README order.
+ *
+ * Both the `--after-commit <commit>` and `--after-commit=<commit>` forms used
+ * by evidence recipes are recognised. Pins are returned in the same shape as
+ * {@link extractEvidenceReproPins}, so either extractor's output can be handed
+ * directly to {@link checkEvidenceReproPin} or
+ * {@link assertEvidenceReproPinsReachable}.
+ */
+export function extractEvidenceAfterCommitPins(readmeText) {
+  return extractUniquePins(readmeText, AFTER_COMMIT_PIN_PATTERN);
+}
+
+/**
+ * Extract every unique reproduction pin of both forms, in README order.
+ *
+ * Each pin carries its `kind` (`git-archive` or `after-commit`) so a guard can
+ * report which recipe form pinned an unreachable commit. Deduplication is per
+ * kind and commit: the same commit pinned once per form yields two entries.
+ */
+export function extractAllEvidenceReproPins(readmeText) {
+  if (typeof readmeText !== 'string') {
+    return Object.freeze([]);
+  }
+  const matches = [];
+  for (const [pattern, kind] of [
+    [ARCHIVE_PIN_PATTERN, EVIDENCE_PIN_KINDS.GIT_ARCHIVE],
+    [AFTER_COMMIT_PIN_PATTERN, EVIDENCE_PIN_KINDS.AFTER_COMMIT],
+  ]) {
+    for (const match of readmeText.matchAll(pattern)) {
+      matches.push({
+        index: match.index ?? 0,
+        kind,
+        commit: match[2].toLowerCase(),
+      });
+    }
+  }
+  matches.sort((left, right) => left.index - right.index);
   const pins = [];
   const seen = new Set();
-  if (typeof readmeText !== 'string') {
-    return pins;
-  }
-  for (const match of readmeText.matchAll(ARCHIVE_PIN_PATTERN)) {
-    const commit = match[2].toLowerCase();
-    if (seen.has(commit)) {
+  for (const { kind, commit } of matches) {
+    const key = `${kind}:${commit}`;
+    if (seen.has(key)) {
       continue;
     }
-    seen.add(commit);
-    pins.push(Object.freeze({ commit, short: shortCommit(commit) }));
+    seen.add(key);
+    pins.push(Object.freeze({ kind, commit, short: shortCommit(commit) }));
   }
   return Object.freeze(pins);
 }
@@ -211,6 +283,9 @@ function pinCommit(pin) {
 /**
  * Assert that every reproduction pin is reachable from `origin/main`.
  *
+ * Accepts pins of either form (`git archive` or `--after-commit`, as returned
+ * by {@link extractEvidenceReproPins}, {@link extractEvidenceAfterCommitPins}
+ * or {@link extractAllEvidenceReproPins}), or plain commit strings.
  * `unknown` verdicts are skipped (and returned in `skipped`) so a shallow CI
  * checkout does not fail on history it cannot inspect. Any `unreachable`
  * verdict throws with every offending pin and both commits, which is the
