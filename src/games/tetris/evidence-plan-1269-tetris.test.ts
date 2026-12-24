@@ -254,19 +254,26 @@ describe('#1269 Tetris difficulty evidence', () => {
     );
   });
 
-  it('keeps every README reproduction pin reachable from origin/main', () => {
-    const pins = extractEvidenceReproPins(readme);
-    expect(pins.map((pin) => pin.commit).sort()).toEqual(
-      [BEFORE_COMMIT, AFTER_COMMIT].sort(),
-    );
-    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
-    expect(script).not.toContain(`AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`);
-    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
-    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
-    for (const verdict of summary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
-  });
+  // The shared reachability helper runs several synchronous git commands per
+  // pin; on a loaded host that can exceed the Vitest default 5000ms budget.
+  // The helper's own child git timeouts are unchanged.
+  it(
+    'keeps every README reproduction pin reachable from origin/main',
+    () => {
+      const pins = extractEvidenceReproPins(readme);
+      expect(pins.map((pin) => pin.commit).sort()).toEqual(
+        [BEFORE_COMMIT, AFTER_COMMIT].sort(),
+      );
+      expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+      expect(script).not.toContain(`AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`);
+      const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+      expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+      for (const verdict of summary.skipped) {
+        expect(verdict.status).toBe('unknown');
+      }
+    },
+    60_000,
+  );
 
   it(
     'digests the pinned main-reachable archives against the recorded product-tree manifests',

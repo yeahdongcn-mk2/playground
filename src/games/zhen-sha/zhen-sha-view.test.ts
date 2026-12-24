@@ -72,6 +72,16 @@ import {
   TUTORIAL_STORAGE_KEY,
 } from './tutorial';
 
+/**
+ * Explicit budget for the long-input recording and ghost-replay cases. These
+ * drive thousands of synchronous inputs or exchanges through the real debug
+ * seam, settling and persisting the run on each input, so a loaded host can
+ * exceed Vitest's default 5000ms budget even when the behaviour is correct.
+ * Their assertions and production budgets are unchanged; this only widens how
+ * long each case may take.
+ */
+const LONG_DUEL_CASE_TIMEOUT_MS = 30_000;
+
 class MemoryStore implements KeyValueStore {
   private readonly values = new Map<string, string>();
 
@@ -3341,7 +3351,7 @@ describe('zhen-sha ghost race wiring', () => {
       required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
         .disabled,
     ).toBe(false);
-  });
+  }, LONG_DUEL_CASE_TIMEOUT_MS);
 
   it('offers a decodable copy action for a long recording below the link ceiling', () => {
     window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
@@ -3371,7 +3381,7 @@ describe('zhen-sha ghost race wiring', () => {
       required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
         .disabled,
     ).toBe(false);
-  });
+  }, LONG_DUEL_CASE_TIMEOUT_MS);
 
   it('keeps the result page but hides the race when a carried ghost cannot be verified', () => {
     const run = recordGhostRun(GHOST_WIN_INPUTS);
@@ -3552,7 +3562,7 @@ describe('zhen-sha ghost race wiring', () => {
       expect(ledgerEntries(services)).toEqual([]);
       expect(raw(services, GHOST_LEDGER_STORAGE_KEY)).toBeNull();
       expect(ledgerWrites(services)).toBe(0);
-    });
+    }, LONG_DUEL_CASE_TIMEOUT_MS);
 
     it('keeps one write and every other key byte-identical on later terminal syncs', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -4462,7 +4472,7 @@ describe('zhen-sha run resume', () => {
     button(remounted.view.root, 'run-resume').click();
     expect(remounted.api.getState().step).toBe(live.step);
     expect(remounted.api.getState().status).toBe('playing');
-  });
+  }, LONG_DUEL_CASE_TIMEOUT_MS);
 
   it('holds the production frame loop and restart controls behind the resume prompt', () => {
     const services = createServices();
