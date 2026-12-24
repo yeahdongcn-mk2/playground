@@ -5,7 +5,7 @@
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有「方向键 / 空格 Enter / `R` / 触屏」四行，`<kbd>` 为手写文案且没有 `data-code`；按 `P` 没有暂停行为，状态保持「进行中」，遮罩隐藏；应用路由在 `game.mount` 后无条件聚焦路由视图，`ready` 的主按钮不持有焦点。
 - **After 变更**：`93c2af37782671bde0459954bd8bf00675ddc3e3`（当前运行时树；包含 `5c4502f0` 的 ready 主按钮焦点修复与 `eb7e5795` 的等价合并，`src/app/app.ts` 另接入共享手柄服务下发，不改变本页可见行为）。操作面板 5 行，新增「`P` / `Esc` 暂停 / 继续」，9 个 `<kbd>` 都带共享表对应的 `data-code`；同一「开始 + 按 `P`」场景显示「已暂停」（`data-status="paused"`）、`PAUSED` 遮罩、继续按钮并播报「游戏已暂停」；路由挂载后保留视图内焦点，`ready` 与 `paused` 的主按钮在桌面与手机视口都持有焦点。
 
-两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按操作面板、场景、样式、共享键位契约与 `src/app/app.ts` 源码的 sha256 钉住两棵树（Before 尚无 `keyboard-controls.ts`），漂移即拒绝采集：
+两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按操作面板、场景、样式、共享键位契约与 `src/app/app.ts` 源码的 sha256 钉住两棵归档树（Before 尚无 `keyboard-controls.ts`），漂移即拒绝采集：
 
 | 阶段 | 提交 | `view.ts` sha256 | `scene.ts` sha256 | `breakout.css` sha256 | `app.css` sha256 | `keyboard-controls.ts` sha256 | `app.ts` sha256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -52,6 +52,14 @@
 ## 守卫与复现
 
 守卫单测：[`tests/unit/evidence-plan-1690-classic-breakout.test.ts`](../../tests/unit/evidence-plan-1690-classic-breakout.test.ts) 校验本目录文件清单、README 链接与尺寸/字节/sha256、PNG 非空与 IHDR 尺寸、`capture-report.json` 的 Before/After 归属和源码 sha256 记录一致。
+
+### 源码钉住范围
+
+当前源码漂移校验只钉住决定本证据可见行为的 5 个文件：`src/games/breakout/view.ts`、`src/games/breakout/scene.ts`、`src/games/breakout/breakout.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts`。
+
+`src/app/app.ts` 不在当前源码钉住集合内：它只作为固定 Before / After 归档树（`9cd2abae` 与 `93c2af37`）的历史 provenance，保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 provenance 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，不随当前 `src/app/app.ts` 变化。后续 app 外壳改动（如 GameServices 接线）无需重采本目录证据或同步守卫；挂载后焦点行为由 [`src/app/app.test.ts`](../../src/app/app.test.ts) 覆盖。
+
+仅修改 `src/app/app.ts` 的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA 的 Before / After 证据链接，但不再被迫改动 `evidence/**`。
 
 采集脚本：[`capture.mjs`](capture.mjs)。从包含本目录的工作树复现（两个归档源码树放在 gitignored 的 `.plan/` 下）：
 
