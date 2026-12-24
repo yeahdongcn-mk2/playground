@@ -13,7 +13,7 @@ Before / After 证据由 #1878 承接；本目录只覆盖本 PR 的镇煞连接
 
 After 与 PR 的产品实现提交 `a4a8f037` 在 `src/` 下逐字节相同；`6bd508a4` 只额外同步预算
 文档、score 基线与旧证据守卫，不改变镇煞产品代码或视觉。其后的 PR head 只追加本目录
-证据与 `tests/unit/evidence-plan-1877.test.ts` 守卫。
+证据、`tests/unit/evidence-plan-1877.test.ts` 守卫与 `docs/screenshots/README.md` 来源索引。
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入：
 
@@ -30,7 +30,7 @@ After 与 PR 的产品实现提交 `a4a8f037` 在 `src/` 下逐字节相同；`6
 
 两阶段执行完全相同的固定容器、场景步骤、主题、语言与时区：
 
-- **场景**：`#/games/zhen-sha?debug=1`，初始 `playing` 状态（状态「进行中」、得分 0）。
+- **场景**：`#/games/zhen-sha?debug=1`，初始 `playing` 状态（状态「进行中」）。
   两阶段都在页面加载前写入 `playground:v1:zhen-sha.tutorial = done`，并通过
   `page.addInitScript` 注入同一个假标准手柄（`index: 0`、`connected: true`、
   `mapping: 'standard'`、17 个未按下的按钮、4 个零轴），覆盖
@@ -42,10 +42,13 @@ After 与 PR 的产品实现提交 `a4a8f037` 在 `src/` 下逐字节相同；`6
   内真实 Chromium headless `156.0.8078.80`；视口截图（`fullPage: true`）。
 - **视口**：桌面 Chromium `1440×1000`（DPR 1）；触屏手机上下文
   `320×640`（DPR 2.625）。
-- **断言**：两阶段都断言无 console / pageerror、无横向溢出、状态为「进行中」、
-  CONTROLS 仍有 5 行且含共享键帽 `空格 / Enter`。Before 断言只有 3 张提示卡片且
-  `gamepad-hint` 数量为 0；After 断言提示卡片为 4 张，`data-testid="gamepad-hint"`
-  恰好 1 个，文案为 `A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始`。
+- **断言**：两阶段都先探测 `navigator.getGamepads()`，要求 API 可用、恰好 1 个已连接
+  标准手柄且 mapping 为 `standard`，证明 Before 的「无提示」不是假手柄注入静默失效；
+  同时断言无 console / pageerror、无横向溢出、状态为「进行中」、CONTROLS 仍有 5 行
+  且含共享键帽 `空格 / Enter`。Before 断言只有 3 张提示卡片且 `gamepad-hint` 数量为 0；
+  After 断言提示卡片为 4 张，`data-testid="gamepad-hint"` 恰好 1 个、文案为
+  `A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始`，且该元素自身
+  `getBoundingClientRect()` 宽高均大于 0（不只是父级 `gesture-hints` 可见）。
 
 ## 结果
 
@@ -88,5 +91,5 @@ git archive 6bd508a4de75949fc09079f75a15d047dfd16879 | tar -x -C .plan/plan-1877
 npm run screenshots:container -- evidence/plan-1877/t2/capture.mjs
 ```
 
-脚本会先校验两棵树的上述 SHA-256，再分别构建、预览、拍摄；任一断言漂移都会在写出
-PNG 前失败，不覆盖已发布证据。
+脚本会先校验两棵树的上述 SHA-256，再分别构建、预览、拍摄；任一断言漂移都会在发布
+证据前失败（临时 PNG 不会移入本目录），不覆盖已发布证据。

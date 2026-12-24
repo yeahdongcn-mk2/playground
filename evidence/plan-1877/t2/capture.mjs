@@ -282,15 +282,26 @@ function guideState() {
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   };
-  const gamepadHints = [
+  const gamepadHintNodes = [
     ...(hintsElement?.querySelectorAll('[data-testid="gamepad-hint"]') ?? []),
-  ].map((item) => text(item));
+  ];
+  const gamepadHints = gamepadHintNodes.map((item) => text(item));
+  const getGamepadsAvailable = typeof navigator.getGamepads === 'function';
+  const pads = getGamepadsAvailable ? [...navigator.getGamepads()] : [];
+  const gamepadProbe = {
+    apiAvailable: getGamepadsAvailable,
+    connectedPadCount: pads.filter((pad) => pad?.connected === true).length,
+    firstPadConnected: pads[0]?.connected === true,
+    firstPadMapping: pads[0]?.mapping ?? null,
+  };
   return {
     status: text(document.querySelector('[data-testid="status"]')),
     h1: text(document.querySelector('h1')),
     hints,
     hintsText: text(hintsElement),
     gamepadHints,
+    gamepadHintBox: box(gamepadHintNodes[0] ?? null),
+    gamepadProbe,
     hintsBox: box(hintsElement),
     controls,
     controlsText: text(controlsElement),
@@ -336,6 +347,13 @@ function checkGuideState(phase, state, errors) {
     `${phase}: expected the existing keyboard help to remain visible`,
   );
   check(
+    state.gamepadProbe.apiAvailable &&
+      state.gamepadProbe.connectedPadCount === 1 &&
+      state.gamepadProbe.firstPadConnected &&
+      state.gamepadProbe.firstPadMapping === 'standard',
+    `${phase}: connected standard gamepad is not visible to navigator.getGamepads(): ${JSON.stringify(state.gamepadProbe)}`,
+  );
+  check(
     state.hintsBox !== null &&
       state.hintsBox.width > 0 &&
       state.hintsBox.height > 0,
@@ -358,6 +376,10 @@ function checkGuideState(phase, state, errors) {
       `before: unexpected gamepad hint with a connected controller: ${JSON.stringify(state.gamepadHints)}`,
     );
     check(
+      state.gamepadHintBox === null,
+      `before: unexpected gamepad hint box: ${JSON.stringify(state.gamepadHintBox)}`,
+    );
+    check(
       JSON.stringify(hintLabels) ===
         JSON.stringify(['轻点 / 长按 / 松手', '空格 / Enter', '空格 / Enter']),
       `before: unexpected gesture hint labels ${JSON.stringify(hintLabels)}`,
@@ -376,6 +398,12 @@ function checkGuideState(phase, state, errors) {
   check(
     state.gamepadHints[0] === 'A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始',
     `after: unexpected gamepad hint copy ${JSON.stringify(state.gamepadHints[0])}`,
+  );
+  check(
+    state.gamepadHintBox !== null &&
+      state.gamepadHintBox.width > 0 &&
+      state.gamepadHintBox.height > 0,
+    `after: gamepad hint element is not visible: ${JSON.stringify(state.gamepadHintBox)}`,
   );
   check(
     JSON.stringify(hintLabels) ===
@@ -475,6 +503,13 @@ async function captureViewport(browser, origin, phase, viewport, records) {
         controlsCount: state.controls.length,
         gamepadHintsCount: state.gamepadHints.length,
         gamepadHintText: state.gamepadHints[0] ?? null,
+        gamepadHintVisible:
+          state.gamepadHintBox !== null &&
+          state.gamepadHintBox.width > 0 &&
+          state.gamepadHintBox.height > 0,
+        gamepadApiAvailable: state.gamepadProbe.apiAvailable,
+        connectedGamepads: state.gamepadProbe.connectedPadCount,
+        firstPadMapping: state.gamepadProbe.firstPadMapping,
         keyboardHelp: state.controlsText.includes('空格 / Enter'),
         pageErrors: errors.length,
       },

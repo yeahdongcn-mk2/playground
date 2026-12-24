@@ -93,11 +93,11 @@ CONTROLS（最后两行为 `<kbd>空格</kbd> / <kbd>Enter</kbd>` 键帽加共�
 
 当前产品源码不再钉在历史 After 哈希上：`src/games/zhen-sha/zhen-sha-view.ts`、
 `src/games/zhen-sha/zhen-sha.css`、`src/styles/app.css` 与
-`src/share/keyboard-controls.ts` 会继续随功能演进，例如镇煞后续接入手柄输入与
-`gamepad-hint`。继续要求当前源码与 `bb1839f2` 逐字节相同会让任何镇煞改动都红测；
-按 #1892 与 #1890 对 `src/app/app.ts` 的同类处理，本守卫只保留历史归档证据校验，
-当前键盘与手柄行为由 `src/games/zhen-sha/zhen-sha-view.test.ts` 与新的
-Before / After 证据守卫覆盖。
+`src/share/keyboard-controls.ts` 会继续随功能演进，例如本次接入手柄输入与
+`gamepad-hint`。继续要求当前源码与 `bb1839f2` 逐字节相同会让任何触及这四个文件的改动都红测；
+按 #1892 的建议，参考 #1889 与 #1890 对 `src/app/app.ts` 的同类处理，本守卫只保留历史归档证据校验，
+当前键盘与手柄行为由 `src/games/zhen-sha/zhen-sha-view.test.ts` 覆盖，Before / After 证据由
+新增的证据守卫覆盖。
 
 ## 复现
 

@@ -24,6 +24,9 @@ const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
+const SCREENSHOT_INDEX_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
+const INDEX_HEADING =
+  '## 镇煞手柄连接提示 Before/After 来源（Issue #1877 / 子任务 t2）';
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 
@@ -85,8 +88,51 @@ interface Assertions {
   readonly controlsCount: number;
   readonly gamepadHintsCount: number;
   readonly gamepadHintText: string | null;
+  readonly gamepadHintVisible: boolean;
+  readonly gamepadApiAvailable: boolean;
+  readonly connectedGamepads: number;
+  readonly firstPadMapping: string | null;
   readonly keyboardHelp: boolean;
   readonly pageErrors: number;
+}
+
+interface StateBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface CaptureState {
+  readonly status: string;
+  readonly h1: string;
+  readonly hints: readonly { readonly label: string; readonly text: string }[];
+  readonly hintsText: string;
+  readonly gamepadHints: readonly string[];
+  readonly gamepadHintBox: StateBox | null;
+  readonly gamepadProbe: {
+    readonly apiAvailable: boolean;
+    readonly connectedPadCount: number;
+    readonly firstPadConnected: boolean;
+    readonly firstPadMapping: string | null;
+  };
+  readonly hintsBox: StateBox | null;
+  readonly controls: readonly {
+    readonly label: string;
+    readonly description: string;
+    readonly keycaps: readonly string[];
+  }[];
+  readonly controlsText: string;
+  readonly controlsBox: StateBox | null;
+  readonly controlsHeading: string;
+  readonly controlsStyle: {
+    readonly lineHeight: string;
+    readonly overflowWrap: string;
+  } | null;
+  readonly overflow: {
+    readonly scrollWidth: number;
+    readonly clientWidth: number;
+  };
 }
 
 interface CaptureRecord {
@@ -97,6 +143,7 @@ interface CaptureRecord {
   readonly dpr: number;
   readonly png: { readonly width: number; readonly height: number };
   readonly sha256: string;
+  readonly state: CaptureState;
   readonly assertions: Assertions;
 }
 
@@ -178,7 +225,38 @@ const EXPECTED_FILES = [
 
 const readme = readFileSync(README_PATH, 'utf8');
 const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
+const screenshotIndex = readFileSync(SCREENSHOT_INDEX_PATH, 'utf8');
 const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
+
+const KEYBOARD_HINTS = [
+  {
+    label: '轻点 / 长按 / 松手',
+    text: '轻点 / 长按 / 松手格挡 / 蓄势 / 棍击',
+  },
+  {
+    label: '空格 / Enter',
+    text: '空格 / Enter按下：格挡并开始蓄势',
+  },
+  {
+    label: '空格 / Enter',
+    text: '空格 / Enter松开：蓄势后棍击，短按只格挡',
+  },
+];
+const CONTROLS = [
+  { label: '轻点', description: '格挡杀招', keycaps: [] },
+  { label: '长按', description: '蓄起金棍', keycaps: [] },
+  { label: '松手', description: '一棍击出', keycaps: [] },
+  {
+    label: '空格 / Enter',
+    description: '按下：格挡并开始蓄势',
+    keycaps: ['空格', 'Enter'],
+  },
+  {
+    label: '空格 / Enter',
+    description: '松开：蓄势后棍击，短按只格挡',
+    keycaps: ['空格', 'Enter'],
+  },
+];
 
 function pngSize(bytes: Buffer): { width: number; height: number } {
   expect(
@@ -237,6 +315,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       '.plan/plan-1877-t2-before',
       '.plan/plan-1877-t2-after',
       HINT_COPY,
+      'a4a8f037',
       'gamepad-hint',
       'navigator.getGamepads',
       '空格 / Enter',
@@ -272,6 +351,8 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
     for (const expected of [
       'getGamepads',
       'gamepad-hint',
+      'gamepadHintBox',
+      'gamepadProbe',
       '#/games/zhen-sha?debug=1',
       'createTouchMobileContext',
       HINT_COPY,
@@ -316,6 +397,10 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
               controlsCount: 5,
               gamepadHintsCount: 0,
               gamepadHintText: null,
+              gamepadHintVisible: false,
+              gamepadApiAvailable: true,
+              connectedGamepads: 1,
+              firstPadMapping: 'standard',
               keyboardHelp: true,
               pageErrors: 0,
             }
@@ -326,10 +411,78 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
               controlsCount: 5,
               gamepadHintsCount: 1,
               gamepadHintText: HINT_COPY,
+              gamepadHintVisible: true,
+              gamepadApiAvailable: true,
+              connectedGamepads: 1,
+              firstPadMapping: 'standard',
               keyboardHelp: true,
               pageErrors: 0,
             },
       );
+
+      const state = record.state;
+      expect(state.status).toContain('进行中');
+      expect(state.h1).toContain('镇煞');
+      expect(state.overflow.scrollWidth).toBeLessThanOrEqual(
+        state.overflow.clientWidth + 1,
+      );
+      expect(state.hintsBox).not.toBeNull();
+      expect(state.hintsBox?.width).toBeGreaterThan(0);
+      expect(state.hintsBox?.height).toBeGreaterThan(0);
+      expect(state.controlsBox).not.toBeNull();
+      expect(state.controlsBox?.width).toBeGreaterThan(0);
+      expect(state.controlsBox?.height).toBeGreaterThan(0);
+      expect(state.controlsHeading).toBe('手势与键位');
+      expect(state.controlsText).toContain('空格 / Enter');
+      expect(state.controls).toEqual(CONTROLS);
+      expect(state.controlsStyle?.overflowWrap).toBe('anywhere');
+      expect(state.controlsStyle?.lineHeight).not.toBe('normal');
+      expect(state.gamepadProbe).toEqual({
+        apiAvailable: true,
+        connectedPadCount: 1,
+        firstPadConnected: true,
+        firstPadMapping: 'standard',
+      });
+
+      if (shot.phase === 'before') {
+        expect(state.hints).toEqual(KEYBOARD_HINTS);
+        expect(state.gamepadHints).toEqual([]);
+        expect(state.gamepadHintBox).toBeNull();
+      } else {
+        expect(state.hints).toEqual([
+          ...KEYBOARD_HINTS,
+          { label: '', text: HINT_COPY },
+        ]);
+        expect(state.gamepadHints).toEqual([HINT_COPY]);
+        expect(state.gamepadHintBox).not.toBeNull();
+        expect(state.gamepadHintBox?.width).toBeGreaterThan(0);
+        expect(state.gamepadHintBox?.height).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('registers the evidence directory in docs/screenshots/README.md', () => {
+    const start = screenshotIndex.indexOf(INDEX_HEADING);
+    expect(
+      start,
+      `docs/screenshots/README.md missing heading ${INDEX_HEADING}`,
+    ).toBeGreaterThanOrEqual(0);
+    const rest = screenshotIndex.slice(start);
+    const end = rest.indexOf('\n## ', 1);
+    const section = end === -1 ? rest : rest.slice(0, end);
+    for (const expected of [
+      'https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1877/t2/README.md',
+      '../../evidence/plan-1877/t2/README.md',
+      CAPTURE_COMMAND,
+      'tests/unit/evidence-plan-1877.test.ts',
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+      'a4a8f037',
+      '4 张 PNG',
+      '#1878',
+      'gamepad-hint',
+    ]) {
+      expect(section, `index section documents ${expected}`).toContain(expected);
     }
   });
 

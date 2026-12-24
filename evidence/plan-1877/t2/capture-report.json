@@ -92,6 +92,13 @@
         ],
         "hintsText": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
         "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "firstPadConnected": true,
+          "firstPadMapping": "standard"
+        },
         "hintsBox": {
           "x": 351,
           "y": 857.46875,
@@ -155,6 +162,10 @@
         "controlsCount": 5,
         "gamepadHintsCount": 0,
         "gamepadHintText": null,
+        "gamepadHintVisible": false,
+        "gamepadApiAvailable": true,
+        "connectedGamepads": 1,
+        "firstPadMapping": "standard",
         "keyboardHelp": true,
         "pageErrors": 0
       }
@@ -192,6 +203,13 @@
         ],
         "hintsText": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
         "gamepadHints": [],
+        "gamepadHintBox": null,
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "firstPadConnected": true,
+          "firstPadMapping": "standard"
+        },
         "hintsBox": {
           "x": 12,
           "y": 238.03125,
@@ -255,6 +273,10 @@
         "controlsCount": 5,
         "gamepadHintsCount": 0,
         "gamepadHintText": null,
+        "gamepadHintVisible": false,
+        "gamepadApiAvailable": true,
+        "connectedGamepads": 1,
+        "firstPadMapping": "standard",
         "keyboardHelp": true,
         "pageErrors": 0
       }
@@ -298,6 +320,18 @@
         "gamepadHints": [
           "A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始"
         ],
+        "gamepadHintBox": {
+          "x": 351,
+          "y": 941.78125,
+          "width": 420,
+          "height": 41.03125
+        },
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "firstPadConnected": true,
+          "firstPadMapping": "standard"
+        },
         "hintsBox": {
           "x": 351,
           "y": 857.46875,
@@ -361,6 +395,10 @@
         "controlsCount": 5,
         "gamepadHintsCount": 1,
         "gamepadHintText": "A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始",
+        "gamepadHintVisible": true,
+        "gamepadApiAvailable": true,
+        "connectedGamepads": 1,
+        "firstPadMapping": "standard",
         "keyboardHelp": true,
         "pageErrors": 0
       }
@@ -404,6 +442,18 @@
         "gamepadHints": [
           "A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始"
         ],
+        "gamepadHintBox": {
+          "x": 12,
+          "y": 347.40625,
+          "width": 296,
+          "height": 35.625
+        },
+        "gamepadProbe": {
+          "apiAvailable": true,
+          "connectedPadCount": 1,
+          "firstPadConnected": true,
+          "firstPadMapping": "standard"
+        },
         "hintsBox": {
           "x": 12,
           "y": 238.03125,
@@ -467,6 +517,10 @@
         "controlsCount": 5,
         "gamepadHintsCount": 1,
         "gamepadHintText": "A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始",
+        "gamepadHintVisible": true,
+        "gamepadApiAvailable": true,
+        "connectedGamepads": 1,
+        "firstPadMapping": "standard",
         "keyboardHelp": true,
         "pageErrors": 0
       }
