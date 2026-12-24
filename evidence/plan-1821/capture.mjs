@@ -53,6 +53,7 @@ import {
 import {
   MANIFEST_CAPTURE_ATTEMPTS,
   assertAllDeclaredCaptureTargets,
+  captureManifestedScreenshot,
   captureScreenshot,
   closeCaptureBrowser,
   createDesktopContext,
@@ -120,6 +121,14 @@ const DUEL_PROGRESS_EQUIVALENT_SHA256S = Object.freeze([
 const DUEL_RESULT_SHA256 =
   '4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738';
 const DUEL_RESULT_EQUIVALENT_SHA256S = Object.freeze([]);
+// Advice appended to the shared resampler's miss error. This capture flow has
+// no flag for accepting new bytes: an intentional change is published by
+// updating the recorded constants and manifest in the same change, then
+// re-running.
+const DUEL_MISS_HINT =
+  'Re-run when the host load drops; if the page or committed evidence changed ' +
+  'intentionally, update the recorded sha256, allowed variants and manifest ' +
+  'in the same change.';
 const FIXED_CLOCK = '2026-12-24T12:00:00Z';
 const SEED = 37;
 const TETRIS_HASH = `#/games/tetris?debug=1&seed=${String(SEED)}`;
@@ -696,12 +705,14 @@ export async function replayResultDuelScene(page) {
  * equivalent raster variants (Issue #1848).
  *
  * Chromium can rasterise the HUD / button border edges with byte-stable
- * anti-aliasing variants under different host load, so a stable-frame gate on one page cannot
- * recover the committed variant, and a single variant can dominate every fresh
- * page of a run. Each attempt opens a fresh page; a canonical match is written
- * to TEMP_PATH, while an accepted equivalent is not written at all so the
- * committed canonical PNG, report and manifests stay byte-identical. A run
- * that produces only unlisted bytes fails before main() publishes anything.
+ * anti-aliasing variants under different host load, so a stable-frame gate on
+ * one page cannot recover the committed variant, and a single variant can
+ * dominate every fresh page of a run. The shared
+ * `captureManifestedScreenshot` helper opens a fresh page per sample; it hands
+ * a canonical match to `write` (which targets TEMP_PATH) and skips `write` on
+ * an accepted equivalent so the committed canonical PNG, report and manifests
+ * stay byte-identical. A run that produces only unlisted bytes fails before
+ * main() publishes anything.
  *
  * The page-opening, scene-preparation and write hooks are injectable so the
  * unit test can run this exact resampler, and the default hooks are exercised
@@ -732,75 +743,19 @@ export async function resampleDuelScreenshot(
       }),
   } = {},
 ) {
-  const viewport = DESKTOP_VIEWPORT;
-  const equivalents = new Set(equivalentSha256s);
-  const observed = [];
-  for (let attempt = 1; attempt <= MANIFEST_CAPTURE_ATTEMPTS; attempt += 1) {
-    const page = await openPage();
-    try {
-      const sample = await preparePage(page);
-      let bytes;
-      try {
-        bytes = Buffer.from(
-          await page.screenshot({
-            fullPage: viewport.fullPage,
-            animations: 'disabled',
-          }),
-        );
-      } catch (error) {
-        // A page that never settles inside the frame gate is also a transient
-        // load symptom; spend another sample instead of aborting the run.
-        if (attempt === MANIFEST_CAPTURE_ATTEMPTS) throw error;
-        observed.push('unstable');
-        console.warn(
-          `${fileName} sample ${attempt}/${String(MANIFEST_CAPTURE_ATTEMPTS)} did not produce a stable frame ` +
-            `(${error instanceof Error ? error.message : String(error)}); sampling a fresh page.`,
-        );
-        continue;
-      }
-      const actualSha256 = sha256(bytes);
-      if (actualSha256 === expectedSha256) {
-        await writeScreenshot(page, bytes);
-        return sample;
-      }
-      if (equivalents.has(actualSha256)) {
-        console.log(
-          `${fileName}: accepted byte-stable equivalent raster ${actualSha256}; ` +
-            `keeping committed evidence ${expectedSha256}`,
-        );
-        return sample;
-      }
-      observed.push(actualSha256);
-      console.warn(
-        `${fileName} sample ${attempt}/${String(MANIFEST_CAPTURE_ATTEMPTS)} produced ${actualSha256}, ` +
-          `not the recorded ${expectedSha256}; sampling a fresh page.`,
-      );
-    } finally {
-      // A close failure must not mask the sample's real error or fail a run
-      // whose matched PNG was already written; the next sample opens a fresh
-      // page anyway.
-      try {
-        await page.context().close();
-      } catch (error) {
-        console.warn(
-          `${fileName} could not close the sampled page: ` +
-            `${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-  }
-  const acceptedNote =
-    equivalentSha256s.length === 0
-      ? ''
-      : ` or accepted equivalent ${equivalentSha256s.join(', ')}`;
-  throw new Error(
-    `The capture did not reproduce the recorded ${fileName} sha256 ${expectedSha256}${acceptedNote} in ` +
-      `${String(MANIFEST_CAPTURE_ATTEMPTS)} fresh pages ` +
-      `(observed: ${observed.join(', ') || 'none'}). No evidence file was written. ` +
-      'Re-run when the host load drops; if the page or committed evidence ' +
-      'changed intentionally, update the recorded sha256, allowed variants and ' +
-      'manifest in the same change.',
-  );
+  return await captureManifestedScreenshot({
+    name: fileName,
+    engine: 'chromium',
+    fullPage: DESKTOP_VIEWPORT.fullPage,
+    expectedSha256,
+    attempts: MANIFEST_CAPTURE_ATTEMPTS,
+    equivalentSha256s,
+    missHint: DUEL_MISS_HINT,
+    openPage,
+    prepare: preparePage,
+    closePage: (page) => page.context().close(),
+    write: writeScreenshot,
+  });
 }
 
 /**
