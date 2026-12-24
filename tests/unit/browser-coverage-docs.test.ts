@@ -177,6 +177,18 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineHubGhostEntryCases',
   },
   {
+    name: 'gamepad cases',
+    chromium: 'tests/e2e/gamepad.mobile.spec.ts',
+    webkit: 'tests/e2e/gamepad.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/gamepad.spec.ts',
+    desktopDefine: 'defineGamepadDesktopCases',
+    // Every gamepad assertion lives in the shared module; the three entries
+    // are pure wiring points on desktop Chromium, Pixel 7 and mobile-webkit.
+    chromiumWiring: true,
+    shared: 'tests/e2e/gamepad-cases.ts',
+    define: 'defineGamepadMobileCases',
+  },
+  {
     name: 'snake phone cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -720,6 +732,7 @@ describe('browser coverage documentation', () => {
       'challenge.mobile.webkit.spec.ts',
       'daily.mobile.webkit.spec.ts',
       'framework.mobile.webkit.spec.ts',
+      'gamepad.mobile.webkit.spec.ts',
       'ghosts.mobile.webkit.spec.ts',
       'hub-today.mobile.webkit.spec.ts',
       'minesweeper.difficulty.mobile.webkit.spec.ts',
@@ -901,17 +914,18 @@ describe('browser coverage documentation', () => {
         ).not.toMatch(/\btest\s*[.(]/u);
       }
     }
-    // The shared keyboard closed loops run every case on all three projects;
-    // no new test-level or describe-level skip, only or fixme may hide part of
-    // that coverage.
-    for (const sharedKeyboardCases of [
+    // The shared keyboard and gamepad closed loops run every case on all three
+    // projects; no new test-level or describe-level skip, only or fixme may
+    // hide part of that coverage.
+    for (const sharedClosedLoops of [
       'tests/e2e/minesweeper-keyboard-cases.ts',
       'tests/e2e/zhen-sha-keyboard-cases.ts',
       'tests/e2e/classic-keyboard-cases.ts',
+      'tests/e2e/gamepad-cases.ts',
     ]) {
       expect(
-        read(sharedKeyboardCases),
-        `${sharedKeyboardCases} must not add skips`,
+        read(sharedClosedLoops),
+        `${sharedClosedLoops} must not add skips`,
       ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
     }
     // Every classic game keyboard loop is wired through the one shared module
@@ -1377,11 +1391,12 @@ describe('browser coverage documentation', () => {
     // snake / tetris / 2048 / breakout resume cases (including the shared
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
     // mismatched daily date), the shared minesweeper, zhen-sha and classic
-    // keyboard closed loops, the snake duel phone case (entry hidden, 320x640
-    // no overflow), the tetris duel phone case (entry hidden, 320x640 no
-    // overflow) and the zhen-sha settlement / first-screen / seal-download
-    // cases on top of the contract / smoke cases.
-    expect(webkit).toBe(176);
+    // keyboard closed loops, the shared gamepad phone case (no hint without a
+    // controller, phone entries and 320x640 no overflow), the snake duel phone
+    // case (entry hidden, 320x640 no overflow), the tetris duel phone case
+    // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
+    // first-screen / seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(177);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

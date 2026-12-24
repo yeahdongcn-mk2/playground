@@ -761,7 +761,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 8396 个用例（含 skipped）；`npm run test:e2e` 646 passed（桌面 286 + 手机 184 + WebKit 176）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 8396 个用例（含 skipped）；`npm run test:e2e` 659 passed（桌面 297 + 手机 185 + WebKit 177）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
@@ -792,6 +792,8 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 - 四款经典游戏（贪食蛇 / 俄罗斯方块 / 2048 / 打砖块）的仅键盘闭环由共享 `tests/e2e/classic-keyboard-cases.ts` 的 `defineClassicKeyboardCases(gameId)` 提供：桌面 `tests/e2e/snake.spec.ts`、`tests/e2e/tetris.spec.ts`、`tests/e2e/2048.spec.ts`、`tests/e2e/breakout.spec.ts`，Pixel 7 `tests/e2e/snake.mobile.spec.ts`、`tests/e2e/tetris.mobile.spec.ts`、`tests/e2e/2048.mobile.spec.ts`、`tests/e2e/breakout.mobile.spec.ts` 与 mobile-webkit `tests/e2e/snake.mobile.webkit.spec.ts`、`tests/e2e/tetris.mobile.webkit.spec.ts`、`tests/e2e/2048.mobile.webkit.spec.ts`、`tests/e2e/breakout.mobile.webkit.spec.ts` 三端各只接线调用同一模块（共 12 条）。每条从 `?debug=1` 确定性开局，断言路由挂载后保留游戏 READY 主按钮焦点、键盘开始 / 一次有效操作 / KeyP 暂停与继续、结束与结算 announcer 播报、结算动作可由 Tab 聚焦并用 Enter 激活、焦点不落在隐藏元素、全程零 fetch / XHR / WebSocket 且无 console error；共享模块不新增 skip。
 
 - 扫雷与镇煞的仅键盘闭环同样由共享模块在三端接线：桌面 `tests/e2e/minesweeper.spec.ts` / `tests/e2e/zhen-sha.spec.ts`、Pixel 7 `minesweeper.mobile.spec.ts` / `zhen-sha.mobile.spec.ts` 与 mobile-webkit `tests/e2e/minesweeper.mobile.webkit.spec.ts` / `tests/e2e/zhen-sha.mobile.webkit.spec.ts` 只接线 `tests/e2e/minesweeper-keyboard-cases.ts` 的 `defineMinesweeperKeyboardCases()` 与 `tests/e2e/zhen-sha-keyboard-cases.ts` 的 `defineZhenShaKeyboardCases()`；扫雷覆盖仅键盘起步、方向键移动与边界钳制、KeyF 插旗 / 取消、Enter / Space 翻开且只触发一次、固定 seed 通关、320×640 无横向滚动与零网络，镇煞覆盖仅键盘格挡 / 蓄势 / 棍击打到结算、短按只格挡、聚焦交互控件保留原生激活、repeat 不重复触发、固定步长 `?debug=1` 键盘通关、375×667 三动作首屏与既有结算动作回归、零 fetch / XHR / WebSocket 且无 console error，六款完整游戏的仅键盘闭环在三端均不新增 skip。
+
+- 六款完整游戏的共享手柄闭环由 `tests/e2e/gamepad-cases.ts` 的 `defineGamepadDesktopCases()` 与 `defineGamepadMobileCases()` 提供：桌面 `tests/e2e/gamepad.spec.ts` 经标准映射假手柄（17 按键 / 4 轴）覆盖六款游戏从 READY 起步与完整一局、贪食蛇 / 俄罗斯方块单人及双人（双柄与单柄加键盘）、暂停 / 继续 / 重开、提示连接 / 断开与键盘等价状态 / 存储逐字节一致，全程零 fetch / XHR / WebSocket 且无 console error；Pixel 7 `tests/e2e/gamepad.mobile.spec.ts` 与 mobile-webkit `tests/e2e/gamepad.mobile.webkit.spec.ts` 只接线同一手机模块，确认无手柄时不显示手柄提示、既有触屏 / 键盘入口与 320×640 无横向溢出不回归，三端均不新增 skip。
 
 - 贪食蛇双人同屏的三端 e2e 由共享 `tests/e2e/snake-duel-cases.ts` 提供：桌面 `tests/e2e/snake.spec.ts` 接线 `defineSnakeDuelDesktopCases()`，从普通入口 `snake-duel-start` 进入双人局，方向键与 WASD 分别驱动玩家 1 与玩家 2，覆盖玩家 1 胜、玩家 2 胜、平局三种结算文案、「再来一局」重开与返回大厅，全程零 fetch / XHR / WebSocket 且无 console error，并证明预置的 `snake.run`、12 个分档最高分键、难度偏好、`report.history`、`achievement.progress`、`daily.history`、`ghost.history` 逐字节不变、双人局不出现续玩提示、返回大厅后单人续玩入口仍在；`tests/e2e/snake.mobile.spec.ts` 与 `tests/e2e/snake.mobile.webkit.spec.ts` 接线同模块 `defineSnakeDuelMobileCases()`，断言 `snake-duel-start` 不可见、320×640 无横向滚动且单人 D-pad 不回归。
 
