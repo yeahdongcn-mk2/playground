@@ -10,20 +10,22 @@
   本程起点 main 基线）。该提交尚未接入续玩存档：同一普通 debug 局完成一次
   有效移动（得分 60）后刷新，页面回到普通待开始棋盘，主按钮仍是「开始游戏」，
   `localStorage` 中不存在 `playground:v1:2048.run`。
-- **After 产品源码 commit（本任务 2048 改动）**：
-  `d03091ecd7bed1904b2bae01a97e9ceb5c3e0dd2`（`d03091ec`，包含
-  `src/games/2048/` 视图与单测、既有 e2e 适配、README / framework 预算与
-  score 基线同步）。第一次有效移动后立即写入 `playground:v1:2048.run`，
-  刷新后待开始遮罩的主按钮变为「继续上一局」，旁边出现可点的「重新开始」，
-  两者均带对应 `data-testid`。本目录在它之上作为独立证据提交；该证据提交只新增
-  `evidence/plan-1569/2048/` 下的文件，不改变产品树，所以最终 head 的真实构建与
-  `d03091ec` 的产品树逐字节一致（`capture-report.json` 记录的产品树 digest 对两者
-  相同）。
-- **证据提交 revision**：本目录随任务分支 `agent/plan-1569-implement-0-a9f1dae22a13`
-  提交；下游创建 PR 时，描述中的 Before / After 证据链接固定到本目录所在提交的
-  完整 commit SHA 或 `main`。源码固定 revision：
+- **After 产品提交**：main 可达基线
+  `88bf6bb4688bd6faa6d2c4e66d03d3b754badbbb`（`88bf6bb4`）+ 仓库内补丁
+  [`after-product.patch`](./after-product.patch)（sha256
+  `140ec6b9594684aaf52d577a50b2d0157261c38d8068694e8e507c984e7d54b4`）。补丁
+  重建历史 PR 分支提交 `d03091ecd7bed1904b2bae01a97e9ceb5c3e0dd2`（`d03091ec`，
+  包含 `src/games/2048/` 视图与单测、既有 e2e 适配、README / framework 预算与
+  score 基线同步）的同一产品树。第一次有效移动后立即写入
+  `playground:v1:2048.run`，刷新后待开始遮罩的主按钮变为「继续上一局」，旁边
+  出现可点的「重新开始」，两者均带对应 `data-testid`。历史分支提交仅作
+  provenance 说明，不出现在复现命令中。
+- **证据提交 revision**：`9a5ff4ac7ad949a472f335c4bd93883cb1b600a7`（`9a5ff4ac`，
+  main 可达的 2048 续玩合并提交，包含本目录证据文件）；下游创建 PR 时，描述中的
+  Before / After 证据链接固定到本目录所在提交的完整 commit SHA 或 `main`。源码
+  固定 revision：
   [Before `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/2048/view.ts) ·
-  [After `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/d03091ecd7bed1904b2bae01a97e9ceb5c3e0dd2/src/games/2048/view.ts)
+  [After `view.ts`（main 合并提交）](https://github.com/yeahdongcn-mk2/playground/blob/9a5ff4ac7ad949a472f335c4bd93883cb1b600a7/src/games/2048/view.ts)
 
 ## 同一场景与采集环境
 
@@ -52,7 +54,7 @@
 | 阶段 | 产品 commit | 产品树 sha256 | 文件数 |
 | --- | --- | --- | --- |
 | Before | `2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71` | `1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480` | 161 |
-| After | `d03091ecd7bed1904b2bae01a97e9ceb5c3e0dd2` | `656a28e939e526f9396d828af962b876b6b7cb97e7feab6c4e390d15cbda199f` | 165 |
+| After | `88bf6bb4688bd6faa6d2c4e66d03d3b754badbbb` + `after-product.patch` | `656a28e939e526f9396d828af962b876b6b7cb97e7feab6c4e390d15cbda199f` | 165 |
 
 ## 截图文件
 
@@ -110,7 +112,8 @@ npm run deps:worktree
 mkdir -p .plan/plan-1569-2048-before
 git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1569-2048-before
 mkdir -p .plan/plan-1569-2048-after
-git archive d03091ecd7bed1904b2bae01a97e9ceb5c3e0dd2 | tar -x -C .plan/plan-1569-2048-after
+git archive 88bf6bb4688bd6faa6d2c4e66d03d3b754badbbb | tar -x -C .plan/plan-1569-2048-after
+git apply --unidiff-zero --directory=.plan/plan-1569-2048-after evidence/plan-1569/2048/after-product.patch
 npm run screenshots:container -- evidence/plan-1569/2048/capture.mjs
 ```
 

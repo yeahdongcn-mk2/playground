@@ -3,11 +3,11 @@
   "issue": 1472,
   "subtask": "t1",
   "title": "2048 terminal settlement overlay Before / After evidence (Issue #1472 t1)",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit e725bb76efd10dadc15c75a110097160832a0229",
   "baselineCommit": "df15daf31bccac31b871c3d913b68b01f1eba09e",
   "baselineShort": "df15daf3",
-  "afterCommit": "955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6",
-  "afterShort": "955d01c7",
+  "afterCommit": "e725bb76efd10dadc15c75a110097160832a0229",
+  "afterShort": "e725bb76",
   "provenance": {
     "before": {
       "commit": "df15daf31bccac31b871c3d913b68b01f1eba09e",
@@ -16,7 +16,7 @@
       "fileCount": 161
     },
     "after": {
-      "commit": "955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6",
+      "commit": "e725bb76efd10dadc15c75a110097160832a0229",
       "root": ".plan/plan-1472-t1-after",
       "productTreeSha256": "3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411",
       "fileCount": 161

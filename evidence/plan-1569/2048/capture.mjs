@@ -6,9 +6,11 @@
  *           first valid move in an ordinary debug round and reloading, the page
  *           returns to the plain ready board and `playground:v1:2048.run` does
  *           not exist.
- *   after:  this task's product commit (2048 view resume integration) — the same
- *           round is saved under `playground:v1:2048.run`, and after reload the
- *           ready overlay offers 继续上一局 / 重新开始.
+ *   after:  main-reachable baseline 88bf6bb4 plus the in-repo patch
+ *           evidence/plan-1569/2048/after-product.patch reconstructs the
+ *           historical product commit d03091ec (2048 view resume integration)
+ *           — the same round is saved under `playground:v1:2048.run`, and
+ *           after reload the ready overlay offers 继续上一局 / 重新开始.
  *
  * Prepare both fixed product trees from git archives on the host, then run
  * through the fixed container capture entry:
@@ -16,7 +18,8 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1569-2048-before .plan/plan-1569-2048-after
  *   git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1569-2048-before
- *   git archive <after-product-commit> | tar -x -C .plan/plan-1569-2048-after
+ *   git archive 88bf6bb4 | tar -x -C .plan/plan-1569-2048-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1569-2048-after evidence/plan-1569/2048/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1569/2048/capture.mjs
  *
  * Both trees are built with vite + PWA generation, served by vite preview and
@@ -72,7 +75,8 @@ const REPORT_NAME = 'capture-report.json';
 const BEFORE_ROOT = '.plan/plan-1569-2048-before';
 const AFTER_ROOT = '.plan/plan-1569-2048-after';
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
-const AFTER_COMMIT = 'd03091ecd7bed1904b2bae01a97e9ceb5c3e0dd2';
+const AFTER_COMMIT = '88bf6bb4688bd6faa6d2c4e66d03d3b754badbbb';
+const AFTER_PATCH = 'evidence/plan-1569/2048/after-product.patch';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4716;
@@ -130,10 +134,15 @@ function linkSharedDependencies(root) {
 function prepareTree(root, phase) {
   const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
   const viewPath = join(root, 'src', 'games', '2048', 'view.ts');
+  const prepareStep =
+    phase === 'after'
+      ? `\n  git apply --unidiff-zero --directory=${displayRoot(root)} ${AFTER_PATCH}`
+      : '';
   check(
     existsSync(join(root, 'package.json')) && existsSync(viewPath),
     `missing ${phase} product tree at ${displayRoot(root)}; extract ` +
-      `"git archive ${commit} | tar -x -C ${displayRoot(root)}" on the host first.`,
+      `"git archive ${commit} | tar -x -C ${displayRoot(root)}" on the host first.` +
+      prepareStep,
   );
   const source = readFileSync(viewPath, 'utf8');
   if (phase === 'before') {
@@ -657,6 +666,7 @@ try {
     baselineShort: BEFORE_SHORT,
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_SHORT,
+    afterPatch: AFTER_PATCH,
     provenance: {
       before: beforeTree,
       after: afterTree,

@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1568/t2-tetris/capture.mjs",
   "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
   "baselineShort": "2cbf6dae",
-  "afterCommit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
-  "afterShort": "80b9fd3a",
+  "afterCommit": "6ce0ee318c9a6394ec8fd74f392f39913a1a6a32",
+  "afterShort": "6ce0ee31",
   "provenance": {
     "before": {
       "root": ".plan/plan-1568-t2-before",
@@ -18,8 +18,8 @@
     },
     "after": {
       "root": ".plan/plan-1568-t2-after",
-      "commit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
-      "short": "80b9fd3a",
+      "commit": "6ce0ee318c9a6394ec8fd74f392f39913a1a6a32",
+      "short": "6ce0ee31",
       "productTreeSha256": "96e05722a6bd42afc6d4e06a9ef1785226c6a0acd82568ead18b143069688674",
       "fileCount": 165
     }

@@ -1,0 +1,1697 @@
+diff --git a/src/games/minesweeper/engine.test.ts b/src/games/minesweeper/engine.test.ts
+index 32c67f48..b2a1398c 100644
+--- a/src/games/minesweeper/engine.test.ts
++++ b/src/games/minesweeper/engine.test.ts
+@@ -11,0 +12 @@ import {
++  parseMinesweeperSavedState,
+@@ -13,0 +15 @@ import {
++  MINESWEEPER_STATE_VERSION,
+@@ -1247,0 +1250,271 @@ describe('config validation', () => {
++
++
++describe('engine state snapshot and restore', () => {
++  it('round-trips a mid-game state and continues bit-for-bit', () => {
++    const config: MinesweeperConfig = {
++      rows: 9,
++      cols: 9,
++      mines: 10,
++      firstClickSafe: true,
++    };
++    const original = new MinesweeperEngine({
++      config,
++      rng: createSeededRng(20261219),
++    });
++    original.reveal(4, 4);
++    expect(original.state.status).toBe('playing');
++    original.tick(1234);
++    const flaggedTarget = original.state.board
++      .flat()
++      .find((cell) => !cell.mine && !cell.revealed && !cell.flagged);
++    expect(flaggedTarget).toBeDefined();
++    if (flaggedTarget) {
++      original.toggleFlag(flaggedTarget.row, flaggedTarget.col);
++    }
++    original.tick(321);
++
++    const saved = original.exportState();
++    expect(saved.version).toBe(MINESWEEPER_STATE_VERSION);
++    expect(saved.config).toEqual(config);
++    expect(saved.status).toBe('playing');
++    expect(saved.elapsedMs).toBe(1555);
++    expect(saved.placed).toBe(true);
++    expect(saved.exploded).toBeNull();
++    expect(typeof saved.rngState).toBe('number');
++    expect(saved.cells).toHaveLength(81);
++    expect(saved.initialMineIndexes).toBeNull();
++
++    // The snapshot must survive the JSON envelope's serialize/parse path and
++    // reject nothing in the strict validator.
++    const wire = JSON.parse(JSON.stringify(saved)) as unknown;
++    const parsed = parseMinesweeperSavedState(wire);
++    expect(parsed).toEqual(saved);
++    const restored = MinesweeperEngine.restore(wire);
++    expect(restored).not.toBeNull();
++    if (restored === null) {
++      return;
++    }
++    expect(restored.state).toEqual(original.state);
++    expect(restored.exportState()).toEqual(saved);
++
++    // Continue both engines with the same actions: reveal a hidden safe cell,
++    // toggle another flag and advance the clock.
++    const hiddenSafe = original.state.board
++      .flat()
++      .find(
++        (cell) =>
++          !cell.mine && !cell.revealed && !cell.flagged,
++      );
++    expect(hiddenSafe).toBeDefined();
++    if (hiddenSafe) {
++      original.reveal(hiddenSafe.row, hiddenSafe.col);
++      restored.reveal(hiddenSafe.row, hiddenSafe.col);
++    }
++    const flagTarget = original.state.board
++      .flat()
++      .find((cell) => !cell.mine && !cell.revealed && !cell.flagged);
++    if (flagTarget) {
++      original.toggleFlag(flagTarget.row, flagTarget.col);
++      restored.toggleFlag(flagTarget.row, flagTarget.col);
++    }
++    original.tick(900);
++    restored.tick(900);
++    expect(restored.state).toEqual(original.state);
++    expect(restored.exportState()).toEqual(original.exportState());
++
++    // RNG progress matters after a restart: both engines replay the next
++    // seeded mine layout identically instead of restarting the stream at seed.
++    original.restart();
++    restored.restart();
++    original.reveal(0, 0);
++    restored.reveal(0, 0);
++    expect(restored.state).toEqual(original.state);
++    expect(mineKeys(restored)).toEqual(mineKeys(original));
++  });
++
++  it('preserves the exploded mine and injected opening layout', () => {
++    const config: MinesweeperConfig = {
++      rows: 5,
++      cols: 5,
++      mines: 3,
++      firstClickSafe: false,
++    };
++    const layout: readonly Cell[] = [
++      { row: 0, col: 0 },
++      { row: 0, col: 1 },
++      { row: 0, col: 2 },
++    ];
++    const engine = new MinesweeperEngine({
++      config,
++      rng: createSeededRng(7),
++      initialMines: layout,
++    });
++    const result = engine.reveal(0, 1);
++    expect(result.hitMine).toBe(true);
++    expect(engine.state.status).toBe('lost');
++    const saved = engine.exportState();
++    expect(saved.exploded).toEqual({ row: 0, col: 1 });
++    expect(saved.initialMineIndexes).toEqual([0, 1, 2]);
++    const restored = MinesweeperEngine.restore(
++      JSON.parse(JSON.stringify(saved)) as unknown,
++    );
++    expect(restored?.state).toEqual(engine.state);
++    expect(restored?.exportState()).toEqual(saved);
++  });
++
++  it('round-trips an injected layout migrated out of the safe zone', () => {
++    const config: MinesweeperConfig = {
++      rows: 9,
++      cols: 9,
++      mines: 10,
++      firstClickSafe: true,
++    };
++    // Nine mines sit inside the 3x3 safe zone of the first click at (4,4), so
++    // plantMines must relocate all of them; the tenth stays outside.
++    const injected: Cell[] = [];
++    for (let row = 3; row <= 5; row += 1) {
++      for (let col = 3; col <= 5; col += 1) {
++        injected.push({ row, col });
++      }
++    }
++    injected.push({ row: 0, col: 0 });
++    const engine = new MinesweeperEngine({
++      config,
++      rng: createSeededRng(20261219),
++      initialMines: injected,
++    });
++    engine.reveal(4, 4);
++    expect(engine.state.status).toBe('playing');
++    expect(mineKeys(engine)).not.toEqual(
++      injected.map((cell) => key(cell.row, cell.col)).sort(),
++    );
++
++    const saved = engine.exportState();
++    expect(saved.placed).toBe(true);
++    expect(saved.initialMineIndexes).toEqual(
++      injected.map((cell) => cell.row * config.cols + cell.col),
++    );
++    expect(saved.minesMigrated).toBe(true);
++
++    const wire = JSON.parse(JSON.stringify(saved)) as unknown;
++    expect(parseMinesweeperSavedState(wire)).toEqual(saved);
++    const restored = MinesweeperEngine.restore(wire);
++    expect(restored).not.toBeNull();
++    if (restored === null) {
++      return;
++    }
++    expect(restored.state).toEqual(engine.state);
++    expect(restored.exportState()).toEqual(saved);
++
++    // Continue both engines with the same actions: every later frame and the
++    // next restart (which reuses the saved RNG progress to migrate again) must
++    // stay identical.
++    const hiddenSafe = engine.state.board
++      .flat()
++      .find((cell) => !cell.mine && !cell.revealed && !cell.flagged);
++    expect(hiddenSafe).toBeDefined();
++    if (hiddenSafe) {
++      engine.reveal(hiddenSafe.row, hiddenSafe.col);
++      restored.reveal(hiddenSafe.row, hiddenSafe.col);
++    }
++    expect(restored.state).toEqual(engine.state);
++    expect(restored.exportState()).toEqual(engine.exportState());
++
++    const flagTarget = engine.state.board
++      .flat()
++      .find((cell) => !cell.revealed && !cell.flagged);
++    expect(flagTarget).toBeDefined();
++    if (flagTarget) {
++      engine.toggleFlag(flagTarget.row, flagTarget.col);
++      restored.toggleFlag(flagTarget.row, flagTarget.col);
++    }
++    engine.tick(450);
++    restored.tick(450);
++    expect(restored.state).toEqual(engine.state);
++    expect(restored.exportState()).toEqual(engine.exportState());
++
++    engine.restart();
++    restored.restart();
++    engine.reveal(0, 0);
++    restored.reveal(0, 0);
++    expect(restored.state).toEqual(engine.state);
++    expect(mineKeys(restored)).toEqual(mineKeys(engine));
++
++    // A snapshot claiming an un-migrated layout while the planted board has
++    // moved mines is contradictory and must be rejected.
++    const tampered = JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
++    tampered.minesMigrated = false;
++    expect(parseMinesweeperSavedState(tampered)).toBeNull();
++  });
++
++  it('restores a pre-placement board before its first reveal', () => {
++    const config: MinesweeperConfig = {
++      rows: 5,
++      cols: 5,
++      mines: 3,
++      firstClickSafe: false,
++    };
++    const layout: readonly Cell[] = [
++      { row: 0, col: 0 },
++      { row: 0, col: 1 },
++      { row: 0, col: 2 },
++    ];
++    const engine = new MinesweeperEngine({
++      config,
++      rng: createSeededRng(11),
++      initialMines: layout,
++    });
++    engine.toggleFlag(4, 4);
++    expect(engine.state.status).toBe('ready');
++    const restored = MinesweeperEngine.restore(engine.exportState());
++    expect(restored?.state).toEqual(engine.state);
++    restored?.reveal(0, 1);
++    engine.reveal(0, 1);
++    expect(restored?.state).toEqual(engine.state);
++  });
++
++  it('rejects malformed or contradictory snapshots without throwing', () => {
++    const engine = makeEngine({ initialMines: RING_MINES });
++    engine.reveal(0, 0);
++    engine.tick(250);
++    const saved = engine.exportState();
++    const clone = (): Record<string, unknown> =>
++      JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
++
++    expect(parseMinesweeperSavedState(null)).toBeNull();
++    expect(parseMinesweeperSavedState('bad')).toBeNull();
++    expect(MinesweeperEngine.restore(saved)).not.toBeNull();
++
++    const wrongVersion = clone();
++    wrongVersion.version = 2;
++    expect(parseMinesweeperSavedState(wrongVersion)).toBeNull();
++
++    const truncated = clone();
++    (truncated.cells as unknown[]).pop();
++    expect(parseMinesweeperSavedState(truncated)).toBeNull();
++
++    const wrongFlagged = clone();
++    wrongFlagged.flagged = 1;
++    expect(parseMinesweeperSavedState(wrongFlagged)).toBeNull();
++
++    const wrongAdjacent = clone();
++    const cells = wrongAdjacent.cells as { adjacent: number }[];
++    const firstCell = cells[0];
++    if (firstCell) {
++      firstCell.adjacent = (firstCell.adjacent + 1) % 9;
++    }
++    expect(parseMinesweeperSavedState(wrongAdjacent)).toBeNull();
++
++    const badRng = clone();
++    badRng.rngState = 1.5;
++    expect(parseMinesweeperSavedState(badRng)).toBeNull();
++
++    const badExploded = clone();
++    badExploded.exploded = { row: 99, col: 99 };
++    expect(parseMinesweeperSavedState(badExploded)).toBeNull();
++
++    const badStatus = clone();
++    badStatus.status = 'lost';
++    expect(parseMinesweeperSavedState(badStatus)).toBeNull();
++  });
++});
+diff --git a/src/games/minesweeper/engine.ts b/src/games/minesweeper/engine.ts
+index f315e203..23246671 100644
+--- a/src/games/minesweeper/engine.ts
++++ b/src/games/minesweeper/engine.ts
+@@ -240,0 +241,9 @@ export function validateConfig(config: MinesweeperConfig): Readonly<MinesweeperC
++/** A seeded PRNG whose uint32 progress can be saved and restored. */
++export interface SeededMinesweeperRng {
++  (): number;
++  /** Current uint32 state after the rolls already consumed. */
++  getState(): number;
++  /** Resume from a previously exported uint32 state. */
++  setState(state: number): void;
++}
++
+@@ -242 +251 @@ export function validateConfig(config: MinesweeperConfig): Readonly<MinesweeperC
+-export function createSeededRng(seed: number): () => number {
++export function createSeededRng(seed: number): SeededMinesweeperRng {
+@@ -244 +253 @@ export function createSeededRng(seed: number): () => number {
+-  return () => {
++  const rng = (() => {
+@@ -249,0 +259,366 @@ export function createSeededRng(seed: number): () => number {
++  }) as SeededMinesweeperRng;
++  rng.getState = (): number => state >>> 0;
++  rng.setState = (next: number): void => {
++    if (!Number.isInteger(next) || next < 0 || next > 0xffffffff) {
++      throw new RangeError('Seeded RNG state must be a uint32 integer.');
++    }
++    state = next >>> 0;
++  };
++  return rng;
++}
++
++/** Version of the serialized engine state. */
++export const MINESWEEPER_STATE_VERSION = 1;
++
++/** One cell in a serialized engine state. */
++export interface MinesweeperSavedCell {
++  readonly mine: boolean;
++  readonly revealed: boolean;
++  readonly flagged: boolean;
++  readonly adjacent: number;
++}
++
++/**
++ * Complete, JSON-serializable Minesweeper engine state.
++ *
++ * It carries everything needed to resume the exact round: configuration,
++ * planted board, revealed/flagged cells, status, clock, exploded mine, the
++ * injected opening layout, whether the safe zone forced that layout to move,
++ * and the seeded RNG progress. `rngState` is null only when the engine was
++ * built with a custom non-seeded source.
++ */
++export interface MinesweeperSavedState {
++  readonly version: typeof MINESWEEPER_STATE_VERSION;
++  readonly config: MinesweeperConfig;
++  readonly cells: readonly MinesweeperSavedCell[];
++  readonly status: MinesweeperStatus;
++  readonly elapsedMs: number;
++  readonly flagged: number;
++  readonly placed: boolean;
++  readonly exploded: Cell | null;
++  readonly rngState: number | null;
++  readonly initialMineIndexes: readonly number[] | null;
++  /** True when a safe first click relocated at least one injected mine. */
++  readonly minesMigrated: boolean;
++}
++
++function isPlainObject(value: unknown): value is Record<string, unknown> {
++  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
++    return false;
++  }
++  const prototype = Object.getPrototypeOf(value) as unknown;
++  return prototype === Object.prototype || prototype === null;
++}
++
++function parseSavedConfig(value: unknown): MinesweeperConfig | null {
++  if (!isPlainObject(value)) {
++    return null;
++  }
++  const { rows, cols, mines, firstClickSafe } = value;
++  if (
++    typeof rows !== 'number' ||
++    typeof cols !== 'number' ||
++    typeof mines !== 'number' ||
++    typeof firstClickSafe !== 'boolean'
++  ) {
++    return null;
++  }
++  try {
++    return { ...validateConfig({ rows, cols, mines, firstClickSafe }) };
++  } catch {
++    return null;
++  }
++}
++
++function parseSavedCell(value: unknown): MinesweeperSavedCell | null {
++  if (!isPlainObject(value)) {
++    return null;
++  }
++  const { mine, revealed, flagged, adjacent } = value;
++  if (
++    typeof mine !== 'boolean' ||
++    typeof revealed !== 'boolean' ||
++    typeof flagged !== 'boolean' ||
++    typeof adjacent !== 'number' ||
++    !Number.isInteger(adjacent) ||
++    adjacent < 0 ||
++    adjacent > 8
++  ) {
++    return null;
++  }
++  return { mine, revealed, flagged, adjacent };
++}
++
++function parseSavedMineIndexes(
++  value: unknown,
++  mineCount: number,
++  cellCount: number,
++): number[] | null {
++  if (value === null) {
++    return null;
++  }
++  if (!Array.isArray(value) || value.length !== mineCount) {
++    return null;
++  }
++  const indexes: number[] = [];
++  const seen = new Set<number>();
++  for (let index = 0; index < value.length; index += 1) {
++    if (!Object.hasOwn(value, index)) {
++      return null;
++    }
++    const entry: unknown = value[index];
++    if (
++      typeof entry !== 'number' ||
++      !Number.isInteger(entry) ||
++      entry < 0 ||
++      entry >= cellCount ||
++      seen.has(entry)
++    ) {
++      return null;
++    }
++    seen.add(entry);
++    indexes.push(entry);
++  }
++  return indexes;
++}
++
++/**
++ * Validate an untrusted saved engine state and rebuild it without extra keys.
++ *
++ * The board, adjacency counts, flag total, placed flag, status/explosion
++ * consistency and RNG state are all checked, so a damaged snapshot is rejected
++ * instead of resuming a contradictory board. Returns null instead of throwing.
++ */
++export function parseMinesweeperSavedState(
++  value: unknown,
++): MinesweeperSavedState | null {
++  if (!isPlainObject(value)) {
++    return null;
++  }
++  if (value.version !== MINESWEEPER_STATE_VERSION) {
++    return null;
++  }
++  const config = parseSavedConfig(value.config);
++  if (config === null) {
++    return null;
++  }
++  const cellCount = config.rows * config.cols;
++  const rawCells = value.cells;
++  if (!Array.isArray(rawCells) || rawCells.length !== cellCount) {
++    return null;
++  }
++  const cells: MinesweeperSavedCell[] = [];
++  for (let index = 0; index < cellCount; index += 1) {
++    if (!Object.hasOwn(rawCells, index)) {
++      return null;
++    }
++    const cell = parseSavedCell(rawCells[index]);
++    if (cell === null) {
++      return null;
++    }
++    cells.push(cell);
++  }
++
++  const status = value.status;
++  if (
++    status !== 'ready' &&
++    status !== 'playing' &&
++    status !== 'won' &&
++    status !== 'lost'
++  ) {
++    return null;
++  }
++  const elapsedMs = value.elapsedMs;
++  if (
++    typeof elapsedMs !== 'number' ||
++    !Number.isFinite(elapsedMs) ||
++    elapsedMs < 0
++  ) {
++    return null;
++  }
++  const flagged = value.flagged;
++  if (
++    typeof flagged !== 'number' ||
++    !Number.isInteger(flagged) ||
++    flagged < 0
++  ) {
++    return null;
++  }
++  const placed = value.placed;
++  if (typeof placed !== 'boolean') {
++    return null;
++  }
++  const rngState = value.rngState;
++  if (
++    rngState !== null &&
++    (typeof rngState !== 'number' ||
++      !Number.isInteger(rngState) ||
++      rngState < 0 ||
++      rngState > 0xffffffff)
++  ) {
++    return null;
++  }
++  const initialMineIndexes = parseSavedMineIndexes(
++    value.initialMineIndexes,
++    config.mines,
++    cellCount,
++  );
++  if (value.initialMineIndexes !== null && initialMineIndexes === null) {
++    return null;
++  }
++  const minesMigrated = value.minesMigrated;
++  if (typeof minesMigrated !== 'boolean') {
++    return null;
++  }
++  if (
++    minesMigrated &&
++    (!placed || initialMineIndexes === null || !config.firstClickSafe)
++  ) {
++    return null;
++  }
++
++  let exploded: Cell | null = null;
++  if (value.exploded !== null) {
++    if (!isPlainObject(value.exploded)) {
++      return null;
++    }
++    const { row, col } = value.exploded;
++    if (
++      typeof row !== 'number' ||
++      typeof col !== 'number' ||
++      !isInside(config.rows, config.cols, row, col)
++    ) {
++      return null;
++    }
++    exploded = { row, col };
++  }
++
++  let flaggedCells = 0;
++  let mineCells = 0;
++  for (let row = 0; row < config.rows; row += 1) {
++    for (let col = 0; col < config.cols; col += 1) {
++      const cell = cells[row * config.cols + col];
++      if (cell === undefined) {
++        return null;
++      }
++      if (cell.flagged) {
++        flaggedCells += 1;
++      }
++      if (cell.mine) {
++        mineCells += 1;
++      }
++      if (cell.revealed && cell.flagged) {
++        return null;
++      }
++      if (cell.mine) {
++        if (cell.adjacent !== 0 || cell.revealed && status !== 'lost') {
++          return null;
++        }
++        continue;
++      }
++      let adjacent = 0;
++      for (const offset of NEIGHBOUR_OFFSETS) {
++        const neighbourRow = row + offset.row;
++        const neighbourCol = col + offset.col;
++        if (!isInside(config.rows, config.cols, neighbourRow, neighbourCol)) {
++          continue;
++        }
++        const neighbour = cells[neighbourRow * config.cols + neighbourCol];
++        if (neighbour?.mine) {
++          adjacent += 1;
++        }
++      }
++      if (cell.adjacent !== adjacent) {
++        return null;
++      }
++    }
++  }
++  if (flaggedCells !== flagged) {
++    return null;
++  }
++  if (initialMineIndexes !== null && placed) {
++    // An injected layout normally survives verbatim. A safe first click may
++    // relocate mines that sat in its 3x3 safe zone, which is the only case
++    // where the planted board is allowed to differ from `initialMineIndexes`.
++    const layoutMines = new Set(initialMineIndexes);
++    let matchesLayout = true;
++    for (let index = 0; index < cellCount; index += 1) {
++      if ((cells[index]?.mine ?? false) !== layoutMines.has(index)) {
++        matchesLayout = false;
++        break;
++      }
++    }
++    if (minesMigrated ? matchesLayout : !matchesLayout) {
++      return null;
++    }
++  }
++  if (exploded !== null) {
++    const explodedCell = cells[exploded.row * config.cols + exploded.col];
++    if (
++      status !== 'lost' ||
++      explodedCell === undefined ||
++      !explodedCell.mine ||
++      !explodedCell.revealed
++    ) {
++      return null;
++    }
++  }
++
++  if (!placed) {
++    if (
++      status !== 'ready' ||
++      mineCells !== 0 ||
++      exploded !== null ||
++      cells.some((cell) => cell.revealed)
++    ) {
++      return null;
++    }
++  } else {
++    if (status === 'ready' || mineCells !== config.mines) {
++      return null;
++    }
++  }
++  if (status === 'playing' && exploded !== null) {
++    return null;
++  }
++  if (status === 'won') {
++    if (exploded !== null) {
++      return null;
++    }
++    for (const cell of cells) {
++      if (!cell.mine && !cell.revealed) {
++        return null;
++      }
++    }
++  }
++  if (status === 'lost') {
++    if (exploded === null) {
++      return null;
++    }
++    // A real loss reveals exactly the exploded mine; any other revealed mine
++    // (or any revealed mine other than the exploded cell) is contradictory.
++    for (let index = 0; index < cellCount; index += 1) {
++      const cell = cells[index];
++      if (
++        cell !== undefined &&
++        cell.mine &&
++        cell.revealed &&
++        index !== exploded.row * config.cols + exploded.col
++      ) {
++        return null;
++      }
++    }
++  }
++
++  return {
++    version: MINESWEEPER_STATE_VERSION,
++    config,
++    cells,
++    status,
++    elapsedMs,
++    flagged,
++    placed,
++    exploded,
++    rngState,
++    initialMineIndexes,
++    minesMigrated,
+@@ -252,0 +628,15 @@ export function createSeededRng(seed: number): () => number {
++function rngStateOf(rng: () => number): number | null {
++  const candidate = rng as Partial<SeededMinesweeperRng>;
++  if (typeof candidate.getState !== 'function') {
++    return null;
++  }
++  try {
++    const state = candidate.getState();
++    return Number.isInteger(state) && state >= 0 && state <= 0xffffffff
++      ? state
++      : null;
++  } catch {
++    return null;
++  }
++}
++
+@@ -272,0 +663 @@ export class MinesweeperEngine {
++  private minesMigrated = false;
+@@ -284,0 +676,76 @@ export class MinesweeperEngine {
++  /**
++   * Export the complete internal state for a resume snapshot.
++   *
++   * The returned object is plain JSON data and can be passed to
++   * {@link parseMinesweeperSavedState} or {@link MinesweeperEngine.restore}.
++   */
++  exportState(): MinesweeperSavedState {
++    const { rows, cols, mines, firstClickSafe } = this.config;
++    return {
++      version: MINESWEEPER_STATE_VERSION,
++      config: { rows, cols, mines, firstClickSafe },
++      cells: this.cells.map((cell) => ({
++        mine: cell.mine,
++        revealed: cell.revealed,
++        flagged: cell.flagged,
++        adjacent: cell.adjacent,
++      })),
++      status: this.gameStatus,
++      elapsedMs: this.elapsed,
++      flagged: this.flagged,
++      placed: this.placed,
++      exploded: this.exploded ? { ...this.exploded } : null,
++      rngState: rngStateOf(this.rng),
++      initialMineIndexes:
++        this.initialMineIndexes === null ? null : [...this.initialMineIndexes],
++      minesMigrated: this.minesMigrated,
++    };
++  }
++
++  /**
++   * Rebuild an engine from an exported or untrusted state.
++   *
++   * Returns null when the state is malformed or inconsistent. A saved seeded
++   * RNG resumes from its stored progress; a state without a seeded RNG keeps a
++   * fresh random source.
++   */
++  static restore(state: unknown): MinesweeperEngine | null {
++    const parsed = parseMinesweeperSavedState(state);
++    if (parsed === null) {
++      return null;
++    }
++    let rng: () => number;
++    if (parsed.rngState === null) {
++      rng = Math.random;
++    } else {
++      const seeded = createSeededRng(0);
++      seeded.setState(parsed.rngState);
++      rng = seeded;
++    }
++    const initialMines =
++      parsed.initialMineIndexes === null
++        ? undefined
++        : parsed.initialMineIndexes.map((index) => ({
++            row: Math.floor(index / parsed.config.cols),
++            col: index % parsed.config.cols,
++          }));
++    const engine = new MinesweeperEngine({
++      config: parsed.config,
++      rng,
++      ...(initialMines === undefined ? {} : { initialMines }),
++    });
++    engine.cells = parsed.cells.map((cell) => ({
++      mine: cell.mine,
++      revealed: cell.revealed,
++      flagged: cell.flagged,
++      adjacent: cell.adjacent,
++    }));
++    engine.gameStatus = parsed.status;
++    engine.elapsed = parsed.elapsedMs;
++    engine.flagged = parsed.flagged;
++    engine.placed = parsed.placed;
++    engine.exploded = parsed.exploded ? { ...parsed.exploded } : null;
++    engine.minesMigrated = parsed.minesMigrated;
++    return engine;
++  }
++
+@@ -410,0 +878 @@ export class MinesweeperEngine {
++    this.minesMigrated = false;
+@@ -464,0 +933 @@ export class MinesweeperEngine {
++    let migrated = false;
+@@ -468,0 +938 @@ export class MinesweeperEngine {
++          migrated = true;
+@@ -507,0 +978 @@ export class MinesweeperEngine {
++    this.minesMigrated = migrated;
+diff --git a/src/games/minesweeper/minesweeper.css b/src/games/minesweeper/minesweeper.css
+index 9154e799..8d205821 100644
+--- a/src/games/minesweeper/minesweeper.css
++++ b/src/games/minesweeper/minesweeper.css
+@@ -327,0 +328,10 @@
++/* The opening resume prompt reuses the stage overlay card. Both choices are
++   full-width touch targets and must stay at least 44px tall on narrow phones. */
++.minesweeper-resume-card {
++  max-width: 300px;
++}
++
++.minesweeper-resume-actions .button {
++  min-height: 44px;
++}
++
+diff --git a/src/games/minesweeper/view.test.ts b/src/games/minesweeper/view.test.ts
+index 5389ec68..fad1755a 100644
+--- a/src/games/minesweeper/view.test.ts
++++ b/src/games/minesweeper/view.test.ts
+@@ -15,0 +16 @@ import {
++import { GHOST_RUN_VERSION, type GhostRun } from '../../share/ghost-contract';
+@@ -3327,0 +3329,604 @@ describe('minesweeper settlement achievement feedback', () => {
++
++type SavedMinesweeperRun = {
++  version: number;
++  gameId: string;
++  mode: 'normal' | 'daily';
++  daily?: string;
++  savedAt: number;
++  state: {
++    seed: number;
++    engine: {
++      version: number;
++      status: string;
++      elapsedMs: number;
++      config: MinesweeperConfig;
++      cells: readonly { mine: boolean; revealed: boolean; flagged: boolean }[];
++    };
++  };
++};
++
++describe('minesweeper run resume', () => {
++  const RUN_KEY = 'playground:v1:minesweeper.run';
++  const DAILY_DATE = '1970-01-05';
++  const OTHER_DATE = '1970-01-12';
++  const CHALLENGE_CARD: ReportCard = {
++    gameId: 'minesweeper',
++    gameTitle: '扫雷',
++    result: 'won',
++    primaryNumber: 1200,
++    secondaryNumbers: [10],
++    timeLabel: '2026-12-04 08:05',
++    accent: '#5c8d89',
++  };
++  const GHOST_RUN: GhostRun = {
++    version: GHOST_RUN_VERSION,
++    seed: 1,
++    firstTelegraphTicks: 180,
++    inputs: [],
++    result: { status: 'lost', elapsedMs: 0, perfects: 0 },
++  };
++
++  function unmountCurrent(): void {
++    mounted?.handle.destroy();
++    mounted?.root.remove();
++    mounted = null;
++  }
++
++  function requiredButton(root: ParentNode, testId: string): HTMLButtonElement {
++    const button = root.querySelector<HTMLButtonElement>(
++      `[data-testid="${testId}"]`,
++    );
++    if (!button) {
++      throw new Error(`Expected ${testId}`);
++    }
++    return button;
++  }
++
++  function runEnvelope(raw: string): SavedMinesweeperRun {
++    return JSON.parse(raw) as SavedMinesweeperRun;
++  }
++
++  function dailyStart(date: string): GameStart {
++    const seed = dailySeed(date, 'minesweeper');
++    if (typeof seed !== 'number') {
++      throw new Error(`Expected ${date} to rotate to minesweeper`);
++    }
++    return {
++      seed,
++      config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: false } },
++      daily: date,
++    };
++  }
++
++  beforeEach(() => {
++    vi.useFakeTimers({
++      toFake: [
++        'setTimeout',
++        'clearTimeout',
++        'setInterval',
++        'clearInterval',
++        'performance',
++        'Date',
++      ],
++    });
++    vi.setSystemTime(new Date(2026, 11, 4, 9, 0, 0));
++  });
++
++  afterEach(() => {
++    unmountCurrent();
++    vi.useRealTimers();
++  });
++
++  it('writes nothing before the first reveal, then resumes elapsed time, flags and board', async () => {
++    const { services, store } = createServices();
++    const root = await mount(services);
++    expect(store.getItem(RUN_KEY)).toBeNull();
++
++    clickCell(root, 1, 1);
++    expect(statusOf(root)).toBe('playing');
++    const afterReveal = store.getItem(RUN_KEY);
++    expect(afterReveal).not.toBeNull();
++    flagCell(root, 3, 3);
++    vi.advanceTimersByTime(2_500);
++    const beforeUnmount = gameState();
++    expect(beforeUnmount.elapsedMs).toBeGreaterThanOrEqual(2_500);
++
++    unmountCurrent();
++    const savedRaw = store.getItem(RUN_KEY);
++    expect(savedRaw).not.toBeNull();
++    const saved = runEnvelope(savedRaw ?? '{}');
++    expect(saved.version).toBe(1);
++    expect(saved.gameId).toBe('minesweeper');
++    expect(saved.mode).toBe('normal');
++    expect(saved.state.engine.status).toBe('playing');
++    expect(saved.state.engine.elapsedMs).toBeGreaterThanOrEqual(2_500);
++    expect(saved.state.engine.cells[1 * COLS + 1]?.revealed).toBe(true);
++    expect(saved.state.engine.cells[3 * COLS + 3]?.flagged).toBe(true);
++
++    const remounted = await mount(services);
++    expect(isHidden(remounted, 'run-resume-prompt')).toBe(false);
++    expect(textOf(remounted, 'run-resume')).toBe('继续上一局');
++    expect(textOf(remounted, 'run-discard')).toBe('重新开始');
++    expect(statusOf(remounted)).toBe('ready');
++    expect(gameState().status).toBe('ready');
++    expect(gameState().elapsedMs).toBe(0);
++    expect(textOf(remounted, 'timer')).toBe('0:00');
++    // Nothing changes before the player picks an option: even the timer and
++    // direct cell clicks are frozen behind the prompt.
++    expect(store.getItem(RUN_KEY)).toBe(savedRaw);
++    vi.advanceTimersByTime(2_000);
++    expect(textOf(remounted, 'timer')).toBe('0:00');
++    expect(store.getItem(RUN_KEY)).toBe(savedRaw);
++    clickCell(remounted, 2, 2);
++    expect(statusOf(remounted)).toBe('ready');
++    expect(store.getItem(RUN_KEY)).toBe(savedRaw);
++
++    requiredButton(remounted, 'run-resume').click();
++    expect(
++      remounted.querySelector('[data-testid="run-resume-prompt"]'),
++    ).toBeNull();
++    expect(statusOf(remounted)).toBe('playing');
++    expect(gameState().status).toBe('playing');
++    expect(gameState().elapsedMs).toBe(saved.state.engine.elapsedMs);
++    expect(textOf(remounted, 'timer')).toBe(displayTime(gameState().elapsedMs));
++    expect(snapshotCell(1, 1).revealed).toBe(true);
++    expect(snapshotCell(3, 3).flagged).toBe(true);
++    expect(snapshotCell(0, 0).mine).toBe(true);
++
++    const resumedElapsed = gameState().elapsedMs;
++    vi.advanceTimersByTime(1_000);
++    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(resumedElapsed + 1_000);
++    const continued = runEnvelope(store.getItem(RUN_KEY) ?? '{}');
++    expect(continued.state.engine.elapsedMs).toBe(gameState().elapsedMs);
++
++    clickCell(remounted, MINE_ROW, MINE_COL);
++    expect(statusOf(remounted)).toBe('lost');
++    expect(store.getItem(RUN_KEY)).toBeNull();
++
++    unmountCurrent();
++    const fresh = await mount(services);
++    expect(fresh.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++    expect(statusOf(fresh)).toBe('ready');
++    expect(textOf(fresh, 'timer')).toBe('0:00');
++  });
++
++  it('discards only the saved round and starts a clean new board', async () => {
++    const { services, store } = createServices();
++    const root = await mount(services);
++    clickCell(root, 1, 1);
++    flagCell(root, 3, 3);
++    vi.advanceTimersByTime(750);
++    unmountCurrent();
++    const savedRaw = store.getItem(RUN_KEY);
++    expect(savedRaw).not.toBeNull();
++
++    const remounted = await mount(services);
++    expect(remounted.querySelector('[data-testid="run-resume"]')).not.toBeNull();
++    await Promise.resolve();
++    requiredButton(remounted, 'run-discard').click();
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(
++      remounted.querySelector('[data-testid="run-resume-prompt"]'),
++    ).toBeNull();
++    expect(statusOf(remounted)).toBe('ready');
++    expect(gameState().elapsedMs).toBe(0);
++    expect(textOf(remounted, 'timer')).toBe('0:00');
++    expect(snapshotCell(1, 1).revealed).toBe(false);
++    expect(snapshotCell(3, 3).flagged).toBe(false);
++
++    clickCell(remounted, 1, 1);
++    expect(statusOf(remounted)).toBe('playing');
++    const freshRaw = store.getItem(RUN_KEY);
++    expect(freshRaw).not.toBeNull();
++    const fresh = runEnvelope(freshRaw ?? '{}');
++    expect(fresh.state.engine.status).toBe('playing');
++    expect(fresh.state.engine.elapsedMs).toBe(0);
++    expect(fresh.state.engine.cells[3 * COLS + 3]?.flagged).toBe(false);
++  });
++
++  it('resumes a win and records the best time and achievement after reload', async () => {
++    const { services, store } = createServices();
++    const root = await mount(services, PRESET_LOSS_HASH);
++    clickCell(root, PRESET_SAFE_CLICK.row, PRESET_SAFE_CLICK.col);
++    expect(statusOf(root)).toBe('playing');
++    vi.advanceTimersByTime(2_500);
++    const before = gameState();
++    expect(before.elapsedMs).toBeGreaterThanOrEqual(2_500);
++    unmountCurrent();
++    expect(store.getItem(RUN_KEY)).not.toBeNull();
++
++    const remounted = await mount(services, PRESET_LOSS_HASH);
++    requiredButton(remounted, 'run-resume').click();
++    expect(statusOf(remounted)).toBe('playing');
++    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(before.elapsedMs);
++    vi.advanceTimersByTime(1_000);
++    const resumed = gameState();
++    winRemainingSafeCells(remounted);
++
++    expect(statusOf(remounted)).toBe('won');
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(gameState().status).toBe('won');
++    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(resumed.elapsedMs);
++    expect(
++      createMinesweeperScores(services.storage).best(
++        bucketForConfig(BEGINNER_CONFIG),
++      ),
++    ).toBe(gameState().elapsedMs);
++    const achievementRaw = store.getItem(
++      `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`,
++    );
++    expect(achievementRaw).not.toBeNull();
++    const progress = JSON.parse(achievementRaw ?? '{}') as {
++      plays: Record<string, number>;
++    };
++    expect(progress.plays.minesweeper).toBe(1);
++  });
++
++  it('rebuilds the saved board config after mounting with the default board', async () => {
++    const { services, store } = createServices();
++    // BOARD_HASH is a 5x5 / 1-mine board, unlike the 9x9 beginner default the
++    // remount uses, just like a player switching difficulty before a refresh.
++    const root = await mount(services);
++    clickCell(root, 1, 1);
++    flagCell(root, 0, 0);
++    vi.advanceTimersByTime(1_750);
++    const before = gameState();
++    expect(before.rows).toBe(5);
++    expect(before.cols).toBe(5);
++    expect(before.mineCount).toBe(1);
++    unmountCurrent();
++    expect(store.getItem(RUN_KEY)).not.toBeNull();
++
++    const remounted = await mount(services, '#/games/minesweeper?debug=1');
++    expect(remounted.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
++    expect(gameState().rows).toBe(9);
++    expect(remounted.querySelectorAll('[data-cell]')).toHaveLength(81);
++    requiredButton(remounted, 'run-resume').click();
++
++    const restored = gameState();
++    expect(restored.rows).toBe(5);
++    expect(restored.cols).toBe(5);
++    expect(restored.mineCount).toBe(1);
++    expect(restored.status).toBe('playing');
++    expect(restored.elapsedMs).toBeGreaterThanOrEqual(before.elapsedMs);
++    const stage = remounted.querySelector<HTMLElement>(
++      '[data-testid="minesweeper-stage"]',
++    );
++    expect(stage?.style.getPropertyValue('--rows')).toBe('5');
++    expect(stage?.style.getPropertyValue('--cols')).toBe('5');
++    expect(remounted.querySelectorAll('[data-cell]')).toHaveLength(25);
++    expect(snapshotCell(1, 1).revealed).toBe(true);
++    expect(snapshotCell(0, 0).flagged).toBe(true);
++    expect(textOf(remounted, 'timer')).toBe(displayTime(restored.elapsedMs));
++    expect(textOf(remounted, 'remaining-mines')).toBe('0');
++    expect(textOf(remounted, 'flag-count')).toBe('1');
++    expect(textOf(remounted, 'board-summary')).toBe('5 × 5 · 1 雷');
++  });
++
++  it('self-heals corrupt or invalid state without touching other keys', async () => {
++    const { services, store } = createServices();
++    store.setItem('playground:v1:snake.highscore', '42');
++    store.setItem('playground:v1:settings.sound', 'off');
++    store.setItem(RUN_KEY, '{not json');
++    let root = await mount(services);
++    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
++    expect(store.getItem('playground:v1:settings.sound')).toBe('off');
++    expect(statusOf(root)).toBe('ready');
++
++    unmountCurrent();
++    store.setItem(
++      RUN_KEY,
++      JSON.stringify({
++        version: 1,
++        gameId: 'minesweeper',
++        mode: 'normal',
++        savedAt: 1,
++        state: { seed: 1, engine: { version: 1 } },
++      }),
++    );
++    root = await mount(services);
++    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
++    expect(store.getItem('playground:v1:settings.sound')).toBe('off');
++
++    clickCell(root, 1, 1);
++    expect(store.getItem(RUN_KEY)).not.toBeNull();
++    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
++    expect(store.getItem('playground:v1:settings.sound')).toBe('off');
++  });
++
++  it('keeps a daily snapshot untouched on a date or mode mismatch', async () => {
++    const { services, store } = createServices();
++    let root = await mount(services);
++    clickCell(root, 1, 1);
++    unmountCurrent();
++    const normalRaw = store.getItem(RUN_KEY);
++    expect(normalRaw).not.toBeNull();
++    const dailyEnvelope = {
++      ...runEnvelope(normalRaw ?? '{}'),
++      mode: 'daily' as const,
++      daily: DAILY_DATE,
++    };
++    store.setItem(RUN_KEY, JSON.stringify(dailyEnvelope));
++    const dailyRaw = store.getItem(RUN_KEY);
++    expect(dailyRaw).not.toBeNull();
++
++    // A different daily date must keep the initial UI and must not delete the
++    // other day's snapshot (read mismatch self-heals nothing).
++    root = await mount(services, BOARD_HASH, dailyStart(OTHER_DATE));
++    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++    expect(statusOf(root)).toBe('ready');
++    expect(store.getItem(RUN_KEY)).toBe(dailyRaw);
++    unmountCurrent();
++
++    // A normal mount also refuses a daily snapshot and leaves it byte-identical.
++    root = await mount(services);
++    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++    expect(statusOf(root)).toBe('ready');
++    expect(store.getItem(RUN_KEY)).toBe(dailyRaw);
++    unmountCurrent();
++
++    // The matching day does offer the resume prompt.
++    root = await mount(services, BOARD_HASH, dailyStart(DAILY_DATE));
++    expect(root.querySelector('[data-testid="run-resume"]')).not.toBeNull();
++    expect(store.getItem(RUN_KEY)).toBe(dailyRaw);
++    requiredButton(root, 'run-resume').click();
++    expect(statusOf(root)).toBe('playing');
++    // A real action after resuming must keep writing a valid daily envelope,
++    // including the `daily` day key required by `writeRunSave`.
++    flagCell(root, 0, 0);
++    const continuedRaw = store.getItem(RUN_KEY);
++    expect(continuedRaw).not.toBeNull();
++    expect(continuedRaw).not.toBe(dailyRaw);
++    const continued = runEnvelope(continuedRaw ?? '{}');
++    expect(continued.mode).toBe('daily');
++    expect(continued.daily).toBe(DAILY_DATE);
++    expect(continued.state.engine.status).toBe('playing');
++    expect(continued.state.engine.cells[0]?.flagged).toBe(true);
++  });
++
++  it('clears the snapshot on restart, difficulty switch and settlement', async () => {
++    const { services, store } = createServices();
++    let root = await mount(services);
++    clickCell(root, 1, 1);
++    flagCell(root, 3, 3);
++    expect(store.getItem(RUN_KEY)).not.toBeNull();
++
++    clickRestart(root);
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(statusOf(root)).toBe('ready');
++    expect(textOf(root, 'timer')).toBe('0:00');
++
++    clickCell(root, 1, 1);
++    expect(store.getItem(RUN_KEY)).not.toBeNull();
++    clickDifficulty(root, 'beginner');
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(statusOf(root)).toBe('ready');
++    expect(gameState().rows).toBe(9);
++
++    clickCell(root, 1, 1);
++    expect(store.getItem(RUN_KEY)).not.toBeNull();
++    const changedConfig = gameState();
++    expect(changedConfig.rows).toBe(9);
++    clickCell(root, MINE_ROW, MINE_COL);
++    if (statusOf(root) === 'lost') {
++      expect(store.getItem(RUN_KEY)).toBeNull();
++    } else {
++      winRemainingSafeCells(root);
++      expect(statusOf(root)).toBe('won');
++      expect(store.getItem(RUN_KEY)).toBeNull();
++    }
++  });
++
++  it('flushes on hidden/pagehide outside a tick boundary and detaches listeners on destroy', async () => {
++    const { services, store } = createServices();
++    const root = await mount(services);
++    clickCell(root, 1, 1);
++    expect(statusOf(root)).toBe('playing');
++    const initial = runEnvelope(store.getItem(RUN_KEY) ?? '{}');
++    expect(initial.savedAt).toBe(Date.now());
++
++    // Stay strictly inside the 250ms tick window: nothing else may write the
++    // snapshot, so a refreshed savedAt can only come from the listener itself.
++    vi.advanceTimersByTime(100);
++    expect(gameState().elapsedMs).toBe(0);
++    expect(runEnvelope(store.getItem(RUN_KEY) ?? '{}').savedAt).toBe(initial.savedAt);
++
++    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
++    let hidden = true;
++    Object.defineProperty(document, 'hidden', {
++      configurable: true,
++      get: () => hidden,
++    });
++    try {
++      document.dispatchEvent(new Event('visibilitychange'));
++      const hiddenRaw = store.getItem(RUN_KEY);
++      expect(hiddenRaw).not.toBeNull();
++      const hiddenRecord = runEnvelope(hiddenRaw ?? '{}');
++      expect(hiddenRecord.savedAt).toBe(Date.now());
++      expect(hiddenRecord.savedAt).toBeGreaterThan(initial.savedAt);
++      expect(hiddenRecord.state.engine.status).toBe('playing');
++      expect(hiddenRecord.state.engine.cells[1 * COLS + 1]?.revealed).toBe(true);
++
++      const hiddenElapsed = gameState().elapsedMs;
++      vi.advanceTimersByTime(2_000);
++      expect(gameState().elapsedMs).toBe(hiddenElapsed);
++      expect(store.getItem(RUN_KEY)).toBe(hiddenRaw);
++
++      hidden = false;
++      document.dispatchEvent(new Event('visibilitychange'));
++      vi.advanceTimersByTime(100);
++      const beforePageHide = runEnvelope(store.getItem(RUN_KEY) ?? '{}');
++      expect(beforePageHide.savedAt).toBe(hiddenRecord.savedAt);
++      expect(gameState().elapsedMs).toBe(hiddenElapsed);
++
++      // Pagehide also lands before the restarted clock's next 250ms tick, so
++      // only its own listener can refresh savedAt and the saved state.
++      window.dispatchEvent(new Event('pagehide'));
++      const pageHiddenRaw = store.getItem(RUN_KEY);
++      expect(pageHiddenRaw).not.toBeNull();
++      const pageHidden = runEnvelope(pageHiddenRaw ?? '{}');
++      expect(pageHidden.savedAt).toBe(Date.now());
++      expect(pageHidden.savedAt).toBeGreaterThan(beforePageHide.savedAt);
++      expect(pageHidden.state.engine.status).toBe('playing');
++      expect(pageHidden.state.engine.elapsedMs).toBe(gameState().elapsedMs);
++      expect(pageHidden.state.engine.cells[1 * COLS + 1]?.revealed).toBe(true);
++    } finally {
++      if (hiddenDescriptor) {
++        Object.defineProperty(document, 'hidden', hiddenDescriptor);
++      } else {
++        delete (document as unknown as { hidden?: boolean }).hidden;
++      }
++    }
++
++    // Destroyed views must detach both global listeners: after the key is
++    // cleared, late events from the old view cannot recreate its snapshot.
++    unmountCurrent();
++    store.removeItem(RUN_KEY);
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    window.dispatchEvent(new Event('pagehide'));
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    hidden = true;
++    Object.defineProperty(document, 'hidden', {
++      configurable: true,
++      get: () => hidden,
++    });
++    try {
++      document.dispatchEvent(new Event('visibilitychange'));
++      expect(store.getItem(RUN_KEY)).toBeNull();
++    } finally {
++      if (hiddenDescriptor) {
++        Object.defineProperty(document, 'hidden', hiddenDescriptor);
++      } else {
++        delete (document as unknown as { hidden?: boolean }).hidden;
++      }
++    }
++  });
++
++  it('never reads, writes or clears the key for challenge and ghost starts', async () => {
++    const starts: GameStart[] = [
++      {
++        seed: 0x51ee7,
++        config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
++        challenge: { card: CHALLENGE_CARD },
++      },
++      {
++        seed: 0x51ee7,
++        config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
++        ghost: GHOST_RUN,
++      },
++    ];
++
++    for (const start of starts) {
++      const { services, store } = createServices();
++      store.setItem(RUN_KEY, 'sentinel-value');
++      const getSpy = vi.spyOn(store, 'getItem');
++      const setSpy = vi.spyOn(store, 'setItem');
++      const removeSpy = vi.spyOn(store, 'removeItem');
++      const root = await mount(services, BOARD_HASH, start);
++      expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++      expect(statusOf(root)).toBe('ready');
++      clickCell(root, 2, 2);
++      clickCell(root, 2, 1);
++      vi.advanceTimersByTime(500);
++      clickRestart(root);
++      unmountCurrent();
++
++      expect(getSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
++      expect(setSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
++      expect(removeSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
++      expect(store.getItem(RUN_KEY)).toBe('sentinel-value');
++    }
++  });
++
++  it('keeps every restart and difficulty control frozen behind the resume prompt', async () => {
++    const { services, store } = createServices();
++    const root = await mount(services);
++    clickCell(root, 1, 1);
++    flagCell(root, 3, 3);
++    vi.advanceTimersByTime(1_250);
++    unmountCurrent();
++    const savedRaw = store.getItem(RUN_KEY);
++    expect(savedRaw).not.toBeNull();
++
++    const remounted = await mount(services);
++    expect(remounted.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
++    const expectFrozen = (): void => {
++      expect(remounted.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
++      expect(statusOf(remounted)).toBe('ready');
++      expect(gameState().status).toBe('ready');
++      expect(gameState().rows).toBe(5);
++      expect(store.getItem(RUN_KEY)).toBe(savedRaw);
++    };
++
++    // Sidebar, compact and hidden overlay restart controls all funnel through
++    // restart()/the click delegation and must stay inert behind the prompt.
++    clickRestart(remounted);
++    expectFrozen();
++    requiredButton(remounted, 'mobile-restart-button').click();
++    expectFrozen();
++    requiredButton(remounted, 'overlay-primary').click();
++    expectFrozen();
++    // Preset switch, custom form submit and the debug rebuild seam all call
++    // applyConfig() and must keep the snapshot and ready board untouched.
++    clickDifficulty(remounted, 'intermediate');
++    expectFrozen();
++    const rowsInput = remounted.querySelector<HTMLInputElement>(
++      '[data-testid="custom-rows"]',
++    );
++    const colsInput = remounted.querySelector<HTMLInputElement>(
++      '[data-testid="custom-cols"]',
++    );
++    const minesInput = remounted.querySelector<HTMLInputElement>(
++      '[data-testid="custom-mines"]',
++    );
++    const form = remounted.querySelector<HTMLFormElement>(
++      '[data-testid="custom-difficulty-form"]',
++    );
++    if (!rowsInput || !colsInput || !minesInput || !form) {
++      throw new Error('Expected the custom difficulty form');
++    }
++    rowsInput.value = '7';
++    colsInput.value = '7';
++    minesInput.value = '5';
++    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
++    expectFrozen();
++    debugApi()?.setConfig({ rows: 7, cols: 7, mines: 5, firstClickSafe: false });
++    expectFrozen();
++
++    // Continue branch: the prompt closes, the saved round resumes and keeps
++    // saving the clock.
++    requiredButton(remounted, 'run-resume').click();
++    expect(
++      remounted.querySelector('[data-testid="run-resume-prompt"]'),
++    ).toBeNull();
++    expect(statusOf(remounted)).toBe('playing');
++    expect(snapshotCell(1, 1).revealed).toBe(true);
++    expect(snapshotCell(3, 3).flagged).toBe(true);
++    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(1_250);
++    vi.advanceTimersByTime(500);
++    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(1_750);
++    unmountCurrent();
++
++    // Discard branch: the prompt closes, the key is removed and a clean ready
++    // board replaces the saved round.
++    const replay = await mount(services);
++    expect(replay.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
++    requiredButton(replay, 'run-discard').click();
++    expect(replay.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
++    expect(store.getItem(RUN_KEY)).toBeNull();
++    expect(statusOf(replay)).toBe('ready');
++    expect(gameState().elapsedMs).toBe(0);
++    expect(snapshotCell(1, 1).revealed).toBe(false);
++    expect(snapshotCell(3, 3).flagged).toBe(false);
++  });
++
++  it('defines full-width 44px resume actions in the stylesheet', () => {
++    expect(MINESWEEPER_CSS).toMatch(
++      /\.minesweeper-resume-actions \.button\s*\{[^}]*min-height:\s*44px/,
++    );
++  });
++});
+diff --git a/src/games/minesweeper/view.ts b/src/games/minesweeper/view.ts
+index a26e1537..6c2379b9 100644
+--- a/src/games/minesweeper/view.ts
++++ b/src/games/minesweeper/view.ts
+@@ -21,0 +22,7 @@ import { abortError } from '../view-runtime';
++import {
++  clearRunSave,
++  readRunSave,
++  runSaveModeForStart,
++  writeRunSave,
++  type RunSaveExpected,
++} from '../../share/run-save';
+@@ -36,0 +44 @@ import {
++  parseMinesweeperSavedState,
+@@ -41,0 +50 @@ import {
++  type MinesweeperSavedState,
+@@ -569,0 +579,36 @@ function cellContent(cell: MinesweeperCell, visual: CellVisual): string {
++/**
++ * State stored behind `minesweeper.run`: the restored engine snapshot plus the
++ * opening seed, so a resumed round keeps the challenge link it would have
++ * produced had it never been refreshed.
++ */
++interface MinesweeperRunState {
++  readonly seed: number;
++  readonly engine: MinesweeperSavedState;
++}
++
++/**
++ * Validate an untrusted `minesweeper.run` state. Only an unfinished (playing)
++ * round is resumable; a finished or pre-reveal state self-heals like corrupt
++ * data instead of reopening a stale prompt.
++ */
++function parseMinesweeperRunState(value: unknown): MinesweeperRunState | null {
++  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
++    return null;
++  }
++  const record = value as Record<string, unknown>;
++  const seed = record.seed;
++  if (
++    typeof seed !== 'number' ||
++    !Number.isInteger(seed) ||
++    seed < 0 ||
++    seed > 0xffffffff
++  ) {
++    return null;
++  }
++  const engine = parseMinesweeperSavedState(record.engine);
++  if (engine === null || engine.status !== 'playing') {
++    return null;
++  }
++  return { seed, engine };
++}
++
+@@ -582,0 +628,13 @@ export async function mountMinesweeper(
++  const runMode = runSaveModeForStart(start);
++  const runExpected: RunSaveExpected | undefined =
++    runMode === 'daily'
++      ? { mode: 'daily', daily: dailyDate ?? undefined }
++      : runMode === 'normal'
++        ? { mode: 'normal' }
++        : undefined;
++  // Read once before the first board is built. A challenge or ghost start has
++  // no mode and never touches the run-save key at all.
++  const savedRun =
++    runMode === null || runExpected === undefined
++      ? null
++      : readRunSave(services.storage, 'minesweeper', parseMinesweeperRunState, runExpected);
+@@ -658,0 +717,6 @@ export async function mountMinesweeper(
++  /** Whether the opening resume prompt is blocking every game action. */
++  let resumePending = savedRun !== null;
++  /** Validated snapshot waiting behind the resume prompt. */
++  let pendingResumeState: MinesweeperRunState | null = savedRun?.state ?? null;
++  /** Prompt element while waiting for the player's choice. */
++  let resumePromptElement: HTMLElement | null = null;
+@@ -753 +817 @@ export async function mountMinesweeper(
+-    if (clock !== null) {
++    if (clock !== null || resumePending) {
+@@ -762,0 +827 @@ export async function mountMinesweeper(
++      persistRun();
+@@ -765,0 +831,122 @@ export async function mountMinesweeper(
++  /** Remove only `minesweeper.run`; challenge and ghost mounts never call it. */
++  function clearResumableRun(): void {
++    if (runMode === null) {
++      return;
++    }
++    clearRunSave(services.storage, 'minesweeper');
++  }
++
++  /**
++   * Save the current unfinished round, never before the player starts it and
++   * never while the resume prompt is waiting for a choice. A settled round is
++   * cleared by {@link syncResumableRun} instead.
++   */
++  function persistRun(): void {
++    if (runMode === null || resumePending) {
++      return;
++    }
++    if (engine.currentStatus !== 'playing') {
++      return;
++    }
++    if (runMode === 'daily' && dailyDate === null) {
++      return;
++    }
++    const state: MinesweeperRunState = {
++      seed: roundSeed >>> 0,
++      engine: engine.exportState(),
++    };
++    writeRunSave(services.storage, 'minesweeper', {
++      mode: runMode,
++      ...(runMode === 'daily' && dailyDate !== null ? { daily: dailyDate } : {}),
++      savedAt: Date.now(),
++      state,
++    });
++  }
++
++  /**
++   * Keep `<gameId>.run` in step with the game status: an active round is
++   * written on every observed change and a settled round is cleared so it can
++   * never reopen the resume prompt. Ready (pre-first-reveal) stays untouched.
++   */
++  function syncResumableRun(status: MinesweeperStatus): void {
++    if (status === 'playing') {
++      persistRun();
++    } else if (status === 'won' || status === 'lost') {
++      clearResumableRun();
++    }
++  }
++
++  function removeResumePrompt(): void {
++    resumePromptElement?.remove();
++    resumePromptElement = null;
++  }
++
++  /**
++   * Show the opening resume prompt over the untouched ready board. Nothing is
++   * timed, planted or written until the player chooses one of its buttons.
++   */
++  function showResumePrompt(saved: MinesweeperRunState): void {
++    const state = saved.engine;
++    const prompt = document.createElement('div');
++    prompt.className = 'minesweeper-overlay minesweeper-resume';
++    prompt.dataset.testid = 'run-resume-prompt';
++    prompt.setAttribute('role', 'dialog');
++    prompt.setAttribute('aria-modal', 'true');
++    prompt.setAttribute('aria-labelledby', 'minesweeper-resume-title');
++    prompt.innerHTML = `
++      <div class="minesweeper-overlay-card minesweeper-resume-card">
++        <p class="panel-kicker">RESUME</p>
++        <h2 id="minesweeper-resume-title">继续上一局？</h2>
++        <p class="minesweeper-overlay-body">上一局 ${
++          state.config.rows
++        } × ${state.config.cols} · ${state.config.mines} 雷，已用时 ${formatTime(
++          state.elapsedMs,
++        )}。</p>
++        <div class="minesweeper-overlay-actions minesweeper-resume-actions">
++          <button class="button button--primary" type="button"
++            data-testid="run-resume">继续上一局</button>
++          <button class="button button--ghost" type="button"
++            data-testid="run-discard">重新开始</button>
++        </div>
++      </div>`;
++    resumePromptElement = prompt;
++    stageElement.append(prompt);
++    prompt
++      .querySelector<HTMLButtonElement>('[data-testid="run-resume"]')
++      ?.focus({ preventScroll: true });
++  }
++
++  function resumeRound(): void {
++    const saved = pendingResumeState;
++    if (!resumePending || saved === null) {
++      return;
++    }
++    const restored = MinesweeperEngine.restore(saved.engine);
++    resumePending = false;
++    pendingResumeState = null;
++    removeResumePrompt();
++    if (restored === null) {
++      clearResumableRun();
++      restart();
++      return;
++    }
++    // Rebuild the board from the saved config without clearing the snapshot,
++    // then keep going from the saved clock and RNG progress.
++    applyConfig(saved.engine.config, saved.seed, true, {
++      engine: restored,
++      clearResumable: false,
++    });
++    announce('已继续上一局');
++  }
++
++  function discardResume(): void {
++    if (!resumePending) {
++      return;
++    }
++    resumePending = false;
++    pendingResumeState = null;
++    removeResumePrompt();
++    clearResumableRun();
++    restart();
++  }
++
+@@ -871,0 +1059,4 @@ export async function mountMinesweeper(
++    options: {
++      readonly engine?: MinesweeperEngine;
++      readonly clearResumable?: boolean;
++    } = {},
+@@ -872,0 +1064,4 @@ export async function mountMinesweeper(
++    // The opening prompt freezes every rebuild except its own resume call.
++    if (resumePending && options.clearResumable !== false) {
++      return;
++    }
+@@ -879,0 +1075,3 @@ export async function mountMinesweeper(
++    if (options.clearResumable !== false) {
++      clearResumableRun();
++    }
+@@ -924,2 +1122,4 @@ export async function mountMinesweeper(
+-    // settlement link records.
+-    engine = createRoundEngine(config, roundStart, roundSeed);
++    // settlement link records. A resumed round brings its already-restored
++    // engine instead of building an empty one.
++    engine =
++      options.engine ?? createRoundEngine(config, roundStart, roundSeed);
+@@ -955 +1155,4 @@ export async function mountMinesweeper(
+-  applyConfig(initialConfig, initialSeed, true);
++  applyConfig(initialConfig, initialSeed, true, { clearResumable: false });
++  if (savedRun !== null) {
++    showResumePrompt(savedRun.state);
++  }
+@@ -1027,0 +1231 @@ export async function mountMinesweeper(
++    syncResumableRun(state.status);
+@@ -1181,0 +1386,3 @@ export async function mountMinesweeper(
++    if (resumePending) {
++      return;
++    }
+@@ -1196,0 +1404,3 @@ export async function mountMinesweeper(
++    if (resumePending) {
++      return;
++    }
+@@ -1209,0 +1420,4 @@ export async function mountMinesweeper(
++    if (resumePending) {
++      return;
++    }
++    clearResumableRun();
+@@ -1248,0 +1463,3 @@ export async function mountMinesweeper(
++      if (resumePending) {
++        return;
++      }
+@@ -1465,0 +1683,3 @@ export async function mountMinesweeper(
++      if (resumePending) {
++        return;
++      }
+@@ -1493,0 +1714,14 @@ export async function mountMinesweeper(
++      const resumeTarget = event.target.closest<HTMLButtonElement>(
++        '[data-testid="run-resume"]',
++      );
++      if (resumeTarget && root.contains(resumeTarget)) {
++        resumeRound();
++        return;
++      }
++      const discardTarget = event.target.closest<HTMLButtonElement>(
++        '[data-testid="run-discard"]',
++      );
++      if (discardTarget && root.contains(discardTarget)) {
++        discardResume();
++        return;
++      }
+@@ -1497,0 +1732,3 @@ export async function mountMinesweeper(
++        if (resumePending) {
++          return;
++        }
+@@ -1509,0 +1747,3 @@ export async function mountMinesweeper(
++        if (resumePending) {
++          return;
++        }
+@@ -1529,0 +1770,3 @@ export async function mountMinesweeper(
++      if (resumePending) {
++        return;
++      }
+@@ -1543,0 +1787,14 @@ export async function mountMinesweeper(
++  const onVisibilityChange = (): void => {
++    if (document.hidden) {
++      persistRun();
++      stopClock();
++    } else if (!resumePending && engine.currentStatus === 'playing') {
++      startClock();
++    }
++  };
++  const onPageHide = (): void => {
++    persistRun();
++  };
++  document.addEventListener('visibilitychange', onVisibilityChange);
++  window.addEventListener('pagehide', onPageHide);
++
+@@ -1549,0 +1807,3 @@ export async function mountMinesweeper(
++    // Leaving the route flushes the latest elapsed state; settled, ready and
++    // prompt-blocked rounds are no-ops inside persistRun.
++    persistRun();
+@@ -1551,0 +1812,2 @@ export async function mountMinesweeper(
++    document.removeEventListener('visibilitychange', onVisibilityChange);
++    window.removeEventListener('pagehide', onPageHide);

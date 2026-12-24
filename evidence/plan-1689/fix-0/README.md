@@ -9,12 +9,15 @@ visible keyboard help legends added to the three Minesweeper side panels
 | Phase | Revision | `src/games/minesweeper/view.ts` sha256 |
 | --- | --- | --- |
 | Before | `9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25` (`main`) | `07bb6af9283d7544093969dc3c6bde434b977810ec568984ad02f67f0b2d0eca` |
-| After | `2db2d81003485309b13d14920923b3ec7a66e2c5` | `b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de` |
+| After | main baseline `9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25` (`9bcfbf19`) + [`after-product.patch`](./after-product.patch) (sha256 `2bb663b336fa33079a4621bbf0f66d1ca55e1d6aba1f698f8bfa5b24923579eb`) | `b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de` |
 
-The After revision contains the three review fixes: native `<button>` activation
-is preserved for Enter/Space (no synthetic cell click), repeated owned keys are
-still `preventDefault()`-ed, and the first reveal announces both 「游戏开始」 and
-the revealed cell label.
+The After patch reconstructs historical PR branch commit
+`2db2d81003485309b13d14920923b3ec7a66e2c5` (`2db2d810`), which contains the three
+review fixes: native `<button>` activation is preserved for Enter/Space (no
+synthetic cell click), repeated owned keys are still `preventDefault()`-ed, and
+the first reveal announces both 「游戏开始」 and the revealed cell label. That
+historical commit is provenance only and does not appear in reproduction
+commands.
 
 ## Scene and environment
 
@@ -40,6 +43,8 @@ horizontal overflow and no console/page errors.
 - `after-minesweeper-keyboard-help-mobile-pixel7.png`
 - `capture-report.json` — SHA-256, PNG dimensions, DOM state and assertions
 - `capture.mjs` — reproducible capture script
+- `after-product.patch` — zero-context patch rebuilding the After product tree
+  from main baseline `9bcfbf19`
 
 ## Reproduce
 
@@ -48,7 +53,8 @@ Prepare the two archive trees on the host (the container does not see `.git`):
 ```bash
 mkdir -p .plan/plan-1689-fix-0-before .plan/plan-1689-fix-0-after
 git archive 9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25 | tar -x -C .plan/plan-1689-fix-0-before
-git archive 2db2d81003485309b13d14920923b3ec7a66e2c5 | tar -x -C .plan/plan-1689-fix-0-after
+git archive 9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25 | tar -x -C .plan/plan-1689-fix-0-after
+git apply --unidiff-zero --directory=.plan/plan-1689-fix-0-after evidence/plan-1689/fix-0/after-product.patch
 ```
 
 Then run through the repository container entry:

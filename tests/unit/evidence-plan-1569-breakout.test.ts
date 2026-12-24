@@ -5,6 +5,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { findPrEvidenceLinkIssues } from '../../scripts/lib/pr-evidence-links.mjs';
 
 /**
@@ -36,6 +41,7 @@ const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
 const BEFORE_SHORT = '2cbf6dae';
 const AFTER_COMMIT = 'd96bed0a6860c2c581b462905cdbc0ef80c06b72';
 const AFTER_SHORT = 'd96bed0a';
+const EVIDENCE_COMMIT = '4d48e1ea015cadbfc0678f9faeeeedf436313520';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -777,6 +783,43 @@ describe('evidence/plan-1569/breakout evidence guard', () => {
       expect(readme, `README desktop geometry ${expected}`).toContain(expected);
     }
   });
+
+  it('pins README reproduction commits and evidence links to origin/main-reachable history', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+    ]);
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    expect(readme).toContain(EVIDENCE_COMMIT);
+    expect(
+      checkEvidenceReproPin(EVIDENCE_COMMIT, { root: ROOT }).status,
+      `README evidence commit ${EVIDENCE_COMMIT}`,
+    ).not.toBe('unreachable');
+    const linkRefs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    expect(linkRefs.length).toBeGreaterThan(0);
+    for (const ref of new Set(linkRefs)) {
+      expect(
+        ref === 'main' || /^[0-9a-f]{7,40}$/.test(ref),
+        `README link ref ${ref}`,
+      ).toBe(true);
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+  }, 20_000);
 
   it('keeps every README evidence link pinned to commit SHA or main', () => {
     expect(readme).not.toContain('blob/agent/');

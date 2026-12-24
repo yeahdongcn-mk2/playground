@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1570/t1-minesweeper/capture.mjs",
   "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
   "baselineShort": "2cbf6dae",
-  "afterCommit": "7574ebdbb905ab6147eb35c4d2641fb50612bb0f",
-  "afterShort": "7574ebdb",
+  "afterCommit": "cb25300881df7e468f3745a9c59cb4a58e0f2ed3",
+  "afterShort": "cb253008",
   "provenance": {
     "before": {
       "root": ".plan/plan-1570-t1-before",
@@ -18,8 +18,8 @@
     },
     "after": {
       "root": ".plan/plan-1570-t1-after",
-      "commit": "7574ebdbb905ab6147eb35c4d2641fb50612bb0f",
-      "short": "7574ebdb",
+      "commit": "cb25300881df7e468f3745a9c59cb4a58e0f2ed3",
+      "short": "cb253008",
       "productTreeSha256": "a42034573c17738e240c450b1261a6916ee751e89cb705e5bb55ba3ac16b1bf1",
       "fileCount": 163
     }

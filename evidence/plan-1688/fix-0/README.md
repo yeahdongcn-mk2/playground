@@ -18,10 +18,10 @@
 | 阶段 | 产品 commit | 说明 |
 | --- | --- | --- |
 | Before | `9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`9cd2abae`，本任务起程提交） | 只有三种手势提示；无 `空格 / Enter` 键盘提示与 CONTROLS 键盘行 |
-| After | `bb1839f2c457525c5f77b7fad7aae7620ec35d11`（`bb1839f2`，本任务最终实现提交） | 共享键帽 `空格 / Enter` 与共享动作文案后的提示卡片和 5 行 CONTROLS，无重复前缀，样式作用域限定在镇煞面板 |
+| After | main 基线 `3a3f4e7176f06a837404ced44a5667964bab6ec3`（`3a3f4e71`）+ [`after-product.patch`](./after-product.patch)（sha256 `9d3384ef76306f909a566771cceddecaa5d8d68e5cf777ac2a87ed0187e9934d`） | 补丁重建历史实现提交 `bb1839f2c457525c5f77b7fad7aae7620ec35d11`（`bb1839f2`）的同一产品树：共享键帽 `空格 / Enter` 与共享动作文案后的提示卡片和 5 行 CONTROLS，无重复前缀，样式作用域限定在镇煞面板 |
 
-After 是最终实现提交；其后的 PR head 只追加本目录证据与
-`tests/unit/evidence-plan-1688.test.ts` 守卫，`src/` 产品源码与 `bb1839f2` 逐字节一致。
+After 产品树由 main 基线 `3a3f4e71` 加仓库内补丁重建，与历史实现提交 `bb1839f2`
+逐字节一致；`bb1839f2` 仅作 provenance 说明，不出现在复现命令中。
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入；共享 `src/styles/app.css`
 在两棵树中哈希一致，证明没有改动共享样式；`src/share/keyboard-controls.ts` 在
@@ -83,13 +83,15 @@ CONTROLS（最后两行为 `<kbd>空格</kbd> / <kbd>Enter</kbd>` 键帽加共�
 - `after-zhen-sha-keyboard-help-mobile-320x640.png`
 - `capture-report.json` — 采集报告与逐项断言
 - `capture.mjs` — 可复现采集脚本
+- `after-product.patch` — 从 main 基线 `3a3f4e71` 重建 After 产品树的零上下文补丁
 
 ### 源码钉住范围
 
 本目录的 After 哈希只作为历史 provenance 保留在 README 的 sha256 表、
 `capture-report.json` 的 `provenance` 与 `capture.mjs` 的 `BEFORE_HASHES` /
-`AFTER_HASHES` 中，用来锁定 `9cd2abae` 与 `bb1839f2` 两棵固定归档树：采集脚本在构建前
-仍按这两组哈希拒绝漂移的归档树，PNG 尺寸与 sha256 校验也保持不变。
+`AFTER_HASHES` 中：Before 归档固定到 `9cd2abae`，After 由 main 基线 `3a3f4e71`
+叠加 `after-product.patch` 重建历史 `bb1839f2` 产品树，采集脚本在构建前仍按这两组
+哈希拒绝漂移的归档树，PNG 尺寸与 sha256 校验也保持不变。
 
 当前产品源码不再钉在历史 After 哈希上：`src/games/zhen-sha/zhen-sha-view.ts`、
 `src/games/zhen-sha/zhen-sha.css`、`src/styles/app.css` 与
@@ -107,7 +109,8 @@ CONTROLS（最后两行为 `<kbd>空格</kbd> / <kbd>Enter</kbd>` 键帽加共�
 npm run deps:worktree
 mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after
 git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1688-fix-0-before
-git archive bb1839f2c457525c5f77b7fad7aae7620ec35d11 | tar -x -C .plan/plan-1688-fix-0-after
+git archive 3a3f4e7176f06a837404ced44a5667964bab6ec3 | tar -x -C .plan/plan-1688-fix-0-after
+git apply --unidiff-zero --directory=.plan/plan-1688-fix-0-after evidence/plan-1688/fix-0/after-product.patch
 ```
 
 然后经仓库固定容器入口采集：

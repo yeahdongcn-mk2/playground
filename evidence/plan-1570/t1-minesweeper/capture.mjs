@@ -6,9 +6,12 @@
  *           cell in an ordinary debug round and reloading, the page returns to
  *           the plain ready board and `playground:v1:minesweeper.run` does not
  *           exist.
- *   after:  product commit 7574ebdb (this task's change) — the same round is
- *           saved under `playground:v1:minesweeper.run`, and after reload the
- *           stage shows the opening resume prompt offering 继续上一局 / 重新开始.
+ *   after:  main-reachable baseline cb253008 plus the in-repo patch
+ *           evidence/plan-1570/t1-minesweeper/after-product.patch reconstructs
+ *           the historical product commit 7574ebdb (this task's change) — the
+ *           same round is saved under `playground:v1:minesweeper.run`, and
+ *           after reload the stage shows the opening resume prompt offering
+ *           继续上一局 / 重新开始.
  *
  * Prepare both fixed product trees from git archives on the host, then run
  * through the fixed container capture entry:
@@ -16,7 +19,8 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1570-t1-before .plan/plan-1570-t1-after
  *   git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1570-t1-before
- *   git archive 7574ebdbb905ab6147eb35c4d2641fb50612bb0f | tar -x -C .plan/plan-1570-t1-after
+ *   git archive cb25300881df7e468f3745a9c59cb4a58e0f2ed3 | tar -x -C .plan/plan-1570-t1-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1570-t1-after evidence/plan-1570/t1-minesweeper/after-product.patch
  *   npm run screenshots:container -- evidence/plan-1570/t1-minesweeper/capture.mjs
  *
  * Both trees are built with vite + PWA generation, served by vite preview and
@@ -73,7 +77,7 @@ const REPORT_NAME = 'capture-report.json';
 const BEFORE_ROOT = '.plan/plan-1570-t1-before';
 const AFTER_ROOT = '.plan/plan-1570-t1-after';
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
-const AFTER_COMMIT = '7574ebdbb905ab6147eb35c4d2641fb50612bb0f';
+const AFTER_COMMIT = 'cb25300881df7e468f3745a9c59cb4a58e0f2ed3';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4683;

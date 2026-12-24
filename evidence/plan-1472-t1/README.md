@@ -3,7 +3,7 @@
 本目录是 PR #1471（2048 终局结算遮罩边缘视口修复）的 Before / After 真实浏览器视觉证据线，覆盖 1440×1000、1280×720、1024×768、861×800、768×640、667×375 与 320×640 七个视口。
 
 - **Before 基线**：`df15daf31bccac31b871c3d913b68b01f1eba09e`（`df15daf3`，PR #1471 合并前的最新 main，含 #1469）。终局遮罩只在 `(max-width: 860px), (max-height: 720px)` 提升为视口固定层；861×800、1024×768 与 1440×1000 的遮罩留在方形舞台内，结算卡（含成就反馈和挑战对比块）高于舞台时被 `overflow: hidden` 裁切，且遮罩不是滚动容器，无法滚到底部。产品树 sha256：`f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e`（161 文件）。
-- **After 产品提交**：`955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（`955d01c7`，PR #1471 rebase 到最新 main 后的提交；2048 终局结算层的产品实现与 main 经 #1486 合入的修复等价并沿用 main 更严格的契约测试，本 PR 保留桌面侧栏重启 e2e 与证据线）。终局遮罩在任何视口都是纵向 flex 滚动容器（卡片放得下时居中、放不下时从顶部开始滚动），只有 `<=860px` 宽或 `<=720px` 高的窗口仍提升为视口固定层；861×800、1024×768 与 1440×1000 保留舞台内遮罩并允许纵向滚动，桌面侧栏与重开按钮不被覆盖。产品树 sha256：`3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411`（161 文件）。证据来自两棵固定归档树（Before `df15daf3`、After `955d01c7`），不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。后续证据 / 文档 / 测试提交不改产品源码，After 产品树仍与 `955d01c7` 逐字节一致。
+- **After 产品提交**：`e725bb76efd10dadc15c75a110097160832a0229`（`e725bb76`，PR #1471 的 squash 合并提交；产品树与历史 PR 分支提交 `955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6` 逐字节一致，2048 终局结算层的产品实现与 main 经 #1486 合入的修复等价并沿用 main 更严格的契约测试，本 PR 保留桌面侧栏重启 e2e 与证据线）。终局遮罩在任何视口都是纵向 flex 滚动容器（卡片放得下时居中、放不下时从顶部开始滚动），只有 `<=860px` 宽或 `<=720px` 高的窗口仍提升为视口固定层；861×800、1024×768 与 1440×1000 保留舞台内遮罩并允许纵向滚动，桌面侧栏与重开按钮不被覆盖。产品树 sha256：`3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411`（161 文件）。证据来自两棵固定归档树（Before `df15daf3`、After `e725bb76`），不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。后续证据 / 文档 / 测试提交不改产品源码，After 产品树仍与 `e725bb76`（以及历史分支提交 `955d01c7`）逐字节一致。
 - **场景**：`#/games/2048?debug=1&seed=135&board=...&challenge=<固定好友卡>`，预置成就进度 `2048` 9 局、每日打卡 2 天；点「开始游戏」后按一次 `ArrowLeft` 合并成无路可走的终局。结算遮罩显示「新纪录！」、本局新解锁「2048·十局」「十局成就」与下一枚「贪食蛇·首局，还差 1 局」、保存战报、发起挑战、挑战对比块与重开按钮（含对比块时卡片高约 616px，高于 861×800 的 416px 舞台、1024×768 的 399px 舞台与 1440×1000 的 480px 舞台，确保覆盖「放不下时可滚动」路径）。
 - **采集环境**：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`），真实 Chromium headless，深色主题、`reducedMotion: reduce`、`zh-CN`、UTC、DPR 1；两版产品树均由 `vite build` + `scripts/generate-pwa.mjs` 真实构建并由 `vite preview` 提供，不是 mockup。
 - **复采命令**：
@@ -12,16 +12,16 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1472-t1-before .plan/plan-1472-t1-after
 git archive df15daf3 | tar -x -C .plan/plan-1472-t1-before
-git archive 955d01c7 | tar -x -C .plan/plan-1472-t1-after
+git archive e725bb76 | tar -x -C .plan/plan-1472-t1-after
 npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \
-  --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6
+  --after-commit e725bb76efd10dadc15c75a110097160832a0229
 ```
 
-`--after-commit` 必须等于固定 After 归档 commit 的完整 40 位 SHA（`955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`）；传入其他 commit 会在构建前报错，报错指向固定的 `955d01c7` 归档而不是把传入 commit 当作固定归档，provenance 也只记录固定归档 commit。两棵归档树都必须在 `vite build` 前通过固定产品树 sha256 与 161 文件校验；当前工作树的产品树不参与校验，因此可在任意当前 `main` 工作树上复采。脚本在写出任何 PNG / 报告前断言：Before 产品树 sha256 固定为 `f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e`（161 文件），After 产品树 sha256 固定为 `3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411`（161 文件），只校验 Before / After 两棵固定归档树而不比较当前工作树；每个视口都真实到达终局、成就反馈与挑战对比块可见、按钮高度 ≥44px、无横向滚动、进度写入 10 局。Before 在 861×800 / 1024×768 / 1440×1000 断言 `overflow-y: visible`、尝试滚到底后 `scrollTop` 仍为 0 且卡片底部落在舞台裁切区外；After 断言卡片顶部在 `scrollTop: 0` 可见、滚到底后卡片底部（含对比块）进入舞台 / 视口内且 `scrollTop > 0`，861×800 / 1024×768 / 1440×1000 的 `document.elementFromPoint` 在侧栏重开按钮中心命中按钮本身（未被遮罩拦截），窄 / 矮视口仍为 `position: fixed` + `z-index: 30` 舞台。逐项断言与几何数据见 [`capture-report.json`](./capture-report.json)。
+`--after-commit` 必须等于固定 After 归档 commit 的完整 40 位 SHA（`e725bb76efd10dadc15c75a110097160832a0229`）；传入其他 commit 会在构建前报错，报错指向固定的 `e725bb76` 归档而不是把传入 commit 当作固定归档，provenance 也只记录固定归档 commit。两棵归档树都必须在 `vite build` 前通过固定产品树 sha256 与 161 文件校验；当前工作树的产品树不参与校验，因此可在任意当前 `main` 工作树上复采。脚本在写出任何 PNG / 报告前断言：Before 产品树 sha256 固定为 `f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e`（161 文件），After 产品树 sha256 固定为 `3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411`（161 文件），只校验 Before / After 两棵固定归档树而不比较当前工作树；每个视口都真实到达终局、成就反馈与挑战对比块可见、按钮高度 ≥44px、无横向滚动、进度写入 10 局。Before 在 861×800 / 1024×768 / 1440×1000 断言 `overflow-y: visible`、尝试滚到底后 `scrollTop` 仍为 0 且卡片底部落在舞台裁切区外；After 断言卡片顶部在 `scrollTop: 0` 可见、滚到底后卡片底部（含对比块）进入舞台 / 视口内且 `scrollTop > 0`，861×800 / 1024×768 / 1440×1000 的 `document.elementFromPoint` 在侧栏重开按钮中心命中按钮本身（未被遮罩拦截），窄 / 矮视口仍为 `position: fixed` + `z-index: 30` 舞台。逐项断言与几何数据见 [`capture-report.json`](./capture-report.json)。
 
 ## 桌面宽屏 1440×1000
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 1440×1000](./before-2048-gameover-1440x1000.png) | ![After 1440×1000](./after-2048-gameover-1440x1000.png) |
 
@@ -29,37 +29,37 @@ After 在舞台内滚动（`scrollTop` 0 → 170）；侧栏重开按钮保持�
 
 ### 1280×720
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 1280×720](./before-2048-gameover-1280x720.png) | ![After 1280×720](./after-2048-gameover-1280x720.png) |
 
 ### 1024×768
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 1024×768](./before-2048-gameover-1024x768.png) | ![After 1024×768](./after-2048-gameover-1024x768.png) |
 
 ### 861×800
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 861×800](./before-2048-gameover-861x800.png) | ![After 861×800](./after-2048-gameover-861x800.png) |
 
 ### 768×640
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 768×640](./before-2048-gameover-768x640.png) | ![After 768×640](./after-2048-gameover-768x640.png) |
 
 ### 667×375
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 667×375](./before-2048-gameover-667x375.png) | ![After 667×375](./after-2048-gameover-667x375.png) |
 
 ### 320×640
 
-| Before（`df15daf3`） | After（`955d01c7`） |
+| Before（`df15daf3`） | After（`e725bb76`） |
 | --- | --- |
 | ![Before 320×640](./before-2048-gameover-320x640.png) | ![After 320×640](./after-2048-gameover-320x640.png) |
 

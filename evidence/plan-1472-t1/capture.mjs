@@ -7,7 +7,7 @@
  *           viewport-fixed scroller at <=860px wide or <=720px tall; at
  *           1024x768 and 861x800 the finished card overflows the clipped square
  *           stage with no way to scroll to the bottom actions.
- *   after:  rebased PR product tree (955d01c7, same #1486 contract as main) —
+ *   after:  main squash merge of PR #1471 (e725bb76; same product tree as historical 955d01c7 and same #1486 contract as main) —
  *           the gameover overlay is always a vertical flex scroller (centred
  *           when it fits, top-aligned and scrollable when it does not), while
  *           the viewport-fixed promotion stays behind the narrow/short
@@ -19,9 +19,9 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1472-t1-before .plan/plan-1472-t1-after
  *   git archive df15daf3 | tar -x -C .plan/plan-1472-t1-before
- *   git archive 955d01c7 | tar -x -C .plan/plan-1472-t1-after
+ *   git archive e725bb76 | tar -x -C .plan/plan-1472-t1-after
  *   npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \
- *     --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6
+ *     --after-commit e725bb76efd10dadc15c75a110097160832a0229
  *
  * `--after-commit` must equal the pinned After archive commit; the flag is
  * validated before any tree is built. Both archive trees have pinned

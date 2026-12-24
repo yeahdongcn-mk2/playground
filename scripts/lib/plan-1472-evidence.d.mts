@@ -5,7 +5,10 @@
 
 /** Pinned Before baseline commit (`main` before PR #1471). */
 export const BASELINE_COMMIT: string;
-/** Pinned After archive commit (rebased PR #1471 product tree). */
+/**
+ * Pinned After archive commit (main squash merge of PR #1471; same product tree
+ * as `955d01c7`).
+ */
 export const AFTER_COMMIT: string;
 /** Product-tree digest of the Before baseline. */
 export const BEFORE_PRODUCT_TREE_SHA256: string;

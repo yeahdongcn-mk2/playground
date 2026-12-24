@@ -2,15 +2,15 @@
   "title": "2048 hub card controls copy Before / After evidence (Issue #1745)",
   "baselineCommit": "29300ba8bb822916e6c3936f66427b6db3882e20",
   "baselineShort": "29300ba8",
-  "afterCommit": "c08b81f5c8dcdcc6d07c1ffafa9eb3028bb1d7a1",
-  "afterShort": "c08b81f5",
+  "afterCommit": "e4678f2b45ba92b1732444b2c28899794e6312ac",
+  "afterShort": "e4678f2b",
   "provenance": {
     "before": {
       "commit": "29300ba8bb822916e6c3936f66427b6db3882e20",
       "indexSha256": "f989b5ce4f95299b4c799f0f758361e55a20dbf42b3ff3b3f751ab0e1de8aeed"
     },
     "after": {
-      "commit": "c08b81f5c8dcdcc6d07c1ffafa9eb3028bb1d7a1",
+      "commit": "e4678f2b45ba92b1732444b2c28899794e6312ac",
       "indexSha256": "6629292aae0b2d3c879f8d9368f5c7ac698a42506a9487cbea92a5a6cae6de4f"
     }
   },
