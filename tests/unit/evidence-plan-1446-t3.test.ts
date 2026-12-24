@@ -12,6 +12,14 @@ import {
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
+/**
+ * Explicit Vitest budget for the README reproduction-pin guard: the shared
+ * reachability helper spawns several git commands per pin, which can exceed
+ * Vitest's 5000ms default on a loaded host. The helper's own child-process
+ * timeouts are unchanged.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence/plan-1446-t3');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
@@ -291,7 +299,7 @@ describe('evidence/plan-1446-t3 main-reachable evidence guard', () => {
     for (const verdict of summary.skipped) {
       expect(verdict.status).toBe('unknown');
     }
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it('matches every PNG signature, IHDR size, byte length, sha256 and report row', () => {
     for (const shot of SHOTS) {

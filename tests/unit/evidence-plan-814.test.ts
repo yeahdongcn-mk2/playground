@@ -36,6 +36,14 @@ import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 import { decodeChallengeLink } from '../../src/share/challenge-link';
 
 /**
+ * Explicit Vitest budget for the README reproduction-pin guard: the shared
+ * reachability helper spawns several git commands per pin, which can exceed
+ * Vitest's 5000ms default on a loaded host. The helper's own child-process
+ * timeouts are unchanged.
+ */
+const README_PIN_CASE_TIMEOUT_MS = 60_000;
+
+/**
  * Structure guard for the #814 Before / After evidence: the 320×640 Snake
  * settlement before and after the terminal overlay stopped being clipped by the
  * square stage.
@@ -1058,7 +1066,7 @@ describe('evidence/plan-814', () => {
       parseDocDimensions(docs),
       'docs 章节不能新增截图尺寸表格行',
     ).toEqual([]);
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it('keeps the docs screenshot directory and manifests free of the new PNGs', () => {
     const docsPngs = readdirSync(DOCS_DIR).filter((file) =>
@@ -1130,7 +1138,7 @@ describe('evidence/plan-814 main-reachable reproduction pins', () => {
     expect(readme).toContain('ca38c3aae61dce26af5f6e23c83798723f81e3d9');
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.provenance.after.commit).toBe(AFTER_COMMIT);
-  });
+  }, README_PIN_CASE_TIMEOUT_MS);
 
   it('commits the reproducible After patch with its recorded sha256', () => {
     const bytes = readFileSync(join(ROOT, AFTER_PATCH));
