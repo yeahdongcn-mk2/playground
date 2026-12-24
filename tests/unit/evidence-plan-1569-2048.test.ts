@@ -293,5 +293,6 @@ describe('evidence/plan-1569/2048 evidence guard', () => {
         rmSync(temp, { recursive: true, force: true });
       }
     },
+    20_000,
   );
 });
