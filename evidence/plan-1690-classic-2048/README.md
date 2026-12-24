@@ -3,20 +3,20 @@
 本目录是 Issue #1690 在最终 `main` 上重采的 2048 键盘闭环、操作面板键帽文案与 ready 主按钮焦点 Before / After 真实构建截图证据。改动把 `src/games/2048/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('2048')` 驱动，新增「空格 / Enter 开始 / 继续」与「P / Esc 暂停 / 继续」两行，补齐 `P` / `Esc` 暂停与继续的键盘闭环，并在路由挂载后保留视图设置的 ready 主按钮焦点。
 
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有方向键 / 触屏 / `R` 三行；按 `P` 没有暂停行为，状态保持「进行中」；ready 主按钮「开始游戏」不持有焦点（焦点落在路由视图容器）。
-- **After 变更**：`29300ba8bb822916e6c3936f66427b6db3882e20`（最终运行时树；包含 ready 主按钮焦点修复，即未合入分支提交 `5c4502f0fd8818915c03f57e0996ea3a44c00110` 的等价合并提交 `eb7e5795ceae20ba2f775fbfa9d56de639a0e833`，`src/` 与该修复一致）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；ready 主按钮「开始游戏」持有焦点；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
+- **After 变更**：`93c2af37782671bde0459954bd8bf00675ddc3e3`（当前运行时树；包含 ready 主按钮焦点修复，即未合入分支提交 `5c4502f0fd8818915c03f57e0996ea3a44c00110` 的等价合并提交 `eb7e5795ceae20ba2f775fbfa9d56de639a0e833`，`src/` 与该修复一致；`src/app/app.ts` 另接入共享手柄服务下发，不改变本页可见行为）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；ready 主按钮「开始游戏」持有焦点；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按实际决定面板文案与焦点的源码 sha256 钉住两棵树，漂移即拒绝采集。
 
 ## 源码钉住（构建前校验 sha256）
 
-| 文件 | Before（`9cd2abae`） | After（`29300ba8`） |
+| 文件 | Before（`9cd2abae`） | After（`93c2af37`） |
 | --- | --- | --- |
 | `src/games/2048/view.ts` | `3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40` | `157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5` |
 | `src/games/2048/scene.ts` | `668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27` | `668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27` |
 | `src/games/2048/2048.css` | `80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130` | `80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130` |
 | `src/styles/app.css` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` |
 | `src/share/keyboard-controls.ts` | 不存在（基线未引入共享契约） | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
-| `src/app/app.ts` | `632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7` | `f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b` |
+| `src/app/app.ts` | `632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7` | `ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de` |
 
 ## 同一采集场景
 
@@ -42,7 +42,7 @@
 | ready | mobile-320x640 | [`before-2048-ready-mobile-320x640.png`](./before-2048-ready-mobile-320x640.png) | 640×3088 | 536868 | `4b6ec1bc9045dff865d0e0920f2024232c147e08cfa2d71de93468d89458462c` |
 | paused | mobile-320x640 | [`before-2048-paused-mobile-320x640.png`](./before-2048-paused-mobile-320x640.png) | 640×3088 | 378135 | `adfda928b9826025495fbb2ec66dd23490e4a373d79ff1df7cacc2631de0e957` |
 
-### After（`29300ba8`）
+### After（`93c2af37`）
 
 | 场景 | 视口 | 文件 | PNG 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
@@ -59,7 +59,7 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1690-classic-2048-before .plan/plan-1690-classic-2048-after
 git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-classic-2048-before
-git archive 29300ba8bb822916e6c3936f66427b6db3882e20 | tar -x -C .plan/plan-1690-classic-2048-after
+git archive 93c2af37782671bde0459954bd8bf00675ddc3e3 | tar -x -C .plan/plan-1690-classic-2048-after
 npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs
 ```
 

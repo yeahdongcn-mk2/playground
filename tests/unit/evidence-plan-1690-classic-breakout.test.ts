@@ -32,8 +32,8 @@ const GUARD_PATH = 'tests/unit/evidence-plan-1690-classic-breakout.test.ts';
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
-const AFTER_COMMIT = '5c4502f0fd8818915c03f57e0996ea3a44c00110';
-const AFTER_SHORT = '5c4502f0';
+const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
+const AFTER_SHORT = '93c2af37';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =
@@ -51,7 +51,7 @@ const KEYBOARD_CONTROLS_SHA256 =
 const BEFORE_APP_TS_SHA256 =
   '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
 const AFTER_APP_TS_SHA256 =
-  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
+  'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
 const CURRENT_SOURCE_PATHS = {
   view: join(ROOT, 'src/games/breakout/view.ts'),
   scene: join(ROOT, 'src/games/breakout/scene.ts'),
@@ -158,8 +158,8 @@ const SHOTS: readonly Shot[] = [
     viewport: 'desktop-1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 330244,
-    sha256: 'e87b1ffca9277706527e4dd7e28d40adc226fdd4a481df68139c24ec033b1586',
+    bytes: 330245,
+    sha256: 'ee065ad96cd9125689d359ccd4a882b9412d777d23c2a1c28a35b47ae50662d1',
   },
   {
     file: 'after-breakout-ready-mobile-320x640.png',

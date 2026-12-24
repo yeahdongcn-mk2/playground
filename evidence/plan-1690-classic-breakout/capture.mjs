@@ -72,7 +72,7 @@ const TEMP_DIR = '.plan/plan-1690-classic-breakout-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '5c4502f0fd8818915c03f57e0996ea3a44c00110';
+const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =
@@ -90,7 +90,7 @@ const KEYBOARD_CONTROLS_SHA256 =
 const BEFORE_APP_TS_SHA256 =
   '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
 const AFTER_APP_TS_SHA256 =
-  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
+  'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';

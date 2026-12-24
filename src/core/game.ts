@@ -1,4 +1,5 @@
 import type { AudioService } from './audio';
+import type { GamepadRuntime } from './gamepad';
 import type { StorageService } from './storage';
 import type { ChallengeStartConfig } from '../share/challenge-link';
 import type { GhostRun } from '../share/ghost-contract';
@@ -25,6 +26,11 @@ export interface GameMeta {
 export interface GameServices {
   readonly storage: StorageService;
   readonly audio: AudioService;
+  /**
+   * Shared gamepad runtime owned by the app. Optional so callers and tests
+   * that mount a game without a controller keep the existing behavior.
+   */
+  readonly gamepad?: GamepadRuntime;
   readonly reduceMotion: boolean;
 }
 

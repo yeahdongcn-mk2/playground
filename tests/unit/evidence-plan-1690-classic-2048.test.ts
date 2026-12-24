@@ -13,7 +13,7 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  * `evidence/plan-1690-classic-2048/capture.mjs` inside the fixed Playwright
  * container from two git-archive product trees: Before is main 9cd2abae
  * (hand-written panel keycaps, P/Escape do nothing, READY primary button is
- * not focused) and After is final runtime tree 29300ba8 (shared keyboard
+ * not focused) and After is current runtime tree 93c2af37 (shared keyboard
  * contract panel rows, P/Escape pause, READY primary button keeps focus after
  * the route view mounts). This suite never runs the capture; it re-reads the
  * committed bytes and fails when the file list, PNG sizes/bytes/sha256,
@@ -32,8 +32,8 @@ const GUARD_PATH = 'tests/unit/evidence-plan-1690-classic-2048.test.ts';
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
-const AFTER_COMMIT = '29300ba8bb822916e6c3936f66427b6db3882e20';
-const AFTER_SHORT = '29300ba8';
+const AFTER_COMMIT = '93c2af37782671bde0459954bd8bf00675ddc3e3';
+const AFTER_SHORT = '93c2af37';
 const FOCUS_FIX_COMMIT = '5c4502f0fd8818915c03f57e0996ea3a44c00110';
 const FOCUS_FIX_MERGE_COMMIT = 'eb7e5795ceae20ba2f775fbfa9d56de639a0e833';
 const BEFORE_VIEW_SHA256 =
@@ -53,7 +53,7 @@ const KEYBOARD_CONTROLS_SHA256 =
 const BEFORE_APP_TS_SHA256 =
   '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
 const AFTER_APP_TS_SHA256 =
-  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
+  'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
 const CURRENT_SOURCE_PATHS = {
   view: join(ROOT, 'src/games/2048/view.ts'),
   scene: join(ROOT, 'src/games/2048/scene.ts'),
