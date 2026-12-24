@@ -258,6 +258,8 @@ class MemoryStore implements KeyValueStore {
  * Injected fake gamepad runtime: no hardware, no browser Gamepad API. It emits
  * the same connection / action shapes as `GamepadService` (press + tap on a
  * new press edge, one release on release, filtered by the subscribed game id).
+ * Like `GamepadService.subscribe()`, subscribing polls immediately and emits a
+ * connection event for every controller that is already connected.
  */
 class FakeGamepadRuntime implements GamepadRuntime {
   readonly subscriptions: Array<{
@@ -274,6 +276,14 @@ class FakeGamepadRuntime implements GamepadRuntime {
   ): () => void {
     const record = { listener, options, active: true };
     this.subscriptions.push(record);
+    for (const index of this.connectedIndices()) {
+      this.emit({
+        type: 'connection',
+        index,
+        connected: true,
+        connectedIndices: this.connectedIndices(),
+      });
+    }
     return () => {
       record.active = false;
     };
@@ -5547,6 +5557,7 @@ describe('snake gamepad input', () => {
     gamepad.connect(0);
     const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
     expect(scene.engine.currentStatus).toBe('ready');
+    expect(gamepadHintElement(root)?.textContent).toBe(gamepadHintFor('snake'));
 
     tapGamepadAction(gamepad, 0, 'primary');
     expect(scene.engine.currentStatus).toBe('running');
@@ -5575,6 +5586,22 @@ describe('snake gamepad input', () => {
     expect(scene.engine.state.score).toBe(0);
     expect(scene.engine.state.snake[0]).toEqual({ x: 10, y: 10 });
     expect(scene.engine.state.direction).toBe('right');
+  });
+
+  it('starts a single-player round from READY with a direction press', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+    expect(scene.engine.currentStatus).toBe('ready');
+
+    tapGamepadAction(gamepad, 0, 'up');
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(announcerText(root)).toBe('游戏开始');
+
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('up');
+    expect(scene.engine.state.snake[0]).toEqual({ x: 10, y: 9 });
   });
 
   it('plays a full round from READY to settlement with gamepad input only', async () => {
@@ -5858,12 +5885,16 @@ describe('snake gamepad input', () => {
     tapGamepadAction(gamepad, 1, 'pause');
     expect(gameRoot?.dataset.status).toBe('paused');
     const paused = duelState();
+    tapGamepadAction(gamepad, 0, 'up');
+    tapGamepadAction(gamepad, 1, 'down');
     tickDuel(2);
     expect(duelState()).toEqual(paused);
 
     tapGamepadAction(gamepad, 0, 'pause');
     expect(gameRoot?.dataset.status).toBe('running');
     tickDuel();
+    expect(duelState().player1.direction).toBe(paused.player1.direction);
+    expect(duelState().player2.direction).toBe(paused.player2.direction);
     expect(duelState().player1.snake[0]).not.toEqual(
       paused.player1.snake[0],
     );
