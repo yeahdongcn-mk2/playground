@@ -778,6 +778,11 @@
   letter-spacing: 0.12em;
 }
 
+/* The connection hint spans the full row so the longer copy stays readable. */
+.zhen-sha-hints .zhen-sha-gamepad-hint {
+  grid-column: 1 / -1;
+}
+
 .zhen-sha-gesture-note {
   width: min(100%, 420px);
   margin: 8px auto 0;

@@ -1,5 +1,6 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
+import type { GamepadEvent } from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import {
   hasRecordedAchievementProgress,
@@ -9,6 +10,7 @@ import {
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { createGhostLedger } from '../../share/ghost-ledger';
+import { gamepadHintFor } from '../../share/gamepad-controls';
 import {
   INTERACTIVE_FOCUS_SELECTOR,
   keyboardActionForCode,
@@ -109,6 +111,9 @@ const TUTORIAL_PULSE_ANIMATION = 'zhen-sha-tutorial-pulse 1100ms ease-in-out inf
 
 /** Keyboard game id used to look up the shared press / release bindings. */
 const KEYBOARD_GAME_ID = 'zhen-sha';
+/** Shared game id used to look up the gamepad action filter and hint. */
+const GAMEPAD_GAME_ID = 'zhen-sha';
+const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);
 
 /**
  * Keys and action copy come straight from the shared keyboard contract so the
@@ -433,6 +438,7 @@ export function mountZhenSha(
   const canvas = query<HTMLCanvasElement>(root, '[data-testid="zhen-sha-canvas"]');
   const tutorialHint = query<HTMLElement>(root, '[data-testid="tutorial-hint"]');
   const tutorialRing = query<HTMLElement>(root, '[data-testid="tutorial-ring"]');
+  const gestureHints = query<HTMLElement>(root, '[data-testid="gesture-hints"]');
   const gestureNote = query<HTMLElement>(root, '[data-testid="gesture-note"]');
   const sidebarNote = query<HTMLElement>(root, '[data-testid="sidebar-note"]');
   const overlay = query<HTMLElement>(root, '[data-testid="overlay"]');
@@ -582,9 +588,14 @@ export function mountZhenSha(
   let discardPromptButton: HTMLButtonElement | null = null;
   let pointerDown = false;
   /** Which input started the current held press; null while nothing is held. */
-  let pressSource: 'pointer' | 'keyboard' | null = null;
+  let pressSource: 'pointer' | 'keyboard' | 'gamepad' | null = null;
   /** The key currently driving a held press, so its keyup can release it. */
   let activeKeyboardCode: string | null = null;
+  /** Controller index driving a held A press, so its release can end it. */
+  let activeGamepadIndex: number | null = null;
+  /** The single connection hint, present only while a controller is connected. */
+  let gamepadHintElement: HTMLElement | null = null;
+  let unsubscribeGamepad: (() => void) | null = null;
   let charged = false;
   let holdMs = 0;
   let flash: Flash | null = null;
@@ -1331,6 +1342,7 @@ export function mountZhenSha(
     pointerDown = false;
     pressSource = null;
     activeKeyboardCode = null;
+    activeGamepadIndex = null;
     charged = false;
     holdMs = 0;
     stage.classList.remove('is-pressed');
@@ -1412,13 +1424,85 @@ export function mountZhenSha(
     render();
   }
 
+  /** Whether focus currently sits on a control that owns its own activation. */
+  function hasInteractiveFocus(): boolean {
+    const active = document.activeElement;
+    return active instanceof Element && active.closest(INTERACTIVE_FOCUS_SELECTOR) !== null;
+  }
+
   function isInteractiveKeyboardTarget(event: KeyboardEvent): boolean {
     const target = event.target;
     if (target instanceof Element && target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null) {
       return true;
     }
-    const active = document.activeElement;
-    return active instanceof Element && active.closest(INTERACTIVE_FOCUS_SELECTOR) !== null;
+    return hasInteractiveFocus();
+  }
+
+  /**
+   * Keep exactly one `gamepad-hint` in the gesture hints while any controller
+   * is connected, and restore the untouched DOM once every controller leaves.
+   */
+  function syncGamepadHint(connected: boolean): void {
+    if (!connected) {
+      gamepadHintElement?.remove();
+      gamepadHintElement = null;
+      return;
+    }
+    if (gamepadHintElement !== null || GAMEPAD_HINT === null) {
+      return;
+    }
+    const hint = document.createElement('li');
+    hint.className = 'zhen-sha-gamepad-hint';
+    hint.dataset.testid = 'gamepad-hint';
+    hint.textContent = GAMEPAD_HINT;
+    gestureHints.append(hint);
+    gamepadHintElement = hint;
+  }
+
+  /**
+   * Map the shared gamepad contract onto the same press lifecycle as pointer
+   * and keyboard input: A press / release drives block / charge / strike, Y
+   * runs the existing restart, and `tap` is ignored so a held action never
+   * double-fires. No DOM events are synthesised for either action.
+   */
+  function onGamepadEvent(event: GamepadEvent): void {
+    if (!running) {
+      return;
+    }
+    if (event.type === 'connection') {
+      syncGamepadHint(event.connectedIndices.length > 0);
+      return;
+    }
+    if (event.action === 'restart') {
+      if (event.phase === 'press') {
+        restart();
+      }
+      return;
+    }
+    if (event.action !== 'primary') {
+      return;
+    }
+    if (event.phase === 'press') {
+      // Space / Enter keep native activation on interactive controls; A must
+      // not start a duel press while focus sits on one of them either.
+      if (
+        hasInteractiveFocus() ||
+        resumePending ||
+        engine.currentStatus !== 'playing' ||
+        pointerDown
+      ) {
+        return;
+      }
+      pressSource = 'gamepad';
+      activeGamepadIndex = event.index;
+      beginPress();
+    } else if (
+      event.phase === 'release' &&
+      pressSource === 'gamepad' &&
+      activeGamepadIndex === event.index
+    ) {
+      endPress();
+    }
   }
 
   function isZhenShaKeyboardCode(code: string): boolean {
@@ -1613,6 +1697,9 @@ export function mountZhenSha(
     restartButton.removeEventListener('click', restart);
     overlayRestart.removeEventListener('click', restart);
     saveSealButton.removeEventListener('click', onSaveSeal);
+    unsubscribeGamepad?.();
+    unsubscribeGamepad = null;
+    syncGamepadHint(false);
   }
 
   stage.addEventListener('pointerdown', onPointerDown);
@@ -1634,6 +1721,11 @@ export function mountZhenSha(
     showResumePrompt(savedRun.state);
   }
   startLoop();
+  if (services.gamepad !== undefined) {
+    unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
+      gameId: GAMEPAD_GAME_ID,
+    });
+  }
 
   let destroyed = false;
   const destroy: () => void = () => {
