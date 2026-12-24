@@ -9,12 +9,14 @@ e2e 与六款游戏 Before / After 证据由 #1878 承接；本目录只覆盖�
 | 阶段 | 产品 commit | 说明 |
 | --- | --- | --- |
 | Before | `be7968ed38d26f5715206852d44a01e0a231d50a`（`be7968ed`，本任务变基所基于的最新 `main` 基线） | 扫雷尚未订阅共享手柄服务；即使连接标准手柄，也只显示原有的指针与键盘操作说明，没有 `gamepad-hint` |
-| After | `77ca00c19eac4729aa2582b15c8d72ec42c360c9`（`77ca00c1`，本任务的扫雷实现与测试提交） | 连接手柄时在 `.minesweeper-panel` 的第一张操作卡片追加唯一的 `data-testid="gamepad-hint"`，文案取 `gamepadHintFor('minesweeper')` |
+| After | `4de690f6cd49b7cbaa542968aefea1399dab3417`（`4de690f6`，`origin/main` 上重新落地扫雷手柄改动的 squash 合并提交） | 连接手柄时在 `.minesweeper-panel` 的第一张操作卡片追加唯一的 `data-testid="gamepad-hint"`，文案取 `gamepadHintFor('minesweeper')` |
 
-After 是本任务把旧 PR #1891 的扫雷手柄实现（`src/games/minesweeper/view.ts`，含挂载中止
-时释放订阅的修复）与 `src/games/minesweeper/view.test.ts` 的 fake 手柄测试重放到最新
-`main`（`be7968ed`）后的提交；两侧的扫雷产品源码与样式逐字节不同处只在 `view.ts`，
-采集前由脚本按 SHA-256 锁定。
+After 是 `origin/main` 上重新落地扫雷手柄改动的 squash 合并提交 `4de690f6`：它把旧
+PR #1891 的扫雷手柄实现（`src/games/minesweeper/view.ts`，含挂载中止时释放订阅的修复）
+与 `src/games/minesweeper/view.test.ts` 的 fake 手柄测试重放到 `main`，产品树与历史
+PR 分支提交 `77ca00c19eac4729aa2582b15c8d72ec42c360c9`（`77ca00c1`）逐字节相同。
+`77ca00c1` 不是 `origin/main` 祖先，只保留为历史产品提交说明，不再作为可复采 pin。
+两侧的扫雷产品源码与样式逐字节不同处只在 `view.ts`，采集前由脚本按 SHA-256 锁定。
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入：
 
@@ -82,7 +84,7 @@ After 页面在既有第一张操作卡片末尾显示唯一的连接提示
 npm run deps:worktree
 mkdir -p .plan/plan-1877-t1-before .plan/plan-1877-t1-after
 git archive be7968ed38d26f5715206852d44a01e0a231d50a | tar -x -C .plan/plan-1877-t1-before
-git archive 77ca00c19eac4729aa2582b15c8d72ec42c360c9 | tar -x -C .plan/plan-1877-t1-after
+git archive 4de690f6cd49b7cbaa542968aefea1399dab3417 | tar -x -C .plan/plan-1877-t1-after
 ```
 
 然后经仓库固定容器入口采集：
@@ -91,8 +93,10 @@ git archive 77ca00c19eac4729aa2582b15c8d72ec42c360c9 | tar -x -C .plan/plan-1877
 npm run screenshots:container -- evidence/plan-1877/t1/capture.mjs
 ```
 
-`77ca00c1` 是本 PR 分支上的产品提交；若本 PR 以 squash 合并，普通克隆可能无法直接
-`git archive` 它，需在合并前复采或从 PR ref 取树（跟踪单 #1908）。
+两棵归档树都固定到 `origin/main` 可达提交（Before `be7968ed`、After `4de690f6`），
+仅含 `origin/main` 的干净克隆即可展开；历史 PR 分支提交 `77ca00c1` 只作说明保留，
+不再出现在复现命令中。`4de690f6` 与 `77ca00c1` 的产品树和上面锁定的源码 SHA-256
+逐字节一致，已提交 PNG 字节与 SHA-256 未变。
 
 脚本会先校验两棵树的上述 SHA-256，再分别构建、预览、拍摄；任一断言漂移都会在写出
 PNG 前失败，不覆盖已发布证据。

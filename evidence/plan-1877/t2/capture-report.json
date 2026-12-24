@@ -2,8 +2,9 @@
   "title": "Zhen Sha gamepad connection hint Before / After evidence (Issue #1877 / t2 / PR #1893)",
   "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
   "baselineShort": "3d82e8f6",
-  "afterCommit": "6bd508a4de75949fc09079f75a15d047dfd16879",
-  "afterShort": "6bd508a4",
+  "afterCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+  "afterShort": "3d82e8f6",
+  "afterPatch": "evidence/plan-1877/t2/after-product.patch",
   "provenance": {
     "before": {
       "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
@@ -17,7 +18,7 @@
       }
     },
     "after": {
-      "commit": "6bd508a4de75949fc09079f75a15d047dfd16879",
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
       "hashes": {
         "view": "933b256ac5a930e493df683ddf9c4d59ca937fae2b806aecd617e7f03cc44515",
         "css": "b4fae518274a2c939c75bbacc6dcaab3bcbf04e9931183e0d10cd3b0596dd158",
