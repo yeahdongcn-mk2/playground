@@ -272,6 +272,12 @@ export interface CaptureManifestedScreenshotOptions {
   attempts?: number;
   allowNewBytes?: boolean;
   expectedSha256?: string | null;
+  /**
+   * Tail advice after the miss error's `Nothing was written.` prefix. Pass a
+   * caller-specific next step when the capture flow does not support
+   * `--allow-new-bytes` or manifest updates; omitting it keeps that default.
+   */
+  missHint?: string;
   log?: { warn: (message: string) => void };
 }
 
