@@ -583,24 +583,18 @@ export async function resampleDuelScreenshot(
       }),
   } = {},
 ) {
-  const viewport = DESKTOP_VIEWPORT;
-  let sample = null;
-  await captureManifestedScreenshot({
+  return captureManifestedScreenshot({
     name: fileName,
     engine: 'chromium',
-    fullPage: viewport.fullPage,
+    fullPage: DESKTOP_VIEWPORT.fullPage,
     expectedSha256,
     attempts: MANIFEST_CAPTURE_ATTEMPTS,
     missHint: DUEL_MISS_HINT,
     openPage,
-    prepare: async (page) => {
-      sample = await preparePage(page);
-    },
+    prepare: preparePage,
     closePage: (page) => page.context().close(),
     write: writeScreenshot,
   });
-  check(sample !== null, `${fileName}: the resampler returned without a sample`);
-  return sample;
 }
 
 async function captureProgress(browser, origin, records, assertionsByLabel) {
