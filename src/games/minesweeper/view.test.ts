@@ -1070,6 +1070,97 @@ describe('minesweeper gamepad controls', () => {
     expect(tabStops(root)).toEqual([cell(root, ROWS - 2, COLS - 2)]);
   });
 
+  it('keeps direction and restart inert behind the resume prompt', async () => {
+    const store = new MemoryStore();
+    const first = await mount(createServices(store, new FakeGamepad()).services);
+    clickCell(first, 1, 1);
+    expect(statusOf(first)).toBe('playing');
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    const savedRaw = store.getItem('playground:v1:minesweeper.run');
+    expect(savedRaw).not.toBeNull();
+
+    const gamepad = new FakeGamepad();
+    const remounted = await mount(createServices(store, gamepad).services);
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    const resumeButton = remounted.querySelector<HTMLButtonElement>(
+      '[data-testid="run-resume"]',
+    );
+    if (!resumeButton) {
+      throw new Error('Expected the run-resume button');
+    }
+    // The prompt owns focus; neither the arrow edges nor restart may move
+    // focus (or the roving tab stop) behind it or touch the frozen board.
+    expect(document.activeElement).toBe(resumeButton);
+    expect(tabStops(remounted)).toEqual([cell(remounted, 0, 0)]);
+
+    for (const action of ['up', 'down', 'left', 'right'] as const) {
+      gamepad.press(action);
+      gamepad.release(action);
+    }
+    expect(document.activeElement).toBe(resumeButton);
+    expect(tabStops(remounted)).toEqual([cell(remounted, 0, 0)]);
+    expect(statusOf(remounted)).toBe('ready');
+    expect(cell(remounted, 1, 1).dataset.revealed).toBeUndefined();
+    expect(store.getItem('playground:v1:minesweeper.run')).toBe(savedRaw);
+
+    gamepad.press('restart');
+    gamepad.release('restart');
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    expect(document.activeElement).toBe(resumeButton);
+    expect(tabStops(remounted)).toEqual([cell(remounted, 0, 0)]);
+    expect(statusOf(remounted)).toBe('ready');
+    expect(cell(remounted, 1, 1).dataset.revealed).toBeUndefined();
+    expect(store.getItem('playground:v1:minesweeper.run')).toBe(savedRaw);
+  });
+
+  it('keeps direction from moving focus off the won or lost settlement button', async () => {
+    const gamepad = new FakeGamepad();
+    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+    gamepad.connect(0);
+    // Open a safe cell first so the fixed debug layout is planted.
+    clickCell(root, 1, 1);
+    expect(statusOf(root)).toBe('playing');
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+    const wonPrimary = overlayPrimary(root);
+    expect(document.activeElement).toBe(wonPrimary);
+    const wonTabStops = tabStops(root);
+
+    for (const action of ['up', 'down', 'left', 'right'] as const) {
+      gamepad.press(action);
+      gamepad.release(action);
+    }
+    expect(document.activeElement).toBe(wonPrimary);
+    expect(tabStops(root)).toEqual(wonTabStops);
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    const lossGamepad = new FakeGamepad();
+    const lossRoot = await mount(
+      createServices(new MemoryStore(), lossGamepad).services,
+    );
+    lossGamepad.connect(0);
+    clickCell(lossRoot, MINE_ROW, MINE_COL);
+    expect(statusOf(lossRoot)).toBe('lost');
+    const lostPrimary = overlayPrimary(lossRoot);
+    expect(document.activeElement).toBe(lostPrimary);
+    const lostTabStops = tabStops(lossRoot);
+
+    for (const action of ['up', 'down', 'left', 'right'] as const) {
+      lossGamepad.press(action);
+      lossGamepad.release(action);
+    }
+    expect(document.activeElement).toBe(lostPrimary);
+    expect(tabStops(lossRoot)).toEqual(lostTabStops);
+  });
+
   it('reveals with primary, toggles flags with flag, and restarts with restart', async () => {
     const gamepad = new FakeGamepad();
     const { services, play } = createServices(new MemoryStore(), gamepad);
