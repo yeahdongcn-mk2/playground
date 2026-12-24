@@ -126,6 +126,7 @@ export class TetrisScene {
   private gravityClock = 0;
   private softDropClock = 0;
   private softDropHeld = false;
+  private gamepadSoftDropHeld = false;
   private readyFired = false;
   private disposed = false;
   private now = 0;
@@ -172,7 +173,23 @@ export class TetrisScene {
     this.gravityClock = 0;
     this.softDropClock = 0;
     this.softDropHeld = false;
+    this.gamepadSoftDropHeld = false;
     this.clearedFlashUntil = 0;
+  }
+
+  /**
+   * Hold or release the gamepad soft drop. Keyboard and gamepad holds are
+   * independent: releasing one source keeps accelerated fall running while the
+   * other is still held, so the two inputs coexist without preempting.
+   */
+  setGamepadSoftDrop(held: boolean): void {
+    if (this.disposed) {
+      return;
+    }
+    this.gamepadSoftDropHeld = held;
+    if (!held && !this.softDropHeld) {
+      this.softDropClock = 0;
+    }
   }
 
   /**
@@ -216,12 +233,13 @@ export class TetrisScene {
     this.now = time;
     const frameDelta = Math.min(delta, MAX_FRAME_DELTA);
 
+    const softDropHeld = this.softDropHeld || this.gamepadSoftDropHeld;
     if (this.engine.currentStatus === 'running') {
-      if (this.softDropHeld) {
+      if (softDropHeld) {
         this.softDropClock += frameDelta;
         let guard = 0;
         while (
-          this.softDropHeld &&
+          softDropHeld &&
           this.engine.currentStatus === 'running' &&
           this.softDropClock >= SOFT_DROP_MS &&
           guard < 8
@@ -364,7 +382,9 @@ export class TetrisScene {
     }
     if (directionFromCode(event.code) === 'down') {
       this.softDropHeld = false;
-      this.softDropClock = 0;
+      if (!this.gamepadSoftDropHeld) {
+        this.softDropClock = 0;
+      }
     }
   }
 
@@ -392,6 +412,7 @@ export class TetrisScene {
     }
     this.disposed = true;
     this.softDropHeld = false;
+    this.gamepadSoftDropHeld = false;
     this.softDropClock = 0;
     window.removeEventListener('blur', this.handleWindowBlur);
     this.runtime = null;
@@ -399,6 +420,7 @@ export class TetrisScene {
 
   private readonly handleWindowBlur = (): void => {
     this.softDropHeld = false;
+    this.gamepadSoftDropHeld = false;
     this.softDropClock = 0;
   };
 
