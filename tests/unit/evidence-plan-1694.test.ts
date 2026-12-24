@@ -67,6 +67,18 @@ const SCREENSHOTS_INDEX_HEADING =
   '## 贪食蛇双人同屏 Before/After 来源（Issue #1694 / 子任务 t2）';
 const EVIDENCE_README_LINK_PATH = 'evidence/plan-1694/README.md';
 const GITHUB_BLOB_BASE = 'https://github.com/yeahdongcn-mk2/playground/blob/';
+// The resampler's miss hint must name the pinned sha256 constants, the
+// committed PNG evidence, the README byte/sha256 table and the re-run step.
+const MISS_HINT_FRAGMENTS = [
+  'Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256',
+  'evidence/plan-1694/capture.mjs',
+  'committed PNG evidence',
+  'evidence/plan-1694/README.md',
+  'then re-run the capture.',
+];
+const DEFAULT_MANIFEST_MISS_HINT =
+  'Re-run when the host load drops; if the page changed intentionally, ' +
+  're-run with --allow-new-bytes and update the manifest.';
 const SOURCE_FILES = [
   'src/games/snake/snake-view.ts',
   'src/games/snake/snake.css',
@@ -497,6 +509,11 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(resampler).toContain('await captureManifestedScreenshot({');
     expect(resampler).toContain('expectedSha256,');
     expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
+    expect(resampler).toContain('missHint: DUEL_MISS_HINT,');
+    expect(captureSource).toContain('const DUEL_MISS_HINT =');
+    for (const fragment of MISS_HINT_FRAGMENTS) {
+      expect(captureSource, `missHint fragment ${fragment}`).toContain(fragment);
+    }
     expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
     expect(resampler).toContain('preparePage = async (page) => {');
     expect(resampler).toContain('await replay(page);');
@@ -508,9 +525,13 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(resampler).not.toContain('outputDir: EVIDENCE_DIR,');
     expect(resampler).not.toContain('outputDir: EVIDENCE_PATH,');
     expect(resampler).not.toContain('allowNewBytes');
+    expect(resampler).not.toContain('--allow-new-bytes');
+    expect(resampler).not.toContain('update the manifest');
     expect(resampler).not.toContain('EVIDENCE_PATH');
     expect(resampler).not.toContain('writeReportAtomically');
     expect(captureSource).not.toContain('allowNewBytes');
+    expect(captureSource).not.toContain('--allow-new-bytes');
+    expect(captureSource).not.toContain('update the manifest');
     expect(functionSource('captureProgress')).toContain(
       'expectedSha256: DUEL_PROGRESS_SHA256,',
     );
@@ -597,8 +618,9 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
         probe: { gameStatus: 'running' },
         errors: { console: [], pageErrors: [] },
       }));
-      await expect(
-        resampleDuelScreenshot(
+      let missError: unknown = null;
+      try {
+        await resampleDuelScreenshot(
           {},
           'http://127.0.0.1:4831',
           {
@@ -610,8 +632,27 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
             openPage: async () => fakePage(() => wrongBytes, missContexts),
             preparePage: missPrepare,
           },
-        ),
-      ).rejects.toThrow(/Nothing was written/);
+        );
+      } catch (error) {
+        missError = error;
+      }
+      expect(missError, 'resampler rejects when no fresh page matches').toBeInstanceOf(
+        Error,
+      );
+      const missMessage = missError instanceof Error ? missError.message : '';
+      expect(missMessage).toContain(
+        'Nothing was written. Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256',
+      );
+      for (const fragment of MISS_HINT_FRAGMENTS) {
+        expect(missMessage, `miss error fragment ${fragment}`).toContain(fragment);
+      }
+      expect(missMessage, 'miss error keeps the recorded file sha256').toContain(
+        `did not reproduce the recorded ${progress.file} sha256 ${progress.sha256} ` +
+          `in ${String(MANIFEST_CAPTURE_ATTEMPTS)} fresh pages`,
+      );
+      expect(missMessage).not.toContain('--allow-new-bytes');
+      expect(missMessage).not.toContain('update the manifest');
+      expect(missMessage).not.toContain(DEFAULT_MANIFEST_MISS_HINT);
       expect(missPrepare).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
       expect(missContexts).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
       for (const context of missContexts) {
@@ -945,6 +986,11 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(readme).toContain('1-LSB');
     expect(readme).toContain('MANIFEST_CAPTURE_ATTEMPTS');
     expect(readme).toContain('不改动 `evidence/plan-1694/`');
+    expect(readme).toContain('`DUEL_PROGRESS_SHA256` / `DUEL_RESULT_SHA256`');
+    expect(readme).toContain('`evidence/plan-1694/capture.mjs`');
+    expect(readme).toContain('未命中错误会给出本目录专用的下一步');
+    expect(readme).toContain('`sha256sum`');
+    expect(readme).toContain('`evidence/plan-1694/capture-report.json`');
     expect(readme).toContain(shotFor('after-duel-progress-1440x1000.png').sha256);
     expect(readme).toContain(shotFor('after-duel-result-1440x1000.png').sha256);
     expect(readme).toContain(`git archive ${BEFORE_COMMIT} | tar -x -C ${BEFORE_ROOT}`);

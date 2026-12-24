@@ -107,6 +107,13 @@ const DUEL_PROGRESS_SHA256 =
   '5f1215ab00b75f3dfad21cec238beb656173e902278568a288ff4e909031a78b';
 const DUEL_RESULT_SHA256 =
   'c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db';
+// Advice appended to the manifest-resample miss error. An intentional visual
+// change means updating both pinned sha256 constants, the committed PNG files
+// in this directory and its README, then re-running the capture.
+const DUEL_MISS_HINT =
+  'Update DUEL_PROGRESS_SHA256 / DUEL_RESULT_SHA256 in ' +
+  'evidence/plan-1694/capture.mjs, the committed PNG evidence and its bytes / ' +
+  'sha256 table in evidence/plan-1694/README.md, then re-run the capture.';
 const FIXED_CLOCK = '2026-12-22T12:00:00Z';
 const SEED = 37;
 const SNAKE_HASH = `#/games/snake?debug=1&seed=${String(SEED)}`;
@@ -581,6 +588,7 @@ export async function resampleDuelScreenshot(
     fullPage: viewport.fullPage,
     expectedSha256,
     attempts: MANIFEST_CAPTURE_ATTEMPTS,
+    missHint: DUEL_MISS_HINT,
     openPage,
     prepare: async (page) => {
       sample = await preparePage(page);
