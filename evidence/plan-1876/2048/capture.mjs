@@ -6,10 +6,10 @@
  * - before: baseline `main` 3d82e8f6. A standard gamepad is injected through
  *   `navigator.getGamepads`, but this 2048 view has no gamepad input yet, so
  *   pressing left / Start does nothing and no `gamepad-hint` element exists.
- * - after: current runtime tree 4fcaa682. The view consumes the shared
- *   `GamepadRuntime` through `GameServices.gamepad`, starts and merges with the
- *   standard gamepad's d-pad, pauses with Start and renders exactly one
- *   `data-testid="gamepad-hint"` from `gamepadHintFor('2048')` inside the
+ * - after: fixed historical archive tree 4fcaa682. The view consumes the
+ *   shared `GamepadRuntime` through `GameServices.gamepad`, starts and merges
+ *   with the standard gamepad's d-pad, pauses with Start and renders exactly
+ *   one `data-testid="gamepad-hint"` from `gamepadHintFor('2048')` inside the
  *   existing operation panel.
  *
  * Both trees are prepared from git archives on the host, pinned by the sha256
