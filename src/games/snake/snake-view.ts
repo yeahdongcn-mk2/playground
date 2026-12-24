@@ -1,6 +1,11 @@
 import { query, setText } from '../../core/dom';
+import type { GamepadEvent } from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
+import {
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import type { ChallengeDifficulty } from '../../share/challenge-link';
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
@@ -237,6 +242,16 @@ function nextSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
+/** Resolve the four direction actions to a Snake turn, or null for buttons. */
+function gamepadDirectionFor(action: GamepadAction): Direction | null {
+  return action === 'up' ||
+    action === 'down' ||
+    action === 'left' ||
+    action === 'right'
+    ? action
+    : null;
+}
+
 /** Render one selector button per difficulty tier, marking the active one. */
 function difficultyButtonsHtml(active: ChallengeDifficulty): string {
   return DIFFICULTY_TIERS.map(
@@ -352,6 +367,7 @@ export async function mountSnake(
   const lengthElement = query<HTMLElement>(root, '[data-testid="length"]');
   const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const gamepadHintAnchor = query<HTMLElement>(root, '.snake-panel > .snake-hint');
   const duelStartButton = query<HTMLButtonElement>(
     root,
     `[data-testid="${DUEL_TEST_IDS.start}"]`,
@@ -474,6 +490,9 @@ export async function mountSnake(
   const pendingBestWrites = new Map<string, Set<number>>();
   let lastStatus: SnakeStatus | null = null;
   let destroyed = false;
+  /** Shared gamepad subscription cleanup and the single connection hint node. */
+  let gamepadUnsubscribe: (() => void) | null = null;
+  let gamepadHintElement: HTMLElement | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -1174,6 +1193,111 @@ export async function mountSnake(
     }
   }
 
+  /** Connected controller indices in the order the shared runtime reports. */
+  function connectedGamepads(): readonly number[] {
+    if (services.gamepad === undefined) {
+      return [];
+    }
+    try {
+      return services.gamepad.connectedIndices();
+    } catch {
+      return [];
+    }
+  }
+
+  /** Keep exactly one connection hint while any controller is connected. */
+  function syncGamepadHint(): void {
+    if (connectedGamepads().length === 0) {
+      gamepadHintElement?.remove();
+      gamepadHintElement = null;
+      return;
+    }
+    if (gamepadHintElement !== null) {
+      return;
+    }
+    const copy = gamepadHintFor('snake');
+    if (copy === null) {
+      return;
+    }
+    const hint = document.createElement('p');
+    hint.className = 'snake-hint';
+    hint.dataset.testid = 'gamepad-hint';
+    hint.textContent = copy;
+    gamepadHintAnchor.before(hint);
+    gamepadHintElement = hint;
+  }
+
+  /**
+   * Apply one one-shot gamepad action from the controller that owns it.
+   * Single-player consumes only the first connected controller; the duel maps
+   * the first two to player 1 and player 2 while pause / restart stay shared.
+   */
+  function handleGamepadAction(index: number, action: GamepadAction): void {
+    const connected = connectedGamepads();
+    if (!connected.includes(index)) {
+      return;
+    }
+    const direction = gamepadDirectionFor(action);
+    if (duelActive) {
+      if (direction !== null) {
+        const seat = connected.indexOf(index);
+        if (
+          seat <= 1 &&
+          duel !== null &&
+          !duelPaused &&
+          duel.currentStatus === 'running'
+        ) {
+          duel.turn(seat === 0 ? 'player1' : 'player2', direction);
+        }
+        return;
+      }
+      if (action === 'pause') {
+        toggleDuelPause();
+      } else if (action === 'restart') {
+        restartDuel();
+      }
+      // `primary` has no duel keyboard equivalent: Space / Enter are unmapped.
+      return;
+    }
+    if (connected[0] !== index) {
+      return;
+    }
+    if (direction !== null) {
+      handleDirection(direction);
+      return;
+    }
+    switch (action) {
+      case 'primary':
+        primaryAction();
+        break;
+      case 'restart':
+        restartRun();
+        break;
+      case 'pause':
+        pauseToggle();
+        break;
+      default:
+        break;
+    }
+  }
+
+  const onGamepadEvent = (event: GamepadEvent): void => {
+    if (destroyed) {
+      return;
+    }
+    if (event.type === 'connection') {
+      syncGamepadHint();
+      return;
+    }
+    // The runtime emits `tap` once per press edge next to `press`; one-shot
+    // actions listen to `tap` so a held button never repeats and release does
+    // not trigger anything.
+    if (event.phase !== 'tap') {
+      return;
+    }
+    handleGamepadAction(event.index, event.action);
+  };
+
   const [{ createCanvas2D }, { SnakeScene: SnakeSceneClass }] = await Promise.all([
     import('../../engine/canvas2d'),
     import('./scene'),
@@ -1518,6 +1642,13 @@ export async function mountSnake(
 
   sync();
 
+  if (services.gamepad !== undefined) {
+    gamepadUnsubscribe = services.gamepad.subscribe(onGamepadEvent, {
+      gameId: 'snake',
+    });
+    syncGamepadHint();
+  }
+
   return {
     destroy(): void {
       if (destroyed) {
@@ -1528,6 +1659,10 @@ export async function mountSnake(
       }
       destroyed = true;
       controller.abort();
+      gamepadUnsubscribe?.();
+      gamepadUnsubscribe = null;
+      gamepadHintElement?.remove();
+      gamepadHintElement = null;
       clearSettlementActions();
       window.clearTimeout(readyTimer);
       if (window.__playground?.gameId === 'snake') {

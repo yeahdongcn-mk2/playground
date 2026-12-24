@@ -4,6 +4,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { Canvas2DConfig } from '../../engine/canvas2d';
+import type {
+  GamepadEvent,
+  GamepadListener,
+  GamepadRuntime,
+  GamepadSubscriptionOptions,
+} from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import {
@@ -51,6 +57,11 @@ import {
   keyboardKeycapFor,
   keyboardKeycapsFor,
 } from '../../share/keyboard-controls';
+import {
+  gamepadControlsFor,
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import { formatReportTimeLabel } from '../report-save-action';
 import { mountSnake } from './snake-view';
 
@@ -244,6 +255,161 @@ class MemoryStore implements KeyValueStore {
 }
 
 /**
+ * Injected fake gamepad runtime: no hardware, no browser Gamepad API. It emits
+ * the same connection / action shapes as `GamepadService` (press + tap on a
+ * new press edge, one release on release, filtered by the subscribed game id).
+ */
+class FakeGamepadRuntime implements GamepadRuntime {
+  readonly subscriptions: Array<{
+    readonly listener: GamepadListener;
+    readonly options: GamepadSubscriptionOptions;
+    active: boolean;
+  }> = [];
+  private readonly connected: number[] = [];
+  private readonly held = new Map<number, Set<GamepadAction>>();
+
+  subscribe(
+    listener: GamepadListener,
+    options: GamepadSubscriptionOptions = {},
+  ): () => void {
+    const record = { listener, options, active: true };
+    this.subscriptions.push(record);
+    return () => {
+      record.active = false;
+    };
+  }
+
+  isPressed(index: number, action: GamepadAction): boolean {
+    return this.held.get(index)?.has(action) ?? false;
+  }
+
+  pressedActions(index: number): readonly GamepadAction[] {
+    const held = this.held.get(index);
+    return held === undefined ? Object.freeze([]) : Object.freeze([...held]);
+  }
+
+  connectedIndices(): readonly number[] {
+    return Object.freeze([...this.connected].sort((a, b) => a - b));
+  }
+
+  destroy(): void {
+    this.connected.length = 0;
+    this.held.clear();
+    for (const subscription of this.subscriptions) {
+      subscription.active = false;
+    }
+  }
+
+  activeListenerCount(): number {
+    return this.subscriptions.filter((subscription) => subscription.active)
+      .length;
+  }
+
+  connect(index: number): void {
+    if (!this.connected.includes(index)) {
+      this.connected.push(index);
+    }
+    this.emit({
+      type: 'connection',
+      index,
+      connected: true,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  disconnect(index: number): void {
+    const position = this.connected.indexOf(index);
+    if (position >= 0) {
+      this.connected.splice(position, 1);
+    }
+    for (const action of this.pressedActions(index)) {
+      this.release(index, action);
+    }
+    this.emit({
+      type: 'connection',
+      index,
+      connected: false,
+      connectedIndices: this.connectedIndices(),
+    });
+  }
+
+  /** Start a fresh press edge; holding does not repeat until `release`. */
+  press(index: number, action: GamepadAction): void {
+    let held = this.held.get(index);
+    if (held === undefined) {
+      held = new Set<GamepadAction>();
+      this.held.set(index, held);
+    }
+    if (held.has(action)) {
+      return;
+    }
+    held.add(action);
+    this.emit({
+      type: 'action',
+      index,
+      action,
+      phase: 'press',
+      pressed: true,
+    });
+    this.emit({
+      type: 'action',
+      index,
+      action,
+      phase: 'tap',
+      pressed: true,
+    });
+  }
+
+  release(index: number, action: GamepadAction): void {
+    const held = this.held.get(index);
+    if (held === undefined || !held.delete(action)) {
+      return;
+    }
+    this.emit({
+      type: 'action',
+      index,
+      action,
+      phase: 'release',
+      pressed: false,
+    });
+  }
+
+  private emit(event: GamepadEvent): void {
+    for (const subscription of this.subscriptions) {
+      if (!subscription.active) {
+        continue;
+      }
+      if (event.type === 'action') {
+        const gameId = subscription.options.gameId;
+        if (
+          gameId !== undefined &&
+          !gamepadControlsFor(gameId).some(
+            (control) => control.action === event.action,
+          )
+        ) {
+          continue;
+        }
+      }
+      subscription.listener(event);
+    }
+  }
+}
+
+/** Press and release one action like a complete standard-gamepad tap. */
+function tapGamepadAction(
+  gamepad: FakeGamepadRuntime,
+  index: number,
+  action: GamepadAction,
+): void {
+  gamepad.press(index, action);
+  gamepad.release(index, action);
+}
+
+function gamepadHintElement(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-testid="gamepad-hint"]');
+}
+
+/**
  * Web Locks stand-in that holds every request until the test releases it, so
  * the view's pending-write races (duplicate syncs, tier switch, restart, game
  * over, destroy) are deterministic.
@@ -352,6 +518,10 @@ function createServices(): GameServices {
     audio,
     reduceMotion: true,
   };
+}
+
+function createServicesWithGamepad(gamepad: GamepadRuntime): GameServices {
+  return { ...createServices(), gamepad };
 }
 
 function sceneState(): CapturedScene {
@@ -5291,5 +5461,419 @@ describe('snake duel view', () => {
     expect('player1' in single).toBe(false);
     expect('player2' in single).toBe(false);
     expect('winner' in single).toBe(false);
+  });
+});
+
+describe('snake gamepad input', () => {
+  const DUEL_HASH = '#/games/snake?debug=1&seed=37';
+
+  function duelState() {
+    const snapshot = window.__playground?.getDuelState?.();
+    if (snapshot === null || snapshot === undefined) {
+      throw new Error('Expected a running duel snapshot');
+    }
+    return snapshot;
+  }
+
+  function tickDuel(times = 1): void {
+    for (let index = 0; index < times; index += 1) {
+      runtimeState.config?.onUpdate?.(1_000 + index * 150, 150);
+    }
+  }
+
+  function pressKey(code: string): void {
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        code,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+
+  it('subscribes for snake and renders exactly one hint while a controller is connected', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    const { root, handle } = await mount();
+
+    expect(gamepad.subscriptions).toHaveLength(1);
+    expect(gamepad.subscriptions[0]?.options).toEqual({ gameId: 'snake' });
+    expect(gamepadHintElement(root)).toBeNull();
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(0);
+
+    gamepad.connect(4);
+    const hint = gamepadHintElement(root);
+    expect(hint).not.toBeNull();
+    expect(hint?.textContent).toBe(gamepadHintFor('snake'));
+    expect(hint?.closest('.snake-panel')).not.toBeNull();
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(1);
+
+    gamepad.connect(7);
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(1);
+
+    gamepad.disconnect(4);
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(1);
+    gamepad.disconnect(7);
+    expect(gamepadHintElement(root)).toBeNull();
+
+    gamepad.connect(0);
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(1);
+    handle.destroy();
+    expect(gamepadHintElement(root)).toBeNull();
+    expect(gamepad.activeListenerCount()).toBe(0);
+  });
+
+  it('renders no gamepad hint without a gamepad service', async () => {
+    const { root } = await mount();
+    expect(gamepadHintElement(root)).toBeNull();
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(0);
+  });
+
+  it('drives start / turn / pause / resume / restart from the first controller', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+    expect(scene.engine.currentStatus).toBe('ready');
+
+    tapGamepadAction(gamepad, 0, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(announcerText(root)).toBe('游戏开始');
+
+    tapGamepadAction(gamepad, 0, 'up');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('up');
+    expect(scene.engine.state.snake[0]).toEqual({ x: 10, y: 9 });
+
+    tapGamepadAction(gamepad, 0, 'pause');
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(announcerText(root)).toBe('游戏已暂停');
+    tapGamepadAction(gamepad, 0, 'pause');
+    expect(scene.engine.currentStatus).toBe('running');
+
+    tapGamepadAction(gamepad, 0, 'primary');
+    expect(scene.engine.currentStatus).toBe('paused');
+    tapGamepadAction(gamepad, 0, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+
+    stepOnce(scene);
+    expect(scene.engine.state.snake[0]).not.toEqual({ x: 10, y: 10 });
+    tapGamepadAction(gamepad, 0, 'restart');
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(scene.engine.state.score).toBe(0);
+    expect(scene.engine.state.snake[0]).toEqual({ x: 10, y: 10 });
+    expect(scene.engine.state.direction).toBe('right');
+  });
+
+  it('plays a full round from READY to settlement with gamepad input only', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(2);
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    tapGamepadAction(gamepad, 2, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+    tapGamepadAction(gamepad, 2, 'up');
+    for (let step = 0; step < 100; step += 1) {
+      if (scene.engine.currentStatus !== 'running') {
+        break;
+      }
+      stepOnce(scene);
+    }
+    expect(scene.engine.currentStatus).toBe('gameover');
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(saveButtons(root)).toHaveLength(1);
+
+    tapGamepadAction(gamepad, 2, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(scene.engine.state.score).toBe(0);
+  });
+
+  it('turns once per press edge and ignores release between presses', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    const { scene } = await mount('#/games/snake?debug=1&food=0,0');
+    tapGamepadAction(gamepad, 0, 'primary');
+
+    gamepad.press(0, 'down');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('down');
+    gamepad.release(0, 'down');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('down');
+
+    gamepad.press(0, 'left');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('left');
+    gamepad.release(0, 'left');
+
+    gamepad.press(0, 'pause');
+    expect(scene.engine.currentStatus).toBe('paused');
+    gamepad.release(0, 'pause');
+    expect(scene.engine.currentStatus).toBe('paused');
+    gamepad.press(0, 'pause');
+    expect(scene.engine.currentStatus).toBe('running');
+    gamepad.release(0, 'pause');
+  });
+
+  it('keeps keyboard input working alongside the gamepad without preemption', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    harness.forwardKeys = true;
+    const { scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    tapGamepadAction(gamepad, 0, 'primary');
+    pressKey('ArrowUp');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('up');
+
+    tapGamepadAction(gamepad, 0, 'left');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('left');
+
+    pressKey('ArrowDown');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('down');
+  });
+
+  it('consumes only the first connected controller in single-player', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(2);
+    gamepad.connect(5);
+    const { scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    tapGamepadAction(gamepad, 5, 'primary');
+    expect(scene.engine.currentStatus).toBe('ready');
+    tapGamepadAction(gamepad, 5, 'up');
+    expect(scene.engine.currentStatus).toBe('ready');
+
+    tapGamepadAction(gamepad, 2, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+    tapGamepadAction(gamepad, 5, 'pause');
+    expect(scene.engine.currentStatus).toBe('running');
+    tapGamepadAction(gamepad, 5, 'up');
+    stepOnce(scene);
+    expect(scene.engine.state.direction).toBe('right');
+    tapGamepadAction(gamepad, 2, 'pause');
+    expect(scene.engine.currentStatus).toBe('paused');
+  });
+
+  it('stops responding after destroy, even to a stale runtime callback', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    const { root, scene, handle } = await mount();
+    const liveListener = gamepad.subscriptions.find(
+      (subscription) => subscription.active,
+    )?.listener;
+    expect(liveListener).toBeTypeOf('function');
+
+    tapGamepadAction(gamepad, 0, 'primary');
+    expect(scene.engine.currentStatus).toBe('running');
+    handle.destroy();
+    expect(gamepadHintElement(root)).toBeNull();
+    expect(gamepad.activeListenerCount()).toBe(0);
+
+    const stateBefore = JSON.stringify(scene.engine.state);
+    liveListener?.({
+      type: 'action',
+      index: 0,
+      action: 'pause',
+      phase: 'tap',
+      pressed: true,
+    });
+    liveListener?.({
+      type: 'action',
+      index: 0,
+      action: 'restart',
+      phase: 'tap',
+      pressed: true,
+    });
+    liveListener?.({
+      type: 'action',
+      index: 0,
+      action: 'up',
+      phase: 'tap',
+      pressed: true,
+    });
+    liveListener?.({
+      type: 'connection',
+      index: 0,
+      connected: true,
+      connectedIndices: [0],
+    });
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(JSON.stringify(scene.engine.state)).toBe(stateBefore);
+    expect(gamepadHintElement(root)).toBeNull();
+  });
+
+  it('does not dispatch keyboard or click events, add storage keys or issue network requests', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    const fetchSpy = vi.fn();
+    const socketSpy = vi.fn();
+    const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubGlobal('WebSocket', socketSpy);
+    const { scene } = await mount('#/games/snake?debug=1&food=0,0');
+    const windowDispatch = vi.spyOn(window, 'dispatchEvent');
+    const documentDispatch = vi.spyOn(document, 'dispatchEvent');
+    const click = vi.mocked(HTMLElement.prototype.click);
+    click.mockClear();
+
+    gamepad.connect(0);
+    tapGamepadAction(gamepad, 0, 'primary');
+    tapGamepadAction(gamepad, 0, 'up');
+    for (let step = 0; step < 100; step += 1) {
+      if (scene.engine.currentStatus !== 'running') {
+        break;
+      }
+      stepOnce(scene);
+    }
+    expect(scene.engine.currentStatus).toBe('gameover');
+    tapGamepadAction(gamepad, 0, 'restart');
+    expect(scene.engine.currentStatus).toBe('running');
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(socketSpy).not.toHaveBeenCalled();
+    expect(xhrOpen).not.toHaveBeenCalled();
+    expect(windowDispatch).not.toHaveBeenCalled();
+    expect(documentDispatch).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+
+    const allowedKeys = new Set([
+      RUN_SAVE_KEY,
+      HIGH_SCORE_KEY,
+      BEST_SCORE_KEYS.easy,
+      BEST_SCORE_KEYS.normal,
+      BEST_SCORE_KEYS.hard,
+      'playground:v1:report.history',
+      'playground:v1:achievement.progress',
+    ]);
+    for (const key of new Set(store.sets)) {
+      expect(allowedKeys.has(key), key).toBe(true);
+    }
+    for (const key of store.values.keys()) {
+      expect(allowedKeys.has(key), key).toBe(true);
+    }
+  });
+
+  it('assigns the first two duel controllers to player 1 and player 2', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    const { root } = await mount(DUEL_HASH);
+    press(button(root, `[data-testid="${DUEL_TEST_IDS.start}"]`));
+    expect(duelState().status).toBe('running');
+    expect(gamepadHintElement(root)?.textContent).toBe(
+      gamepadHintFor('snake'),
+    );
+    const opening = duelState();
+
+    tapGamepadAction(gamepad, 0, 'down');
+    tickDuel();
+    const afterPlayer1 = duelState();
+    expect(afterPlayer1.player1.direction).toBe('down');
+    expect(afterPlayer1.player1.snake[0]).toEqual({
+      x: opening.player1.snake[0]!.x,
+      y: opening.player1.snake[0]!.y + 1,
+    });
+    expect(afterPlayer1.player2.direction).toBe(opening.player2.direction);
+    // Player 2 kept moving left without controller 1 steering it.
+    expect(afterPlayer1.player2.snake[0]).toEqual({
+      x: opening.player2.snake[0]!.x - 1,
+      y: opening.player2.snake[0]!.y,
+    });
+
+    tapGamepadAction(gamepad, 1, 'down');
+    tickDuel();
+    const afterPlayer2 = duelState();
+    expect(afterPlayer2.player2.direction).toBe('down');
+    expect(afterPlayer2.player2.snake[0]).toEqual({
+      x: afterPlayer1.player2.snake[0]!.x,
+      y: afterPlayer1.player2.snake[0]!.y + 1,
+    });
+    expect(afterPlayer2.player1.direction).toBe('down');
+    expect(afterPlayer2.player1.snake[0]).toEqual({
+      x: afterPlayer1.player1.snake[0]!.x,
+      y: afterPlayer1.player1.snake[0]!.y + 1,
+    });
+  });
+
+  it('keeps player 2 on the keyboard when the duel has one gamepad', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    harness.forwardKeys = true;
+    const { root } = await mount(DUEL_HASH);
+    press(button(root, `[data-testid="${DUEL_TEST_IDS.start}"]`));
+    const opening = duelState();
+
+    tapGamepadAction(gamepad, 0, 'down');
+    pressKey('KeyS');
+    tickDuel();
+    const state = duelState();
+    expect(state.player1.direction).toBe('down');
+    expect(state.player1.snake[0]).toEqual({
+      x: opening.player1.snake[0]!.x,
+      y: opening.player1.snake[0]!.y + 1,
+    });
+    expect(state.player2.direction).toBe('down');
+    expect(state.player2.snake[0]).toEqual({
+      x: opening.player2.snake[0]!.x,
+      y: opening.player2.snake[0]!.y + 1,
+    });
+  });
+
+  it('lets either duel controller pause, resume and restart the shared round', async () => {
+    const gamepad = new FakeGamepadRuntime();
+    services = createServicesWithGamepad(gamepad);
+    gamepad.connect(0);
+    gamepad.connect(1);
+    const { root } = await mount(DUEL_HASH);
+    press(button(root, `[data-testid="${DUEL_TEST_IDS.start}"]`));
+    const gameRoot = root.querySelector<HTMLElement>(
+      '[data-testid="snake-game"]',
+    );
+    expect(gameRoot).not.toBeNull();
+    tickDuel(2);
+    expect(duelState().player1.score).toBeGreaterThan(0);
+
+    tapGamepadAction(gamepad, 1, 'pause');
+    expect(gameRoot?.dataset.status).toBe('paused');
+    const paused = duelState();
+    tickDuel(2);
+    expect(duelState()).toEqual(paused);
+
+    tapGamepadAction(gamepad, 0, 'pause');
+    expect(gameRoot?.dataset.status).toBe('running');
+    tickDuel();
+    expect(duelState().player1.snake[0]).not.toEqual(
+      paused.player1.snake[0],
+    );
+
+    tapGamepadAction(gamepad, 1, 'restart');
+    expect(duelState().player1.score).toBe(0);
+    expect(duelState().status).toBe('running');
+    tickDuel();
+    tapGamepadAction(gamepad, 0, 'restart');
+    expect(duelState().player1.score).toBe(0);
+    expect(duelState().status).toBe('running');
   });
 });
