@@ -76,7 +76,7 @@ const EVIDENCE_PINS: Record<
       'aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6',
     afterPatch: 'evidence/plan-1204-2048/after-product.patch',
     afterPatchSha256:
-      'dcab1b3eefa183ffeb4378d5f737b0627c6782e1c1b18e2094f04e91cd5c15d4',
+      'b4098c000b954aa63066944fdcd663e57809142f3a1f5a8e102702351199882d',
     historicalAfterCommit: '0cded1201b4ddfee3427a4ff073f877bc77730fa',
     treeFileCount: 152,
   },

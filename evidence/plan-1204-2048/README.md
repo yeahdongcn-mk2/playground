@@ -19,7 +19,7 @@ Historical PR-branch commit `0cded1201b4ddfee3427a4ff073f877bc77730fa`
 main #1228 commit `8c846223` also carries the snake migration merged in
 between. Per Issue #1908, After is rebuilt from main-reachable baseline
 `56fc6fbc` plus the in-repo `after-product.patch`
-(`sha256 dcab1b3eefa183ffeb4378d5f737b0627c6782e1c1b18e2094f04e91cd5c15d4`), which restores the exact historical product tree
+(`sha256 b4098c000b954aa63066944fdcd663e57809142f3a1f5a8e102702351199882d`), which restores the exact historical product tree
 and digest; `0cded120` remains only as a historical provenance note and is not
 a reproduction pin. Both trees are checked against the pinned digest and
 phase-specific source markers before building.
