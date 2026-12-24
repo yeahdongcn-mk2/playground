@@ -84,6 +84,21 @@ CONTROLS（最后两行为 `<kbd>空格</kbd> / <kbd>Enter</kbd>` 键帽加共�
 - `capture-report.json` — 采集报告与逐项断言
 - `capture.mjs` — 可复现采集脚本
 
+### 源码钉住范围
+
+本目录的 After 哈希只作为历史 provenance 保留在 README 的 sha256 表、
+`capture-report.json` 的 `provenance` 与 `capture.mjs` 的 `BEFORE_HASHES` /
+`AFTER_HASHES` 中，用来锁定 `9cd2abae` 与 `bb1839f2` 两棵固定归档树：采集脚本在构建前
+仍按这两组哈希拒绝漂移的归档树，PNG 尺寸与 sha256 校验也保持不变。
+
+当前产品源码不再钉在历史 After 哈希上：`src/games/zhen-sha/zhen-sha-view.ts`、
+`src/games/zhen-sha/zhen-sha.css`、`src/styles/app.css` 与
+`src/share/keyboard-controls.ts` 会继续随功能演进，例如镇煞后续接入手柄输入与
+`gamepad-hint`。继续要求当前源码与 `bb1839f2` 逐字节相同会让任何镇煞改动都红测；
+按 #1892 与 #1890 对 `src/app/app.ts` 的同类处理，本守卫只保留历史归档证据校验，
+当前键盘与手柄行为由 `src/games/zhen-sha/zhen-sha-view.test.ts` 与新的
+Before / After 证据守卫覆盖。
+
 ## 复现
 
 在宿主准备两棵固定归档树（容器看不到 `.git`；`.plan/` 已在 `.gitignore` 中）：

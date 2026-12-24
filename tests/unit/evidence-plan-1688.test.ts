@@ -26,12 +26,6 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
-const CURRENT_SOURCE_PATHS = {
-  view: join(ROOT, 'src/games/zhen-sha/zhen-sha-view.ts'),
-  css: join(ROOT, 'src/games/zhen-sha/zhen-sha.css'),
-  appCss: join(ROOT, 'src/styles/app.css'),
-  keyboard: join(ROOT, 'src/share/keyboard-controls.ts'),
-} as const;
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
@@ -250,10 +244,6 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-function sha256OfFile(path: string): string {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
-}
-
 function viewportFor(name: ViewportName): Viewport {
   const viewport = VIEWPORTS.find((candidate) => candidate.name === name);
   if (viewport === undefined) {
@@ -371,17 +361,27 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
     expect(captureSource).toContain("'空格 / Enter'");
   });
 
-  it('keeps the current product source at the recorded After hashes', () => {
-    const current = Object.fromEntries(
-      Object.entries(CURRENT_SOURCE_PATHS).map(([key, path]) => [
-        key,
-        sha256OfFile(path),
-      ]),
-    );
+  it('keeps the After hashes as historical archive provenance instead of pinning current product source', () => {
+    const pinnedScope = readme.split('### 源码钉住范围')[1] ?? '';
     expect(
-      current,
-      'product source changed without recapturing the evidence',
-    ).toEqual(AFTER_HASHES);
+      pinnedScope,
+      'README documents the narrowed source-pinning scope',
+    ).not.toBe('');
+    for (const expected of [
+      '历史 provenance',
+      `${BEFORE_SHORT}`,
+      `${AFTER_SHORT}`,
+      '当前产品源码不再钉',
+      'src/games/zhen-sha/zhen-sha-view.ts',
+      'src/games/zhen-sha/zhen-sha.css',
+      'src/styles/app.css',
+      'src/share/keyboard-controls.ts',
+      'gamepad-hint',
+      '#1892',
+      '#1890',
+    ]) {
+      expect(readme, `README documents ${expected}`).toContain(expected);
+    }
   });
 
   it('keeps every committed PNG at its recorded dimensions and sha256', () => {
