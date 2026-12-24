@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
@@ -58,8 +58,14 @@ const CURRENT_SOURCE_PATHS = {
   breakoutCss: join(ROOT, 'src/games/breakout/breakout.css'),
   appCss: join(ROOT, 'src/styles/app.css'),
   keyboardControls: join(ROOT, 'src/share/keyboard-controls.ts'),
-  appTs: join(ROOT, 'src/app/app.ts'),
 } as const;
+const EXPECTED_CURRENT_SOURCE_PATHS = [
+  'src/games/breakout/view.ts',
+  'src/games/breakout/scene.ts',
+  'src/games/breakout/breakout.css',
+  'src/styles/app.css',
+  'src/share/keyboard-controls.ts',
+];
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
 const SCENARIO_URL = '#/games/breakout?debug=1&seed=99&steps=0';
@@ -602,8 +608,36 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       breakoutCss: BREAKOUT_CSS_SHA256,
       appCss: APP_CSS_SHA256,
       keyboardControls: KEYBOARD_CONTROLS_SHA256,
-      appTs: AFTER_APP_TS_SHA256,
     });
+  });
+
+  it('pins the five product files and exempts app.ts as historical provenance', () => {
+    const pinnedPaths = Object.values(CURRENT_SOURCE_PATHS).map((path) =>
+      relative(ROOT, path).split(sep).join('/'),
+    );
+    expect(pinnedPaths, 'current source pin set').toEqual(
+      EXPECTED_CURRENT_SOURCE_PATHS,
+    );
+    expect(
+      pinnedPaths,
+      'src/app/app.ts is historical archive provenance, not current source',
+    ).not.toContain('src/app/app.ts');
+
+    for (const expected of [
+      '`src/app/app.ts`',
+      '历史 provenance',
+      '固定 Before / After 归档树',
+      'GameServices',
+      '无需重采本目录证据或同步守卫',
+      '`src/app/app.test.ts`',
+      '挂载后',
+      '焦点',
+      '固定到 commit SHA',
+      'Before / After',
+      '`evidence/**`',
+    ]) {
+      expect(readme, `README documents ${expected}`).toContain(expected);
+    }
   });
 
   it('records the keyboard panel rows, data-code, pause state and announcer', () => {
