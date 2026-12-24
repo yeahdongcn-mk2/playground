@@ -283,12 +283,15 @@ const E2E_FLAKE_CHECK_COMMAND = 'node scripts/check-e2e-flakes.mjs';
 const isE2eFlakeCheck = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === E2E_FLAKE_CHECK_COMMAND;
 /**
- * The frozen #632 Before/After commits, fetched explicitly because a depth-1
- * checkout does not contain 048cf47e (it is not an ancestor of main and the
- * branch was deleted, leaving only refs/pull/672/head). The expanded-archive
- * parity check in evidence-plan-632.test.ts skips when either is missing.
+ * The frozen #632 Before/After commits, fetched explicitly because a full
+ * checkout still does not contain 048cf47e (it is not an ancestor of main and
+ * the branch was deleted, leaving only refs/pull/672/head). The fetch must not
+ * use --depth: that would mark the fetch-depth: 0 checkout shallow again and
+ * make the evidence reproduction-pin guards skip unreachable pins as `unknown`.
+ * The expanded-archive parity check in evidence-plan-632.test.ts skips when
+ * either commit is missing.
  */
-const EVIDENCE_FETCH_COMMAND = `git fetch --depth=1 origin ${BEFORE_PRODUCT_COMMIT} ${AFTER_PRODUCT_COMMIT}`;
+const EVIDENCE_FETCH_COMMAND = `git fetch origin ${BEFORE_PRODUCT_COMMIT} ${AFTER_PRODUCT_COMMIT}`;
 const isEvidenceFetch = (step: WorkflowStep): boolean =>
   commandsOf(step).includes(EVIDENCE_FETCH_COMMAND);
 
@@ -402,6 +405,44 @@ describe('CI workflow', () => {
     // calls need the entry persisted in the container's HOME.
     expect(safeDirectoryIndex).toBeGreaterThan(checkoutIndex);
     expect(safeDirectoryIndex).toBeLessThan(stepIndex(isPreCommitInstall));
+  });
+
+  it('checks out the full git history before the unit tests that guard evidence pins', () => {
+    const checkout = requireStep(
+      (step) => (step.uses ?? '').startsWith('actions/checkout@'),
+      'an actions/checkout step',
+    );
+    // Issue #1915: a shallow verify checkout leaves historical evidence
+    // reproduction pins unproven (`unknown`), so the guards skip them instead
+    // of failing on an unreachable pin. Checkout must fetch the full history
+    // before Unit tests so each pin's origin/main ancestry is provable.
+    expect(
+      String(checkout.with?.['fetch-depth']),
+      'verify checkout must fetch the full git history',
+    ).toBe('0');
+
+    const checkoutIndex = stepIndex((step) =>
+      (step.uses ?? '').startsWith('actions/checkout@'),
+    );
+    const unitTestsIndex = stepIndex(isUnitTests);
+    expect(checkoutIndex).toBeGreaterThanOrEqual(0);
+    expect(unitTestsIndex).toBeGreaterThanOrEqual(0);
+    expect(checkoutIndex).toBeLessThan(unitTestsIndex);
+
+    // Any fetch before Unit tests must preserve the full history: a
+    // depth-limited fetch turns the checkout shallow again, so the
+    // reproduction-pin guard classifies an unreachable pin as `unknown` and
+    // skips it instead of failing the job.
+    for (const step of steps.slice(0, unitTestsIndex)) {
+      for (const command of commandsOf(step)) {
+        if (/\bgit\s+fetch\b/.test(command)) {
+          expect(
+            command,
+            `a fetch before Unit tests must not make the checkout shallow: ${command}`,
+          ).not.toMatch(/--depth(?:=|\s)/);
+        }
+      }
+    }
   });
 
   it('fetches both frozen evidence commits before the unit tests that archive them', () => {
