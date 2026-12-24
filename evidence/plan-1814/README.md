@@ -9,10 +9,14 @@ mobile-webkit 高负载下 `scroll` 事件晚于定时器到达时仍会翻旗�
   基线提交）。定时器只检查手势 token，不比较滚动偏移；长按期间偏移已变化但
   `scroll` 事件未送达视图时，500 ms 到时仍会翻旗（`(0,0)` 变为 `flagged`，
   `flag-count` 为 1、`remaining-mines` 为 9）。
-- **After 改动 revision**：`7a44336a38b3ba86b3d07ac910e0c6931af6d7ab`（PR #1813
-  head，`agent/plan-1812-t0`）。定时器发现偏移已变化时调用
+- **After 改动 revision**：`0e818f38bb1570370acfe3ba8193be7a04947c14`（`origin/main`
+  上 PR #1813 的 squash 合并提交）。定时器发现偏移已变化时调用
   `cancelTouchGesture()`，不翻旗；随后手指释放的 click 被吞掉且不翻开格子，
   下一次真实触摸点击安全格 `(7,4)` 正常翻开并开始游戏（`status: playing`）。
+  历史 PR head `7a44336a38b3ba86b3d07ac910e0c6931af6d7ab`（`agent/plan-1812-t0`）
+  在 squash 合并后已不在 `origin/main` 历史中，仅作历史 provenance 记录，不再
+  作为复现 pin；`0e818f38bb1570370acfe3ba8193be7a04947c14` 与它的产品树 sha256
+  等价。
 - **证据提交 revision**：本目录随 `agent/plan-1812-t0` 上本次证据提交入库；PR #1813
   描述中的 Before / After 证据链接固定到本目录所在提交的完整 commit SHA 或
   `main`，不使用可被清理的分支链接。
@@ -57,7 +61,7 @@ mobile-webkit 高负载下 `scroll` 事件晚于定时器到达时仍会翻旗�
 | 阶段 | 产品 commit | `src/games/minesweeper/view.ts` sha256 | 产品树 sha256 | 文件数 |
 | --- | --- | --- | --- | --- |
 | Before | `a1bf544222577a64829cd31b96c8f68772921a2f` | `b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de` | `14773b5d15bc6a12c87baa1063c6226ea666bd3b180ff10b0fc1c4e8756117ff` | 171 |
-| After | `7a44336a38b3ba86b3d07ac910e0c6931af6d7ab` | `998e2f7bc41f7eed290ef2bc8f6f6864eba74a97d82447696f6931ce07780add` | `f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa` | 171 |
+| After | `0e818f38bb1570370acfe3ba8193be7a04947c14` | `998e2f7bc41f7eed290ef2bc8f6f6864eba74a97d82447696f6931ce07780add` | `f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa` | 171 |
 
 ## 截图清单
 
@@ -78,7 +82,7 @@ npm run deps:worktree
 rm -rf .plan/plan-1814-before .plan/plan-1814-after
 mkdir -p .plan/plan-1814-before .plan/plan-1814-after
 git archive a1bf544222577a64829cd31b96c8f68772921a2f | tar -x -C .plan/plan-1814-before
-git archive 7a44336a38b3ba86b3d07ac910e0c6931af6d7ab | tar -x -C .plan/plan-1814-after
+git archive 0e818f38bb1570370acfe3ba8193be7a04947c14 | tar -x -C .plan/plan-1814-after
 npm run screenshots:container -- evidence/plan-1814/capture.mjs
 ```
 
@@ -100,11 +104,11 @@ npm run screenshots:container -- evidence/plan-1814/capture.mjs
 
 ## After
 
-### After 改动 revision（`7a44336a`）
+### After 改动 revision（`0e818f38`）
 
-- 源码固定链接：[`src/games/minesweeper/view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7a44336a38b3ba86b3d07ac910e0c6931af6d7ab/src/games/minesweeper/view.ts)
-- 单测固定链接：[`src/games/minesweeper/view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7a44336a38b3ba86b3d07ac910e0c6931af6d7ab/src/games/minesweeper/view.test.ts)
-- e2e 固定链接：[`tests/e2e/minesweeper-mobile-touch-cases.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7a44336a38b3ba86b3d07ac910e0c6931af6d7ab/tests/e2e/minesweeper-mobile-touch-cases.ts)
+- 源码固定链接：[`src/games/minesweeper/view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0e818f38bb1570370acfe3ba8193be7a04947c14/src/games/minesweeper/view.ts)
+- 单测固定链接：[`src/games/minesweeper/view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0e818f38bb1570370acfe3ba8193be7a04947c14/src/games/minesweeper/view.test.ts)
+- e2e 固定链接：[`tests/e2e/minesweeper-mobile-touch-cases.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0e818f38bb1570370acfe3ba8193be7a04947c14/tests/e2e/minesweeper-mobile-touch-cases.ts)
 
 同样长按 650 ms 且 `scrollY = 160`、`scroll` 事件未送达时，定时器发现偏移已变化并
 取消长按：`(0,0)` 保持隐藏，`flag-count` 为 0、`remaining-mines` 为 10。释放点击
