@@ -348,7 +348,6 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
-  readonly afterPatch: string;
   readonly provenance: { readonly before: PinnedTree; readonly after: PinnedTree };
   readonly environment: {
     readonly source: string;
@@ -596,8 +595,6 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     expect(captureSource).toContain(`const SCRIPT_NAME = '${SCRIPT_NAME}';`);
     expect(captureSource).toContain(`const BEFORE_COMMIT = '${BEFORE_COMMIT}';`);
     expect(captureSource).toContain(`const AFTER_COMMIT = '${AFTER_COMMIT}';`);
-    expect(captureSource).toContain(`const AFTER_PATCH = '${AFTER_PATCH}';`);
-    expect(captureSource).toContain('patches: Object.freeze({ after: AFTER_PATCH })');
     expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
     expect(captureSource).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
     expect(captureSource).toContain(`const BEFORE_ROOT = '${BEFORE_ROOT}';`);
@@ -677,7 +674,6 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
         'baselineShort',
         'afterCommit',
         'afterShort',
-        'afterPatch',
         'provenance',
         'environment',
         'scenario',
@@ -694,7 +690,6 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     expect(report.baselineShort).toBe(BEFORE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
-    expect(report.afterPatch).toBe(AFTER_PATCH);
     expect(report.provenance).toEqual({
       before: {
         root: BEFORE_ROOT,

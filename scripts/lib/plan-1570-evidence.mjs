@@ -158,9 +158,6 @@ export function linkSharedDependencies(root, options = {}) {
  * before any content guard runs. `contentGuards.before` / `.after` receive the
  * phase-specific injection context, including `readSource(relativePath)` and
  * the shared `check`, so each script supplies its own resume-prompt guard.
- * `patches.before` / `.after` name an optional in-repo patch the host applies
- * after extracting the fixed archive; the missing-tree hint then includes the
- * exact `git apply --unidiff-zero` command next to the `git archive` step.
  */
 export function prepareTree(root, phase, options = {}) {
   const {
@@ -168,7 +165,6 @@ export function prepareTree(root, phase, options = {}) {
     commits,
     requiredFiles = [],
     contentGuards = {},
-    patches = {},
     exists = existsSync,
     readFile = readFileSync,
     computeDigest = defaultComputeProductTreeDigest,
@@ -176,17 +172,11 @@ export function prepareTree(root, phase, options = {}) {
   const commit = commitForPhase(phase, commits);
   const shownRoot = displayRoot(root, repoRoot);
   const files = new Set(['package.json', ...requiredFiles]);
-  const patch = patches?.[phase];
-  const patchStep =
-    typeof patch === 'string' && patch !== ''
-      ? `\n  git apply --unidiff-zero --directory=${shownRoot} ${patch}`
-      : '';
   for (const file of files) {
     check(
       exists(join(root, file)),
       `missing ${phase} product tree at ${shownRoot}; extract ` +
-        `"git archive ${commit} | tar -x -C ${shownRoot}" on the host first.` +
-        patchStep,
+        `"git archive ${commit} | tar -x -C ${shownRoot}" on the host first.`,
     );
   }
   const guard = contentGuards?.[phase];

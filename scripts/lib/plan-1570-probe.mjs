@@ -568,7 +568,6 @@ export function buildCaptureReport(options = {}) {
     title,
     baselineCommit,
     afterCommit,
-    afterPatch,
     provenance,
     environment,
     scenario,
@@ -585,15 +584,6 @@ export function buildCaptureReport(options = {}) {
   requireNonEmptyString(title, 'buildCaptureReport title');
   requireCommit(baselineCommit, 'buildCaptureReport baselineCommit');
   requireCommit(afterCommit, 'buildCaptureReport afterCommit');
-  if (
-    afterPatch !== undefined &&
-    (typeof afterPatch !== 'string' || afterPatch === '')
-  ) {
-    throw new Plan1570ProbeError(
-      'buildCaptureReport afterPatch must be a non-empty string when provided; ' +
-        `got ${JSON.stringify(afterPatch)}.`,
-    );
-  }
   requireRecord(provenance, 'buildCaptureReport provenance');
   requireRecord(environment, 'buildCaptureReport environment');
   requireRecord(scenario, 'buildCaptureReport scenario');
@@ -613,7 +603,6 @@ export function buildCaptureReport(options = {}) {
     baselineShort: baselineCommit.slice(0, 8),
     afterCommit,
     afterShort: afterCommit.slice(0, 8),
-    ...(afterPatch === undefined ? {} : { afterPatch }),
     provenance,
     environment,
     scenario,

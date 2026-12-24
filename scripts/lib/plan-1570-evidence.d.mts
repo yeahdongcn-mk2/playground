@@ -108,7 +108,6 @@ export interface Plan1570PrepareTreeOptions {
   readonly contentGuards?: Partial<
     Record<Plan1570ArchivePhase, Plan1570ContentGuard>
   >;
-  readonly patches?: Partial<Record<Plan1570ArchivePhase, string>>;
   readonly exists?: (path: string) => boolean;
   readonly readFile?: (path: string, encoding: 'utf8') => string;
   readonly computeDigest?: (root: string) => Plan1570ProductTreeDigest;

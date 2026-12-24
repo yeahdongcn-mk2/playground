@@ -78,7 +78,6 @@ const BEFORE_ROOT = '.plan/plan-1570-t1-before';
 const AFTER_ROOT = '.plan/plan-1570-t1-after';
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
 const AFTER_COMMIT = 'cb25300881df7e468f3745a9c59cb4a58e0f2ed3';
-const AFTER_PATCH = 'evidence/plan-1570/t1-minesweeper/after-product.patch';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4683;
@@ -101,7 +100,6 @@ const DECLARED_TARGETS = Object.freeze([CAPTURE_TARGET_IDS.DESKTOP]);
 const TREE_OPTIONS = Object.freeze({
   commits: Object.freeze({ before: BEFORE_COMMIT, after: AFTER_COMMIT }),
   requiredFiles: Object.freeze([MINESWEEPER_VIEW_FILE]),
-  patches: Object.freeze({ after: AFTER_PATCH }),
   contentGuards: Object.freeze({
     before: ({ phase, shownRoot, readSource, check }) => {
       const source = readSource(MINESWEEPER_VIEW_FILE);
@@ -305,7 +303,6 @@ try {
     title: '重落并修复扫雷续玩：快照往返、配置恢复与提示守卫',
     baselineCommit: BEFORE_COMMIT,
     afterCommit: AFTER_COMMIT,
-    afterPatch: AFTER_PATCH,
     provenance: {
       before: beforeTree,
       after: afterTree,

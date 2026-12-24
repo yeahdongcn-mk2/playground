@@ -2,15 +2,23 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  buildTree,
+  prepareAfterRoot,
+  runCapture,
+  startPreview,
+} from '../../evidence/plan-913/capture-records-export.mjs';
 import {
   assertEvidenceReproPinsReachable,
   checkEvidenceReproPin,
@@ -115,6 +123,22 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+function writeMinimalProductTree(root: string): void {
+  mkdirSync(join(root, 'public'), { recursive: true });
+  mkdirSync(join(root, 'src'), { recursive: true });
+  for (const file of [
+    'index.html',
+    'package.json',
+    'package-lock.json',
+    'tsconfig.json',
+    'vite.config.ts',
+  ]) {
+    writeFileSync(join(root, file), `${file}\n`);
+  }
+  writeFileSync(join(root, 'public', 'marker.txt'), 'fixture\n');
+  writeFileSync(join(root, 'src', 'main.ts'), 'export {};\n');
+}
+
 function runPrintTargets(): {
   readonly status: number | null;
   readonly stdout: string;
@@ -163,7 +187,7 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     expect(scriptSource).toContain(
       `const AFTER_PRODUCT_TREE_FILE_COUNT = ${AFTER_PRODUCT_TREE_FILE_COUNT};`,
     );
-    expect(scriptSource).toContain('prepareAfterRoot(afterRoot)');
+    expect(scriptSource).toContain('export function prepareAfterRoot');
     expect(scriptSource).not.toContain('--after-commit');
     expect(scriptSource).not.toContain('AFTER_COMMIT_ARG');
     expect(scriptSource).not.toContain('AFTER_COMMIT_FILE');
@@ -171,6 +195,182 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     expect(scriptSource).not.toContain("['rev-parse', 'HEAD']");
     expect(scriptSource).not.toContain('after-commit');
     expect(scriptSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+  });
+
+  it('rejects a drifted After archive tree', () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-drift-'));
+    try {
+      writeMinimalProductTree(temp);
+      const expectedFiles = Object.fromEntries(
+        Array.from({ length: AFTER_PRODUCT_TREE_FILE_COUNT }, (_, index) => [
+          `file-${String(index)}`,
+          '0'.repeat(64),
+        ]),
+      );
+      const wrongSha256 = 'f'.repeat(64);
+      expect(() =>
+        prepareAfterRoot(temp, { linkDependencies: () => {} }),
+      ).toThrow('Refusing to capture a drifted tree.');
+      expect(() =>
+        prepareAfterRoot(temp, { linkDependencies: () => {} }),
+      ).toThrow(`After archive tree ${temp} has product tree`);
+      expect(() =>
+        prepareAfterRoot(temp, {
+          linkDependencies: () => {},
+          computeDigest: () => ({
+            sha256: wrongSha256,
+            files: expectedFiles,
+          }),
+        }),
+      ).toThrow(
+        `After archive tree ${temp} has product tree ${wrongSha256} (${AFTER_PRODUCT_TREE_FILE_COUNT} files)`,
+      );
+      expect(() =>
+        prepareAfterRoot(temp, {
+          linkDependencies: () => {},
+          computeDigest: () => ({
+            sha256: AFTER_PRODUCT_TREE_SHA256,
+            files: { only: '0'.repeat(64) },
+          }),
+        }),
+      ).toThrow(
+        `After archive tree ${temp} has product tree ${AFTER_PRODUCT_TREE_SHA256} (1 files)`,
+      );
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('builds and previews the fixed archive roots with the default commands', () => {
+    const root = '/tmp/plan-913-after-fixture';
+    const builds: Array<{
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly cwd: string;
+    }> = [];
+    buildTree(root, 'after (fixture)', {
+      viteEntry: '/fixture/vite.js',
+      exists: () => true,
+      execFile: (file, args, options) => {
+        builds.push({ file, args, cwd: options.cwd });
+      },
+      log: { log: () => {} },
+    });
+    expect(builds).toEqual([
+      {
+        file: process.execPath,
+        args: ['/fixture/vite.js', 'build'],
+        cwd: root,
+      },
+    ]);
+
+    const previews: Array<{
+      readonly command: string;
+      readonly args: readonly string[];
+      readonly cwd: string;
+      readonly stdio: readonly string[];
+    }> = [];
+    const child = startPreview(root, 4310, {
+      viteEntry: '/fixture/vite.js',
+      execPath: '/fixture/node',
+      spawnChild: (command, args, options) => {
+        previews.push({
+          command,
+          args,
+          cwd: options.cwd,
+          stdio: options.stdio,
+        });
+        return { fake: true };
+      },
+    });
+    expect(previews).toEqual([
+      {
+        command: '/fixture/node',
+        args: [
+          '/fixture/vite.js',
+          'preview',
+          '--host',
+          '127.0.0.1',
+          '--port',
+          '4310',
+          '--strictPort',
+        ],
+        cwd: root,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      },
+    ]);
+    expect(child).toEqual({ fake: true });
+  });
+
+  it('builds and previews both phases from the fixed archive roots', async () => {
+    const beforeRoot = '/tmp/plan-913-before-fixture';
+    const afterRoot = '/tmp/plan-913-after-fixture';
+    const builds: Array<{ readonly root: string; readonly label: string }> = [];
+    const previews: Array<{ readonly root: string; readonly port: number }> = [];
+    const captures: Array<{ readonly origin: string; readonly phase: string }> =
+      [];
+    let reportPath = '';
+    let reportText = '';
+    await runCapture({
+      beforeRoot,
+      afterRoot,
+      env: { PREVIEW_PORT: '4310' },
+      prepareBefore: (root: string) => {
+        expect(root).toBe(beforeRoot);
+      },
+      prepareAfter: (root: string) => {
+        expect(root).toBe(afterRoot);
+        return {
+          sha256: AFTER_PRODUCT_TREE_SHA256,
+          fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+        };
+      },
+      build: (root: string, label: string) => {
+        builds.push({ root, label });
+      },
+      startPreview: (root: string, port: number) => {
+        previews.push({ root, port });
+        return { root };
+      },
+      stopServer: async () => {},
+      assertPort: async () => {},
+      waitForPreview: async () => {},
+      launchBrowser: async () => ({}),
+      closeBrowser: async () => {},
+      capture: async (_browser: unknown, origin: string, phase: string) => {
+        captures.push({ origin, phase });
+        return [];
+      },
+      assertTargets: () => {},
+      mkdir: () => {},
+      rename: () => {},
+      unlink: () => {},
+      writeFile: (path: string, content: string) => {
+        reportPath = path;
+        reportText = content;
+      },
+      log: { log: () => {} },
+    });
+
+    expect(builds).toEqual([
+      { root: beforeRoot, label: `before (${BEFORE_COMMIT.slice(0, 8)})` },
+      { root: afterRoot, label: `after (${AFTER_COMMIT.slice(0, 8)})` },
+    ]);
+    expect(previews).toEqual([
+      { root: beforeRoot, port: 4311 },
+      { root: afterRoot, port: 4310 },
+    ]);
+    expect(captures).toEqual([
+      { origin: 'http://127.0.0.1:4311', phase: 'before' },
+      { origin: 'http://127.0.0.1:4310', phase: 'after' },
+    ]);
+    expect(reportPath).toBe(REPORT_PATH);
+    const written = JSON.parse(reportText) as CaptureReport;
+    expect(written.beforeCommit).toBe(BEFORE_COMMIT);
+    expect(written.afterCommit).toBe(AFTER_COMMIT);
+    expect(written.afterProductTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(written.afterProductTreeFileCount).toBe(AFTER_PRODUCT_TREE_FILE_COUNT);
+    expect(written.rows).toEqual([]);
   });
 
   it('pins report provenance and both alerts to the fixed archives', () => {
@@ -200,6 +400,7 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     expect(readdirSync(EVIDENCE_DIR).sort()).toEqual(
       [
         'README.md',
+        'capture-records-export.d.mts',
         'capture-report.json',
         'capture-records-export.mjs',
         ...SHOTS.map((shot) => shot.file),
@@ -291,6 +492,12 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
       expect(Object.keys(digest.files)).toHaveLength(
         AFTER_PRODUCT_TREE_FILE_COUNT,
       );
+      expect(
+        prepareAfterRoot(temp, { linkDependencies: () => {} }),
+      ).toEqual({
+        sha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+      });
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }

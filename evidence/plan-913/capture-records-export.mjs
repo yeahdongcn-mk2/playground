@@ -52,6 +52,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
@@ -110,24 +111,9 @@ const VIEWPORTS = [
   { label: '320x640', width: 320, height: 640, deviceScaleFactor: 1 },
 ];
 
-const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
-
-if (isPrintCaptureTargetsRequested(ARGS)) {
-  printCaptureTargets(
-    SCRIPT_NAME,
-    DECLARED_CAPTURE_TARGETS,
-    DEFAULT_PREVIEW_PORT,
-  );
-}
-
-const ENGINE = parseCaptureEngine(ARGS);
 const REPO_ROOT = CAPTURE_REPO_ROOT;
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = AFTER_PORT + 1;
-const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
-const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 const RECORDS_HASH = '#/records';
 
 function pageUrl(origin) {
@@ -153,7 +139,13 @@ function linkSharedDependencies(root) {
   symlinkSync(target, link, 'dir');
 }
 
-function prepareArchiveRoot(root, commit, phase, fallbackRoot) {
+function prepareArchiveRoot(
+  root,
+  commit,
+  phase,
+  fallbackRoot,
+  linkDependencies = linkSharedDependencies,
+) {
   if (!existsSync(join(root, 'package.json'))) {
     throw new Error(
       `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
@@ -161,7 +153,7 @@ function prepareArchiveRoot(root, commit, phase, fallbackRoot) {
         `  git archive ${commit} | tar -x -C ${fallbackRoot}`,
     );
   }
-  linkSharedDependencies(root);
+  linkDependencies(root);
 }
 
 function prepareBeforeRoot(beforeRoot) {
@@ -173,9 +165,19 @@ function prepareBeforeRoot(beforeRoot) {
   );
 }
 
-function prepareAfterRoot(afterRoot) {
-  prepareArchiveRoot(afterRoot, AFTER_COMMIT, 'After', DEFAULT_AFTER_ROOT);
-  const digest = computeProductTreeDigest(afterRoot);
+export function prepareAfterRoot(afterRoot, options = {}) {
+  const {
+    computeDigest = computeProductTreeDigest,
+    linkDependencies = linkSharedDependencies,
+  } = options;
+  prepareArchiveRoot(
+    afterRoot,
+    AFTER_COMMIT,
+    'After',
+    DEFAULT_AFTER_ROOT,
+    linkDependencies,
+  );
+  const digest = computeDigest(afterRoot);
   const files = Object.keys(digest.files);
   if (
     digest.sha256 !== AFTER_PRODUCT_TREE_SHA256 ||
@@ -191,22 +193,33 @@ function prepareAfterRoot(afterRoot) {
   return { sha256: digest.sha256, fileCount: files.length };
 }
 
-function buildTree(root, label) {
-  if (!existsSync(VITE_ENTRY)) {
-    throw new Error(`Missing ${VITE_ENTRY}; run npm ci or npm run deps:worktree.`);
+export function buildTree(root, label, options = {}) {
+  const {
+    exists = existsSync,
+    execFile = execFileSync,
+    viteEntry = VITE_ENTRY,
+    log = console,
+  } = options;
+  if (!exists(viteEntry)) {
+    throw new Error(`Missing ${viteEntry}; run npm ci or npm run deps:worktree.`);
   }
-  console.log(`building ${label}: ${root}`);
-  execFileSync(process.execPath, [VITE_ENTRY, 'build'], {
+  log.log(`building ${label}: ${root}`);
+  execFile(process.execPath, [viteEntry, 'build'], {
     cwd: root,
     stdio: 'inherit',
   });
 }
 
-function startPreview(root, port) {
-  return spawn(
-    process.execPath,
+export function startPreview(root, port, options = {}) {
+  const {
+    spawnChild = spawn,
+    viteEntry = VITE_ENTRY,
+    execPath = process.execPath,
+  } = options;
+  return spawnChild(
+    execPath,
     [
-      VITE_ENTRY,
+      viteEntry,
       'preview',
       '--host',
       '127.0.0.1',
@@ -622,105 +635,158 @@ async function capturePhase(browser, origin, phase) {
   return records;
 }
 
-mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
+/**
+ * Run both phases against the fixed archive roots and publish the evidence.
+ *
+ * Dependencies are injectable so the guard suite can assert the actual roots
+ * handed to the builds and preview servers without launching Vite or a browser.
+ */
+export async function runCapture(options = {}) {
+  const {
+    repoRoot = REPO_ROOT,
+    env = process.env,
+    engine = parseCaptureEngine([]),
+    beforeRoot: beforeRootOption,
+    afterRoot: afterRootOption,
+    prepareBefore = prepareBeforeRoot,
+    prepareAfter = prepareAfterRoot,
+    build = buildTree,
+    startPreview: start = startPreview,
+    stopServer: stop = stopServer,
+    assertPort = assertPortAvailable,
+    waitForPreview = waitForPreviewServer,
+    launchBrowser = launchCaptureBrowser,
+    closeBrowser = closeCaptureBrowser,
+    capture: captureRuns = capturePhase,
+    assertTargets = assertAllDeclaredCaptureTargets,
+    mkdir = mkdirSync,
+    rename = renameSync,
+    unlink = unlinkSync,
+    writeFile = writeFileSync,
+    log = console,
+  } = options;
 
-const beforeRoot = resolve(
-  REPO_ROOT,
-  process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
-);
-const afterRoot = resolve(
-  REPO_ROOT,
-  process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT,
-);
-prepareBeforeRoot(beforeRoot);
-const afterProductTree = prepareAfterRoot(afterRoot);
-buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(afterRoot, `after (${AFTER_SHORT})`);
+  const afterPort = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
+  const beforePort = afterPort + 1;
+  const afterOrigin = `http://127.0.0.1:${afterPort}`;
+  const beforeOrigin = `http://127.0.0.1:${beforePort}`;
 
-let beforeServer = null;
-let afterServer = null;
-let browser = null;
-const records = [];
-let published = false;
-try {
-  await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
-  await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
+  mkdir(join(repoRoot, EVIDENCE_DIR), { recursive: true });
 
-  beforeServer = startPreview(beforeRoot, BEFORE_PORT);
-  await waitForPreviewServer(beforeServer, {
-    origin: BEFORE_ORIGIN,
-    port: BEFORE_PORT,
-    timeoutMs: 60_000,
-  });
-  browser = await launchCaptureBrowser(ENGINE);
-  records.push(...(await capturePhase(browser, BEFORE_ORIGIN, 'before')));
-  await stopServer(beforeServer);
-  beforeServer = null;
+  const beforeRoot =
+    beforeRootOption ??
+    resolve(repoRoot, env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT);
+  const afterRoot =
+    afterRootOption ?? resolve(repoRoot, env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT);
+  prepareBefore(beforeRoot);
+  const afterProductTree = prepareAfter(afterRoot);
+  build(beforeRoot, `before (${BASELINE_SHORT})`);
+  build(afterRoot, `after (${AFTER_SHORT})`);
 
-  afterServer = startPreview(afterRoot, AFTER_PORT);
-  await waitForPreviewServer(afterServer, {
-    origin: AFTER_ORIGIN,
-    port: AFTER_PORT,
-    timeoutMs: 60_000,
-  });
-  records.push(...(await capturePhase(browser, AFTER_ORIGIN, 'after')));
+  let beforeServer = null;
+  let afterServer = null;
+  let browser = null;
+  const records = [];
+  let published = false;
+  try {
+    await assertPort(afterPort, '127.0.0.1', { serverName: 'preview' });
+    await assertPort(beforePort, '127.0.0.1', { serverName: 'preview' });
 
-  assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
-    source: SCRIPT_NAME,
-  });
+    beforeServer = start(beforeRoot, beforePort);
+    await waitForPreview(beforeServer, {
+      origin: beforeOrigin,
+      port: beforePort,
+      timeoutMs: 60_000,
+    });
+    browser = await launchBrowser(engine);
+    records.push(...(await captureRuns(browser, beforeOrigin, 'before')));
+    await stop(beforeServer);
+    beforeServer = null;
 
-  // Publish only after every assertion passed, so a failed run cannot replace
-  // the committed evidence.
-  for (const record of records) {
-    renameSync(record.tempPath, record.path);
-  }
+    afterServer = start(afterRoot, afterPort);
+    await waitForPreview(afterServer, {
+      origin: afterOrigin,
+      port: afterPort,
+      timeoutMs: 60_000,
+    });
+    records.push(...(await captureRuns(browser, afterOrigin, 'after')));
 
-  const report = {
-    engine: engineLabel(ENGINE),
-    imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
-    previewPort: AFTER_PORT,
-    beforePort: BEFORE_PORT,
-    beforeCommit: BASELINE_COMMIT,
-    afterCommit: AFTER_COMMIT,
-    afterProductTreeSha256: afterProductTree.sha256,
-    afterProductTreeFileCount: afterProductTree.fileCount,
-    seededKeyPrefix: STORAGE_KEY_PREFIX,
-    seededKeyCount: SEEDED_KEY_COUNT,
-    beforeAlert: BEFORE_ALERT,
-    afterAlert: AFTER_ALERT,
-    phases: PHASES,
-    page: RECORDS_HASH,
-    viewports: VIEWPORTS.map(({ label, width, height, deviceScaleFactor }) => ({
-      label,
-      width,
-      height,
-      deviceScaleFactor,
-    })),
-    rows: records.map((record) => ({
-      file: record.name,
-      phase: record.phase,
-      viewport: record.viewport.label,
-      deviceScaleFactor: record.viewport.deviceScaleFactor,
-      url: record.url,
-      png: record.png,
-      sha256: record.sha256,
-      state: record.state,
-      pageErrors: record.pageErrors,
-    })),
-  };
-  writeFileSync(
-    join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json'),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
-  published = true;
-  console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
-} finally {
-  if (!published) {
+    assertTargets(DECLARED_CAPTURE_TARGETS, { source: SCRIPT_NAME });
+
+    // Publish only after every assertion passed, so a failed run cannot replace
+    // the committed evidence.
     for (const record of records) {
-      unlinkSync(record.tempPath);
+      rename(record.tempPath, record.path);
     }
+
+    const report = {
+      engine: engineLabel(engine),
+      imageDigest: env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
+      previewPort: afterPort,
+      beforePort,
+      beforeCommit: BASELINE_COMMIT,
+      afterCommit: AFTER_COMMIT,
+      afterProductTreeSha256: afterProductTree.sha256,
+      afterProductTreeFileCount: afterProductTree.fileCount,
+      seededKeyPrefix: STORAGE_KEY_PREFIX,
+      seededKeyCount: SEEDED_KEY_COUNT,
+      beforeAlert: BEFORE_ALERT,
+      afterAlert: AFTER_ALERT,
+      phases: PHASES,
+      page: RECORDS_HASH,
+      viewports: VIEWPORTS.map(({ label, width, height, deviceScaleFactor }) => ({
+        label,
+        width,
+        height,
+        deviceScaleFactor,
+      })),
+      rows: records.map((record) => ({
+        file: record.name,
+        phase: record.phase,
+        viewport: record.viewport.label,
+        deviceScaleFactor: record.viewport.deviceScaleFactor,
+        url: record.url,
+        png: record.png,
+        sha256: record.sha256,
+        state: record.state,
+        pageErrors: record.pageErrors,
+      })),
+    };
+    writeFile(
+      join(repoRoot, EVIDENCE_DIR, 'capture-report.json'),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    published = true;
+    log.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
+  } finally {
+    if (!published) {
+      for (const record of records) {
+        unlink(record.tempPath);
+      }
+    }
+    await closeBrowser(browser);
+    await stop(beforeServer);
+    await stop(afterServer);
   }
-  await closeCaptureBrowser(browser);
-  await stopServer(beforeServer);
-  await stopServer(afterServer);
+}
+
+/** Entry point: handle the declaration-only branch, then run the capture. */
+async function main(argv = process.argv.slice(2)) {
+  if (isPrintCaptureTargetsRequested(argv)) {
+    printCaptureTargets(
+      SCRIPT_NAME,
+      DECLARED_CAPTURE_TARGETS,
+      DEFAULT_PREVIEW_PORT,
+    );
+    return;
+  }
+  await runCapture({ engine: parseCaptureEngine(argv) });
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  await main();
 }

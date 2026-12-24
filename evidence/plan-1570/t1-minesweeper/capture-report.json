@@ -8,7 +8,6 @@
   "baselineShort": "2cbf6dae",
   "afterCommit": "cb25300881df7e468f3745a9c59cb4a58e0f2ed3",
   "afterShort": "cb253008",
-  "afterPatch": "evidence/plan-1570/t1-minesweeper/after-product.patch",
   "provenance": {
     "before": {
       "root": ".plan/plan-1570-t1-before",
