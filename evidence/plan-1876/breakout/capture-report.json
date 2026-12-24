@@ -1,0 +1,449 @@
+{
+  "script": "evidence/plan-1876/breakout/capture.mjs",
+  "issue": 1876,
+  "subtask": "t4",
+  "title": "Breakout gamepad input and connection hint Before / After evidence (Issue #1876)",
+  "baselineCommit": "66247d67693a92673e99701f32f1ce1f3ed90a95",
+  "baselineShort": "66247d67",
+  "afterCommit": "ea5d8849feecca8ffc0e424c99074cec3229eb0a",
+  "afterShort": "ea5d8849",
+  "provenance": {
+    "before": {
+      "commit": "66247d67693a92673e99701f32f1ce1f3ed90a95",
+      "viewSha256": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
+      "sceneSha256": "aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a",
+      "gameCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
+      "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+      "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+      "gamepadRuntimeSha256": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c",
+      "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
+    },
+    "after": {
+      "commit": "ea5d8849feecca8ffc0e424c99074cec3229eb0a",
+      "viewSha256": "ce5a5b96292516e9292030c6e3ef67594128469221cd43159b4ec029c30ee9d0",
+      "sceneSha256": "55f3d78878c19b42823dbbb818782cb14f7cfba2ac41cf3ca81a7166d49ecb69",
+      "gameCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
+      "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+      "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+      "gamepadRuntimeSha256": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c",
+      "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1876/breakout/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "clock": "2026-12-22T12:00:00Z",
+  "seed": "99",
+  "debugQuery": "?debug=1&seed=99",
+  "gamepadInjection": "standard gamepad index 0 connected through navigator.getGamepads override",
+  "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+  "steps": {
+    "ready": {
+      "description": "open the Breakout debug court in READY with the standard gamepad connected",
+      "actions": []
+    },
+    "paused": {
+      "description": "standard gamepad presses A to start from READY then Start to pause",
+      "actions": [
+        "primary",
+        "pause"
+      ]
+    }
+  },
+  "expectedStates": {
+    "ready": {
+      "before": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": ""
+      },
+      "after": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始"
+      }
+    },
+    "paused": {
+      "before": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": ""
+      },
+      "after": {
+        "status": "已暂停",
+        "dataStatus": "paused",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "已暂停",
+        "announcer": "游戏已暂停",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始"
+      }
+    }
+  },
+  "beforePort": 4871,
+  "afterPort": 4870,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "fullPage": false
+    },
+    {
+      "kind": "mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 2,
+      "fullPage": true
+    }
+  ],
+  "records": [
+    {
+      "name": "before-breakout-gamepad-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 337602,
+      "sha256": "40f1da0ff6a58e0fd7f7bad0bd10c0a08428d3c07bab4467a87b74338aa5ae49",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [],
+      "probe": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "gamepadHintAfterExistingHint": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-breakout-gamepad-paused-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "paused",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 337602,
+      "sha256": "40f1da0ff6a58e0fd7f7bad0bd10c0a08428d3c07bab4467a87b74338aa5ae49",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [
+        "primary",
+        "pause"
+      ],
+      "probe": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "gamepadHintAfterExistingHint": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-breakout-gamepad-ready-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "ready",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3770
+      },
+      "bytes": 595628,
+      "sha256": "f888674ec8e399765097da2a65ad0caae9ea1201b66927875f37c8dcf869ba8b",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [],
+      "probe": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "gamepadHintAfterExistingHint": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-breakout-gamepad-paused-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "paused",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3770
+      },
+      "bytes": 595628,
+      "sha256": "f888674ec8e399765097da2a65ad0caae9ea1201b66927875f37c8dcf869ba8b",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [
+        "primary",
+        "pause"
+      ],
+      "probe": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 0,
+        "gamepadHintText": "",
+        "gamepadHintInPanel": false,
+        "gamepadHintAfterExistingHint": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-breakout-gamepad-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 332274,
+      "sha256": "2bb3a52d9971d48e23a1b848af30518658de5e7186f69cfbfc629aca0d4524b3",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [],
+      "probe": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "gamepadHintInPanel": true,
+        "gamepadHintAfterExistingHint": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-breakout-gamepad-paused-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "paused",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 325607,
+      "sha256": "b05ae5ad9198ae8b6f0c1eff507c76181454fd0c4128856d35fc02cf0aea6012",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [
+        "primary",
+        "pause"
+      ],
+      "probe": {
+        "status": "已暂停",
+        "dataStatus": "paused",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "已暂停",
+        "announcer": "游戏已暂停",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "gamepadHintInPanel": true,
+        "gamepadHintAfterExistingHint": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-breakout-gamepad-ready-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "ready",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3872
+      },
+      "bytes": 613275,
+      "sha256": "a1d6b0d99c744e9c890c2c379bdb8977e58b7bbb3788df56eac51b883ca9a73b",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [],
+      "probe": {
+        "status": "待开始",
+        "dataStatus": "ready",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "击碎整面砖墙",
+        "announcer": "",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "gamepadHintInPanel": true,
+        "gamepadHintAfterExistingHint": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-breakout-gamepad-paused-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "paused",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3872
+      },
+      "bytes": 598836,
+      "sha256": "4c32e3c438eec83da297f35365138e7ef53a6b9f1373f237fb80a4a0145d3fa7",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "gamepadActions": [
+        "primary",
+        "pause"
+      ],
+      "probe": {
+        "status": "已暂停",
+        "dataStatus": "paused",
+        "score": "0",
+        "overlayHidden": false,
+        "overlayTitle": "已暂停",
+        "announcer": "游戏已暂停",
+        "gamepadHintCount": 1,
+        "gamepadHintText": "方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始",
+        "gamepadHintInPanel": true,
+        "gamepadHintAfterExistingHint": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    }
+  ]
+}

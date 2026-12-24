@@ -208,6 +208,14 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1822/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1822.test.ts` 只读校验 2 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、capture.mjs 的固定 commit、README 的 Before / After 分组与 `pr-evidence-links` 契约、复采命令与来源链接、以及本节来源索引的不可变链接；不启动浏览器或容器。
 
+## 镇煞手柄连接提示 Before/After 来源（Issue #1877 / 子任务 t2）
+
+- 目的：记录镇煞连接标准手柄时新增唯一 `gamepad-hint` 连接提示的真实 Before / After 证据：Before 基线即使连接手柄也只有原有三张键盘提示卡片；After 产品提交在第四张提示卡片显示「A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始」。完整六款游戏三端手柄 e2e 与 Before / After 证据由 #1878 承接。
+- 证据入口与逐图说明：[`evidence/plan-1877/t2/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1877/t2/README.md)（仓库内相对入口 [`evidence/plan-1877/t2/`](../../evidence/plan-1877/t2/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json` 与 **4 张 PNG**（桌面 `1440×1000` 与手机 `320×640` 的 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`）；After：产品提交 `6bd508a4de75949fc09079f75a15d047dfd16879`（`6bd508a4`，产品实现 `a4a8f037` 之后仅同步文档、基线与守卫，`src/` 产品源码与 `a4a8f037` 逐字节相同）。两阶段均注入同一标准手柄（`index: 0`、`connected: true`、`mapping: 'standard'`），深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC，固定页面 `#/games/zhen-sha?debug=1`；Before / After 均探测到恰好 1 个已连接标准手柄。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1877/t2/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1877.test.ts` 只读校验 4 张 PNG 的清单 / 签名 / 尺寸 / sha256、报告契约与两阶段来源（含 DOM 状态与 `gamepad-hint` 自身可见性）、`navigator.getGamepads` 探测、README 复采命令与来源链接、以及本节来源索引的不可变链接；不启动浏览器或容器。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。
