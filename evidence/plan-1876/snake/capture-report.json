@@ -54,8 +54,8 @@
       "fullPage": false,
       "width": 1440,
       "height": 1000,
-      "bytes": 378109,
-      "sha256": "00378cf32088b3101fb5776847ffe972da9e16452429ee43466d32e03939016a",
+      "bytes": 324178,
+      "sha256": "78598bd1a80ec6747da42e27ba040cadb0f2ad9999f3bb27e200c229988b1ba6",
       "state": {
         "href": "http://127.0.0.1:4787/#/games/snake?debug=1&food=11,10",
         "title": "贪食蛇 · Playground Arcade",
@@ -66,6 +66,7 @@
         "hintInPanel": false,
         "hintBeforeExistingHint": false,
         "hintVisible": false,
+        "hintInViewport": false,
         "existingHintCount": 1,
         "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
         "gamepads": 1,
@@ -74,7 +75,7 @@
           "height": 1000
         },
         "scroll": {
-          "scrollY": 0,
+          "scrollY": 246,
           "scrollHeight": 1246,
           "scrollWidth": 1440,
           "clientWidth": 1440
@@ -121,6 +122,7 @@
         "hintInPanel": false,
         "hintBeforeExistingHint": false,
         "hintVisible": false,
+        "hintInViewport": false,
         "existingHintCount": 1,
         "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
         "gamepads": 1,
@@ -164,8 +166,8 @@
       "fullPage": false,
       "width": 1440,
       "height": 1000,
-      "bytes": 371744,
-      "sha256": "8aa7b8789f67b4353fae759e95e061360d4bb45988aea0f9b766cae673812e62",
+      "bytes": 305182,
+      "sha256": "2cecdfd57483ae266ad9251abed173f94f1f5fc4aad624859c1038981049c630",
       "state": {
         "href": "http://127.0.0.1:4786/#/games/snake?debug=1&food=11,10",
         "title": "贪食蛇 · Playground Arcade",
@@ -176,6 +178,7 @@
         "hintInPanel": true,
         "hintBeforeExistingHint": true,
         "hintVisible": true,
+        "hintInViewport": true,
         "existingHintCount": 1,
         "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
         "gamepads": 1,
@@ -184,7 +187,7 @@
           "height": 1000
         },
         "scroll": {
-          "scrollY": 0,
+          "scrollY": 297,
           "scrollHeight": 1297,
           "scrollWidth": 1440,
           "clientWidth": 1440
@@ -233,6 +236,7 @@
         "hintInPanel": true,
         "hintBeforeExistingHint": true,
         "hintVisible": true,
+        "hintInViewport": false,
         "existingHintCount": 1,
         "existingHintText": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
         "gamepads": 1,

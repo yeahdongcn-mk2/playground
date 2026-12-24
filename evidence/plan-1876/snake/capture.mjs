@@ -14,8 +14,10 @@
  * the sha256 of `src/games/snake/snake-view.ts` (plus the unchanged shared
  * gamepad files), built with Vite + PWA generation and served by
  * `vite preview`. One real Chromium browser runs the same READY scenario on
- * both trees at desktop 1440x1000 (DPR 1) and mobile 320x640 (DPR 2, full
- * page), in the fixed dark / reduced-motion / zh-CN / UTC environment, with a
+ * both trees at desktop 1440x1000 (DPR 1, scrolled to the existing operation
+ * hint so the adjacent gamepad hint is inside the viewport) and mobile 320x640
+ * (DPR 2, full page), in the fixed dark / reduced-motion / zh-CN / UTC
+ * environment, with a
  * standard gamepad injected through `navigator.getGamepads`. After each
  * screenshot the fake controller is disconnected and the hint must disappear;
  * on the After tree it must reappear after reconnect.
@@ -221,6 +223,14 @@ function probeSnake(page) {
         hintRect !== undefined &&
         hintRect.width > 0 &&
         hintRect.height > 0,
+      hintInViewport:
+        hintRect !== undefined &&
+        hintRect.width > 0 &&
+        hintRect.height > 0 &&
+        hintRect.top < window.innerHeight &&
+        hintRect.bottom > 0 &&
+        hintRect.left < window.innerWidth &&
+        hintRect.right > 0,
       existingHintCount: existingHint ? 1 : 0,
       existingHintText: existingHint?.textContent ?? null,
       gamepads: gamepads.length,
@@ -286,6 +296,18 @@ async function captureViewport(browser, origin, phase, viewport, records) {
       phase,
       { timeout: 10_000 },
     );
+    if (viewport.kind === 'desktop') {
+      // Both trees render the same existing operation hint; centring it brings
+      // the adjacent gamepad hint into the 1440x1000 viewport on After.
+      await page.evaluate(() => {
+        const existingHint = Array.from(
+          document.querySelectorAll('.snake-hint'),
+        ).find(
+          (element) => element.getAttribute('data-testid') !== 'gamepad-hint',
+        );
+        existingHint?.scrollIntoView({ block: 'center' });
+      });
+    }
     await settleCapturePaint(page);
     const state = await probeSnake(page);
     const label = `${phase}/${viewport.name}`;
@@ -327,11 +349,15 @@ async function captureViewport(browser, origin, phase, viewport, records) {
       );
       assert(
         'hint sits in the operation panel before the existing hint',
-        state.hintInPanel && state.hintBeforeExistingHint && state.hintVisible,
+        state.hintInPanel &&
+          state.hintBeforeExistingHint &&
+          state.hintVisible &&
+          (viewport.kind === 'mobile' || state.hintInViewport),
         JSON.stringify({
           inPanel: state.hintInPanel,
           beforeExisting: state.hintBeforeExistingHint,
           visible: state.hintVisible,
+          inViewport: state.hintInViewport,
         }),
       );
     }
