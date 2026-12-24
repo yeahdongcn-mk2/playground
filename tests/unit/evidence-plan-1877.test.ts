@@ -1,8 +1,22 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import { gamepadHintFor } from '../../src/share/gamepad-controls';
 
 /**
@@ -10,16 +24,18 @@ import { gamepadHintFor } from '../../src/share/gamepad-controls';
  * evidence (Issue #1877 / t2 / PR #1893).
  *
  * The four PNGs are produced by `evidence/plan-1877/t2/capture.mjs` inside the
- * fixed Playwright container from two git-archive product trees: Before is the
- * main baseline 3d82e8f6 and After is 6bd508a4, whose product source matches
- * the final implementation commit a4a8f037. Both trees receive the same
- * injected fake standard gamepad. This suite never runs the capture; it
- * re-reads the committed bytes and fails when the file list, PNG dimensions /
- * sha256 values, commit identifiers, provenance, README recipe, injected
- * gamepad scenario or asserted hint copy drifts. It also keeps the merged
- * evidence revision 6bd508a4 tied to the current Zhen Sha view: the view must
- * keep rendering the shared `gamepadHintFor('zhen-sha')` copy as the single
- * `gamepad-hint` element shown in the After captures.
+ * fixed Playwright container from two product trees: Before is the main
+ * baseline 3d82e8f6; After is the same main-reachable baseline plus the
+ * in-repo patch after-product.patch, which reconstructs the historical PR
+ * branch product tree 6bd508a4 (product implementation a4a8f037). The patch is
+ * used because origin/main has no product-tree-identical squash merge for that
+ * tree. Both trees receive the same injected fake standard gamepad. This suite
+ * never runs the capture; it re-reads the committed bytes and fails when the
+ * file list, PNG dimensions / sha256 values, commit identifiers, provenance,
+ * README recipe, injected gamepad scenario or asserted hint copy drifts. It
+ * also keeps the merged evidence revision tied to the current Zhen Sha view:
+ * the view must keep rendering the shared `gamepadHintFor('zhen-sha')` copy as
+ * the single `gamepad-hint` element shown in the After captures.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -36,8 +52,23 @@ const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 
 const BEFORE_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
 const BEFORE_SHORT = '3d82e8f6';
-const AFTER_COMMIT = '6bd508a4de75949fc09079f75a15d047dfd16879';
-const AFTER_SHORT = '6bd508a4';
+/** Main-reachable baseline the After tree starts from; the patch restores it. */
+const AFTER_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
+const AFTER_SHORT = '3d82e8f6';
+const AFTER_PATCH_FILE = 'after-product.patch';
+const AFTER_PATCH = `${EVIDENCE_RELATIVE}/${AFTER_PATCH_FILE}`;
+const AFTER_PATCH_SHA256 =
+  'feb361fa976aba1caf593444241e27769f6d07bf704bbd1a3c44a439c39d7173';
+/** Historical PR branch After commit; same product tree, never a pin. */
+const HISTORICAL_AFTER_COMMIT = '6bd508a4de75949fc09079f75a15d047dfd16879';
+const HISTORICAL_AFTER_SHORT = '6bd508a4';
+const HISTORICAL_AFTER_PRODUCT_COMMIT = 'a4a8f0375cb132a3bb274bce6be428c124049faa';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '098cd677f0d3fefa4d5470671bfe3ab6200842c44e60d287455490244492f063';
+/** Same digest as the historical PR branch commit 6bd508a4 / a4a8f037. */
+const AFTER_PRODUCT_TREE_SHA256 =
+  '95af6fe50808716ad31746cf8047898ac2ddca0fdc9ab1945c9645104106c4a6';
+const PRODUCT_FILE_COUNT = 178;
 const PINNED_FILES = {
   view: 'src/games/zhen-sha/zhen-sha-view.ts',
   css: 'src/games/zhen-sha/zhen-sha.css',
@@ -157,6 +188,7 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly afterPatch: string;
   readonly captureCommand: string;
   readonly engine: string;
   readonly browserVersion: string;
@@ -224,6 +256,7 @@ const EXPECTED_FILES = [
   'README.md',
   'capture-report.json',
   'capture.mjs',
+  AFTER_PATCH_FILE,
   ...SHOTS.map((shot) => shot.file),
 ].sort();
 
@@ -270,6 +303,49 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/** True when `git archive` can expand the commit without a lazy fetch. */
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * `git archive` parity needs the pinned baseline to be proven reachable from
+ * `origin/main`, its object present and `git archive` able to expand it
+ * without a lazy fetch. Unknown verdicts (shallow clone, missing ref or
+ * object) or a partial clone missing blobs skip this
+ * check instead of failing on history the checkout cannot inspect; a real
+ * unreachable pin is reported by the reachability guard below.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(
+    (commit) => checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable',
+  ) &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(archiveIsLocal);
+
 describe('evidence/plan-1877/t2 evidence guard', () => {
   it('commits the capture script, report, README and exactly four PNGs', () => {
     for (const file of EXPECTED_FILES) {
@@ -292,6 +368,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
     expect(report.baselineShort).toBe(BEFORE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
+    expect(report.afterPatch).toBe(AFTER_PATCH);
     expect(report.captureCommand).toBe(CAPTURE_COMMAND);
     expect(report.engine).toBe('chromium');
     expect(report.browserVersion).toBe('156.0.8078.80');
@@ -315,6 +392,11 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       BEFORE_SHORT,
       AFTER_COMMIT,
       AFTER_SHORT,
+      AFTER_PATCH,
+      AFTER_PATCH_SHA256,
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
       CAPTURE_COMMAND,
       '.plan/plan-1877-t2-before',
       '.plan/plan-1877-t2-after',
@@ -339,6 +421,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       'mkdir -p .plan/plan-1877-t2-before .plan/plan-1877-t2-after',
       `git archive ${BEFORE_COMMIT} | tar -x -C .plan/plan-1877-t2-before`,
       `git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1877-t2-after`,
+      `git apply --unidiff-zero --directory=.plan/plan-1877-t2-after ${AFTER_PATCH}`,
       CAPTURE_COMMAND,
     ]) {
       expect(readme, `README recipe: ${recipe}`).toContain(recipe);
@@ -346,6 +429,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
 
     expect(captureSource).toContain(`BEFORE_COMMIT = '${BEFORE_COMMIT}'`);
     expect(captureSource).toContain(`AFTER_COMMIT = '${AFTER_COMMIT}'`);
+    expect(captureSource).toContain(`AFTER_PATCH = '${AFTER_PATCH}'`);
     for (const hash of [
       ...Object.values(BEFORE_HASHES),
       ...Object.values(AFTER_HASHES),
@@ -369,9 +453,10 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       expect(captureSource).toContain(`height: ${viewport.height}`);
     }
 
-    // The After captures come from 6bd508a4, whose product source matches the
-    // current hint implementation: the shared contract still yields the
-    // captured copy, and the view renders exactly one `gamepad-hint` with it.
+    // The After captures replay the historical 6bd508a4 / a4a8f037 product
+    // tree from main baseline 3d82e8f6 plus after-product.patch. Its source
+    // matches the current hint implementation: the shared contract still
+    // yields the captured copy, and the view renders exactly one `gamepad-hint`.
     expect(gamepadHintFor('zhen-sha'), 'shared zhen-sha hint copy').toBe(HINT_COPY);
     const currentView = readFileSync(join(ROOT, PINNED_FILES.view), 'utf8');
     expect(currentView, 'view imports the shared gamepad hint lookup').toContain(
@@ -503,6 +588,7 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       'tests/unit/evidence-plan-1877.test.ts',
       BEFORE_COMMIT,
       AFTER_COMMIT,
+      HISTORICAL_AFTER_COMMIT,
       'a4a8f037',
       '4 张 PNG',
       '#1878',
@@ -511,6 +597,112 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
       expect(section, `index section documents ${expected}`).toContain(expected);
     }
   });
+
+  it('commits the reproducible After patch with its recorded sha256', () => {
+    const patchPath = join(EVIDENCE_DIR, AFTER_PATCH_FILE);
+    const bytes = readFileSync(patchPath);
+    expect(
+      createHash('sha256').update(bytes).digest('hex'),
+      `${AFTER_PATCH_FILE} sha256`,
+    ).toBe(AFTER_PATCH_SHA256);
+    expect(readme, 'README documents the patch path').toContain(AFTER_PATCH);
+    expect(readme, 'README documents the patch sha256').toContain(
+      AFTER_PATCH_SHA256,
+    );
+  });
+
+  it('keeps every README reproduction pin reachable from origin/main', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([BEFORE_COMMIT]);
+    expect(readme).not.toContain(`git archive ${HISTORICAL_AFTER_COMMIT}`);
+    expect(captureSource).not.toContain(
+      `AFTER_COMMIT = '${HISTORICAL_AFTER_COMMIT}'`,
+    );
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  });
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds both pinned product trees from origin/main history and matches the capture hashes',
+    () => {
+      for (const [lane, commit, patchPath, expectedTreeSha256, expectedHashes] of [
+        [
+          'before',
+          BEFORE_COMMIT,
+          null,
+          BEFORE_PRODUCT_TREE_SHA256,
+          BEFORE_HASHES,
+        ],
+        [
+          'after',
+          AFTER_COMMIT,
+          join(EVIDENCE_DIR, AFTER_PATCH_FILE),
+          AFTER_PRODUCT_TREE_SHA256,
+          AFTER_HASHES,
+        ],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-1877-t2-${lane}-archive-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            [
+              '-c',
+              `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`,
+            ],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            },
+          );
+          expect(
+            extracted.status,
+            `git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+
+          if (patchPath !== null) {
+            const applied = spawnSync('git', ['apply', '--unidiff-zero', patchPath], {
+              cwd: root,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            });
+            expect(
+              applied.status,
+              `git apply --unidiff-zero ${AFTER_PATCH} failed: ${applied.stderr ?? ''}`,
+            ).toBe(0);
+          }
+
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} archived product tree`).toBe(
+            expectedTreeSha256,
+          );
+          expect(
+            Object.keys(tree.files),
+            `${lane} archived product file count`,
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+
+          for (const [key, file] of Object.entries(PINNED_FILES)) {
+            const actual = createHash('sha256')
+              .update(readFileSync(join(root, file)))
+              .digest('hex');
+            expect(actual, `${lane} ${file} sha256`).toBe(
+              expectedHashes[key as keyof typeof expectedHashes],
+            );
+          }
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    120_000,
+  );
 
   it('keeps every committed PNG at its recorded dimensions and sha256', () => {
     for (const shot of SHOTS) {

@@ -5,7 +5,9 @@
  *
  * Before: main baseline be7968ed — no gamepad subscription and no
  *         `data-testid="gamepad-hint"` even when a standard gamepad is present.
- * After:  commit 77ca00c1 — when a standard gamepad is connected (including at
+ * After:  main squash merge 4de690f6 — the re-landed minesweeper gamepad
+ *         implementation (same product tree as the historical PR branch commit
+ *         77ca00c1) — when a standard gamepad is connected (including at
  *         mount), exactly one `gamepad-hint` with `gamepadHintFor('minesweeper')`
  *         is appended to the existing CONTROLS card.
  *
@@ -20,7 +22,7 @@
  *
  *   mkdir -p .plan/plan-1877-t1-before .plan/plan-1877-t1-after
  *   git archive be7968ed | tar -x -C .plan/plan-1877-t1-before
- *   git archive 77ca00c1 | tar -x -C .plan/plan-1877-t1-after
+ *   git archive 4de690f6 | tar -x -C .plan/plan-1877-t1-after
  *
  * Then run through the container entry:
  *
@@ -69,7 +71,7 @@ const TEMP_DIR = '.plan/plan-1877-t1-captures';
 const BEFORE_ROOT = '.plan/plan-1877-t1-before';
 const AFTER_ROOT = '.plan/plan-1877-t1-after';
 const BEFORE_COMMIT = 'be7968ed38d26f5715206852d44a01e0a231d50a';
-const AFTER_COMMIT = '77ca00c19eac4729aa2582b15c8d72ec42c360c9';
+const AFTER_COMMIT = '4de690f6cd49b7cbaa542968aefea1399dab3417';
 const PINNED_FILES = Object.freeze({
   view: 'src/games/minesweeper/view.ts',
   css: 'src/games/minesweeper/minesweeper.css',

@@ -2,8 +2,8 @@
   "title": "Minesweeper gamepad connection hint Before / After evidence (Issue #1877 / t1)",
   "baselineCommit": "be7968ed38d26f5715206852d44a01e0a231d50a",
   "baselineShort": "be7968ed",
-  "afterCommit": "77ca00c19eac4729aa2582b15c8d72ec42c360c9",
-  "afterShort": "77ca00c1",
+  "afterCommit": "4de690f6cd49b7cbaa542968aefea1399dab3417",
+  "afterShort": "4de690f6",
   "provenance": {
     "before": {
       "commit": "be7968ed38d26f5715206852d44a01e0a231d50a",
@@ -17,7 +17,7 @@
       }
     },
     "after": {
-      "commit": "77ca00c19eac4729aa2582b15c8d72ec42c360c9",
+      "commit": "4de690f6cd49b7cbaa542968aefea1399dab3417",
       "hashes": {
         "view": "e5df9d867ee55495a55bb7bef3969e0d59519d3142c24add63381eb86699fb0f",
         "css": "f7c800b343d0b51ad10920308d88a969f0d679dccd9da71bb7e56b3b4a0ef756",

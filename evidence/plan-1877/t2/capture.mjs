@@ -5,9 +5,12 @@
  *
  * Before: main baseline 3d82e8f6 — no gamepad subscription and no
  *         `data-testid="gamepad-hint"` even when a standard gamepad is present.
- * After:  product commit 6bd508a4 — the shared gamepad service's connection
- *         event appends exactly one `gamepad-hint` with
- *         `gamepadHintFor('zhen-sha')`.
+ * After:  the same main-reachable baseline 3d82e8f6 plus the in-repo patch
+ *         evidence/plan-1877/t2/after-product.patch — reconstructs the
+ *         historical PR branch product tree (6bd508a4 / a4a8f037), whose
+ *         connection event appends exactly one `gamepad-hint` with
+ *         `gamepadHintFor('zhen-sha')`. origin/main has no product-tree-
+ *         identical squash commit, so the patch is the reproduction pin.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of the zhen-sha view / stylesheet and the shared app, keyboard and
@@ -20,7 +23,8 @@
  *
  *   mkdir -p .plan/plan-1877-t2-before .plan/plan-1877-t2-after
  *   git archive 3d82e8f6 | tar -x -C .plan/plan-1877-t2-before
- *   git archive 6bd508a4 | tar -x -C .plan/plan-1877-t2-after
+ *   git archive 3d82e8f6 | tar -x -C .plan/plan-1877-t2-after
+ *   git apply --unidiff-zero --directory=.plan/plan-1877-t2-after evidence/plan-1877/t2/after-product.patch
  *
  * Then run through the container entry:
  *
@@ -69,7 +73,8 @@ const TEMP_DIR = '.plan/plan-1877-t2-captures';
 const BEFORE_ROOT = '.plan/plan-1877-t2-before';
 const AFTER_ROOT = '.plan/plan-1877-t2-after';
 const BEFORE_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
-const AFTER_COMMIT = '6bd508a4de75949fc09079f75a15d047dfd16879';
+const AFTER_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
+const AFTER_PATCH = 'evidence/plan-1877/t2/after-product.patch';
 const PINNED_FILES = Object.freeze({
   view: 'src/games/zhen-sha/zhen-sha-view.ts',
   css: 'src/games/zhen-sha/zhen-sha.css',
@@ -164,13 +169,23 @@ function linkSharedDependencies(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
-function prepareTree(root, phase, expectedCommit, pinnedFiles, expectedHashes) {
+function prepareTree(
+  root,
+  phase,
+  expectedCommit,
+  pinnedFiles,
+  expectedHashes,
+  patch = null,
+) {
   const absolute = absoluteRoot(root);
   if (!existsSync(join(absolute, 'package.json'))) {
+    const patchStep =
+      patch === null ? '' : `\n  git apply --unidiff-zero --directory=${root} ${patch}`;
     throw new Error(
       `${phase} archive tree ${root} is missing. Prepare it on the host first:\n` +
         `  mkdir -p ${root}\n` +
-        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}`,
+        `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}` +
+        patchStep,
     );
   }
   const hashes = {};
@@ -178,10 +193,12 @@ function prepareTree(root, phase, expectedCommit, pinnedFiles, expectedHashes) {
     const path = join(absolute, file);
     check(existsSync(path), `${phase} tree is missing ${file}`);
     const actual = sha256File(path);
+    const label =
+      patch === null ? expectedCommit : `${expectedCommit} + ${patch}`;
     check(
       actual === expectedHashes[key],
       `${phase} tree ${root} has ${file} sha256 ${actual}; ` +
-        `expected ${expectedHashes[key]} for ${expectedCommit}. ` +
+        `expected ${expectedHashes[key]} for ${label}. ` +
         'Refusing to capture a drifted tree.',
     );
     hashes[key] = actual;
@@ -548,6 +565,7 @@ const afterTree = prepareTree(
   AFTER_COMMIT,
   PINNED_FILES,
   AFTER_HASHES,
+  AFTER_PATCH,
 );
 buildTree(beforeTree, 'before');
 buildTree(afterTree, 'after');
@@ -596,6 +614,7 @@ try {
     baselineShort: BEFORE_COMMIT.slice(0, 8),
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    afterPatch: AFTER_PATCH,
     provenance: {
       before: {
         commit: BEFORE_COMMIT,

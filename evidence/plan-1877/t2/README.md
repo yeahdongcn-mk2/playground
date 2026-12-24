@@ -9,13 +9,21 @@ Before / After 证据由 #1878 承接；本目录只覆盖本 PR 的镇煞连接
 | 阶段 | 产品 commit | 说明 |
 | --- | --- | --- |
 | Before | `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`，本任务起点 `main`） | 镇煞尚未订阅共享手柄服务；即使连接标准手柄，也只有原有三张键盘提示卡片，没有 `gamepad-hint` |
-| After | `6bd508a4de75949fc09079f75a15d047dfd16879`（`6bd508a4`，本 PR 产品与修复提交） | 连接手柄时在 `gesture-hints` 末尾追加唯一的 `data-testid="gamepad-hint"`，文案取 `gamepadHintFor('zhen-sha')` |
+| After | `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`，main 可达基线）+ 仓库内补丁 [`after-product.patch`](./after-product.patch) | 连接手柄时在 `gesture-hints` 末尾追加唯一的 `data-testid="gamepad-hint"`，文案取 `gamepadHintFor('zhen-sha')`；补丁把产品树重建为历史 PR 分支提交 `6bd508a4`（产品实现提交 `a4a8f037`）的同一棵树 |
 
-After 与 PR 的产品实现提交 `a4a8f037` 在 `src/` 下逐字节相同；`6bd508a4` 只额外同步预算
-文档、score 基线与旧证据守卫，不改变镇煞产品代码或视觉。其后的 PR 提交追加本目录
-证据、`tests/unit/evidence-plan-1877.test.ts` 守卫与 `docs/screenshots/README.md` 来源索引；
-评审修复提交只补「订阅不重放 connection 时从 `connectedIndices()` 同步已连接手柄提示」
-及对应测试，不改变本场景的连接提示 DOM、布局与截图。
+历史 After 分支提交 `6bd508a4de75949fc09079f75a15d047dfd16879`（`6bd508a4`）与产品实现
+提交 `a4a8f0375cb132a3bb274bce6be428c124049faa`（`a4a8f037`）在 `src/` 下逐字节相同；
+`6bd508a4` 只额外同步预算文档、score 基线与旧证据守卫，不改变镇煞产品代码或视觉。
+`origin/main` 上没有与它们产品树完全相同的 squash 合并提交：PR #1893 的 squash 合并
+提交 `d6a18ce0` 还包含评审修复「从 `connectedIndices()` 同步预连接手柄提示」与期间
+其他游戏的手柄改动，`zhen-sha-view.ts` 比 `6bd508a4` 多 10 行，因此不能作为逐字节等价
+的复现 pin。按 #1908 约定，After 改为 main 可达基线 `3d82e8f6` 加仓库内可复现补丁
+`after-product.patch`（`sha256 feb361fa976aba1caf593444241e27769f6d07bf704bbd1a3c44a439c39d7173`）
+重建同一产品树；`6bd508a4` / `a4a8f037` 只保留为历史产品提交说明，不再作为复现 pin。
+补丁只改 `src/games/zhen-sha/zhen-sha-view.ts`、`zhen-sha.css` 与 `zhen-sha-view.test.ts`，
+为零上下文 unified diff，应用时带 `--unidiff-zero`（README 与采集脚本已固定该参数）；
+应用后产品树摘要为 `95af6fe5…`，与历史 `6bd508a4`/`a4a8f037` 逐字节一致；已提交 PNG
+字节与 SHA-256 未变。
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入：
 
@@ -75,6 +83,7 @@ After 页面在四张提示卡片的最后一张显示唯一的连接提示「A 
 - `after-zhen-sha-gamepad-hint-mobile-320x640.png`
 - `capture-report.json` — 采集报告与逐项断言
 - `capture.mjs` — 可复现采集脚本
+- `after-product.patch` — 从 main 可达基线 `3d82e8f6` 重建历史 After 产品树的可复现补丁
 
 ## 复现
 
@@ -84,8 +93,13 @@ After 页面在四张提示卡片的最后一张显示唯一的连接提示「A 
 npm run deps:worktree
 mkdir -p .plan/plan-1877-t2-before .plan/plan-1877-t2-after
 git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1877-t2-before
-git archive 6bd508a4de75949fc09079f75a15d047dfd16879 | tar -x -C .plan/plan-1877-t2-after
+git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1877-t2-after
+git apply --unidiff-zero --directory=.plan/plan-1877-t2-after evidence/plan-1877/t2/after-product.patch
 ```
+
+两棵归档树都由 `origin/main` 可达的 `3d82e8f6` 展开，仅含 `origin/main` 的干净克隆即可
+复现；After 再应用仓库内补丁 `after-product.patch` 重建历史分支提交 `6bd508a4`
+（`a4a8f037`）的同一产品树。历史分支提交只保留为说明，不出现在复现命令中。
 
 然后经仓库固定容器入口采集：
 
