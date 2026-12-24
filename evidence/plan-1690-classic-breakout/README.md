@@ -57,7 +57,7 @@
 
 当前源码漂移校验只钉住决定本证据可见行为的 5 个文件：`src/games/breakout/view.ts`、`src/games/breakout/scene.ts`、`src/games/breakout/breakout.css`、`src/styles/app.css` 与 `src/share/keyboard-controls.ts`。
 
-`src/app/app.ts` 不在当前源码钉住集合内：它只作为固定 Before / After 归档树（`9cd2abae` 与 `5c4502f0`）的历史 provenance，保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 provenance 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，不随当前 `src/app/app.ts` 变化。后续 app 外壳改动（如 GameServices 接线）无需重采本目录证据或同步守卫；挂载后焦点行为由 [`src/app/app.test.ts`](../../src/app/app.test.ts) 覆盖。
+`src/app/app.ts` 不在当前源码钉住集合内：它只作为固定 Before / After 归档树（`9cd2abae` 与 `93c2af37`）的历史 provenance，保留在 README 源码行、[`capture-report.json`](capture-report.json) 的 provenance 与 [`capture.mjs`](capture.mjs) 对归档树的 sha256 校验中，不随当前 `src/app/app.ts` 变化。后续 app 外壳改动（如 GameServices 接线）无需重采本目录证据或同步守卫；挂载后焦点行为由 [`src/app/app.test.ts`](../../src/app/app.test.ts) 覆盖。
 
 仅修改 `src/app/app.ts` 的 PR 仍按现有 UI 路径规则在正文提供固定到 commit SHA 的 Before / After 证据链接，但不再被迫改动 `evidence/**`。
 

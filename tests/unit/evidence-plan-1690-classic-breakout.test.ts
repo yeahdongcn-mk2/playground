@@ -623,10 +623,27 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       'src/app/app.ts is historical archive provenance, not current source',
     ).not.toContain('src/app/app.ts');
 
+    const pinnedScope = readme.split('### 源码钉住范围')[1] ?? '';
+    const provenanceLine = pinnedScope
+      .split('\n')
+      .find((line) => line.includes('历史 provenance'));
+    expect(
+      provenanceLine,
+      'README source-pinning section documents the app.ts provenance',
+    ).toBeDefined();
+    expect(provenanceLine).toContain(
+      `固定 Before / After 归档树（\`${BEFORE_SHORT}\` 与 \`${AFTER_SHORT}\`）`,
+    );
+    expect(
+      [...(provenanceLine ?? '').matchAll(/`([0-9a-f]{8})`/g)].map(
+        (match) => match[1],
+      ),
+      'README provenance names the archived Before/After commits, not a stale tree',
+    ).toEqual([BEFORE_SHORT, AFTER_SHORT]);
+
     for (const expected of [
       '`src/app/app.ts`',
       '历史 provenance',
-      '固定 Before / After 归档树',
       'GameServices',
       '无需重采本目录证据或同步守卫',
       '`src/app/app.test.ts`',
