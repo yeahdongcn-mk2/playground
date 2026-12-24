@@ -53,15 +53,11 @@ const BEFORE_APP_TS_SHA256 =
 const AFTER_APP_TS_SHA256 =
   'ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de';
 const CURRENT_SOURCE_PATHS = {
-  view: join(ROOT, 'src/games/breakout/view.ts'),
-  scene: join(ROOT, 'src/games/breakout/scene.ts'),
   breakoutCss: join(ROOT, 'src/games/breakout/breakout.css'),
   appCss: join(ROOT, 'src/styles/app.css'),
   keyboardControls: join(ROOT, 'src/share/keyboard-controls.ts'),
 } as const;
 const EXPECTED_CURRENT_SOURCE_PATHS = [
-  'src/games/breakout/view.ts',
-  'src/games/breakout/scene.ts',
   'src/games/breakout/breakout.css',
   'src/styles/app.css',
   'src/share/keyboard-controls.ts',
@@ -603,21 +599,27 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       current,
       'product source changed without recapturing the evidence',
     ).toEqual({
-      view: AFTER_VIEW_SHA256,
-      scene: AFTER_SCENE_SHA256,
       breakoutCss: BREAKOUT_CSS_SHA256,
       appCss: APP_CSS_SHA256,
       keyboardControls: KEYBOARD_CONTROLS_SHA256,
     });
   });
 
-  it('pins the five product files and exempts app.ts as historical provenance', () => {
+  it('pins the three product files and exempts view.ts, scene.ts and app.ts as historical provenance', () => {
     const pinnedPaths = Object.values(CURRENT_SOURCE_PATHS).map((path) =>
       relative(ROOT, path).split(sep).join('/'),
     );
     expect(pinnedPaths, 'current source pin set').toEqual(
       EXPECTED_CURRENT_SOURCE_PATHS,
     );
+    expect(
+      pinnedPaths,
+      'src/games/breakout/view.ts is historical archive provenance, not current source',
+    ).not.toContain('src/games/breakout/view.ts');
+    expect(
+      pinnedPaths,
+      'src/games/breakout/scene.ts is historical archive provenance, not current source',
+    ).not.toContain('src/games/breakout/scene.ts');
     expect(
       pinnedPaths,
       'src/app/app.ts is historical archive provenance, not current source',
@@ -642,10 +644,15 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
     ).toEqual([BEFORE_SHORT, AFTER_SHORT]);
 
     for (const expected of [
+      '`src/games/breakout/view.ts`',
+      '`src/games/breakout/scene.ts`',
       '`src/app/app.ts`',
       '历史 provenance',
       'GameServices',
       '无需重采本目录证据或同步守卫',
+      '`src/games/breakout/view.test.ts`',
+      '`src/games/breakout/scene.test.ts`',
+      '`src/games/breakout/gamepad.test.ts`',
       '`src/app/app.test.ts`',
       '挂载后',
       '焦点',

@@ -554,6 +554,53 @@ describe('BreakoutScene input', () => {
     harness.scene.pointerMove({ x: 300, y: 200 }, pointer('pointermove', { pointerId: 3 }));
     expect(harness.engine.movePaddleTo).toHaveBeenCalledTimes(1);
   });
+
+  it('moves the paddle with independent keyboard and gamepad holds', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    harness.scene.setGamepadDirection('left', true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    harness.scene.setGamepadDirection('right', true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+
+    harness.scene.setGamepadDirection('left', false);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(1);
+
+    // A keyboard hold keeps moving the paddle after the gamepad releases.
+    harness.scene.keyDown(keydown('ArrowLeft'));
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+    harness.scene.setGamepadDirection('right', false);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+    harness.scene.keyUp(keyup('ArrowLeft'));
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+  });
+
+  it('drops gamepad holds on pause and releaseInput without clearing a resumed press', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    harness.scene.setGamepadDirection('left', true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    harness.scene.setPaused(true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+    harness.scene.setGamepadDirection('right', true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+
+    harness.scene.setPaused(false);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+    harness.scene.setGamepadDirection('right', true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(1);
+
+    harness.scene.releaseInput();
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+    harness.scene.setGamepadDirection('left', true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+  });
 });
 
 afterEach(() => {

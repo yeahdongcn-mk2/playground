@@ -85,6 +85,7 @@ export class BreakoutScene {
   private readonly callbacks: BreakoutSceneCallbacks;
   private readonly reduceMotion: boolean;
   private readonly held = new Set<'left' | 'right'>();
+  private readonly gamepadHeld = new Set<'left' | 'right'>();
 
   private runtime: Canvas2DRuntime | null = null;
   private size: Canvas2DSize = { width: 0, height: 0 };
@@ -256,6 +257,26 @@ export class BreakoutScene {
     this.updatePaddleDirection();
   }
 
+  /**
+   * Hold or release one paddle direction from the gamepad. Keyboard and
+   * gamepad holds are independent: releasing one source keeps the paddle
+   * moving while the other is still held, so neither preempts the other.
+   */
+  setGamepadDirection(direction: 'left' | 'right', held: boolean): void {
+    if (this.stopped) {
+      return;
+    }
+    if (held) {
+      if (this.paused) {
+        return;
+      }
+      this.gamepadHeld.add(direction);
+    } else {
+      this.gamepadHeld.delete(direction);
+    }
+    this.updatePaddleDirection();
+  }
+
   pointerDown(point: Canvas2DPoint, event: PointerEvent): void {
     if (this.stopped) {
       return;
@@ -301,9 +322,10 @@ export class BreakoutScene {
     this.dragPointerId = null;
   }
 
-  /** Clear held keys and pointer drag state, for example on blur or hide. */
+  /** Clear held keys, gamepad holds and pointer drag state on blur or hide. */
   releaseInput(): void {
     this.held.clear();
+    this.gamepadHeld.clear();
     this.dragPointerId = null;
     this.engine.setPaddleDirection(0);
   }
@@ -317,12 +339,13 @@ export class BreakoutScene {
     this.runtime = null;
     this.fixedSteps = null;
     this.held.clear();
+    this.gamepadHeld.clear();
     this.dragPointerId = null;
   }
 
   private updatePaddleDirection(): void {
-    const left = this.held.has('left');
-    const right = this.held.has('right');
+    const left = this.held.has('left') || this.gamepadHeld.has('left');
+    const right = this.held.has('right') || this.gamepadHeld.has('right');
     this.engine.setPaddleDirection(left === right ? 0 : left ? -1 : 1);
   }
 
