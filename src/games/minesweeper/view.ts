@@ -755,7 +755,13 @@ export async function mountMinesweeper(
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
-  const onMountAbort = (): void => controller.abort();
+  const onMountAbort = (): void => {
+    // Route teardown aborts the mount signal before (or alongside) destroy,
+    // so the gamepad subscription ends on that path without a second abort
+    // listener on the listener signal.
+    cleanupGamepad();
+    controller.abort();
+  };
   mountSignal.addEventListener('abort', onMountAbort, { once: true });
 
   let clock: number | null = null;
@@ -2161,9 +2167,6 @@ export async function mountMinesweeper(
       gameId: 'minesweeper',
     });
     syncGamepadHint(gamepad.connectedIndices().length > 0);
-    // Route teardown aborts the listener signal before (or alongside) destroy,
-    // so the controller subscription ends on both paths.
-    listenerSignal.addEventListener('abort', cleanupGamepad, { once: true });
   }
 
   const destroy = (): void => {
