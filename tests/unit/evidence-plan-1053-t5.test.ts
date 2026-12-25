@@ -695,3 +695,132 @@ describe('evidence/plan-1053-t5 main-reachable evidence guard', () => {
     180_000,
   );
 });
+
+describe('evidence/plan-1053-t5 preview port guard', () => {
+  it('rejects an overflowing pair before side effects and accepts 65534', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-1053-t5-port-guard-'));
+    try {
+      const beforeRoot = join(temp, 'before');
+      const afterRoot = join(temp, 'after');
+      const mkdirCalls: string[] = [];
+      const prepared: string[] = [];
+      const built: string[] = [];
+      const started: Array<{ readonly root: string; readonly port: number }> = [];
+      const assertPorts: number[] = [];
+      const origins: Array<{ readonly phase: string; readonly origin: string }> =
+        [];
+
+      let overflowError: unknown = null;
+      try {
+        await runCapture({
+          repoRoot: temp,
+          env: { PREVIEW_PORT: '65535' },
+          beforeRoot,
+          afterRoot,
+          prepareRoot: (root: string, phase: string) => {
+            prepared.push(`${phase}:${root}`);
+          },
+          assertFixedTree: () => {},
+          buildTree: (_root: string, label: string) => {
+            built.push(label);
+          },
+          startPreview: (root: string, port: number) => {
+            started.push({ root, port });
+            return { root };
+          },
+          stopServer: async () => {},
+          assertPort: async (port: number) => {
+            assertPorts.push(port);
+          },
+          waitForPreview: async () => {},
+          launchBrowser: async () => ({ fake: true }),
+          closeBrowser: async () => {},
+          capture: async (_browser: unknown, origin: string, phase: string) => {
+            origins.push({ phase, origin });
+            return [];
+          },
+          assertTargets: () => {},
+          mkdir: (path: string) => {
+            mkdirCalls.push(path);
+          },
+          rename: () => {},
+          unlink: () => {},
+          writeFile: () => {},
+          log: { log: () => {} },
+        });
+      } catch (error) {
+        overflowError = error;
+      }
+
+      expect(
+        overflowError,
+        'PREVIEW_PORT=65535 必须在任何副作用前抛出',
+      ).toBeInstanceOf(Error);
+      const message = (overflowError as Error).message;
+      expect(message).toContain('PREVIEW_PORT');
+      expect(message).toContain('1..65535');
+      expect(mkdirCalls, '端口校验必须先于 mkdir').toEqual([]);
+      expect(prepared, '端口校验必须先于产品树准备').toEqual([]);
+      expect(built, '端口校验必须先于构建').toEqual([]);
+      expect(started, '端口校验必须先于预览').toEqual([]);
+      expect(assertPorts, '端口校验必须先于端口探测').toEqual([]);
+      expect(origins, '端口校验必须先于截图').toEqual([]);
+
+      await runCapture({
+        repoRoot: temp,
+        env: { PREVIEW_PORT: '65534' },
+        beforeRoot,
+        afterRoot,
+        prepareRoot: () => {},
+        assertFixedTree: () => {},
+        buildTree: () => {},
+        startPreview: (root: string, port: number) => {
+          started.push({ root, port });
+          return { root };
+        },
+        stopServer: async () => {},
+        assertPort: async (port: number) => {
+          assertPorts.push(port);
+        },
+        waitForPreview: async () => {},
+        launchBrowser: async () => ({ fake: true }),
+        closeBrowser: async () => {},
+        capture: async (_browser: unknown, origin: string, phase: string) => {
+          origins.push({ phase, origin });
+          return [];
+        },
+        assertTargets: () => {},
+        mkdir: () => {},
+        rename: () => {},
+        unlink: () => {},
+        writeFile: () => {},
+        log: { log: () => {} },
+      });
+
+      expect(
+        assertPorts,
+        '65534 必须解析为 65534/65535 配对端口',
+      ).toEqual([65534, 65535]);
+      expect(started).toEqual([
+        { root: beforeRoot, port: 65535 },
+        { root: afterRoot, port: 65534 },
+      ]);
+      expect(origins).toEqual([
+        { phase: 'before', origin: 'http://127.0.0.1:65535' },
+        { phase: 'after', origin: 'http://127.0.0.1:65534' },
+      ]);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('derives both ports from parsePreviewPortPair instead of incrementing by hand', () => {
+    expect(script).toMatch(
+      /const \{\s*port: afterPort,\s*pairedPort: beforePort\s*\} =\s*parsePreviewPortPair\(\s*env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+    );
+    expect(script).not.toContain('parsePreviewPort(');
+    expect(script).not.toMatch(/afterPort\s*\+\s*1/);
+    expect(script).toContain('start(beforeRoot, beforePort)');
+    expect(script).toContain('start(afterRoot, afterPort)');
+  });
+});
