@@ -83,7 +83,7 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
@@ -736,8 +736,10 @@ export async function runCapture(options = {}) {
   const AFTER_COMMIT = assertRecordedAfterCommit(
     afterCommitArg ?? AFTER_PRODUCT_COMMIT,
   );
-  const AFTER_PORT = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-  const BEFORE_PORT = AFTER_PORT + 1;
+  const { port: AFTER_PORT, pairedPort: BEFORE_PORT } = parsePreviewPortPair(
+    env.PREVIEW_PORT,
+    DEFAULT_PREVIEW_PORT,
+  );
   const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
   const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 

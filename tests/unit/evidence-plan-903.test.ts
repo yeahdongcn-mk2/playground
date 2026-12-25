@@ -1334,6 +1334,126 @@ describe('evidence/plan-903/capture failure cleanup', () => {
   });
 });
 
+describe('evidence/plan-903 preview port guard', () => {
+  it('rejects an overflowing pair before side effects and accepts 65534', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-903-port-guard-'));
+    try {
+      const beforeRoot = join(temp, 'before');
+      const afterRoot = join(temp, 'after');
+      const mkdirCalls: string[] = [];
+      const prepared: string[] = [];
+      const built: string[] = [];
+      const started: Array<{ root: string; port: number }> = [];
+      const assertPorts: number[] = [];
+      const origins: Array<{ phase: string; origin: string }> = [];
+
+      let overflowError: unknown = null;
+      try {
+        await runCapture({
+          repoRoot: temp,
+          env: { PREVIEW_PORT: '65535' },
+          afterCommitArg: AFTER_PRODUCT_COMMIT,
+          beforeRoot,
+          afterRoot,
+          prepareProductRoot: (root: string) => {
+            prepared.push(root);
+          },
+          computeDigest: () => ({ sha256: '0'.repeat(64), files: {} }),
+          assertProductTrees: () => {},
+          buildTree: () => {
+            built.push('build');
+          },
+          startPreview: (root: string, port: number) => {
+            started.push({ root, port });
+            return { root };
+          },
+          stopServer: async () => {},
+          assertPort: async (port: number) => {
+            assertPorts.push(port);
+          },
+          waitForPreview: async () => {},
+          launchBrowser: async () => ({ version: () => '1.0.0' }),
+          closeBrowser: async () => {},
+          capturePhase: async (_browser, origin: string, phase: string) => {
+            origins.push({ phase, origin });
+            return [];
+          },
+          assertTargets: () => {},
+          mkdir: (path: string) => {
+            mkdirCalls.push(path);
+          },
+          rename: () => {},
+          unlink: () => {},
+          writeFile: () => {},
+          log: { log: () => {} },
+        });
+      } catch (error) {
+        overflowError = error;
+      }
+
+      expect(
+        overflowError,
+        'PREVIEW_PORT=65535 必须在任何副作用前抛出',
+      ).toBeInstanceOf(Error);
+      const message = (overflowError as Error).message;
+      expect(message).toContain('PREVIEW_PORT');
+      expect(message).toContain('1..65535');
+      expect(mkdirCalls, '端口校验必须先于 mkdir').toEqual([]);
+      expect(prepared, '端口校验必须先于产品树准备').toEqual([]);
+      expect(built, '端口校验必须先于构建').toEqual([]);
+      expect(started, '端口校验必须先于预览').toEqual([]);
+
+      await runCapture({
+        repoRoot: temp,
+        env: { PREVIEW_PORT: '65534' },
+        afterCommitArg: AFTER_PRODUCT_COMMIT,
+        beforeRoot,
+        afterRoot,
+        prepareProductRoot: () => {},
+        computeDigest: () => ({ sha256: '0'.repeat(64), files: {} }),
+        assertProductTrees: () => {},
+        buildTree: () => {},
+        startPreview: (root: string, port: number) => {
+          started.push({ root, port });
+          return { root };
+        },
+        stopServer: async () => {},
+        assertPort: async (port: number) => {
+          assertPorts.push(port);
+        },
+        waitForPreview: async () => {},
+        launchBrowser: async () => ({ version: () => '1.0.0' }),
+        closeBrowser: async () => {},
+        capturePhase: async (_browser, origin: string, phase: string) => {
+          origins.push({ phase, origin });
+          return [];
+        },
+        assertTargets: () => {},
+        mkdir: () => {},
+        rename: () => {},
+        unlink: () => {},
+        writeFile: () => {},
+        log: { log: () => {} },
+      });
+
+      expect(
+        assertPorts,
+        '65534 必须解析为 65534/65535 配对端口',
+      ).toEqual([65534, 65535]);
+      expect(started).toEqual([
+        { root: beforeRoot, port: 65535 },
+        { root: afterRoot, port: 65534 },
+      ]);
+      expect(origins).toEqual([
+        { phase: 'before', origin: 'http://127.0.0.1:65535' },
+        { phase: 'after', origin: 'http://127.0.0.1:65534' },
+      ]);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+});
+
 /**
  * Contract guards for `evidence/plan-903/provenance.mjs`: the module pins the
  * `git archive da8ceedb` / `git archive 5e1221fc` product trees so the #903
