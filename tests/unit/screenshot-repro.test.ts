@@ -58,6 +58,24 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REPRO_SCRIPT = join(ROOT, 'scripts', 'verify-screenshot-repro.mjs');
 const REAL_MANIFEST = join(ROOT, 'docs', 'screenshots', 'capture-sha256-manifest.json');
 
+/**
+ * Explicit budget for the synchronous CLI contract cases in this file.
+ *
+ * The `verify-screenshot-repro direct entry` cases invoke the real Node CLI
+ * (`runCli` spawns it with its own 30s timeout), and the capture-failure case
+ * also runs the real sha256 verifier child. On a host running several
+ * container CI jobs at once those spawns can exceed Vitest's 5000ms default
+ * even when the CLIs exit normally. The default case budget stays above one
+ * subprocess timeout, and the direct-entry cases that spawn more than once get
+ * a budget covering every serial child timeout plus headroom. Assertions, case
+ * counts, child-process timeouts and the existing fake-timer case are
+ * unchanged.
+ */
+const CLI_SPAWN_TIMEOUT_MS = 30_000;
+const CLI_TEST_TIMEOUT_MS = CLI_SPAWN_TIMEOUT_MS + 30_000;
+const TWO_CLI_CASE_TIMEOUT_MS = 2 * CLI_SPAWN_TIMEOUT_MS + 30_000;
+vi.setConfig({ testTimeout: CLI_TEST_TIMEOUT_MS });
+
 const tempDirs: string[] = [];
 
 afterEach(() => {
@@ -1901,7 +1919,7 @@ describe('verify-screenshot-repro direct entry', () => {
     expect(invalid.status).toBe(2);
     expect(invalid.stderr).toContain('FAIL: screenshot repro could not run');
     expect(invalid.stderr).toContain('captures');
-  });
+  }, TWO_CLI_CASE_TIMEOUT_MS);
 
   it.skipIf(process.platform === 'win32')(
     'exits non-zero through process.exitCode when a capture fails',
@@ -1940,6 +1958,7 @@ describe('verify-screenshot-repro direct entry', () => {
       // the fake log, so a stubbed default spawnSync would drop this section.
       expect(result.stderr).toContain('Log verification failures:');
     },
+    TWO_CLI_CASE_TIMEOUT_MS,
   );
 });
 
