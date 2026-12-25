@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAPTURE_EGL_ENV,
   CAPTURE_FONT_PACKAGES,
@@ -1204,37 +1204,60 @@ describe('screenshot repro CPU load injection', () => {
   });
 
   it('escalates to SIGKILL when a worker ignores SIGTERM', async () => {
-    const fake = fakeLoadSpawn({ ignoreSigterm: true, closeDelayMs: 1 });
-    const logged: string[] = [];
-    const controller: ReproLoadController = startCpuLoad({
-      count: 1,
-      spawn: fake.spawn,
-      // Leave a wide margin before stop()'s killGraceMs * 2 hard deadline, so
-      // a late timer pass on a loaded CI host cannot turn this into a
-      // wrong-reason stop failure.
-      killGraceMs: 50,
-      logger: {
-        log: () => {},
-        error: (line: unknown) => {
-          logged.push(String(line));
+    // Drive the stop grace and hard deadline with fake timers. With real
+    // timers the SIGKILL -> exit handshake races the 100ms hard deadline on a
+    // loaded CI host and turns a correct escalation into a stop failure.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const fake = fakeLoadSpawn({ ignoreSigterm: true, closeDelayMs: 1 });
+      const logged: string[] = [];
+      const controller: ReproLoadController = startCpuLoad({
+        count: 1,
+        spawn: fake.spawn,
+        killGraceMs: 50,
+        logger: {
+          log: () => {},
+          error: (line: unknown) => {
+            logged.push(String(line));
+          },
         },
-      },
-    });
+      });
 
-    const summary = await controller.stop();
+      const stopPromise = controller.stop();
 
-    expect(fake.children[0]?.killed).toEqual(['SIGTERM', 'SIGKILL']);
-    expect(logged).toEqual([
-      'load worker 1 did not exit after SIGTERM; sending SIGKILL',
-    ]);
-    expect(summary).toEqual({
-      requested: 1,
-      started: 1,
-      stopped: 1,
-      exitedEarly: 0,
-      active: 0,
-      failures: [],
-    });
+      // SIGTERM is sent immediately; the SIGKILL grace is 50ms away and the
+      // hard stop deadline is 100ms away.
+      expect(fake.children[0]?.killed).toEqual(['SIGTERM']);
+      vi.advanceTimersByTime(49);
+      expect(fake.children[0]?.killed).toEqual(['SIGTERM']);
+      expect(logged).toEqual([]);
+
+      // Exactly at the grace deadline the worker is escalated to SIGKILL.
+      vi.advanceTimersByTime(1);
+      expect(logged).toEqual([
+        'load worker 1 did not exit after SIGTERM; sending SIGKILL',
+      ]);
+      expect(fake.children[0]?.killed).toEqual(['SIGTERM', 'SIGKILL']);
+
+      // The worker exits 1ms later, long before the 100ms hard deadline.
+      vi.advanceTimersByTime(1);
+      const summary = await stopPromise;
+
+      expect(fake.children[0]?.killed).toEqual(['SIGTERM', 'SIGKILL']);
+      expect(logged).toEqual([
+        'load worker 1 did not exit after SIGTERM; sending SIGKILL',
+      ]);
+      expect(summary).toEqual({
+        requested: 1,
+        started: 1,
+        stopped: 1,
+        exitedEarly: 0,
+        active: 0,
+        failures: [],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('records a stop failure when a worker ignores SIGKILL too', async () => {
