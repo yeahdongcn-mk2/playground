@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PrEvidenceInputError,
   PrEvidenceUsageError,
@@ -27,6 +27,18 @@ const NON_UI_FILES = [
   'scripts/check-pr-evidence-links.mjs',
   'tests/unit/check-pr-evidence-links.test.ts',
 ];
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The standalone CLI case spawns the real Node CLI synchronously several times
+ * in one case. On a host running several container CI jobs at once, those
+ * serial Node startups can exceed Vitest's 5000ms default even though the CLI
+ * exits normally. The file-level budget covers the serial spawns; assertions,
+ * case counts and the subprocess invocations are unchanged.
+ */
+const PR_EVIDENCE_CLI_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: PR_EVIDENCE_CLI_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 
