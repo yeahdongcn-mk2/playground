@@ -516,10 +516,18 @@ async function capturePhase() {
   let browserVersion = previous.meta?.browserVersion ?? null;
 
   try {
+    const roots = {
+      before: resolve(CAPTURE_REPO_ROOT, PHASES.before.root),
+      after: resolve(CAPTURE_REPO_ROOT, PHASES.after.root),
+    };
+    // Validate both fixed archive trees before the first preview server starts,
+    // so a missing or drifted After tree cannot overwrite the Before evidence.
+    for (const phaseId of ['before', 'after']) {
+      prepareRoot(roots[phaseId], phaseId);
+    }
     for (const [phaseIndex, phaseId] of ['before', 'after'].entries()) {
       const phase = PHASES[phaseId];
-      const root = resolve(CAPTURE_REPO_ROOT, phase.root);
-      prepareRoot(root, phaseId);
+      const root = roots[phaseId];
       const port = parsePreviewPort(
         process.env.PREVIEW_PORT,
         DEFAULT_PREVIEW_PORT + phaseIndex,

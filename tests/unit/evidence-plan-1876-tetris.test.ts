@@ -351,6 +351,20 @@ describe('evidence/plan-1876/tetris evidence guard', () => {
     expect(captureSource).toContain(
       'Refusing to capture an unpinned build',
     );
+    expect(captureSource).toContain('prepareRoot(roots[phaseId], phaseId)');
+    expect(captureSource).not.toContain('      prepareRoot(root, phaseId);');
+    const prepareBoth = captureSource.indexOf(
+      "for (const phaseId of ['before', 'after'])",
+    );
+    const firstServer = captureSource.indexOf('startDevServer(root, port)');
+    expect(
+      prepareBoth,
+      'both archive trees must be prepared before the capture loop',
+    ).toBeGreaterThan(-1);
+    expect(
+      prepareBoth,
+      'both archive trees must be validated before the first server starts',
+    ).toBeLessThan(firstServer);
     expect(captureSource).not.toContain('working tree (#1876 t2)');
     expect(captureSource).not.toContain('root: CAPTURE_REPO_ROOT');
     expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
