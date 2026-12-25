@@ -566,32 +566,46 @@ function braceBodyAt(source: string, openIndex: number): string {
 }
 
 describe('minesweeper screenshot modes', () => {
-  it('rejects the removed generic --before flag instead of capturing After shots', () => {
-    const { status, output } = runScript([REMOVED_FLAG]);
+  // Each case spawns a capture script, so give it a budget for child-process
+  // startup under concurrent load instead of sharing the 5 s default.
+  it(
+    'rejects the removed generic --before flag instead of capturing After shots',
+    { timeout: 15_000 },
+    () => {
+      const { status, output } = runScript([REMOVED_FLAG]);
 
-    expect(status).toBe(1);
-    expect(output).toContain('The generic --before mode has been removed');
-    expect(output).not.toContain('Captured');
-  });
+      expect(status).toBe(1);
+      expect(output).toContain('The generic --before mode has been removed');
+      expect(output).not.toContain('Captured');
+    },
+  );
 
-  it('rejects combining --webkit with the Chromium-only narrow modes', () => {
-    const { status, output } = runScript(['--webkit', '--narrow']);
+  it(
+    'rejects combining --webkit with the Chromium-only narrow modes',
+    { timeout: 15_000 },
+    () => {
+      const { status, output } = runScript(['--webkit', '--narrow']);
 
-    expect(status).toBe(1);
-    expect(output).toContain('use --webkit-narrow');
-    expect(output).not.toContain('Captured');
-  });
+      expect(status).toBe(1);
+      expect(output).toContain('use --webkit-narrow');
+      expect(output).not.toContain('Captured');
+    },
+  );
 
-  it('rejects the Chromium-only clear-scores variant on WebKit', () => {
-    const { status, output } = spawnNode(SCORES_SCRIPT, ['--webkit', '--clear'], {
-      ...process.env,
-      BASE_URL: '',
-    });
+  it(
+    'rejects the Chromium-only clear-scores variant on WebKit',
+    { timeout: 15_000 },
+    () => {
+      const { status, output } = spawnNode(SCORES_SCRIPT, ['--webkit', '--clear'], {
+        ...process.env,
+        BASE_URL: '',
+      });
 
-    expect(status).toBe(1);
-    expect(output).toContain('clear-records variant is Chromium-only');
-    expect(output).not.toContain('Captured');
-  });
+      expect(status).toBe(1);
+      expect(output).toContain('clear-records variant is Chromium-only');
+      expect(output).not.toContain('Captured');
+    },
+  );
 
   // Each flag spawns its own capture-script check, so give every case a
   // budget for child-process startup under concurrent load instead of sharing
@@ -1375,43 +1389,51 @@ describe('fixed-environment historical overwrite guard (Issue #199)', () => {
     }
   });
 
-  it('rejects the overwrite flag on the host with the file and container entry', () => {
-    const env = { ...process.env };
-    delete env[CAPTURE_CONTAINER_FLAG];
-
-    const { status, output } = runGuard(env);
-
-    expect(status).toBe(1);
-    expect(output).toContain(`historical After evidence ${PROTECTED_FILE}`);
-    expect(output).toContain('npm run screenshots:container');
-  });
-
-  it('allows the overwrite inside the fixed container and prints the checklist', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'screenshot-modes-env-'));
-    const manifestPath = join(dir, 'capture-sha256-manifest.json');
-    writeFileSync(manifestPath, JSON.stringify({ captures: [{ file: PROTECTED_FILE }] }));
-    try {
-      const env = {
-        ...process.env,
-        [CAPTURE_CONTAINER_FLAG]: '1',
-        [CAPTURE_IMAGE_TAG_VAR]: PLAYWRIGHT_IMAGE_PIN.tag,
-        [CAPTURE_IMAGE_DIGEST_VAR]: PLAYWRIGHT_IMAGE_PIN.digest,
-        ...CAPTURE_EGL_ENV,
-        TEST_MANIFEST: manifestPath,
-      };
+  it(
+    'rejects the overwrite flag on the host with the file and container entry',
+    { timeout: 30_000 },
+    () => {
+      const env = { ...process.env };
+      delete env[CAPTURE_CONTAINER_FLAG];
 
       const { status, output } = runGuard(env);
 
-      expect(status).toBe(0);
-      expect(output).toContain(`Overwriting historical After evidence ${PROTECTED_FILE}`);
-      expect(output).toContain('8ec4adc');
-      expect(output).toContain('docs/screenshots/README.md');
-      expect(output).toContain('capture-sha256-manifest.json');
-      expect(output).toContain('write=true');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+      expect(status).toBe(1);
+      expect(output).toContain(`historical After evidence ${PROTECTED_FILE}`);
+      expect(output).toContain('npm run screenshots:container');
+    },
+  );
+
+  it(
+    'allows the overwrite inside the fixed container and prints the checklist',
+    { timeout: 30_000 },
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), 'screenshot-modes-env-'));
+      const manifestPath = join(dir, 'capture-sha256-manifest.json');
+      writeFileSync(manifestPath, JSON.stringify({ captures: [{ file: PROTECTED_FILE }] }));
+      try {
+        const env = {
+          ...process.env,
+          [CAPTURE_CONTAINER_FLAG]: '1',
+          [CAPTURE_IMAGE_TAG_VAR]: PLAYWRIGHT_IMAGE_PIN.tag,
+          [CAPTURE_IMAGE_DIGEST_VAR]: PLAYWRIGHT_IMAGE_PIN.digest,
+          ...CAPTURE_EGL_ENV,
+          TEST_MANIFEST: manifestPath,
+        };
+
+        const { status, output } = runGuard(env);
+
+        expect(status).toBe(0);
+        expect(output).toContain(`Overwriting historical After evidence ${PROTECTED_FILE}`);
+        expect(output).toContain('8ec4adc');
+        expect(output).toContain('docs/screenshots/README.md');
+        expect(output).toContain('capture-sha256-manifest.json');
+        expect(output).toContain('write=true');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe('minesweeper scores screenshot preview startup', () => {
