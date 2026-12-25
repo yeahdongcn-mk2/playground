@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_README_PATH,
   DEFAULT_SCREENSHOT_DIR,
@@ -20,6 +20,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const README = join(ROOT, DEFAULT_README_PATH);
 const SCREENSHOT_DIR = join(ROOT, DEFAULT_SCREENSHOT_DIR);
 const CLI = join(ROOT, 'scripts', 'check-screenshot-doc-dims.mjs');
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn scripts/check-screenshot-doc-dims.mjs synchronously with
+ * a 30s child-process timeout. On a host running several container CI jobs at
+ * once, Node startup plus the README and PNG checks can exceed Vitest's 5000ms
+ * default even when the CLI exits normally. The file-level budget stays above
+ * the subprocess timeout; assertions, case counts and the spawnSync timeout are
+ * unchanged.
+ */
+const SCREENSHOT_DOC_DIMS_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: SCREENSHOT_DOC_DIMS_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 

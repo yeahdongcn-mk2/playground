@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import {
   BASELINE_RELATIVE_PATH,
@@ -54,6 +54,18 @@ const syncWorkflow = parse(readFileSync(SYNC_WORKFLOW_PATH, 'utf8')) as Workflow
 const ciSteps = ciWorkflow.jobs?.['verify']?.steps ?? [];
 const syncJob = syncWorkflow.jobs?.['sync'];
 const syncSteps = syncJob?.steps ?? [];
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The scratch-repository cases spawn git and bash synchronously. On a host
+ * running several container CI jobs at once those spawns can exceed Vitest's
+ * 5000ms default even when they succeed. The force-push guard case keeps its
+ * own explicit 30s budget; this file-level default covers the remaining cases.
+ * Assertions, case counts and child-process timeouts are unchanged.
+ */
+const DOC_COUNTS_SYNC_WORKFLOW_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: DOC_COUNTS_SYNC_WORKFLOW_TEST_TIMEOUT_MS });
 
 function commandsOf(step: WorkflowStep): string[] {
   return (step.run ?? '')

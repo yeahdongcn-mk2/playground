@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BASELINE_RELATIVE_PATH,
   DOC_COUNT_PATHS,
@@ -29,6 +29,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-doc-counts.mjs');
 const SYNC_CLI = join(ROOT, 'scripts', 'sync-doc-counts.mjs');
 const PACKAGE_PATH = join(ROOT, 'package.json');
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn real Node processes synchronously with a 30s
+ * child-process timeout. On a host running several container CI jobs at once,
+ * Node startup plus the document checks can exceed Vitest's 5000ms default even
+ * when the CLI exits normally. The file-level budget stays above the
+ * subprocess timeout; assertions, case counts and the spawnSync timeout are
+ * unchanged.
+ */
+const DOC_COUNTS_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: DOC_COUNTS_TEST_TIMEOUT_MS });
 
 const README_LINE = 'npm run test:unit    # 1376 passed（含贪食蛇 27（引擎 23 + 调试 4））';
 const FRAMEWORK_LINE =
