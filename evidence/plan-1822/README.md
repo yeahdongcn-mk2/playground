@@ -10,22 +10,27 @@
 
 - **Before 基线**：`cc2bd9e90da9578d7a02f84bc80d9543cc86f069`（`main`）。
   俄罗斯方块卡片只显示「方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮」。
-- **After 产品提交**：`820733e056e133eb4f53fa4218b34d5aeae5161b`。卡片保留原有文案并追加
+- **After 产品提交**：`9ab21db3f685c8bcf4d15fe7ed01607940bb081f`（`main` 上的 squash 合并提交，
+  PR #1868）。卡片保留原有文案并追加
   「双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开」。
+  After 的产品树与历史 PR 分支提交 `820733e056e133eb4f53fa4218b34d5aeae5161b`（`820733e0`）
+  逐字节一致（176 个产品文件，`scripts/lib/product-tree-provenance.mjs` 摘要
+  `df4937ed32c0ead965a0a84092677c0116c45685c81a68a2128dfb23960cd1b8`）；历史分支提交只作
+  provenance 说明，不再作为复现 pin。
 - **不可变源码链接**：
   - Before [`src/games/tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/cc2bd9e90da9578d7a02f84bc80d9543cc86f069/src/games/tetris/index.ts)
-  - After [`src/games/tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/820733e056e133eb4f53fa4218b34d5aeae5161b/src/games/tetris/index.ts)
-  - 卡片渲染 [`src/app/hub.ts`](https://github.com/yeahdongcn-mk2/playground/blob/820733e056e133eb4f53fa4218b34d5aeae5161b/src/app/hub.ts)
+  - After [`src/games/tetris/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/9ab21db3f685c8bcf4d15fe7ed01607940bb081f/src/games/tetris/index.ts)
+  - 卡片渲染 [`src/app/hub.ts`](https://github.com/yeahdongcn-mk2/playground/blob/9ab21db3f685c8bcf4d15fe7ed01607940bb081f/src/app/hub.ts)
 
 ## 固定产品树与 provenance
 
 `capture.mjs` 在构建前按 `src/games/tetris/index.ts` 的 sha256 钉住两棵归档树，
 漂移即拒绝采集：
 
-| 阶段 | 产品 commit | `src/games/tetris/index.ts` sha256 | 归档根目录 |
-| --- | --- | --- | --- |
-| Before | `cc2bd9e90da9578d7a02f84bc80d9543cc86f069` | `6a8456aadd7d66014d70d64f4e405f7c21378b861ad6dc5fc6e44238d43cc45c` | `.plan/plan-1822-before` |
-| After | `820733e056e133eb4f53fa4218b34d5aeae5161b` | `75c36e6421a5db019d0b1e2b0a87047b87475e7df3d03d6dac003bccdd27e559` | `.plan/plan-1822-after` |
+| 阶段 | 产品 commit | 产品树 sha256（176 文件） | `src/games/tetris/index.ts` sha256 | 归档根目录 |
+| --- | --- | --- | --- | --- |
+| Before | `cc2bd9e90da9578d7a02f84bc80d9543cc86f069` | `033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92` | `6a8456aadd7d66014d70d64f4e405f7c21378b861ad6dc5fc6e44238d43cc45c` | `.plan/plan-1822-before` |
+| After | `9ab21db3f685c8bcf4d15fe7ed01607940bb081f` | `df4937ed32c0ead965a0a84092677c0116c45685c81a68a2128dfb23960cd1b8` | `75c36e6421a5db019d0b1e2b0a87047b87475e7df3d03d6dac003bccdd27e559` | `.plan/plan-1822-after` |
 
 ## 同一采集场景
 
@@ -52,7 +57,7 @@
 rm -rf .plan/plan-1822-before .plan/plan-1822-after
 mkdir -p .plan/plan-1822-before .plan/plan-1822-after
 git archive cc2bd9e90da9578d7a02f84bc80d9543cc86f069 | tar -x -C .plan/plan-1822-before
-git archive 820733e056e133eb4f53fa4218b34d5aeae5161b | tar -x -C .plan/plan-1822-after
+git archive 9ab21db3f685c8bcf4d15fe7ed01607940bb081f | tar -x -C .plan/plan-1822-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1822/capture.mjs
 ```
@@ -65,6 +70,6 @@ Before（`cc2bd9e9`，旧 controls 文案）：
 
 ![Before hub tetris card 1440x1000](before-hub-tetris-card-desktop-1440x1000.png)
 
-After（`820733e0`，追加双人同屏操作提示）：
+After（`9ab21db3`，追加双人同屏操作提示）：
 
 ![After hub tetris card 1440x1000](after-hub-tetris-card-desktop-1440x1000.png)
