@@ -73,12 +73,32 @@ const DUEL_FACTS: readonly DocFact[] = [
     fragments: ['双方共享同一颗果实'],
   },
   {
-    label: '桌面键盘限定',
-    fragments: ['桌面键盘限定'],
+    label: '桌面支持键盘与手柄两种分座',
+    fragments: ['桌面支持键盘与手柄两种分座'],
   },
   {
-    label: '仅支持桌面键盘',
-    fragments: ['仅支持桌面键盘'],
+    label: '桌面手柄一人一个手柄',
+    fragments: ['桌面手柄一人一个手柄'],
+  },
+  {
+    label: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    fragments: ['手柄 0 = 玩家 1、手柄 1 = 玩家 2'],
+  },
+  {
+    label: '只有一把手柄时玩家 2 仍可用键盘',
+    fragments: ['只有一把手柄时玩家 2 仍可用键盘'],
+  },
+  {
+    label: '手柄方向键 / 左摇杆转向',
+    fragments: ['方向键 / 左摇杆转向'],
+  },
+  {
+    label: '手柄 Start 暂停 / 继续与 Y 重新开始',
+    fragments: ['Start 暂停 / 继续，Y 重新开始'],
+  },
+  {
+    label: '双人局 A 不绑定',
+    fragments: ['A 不绑定'],
   },
   {
     label: '手机 / 窄屏不显示双人入口',
@@ -119,12 +139,20 @@ const LIMIT_FACTS: readonly DocFact[] = [
     fragments: ['双人局不进记录与成就'],
   },
   {
-    label: '双人同屏为桌面键盘限定',
-    fragments: ['贪食蛇双人同屏为桌面键盘限定'],
+    label: '桌面支持键盘与手柄两种分座',
+    fragments: ['桌面支持键盘与手柄两种分座'],
   },
   {
-    label: '仅支持两人共用一套键盘',
-    fragments: ['仅支持两人共用一套键盘'],
+    label: '手柄一人一个手柄',
+    fragments: ['手柄一人一个手柄'],
+  },
+  {
+    label: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    fragments: ['手柄 0 = 玩家 1、手柄 1 = 玩家 2'],
+  },
+  {
+    label: '只有一把手柄时玩家 2 仍可用键盘',
+    fragments: ['只有一把手柄时玩家 2 仍可用键盘'],
   },
   {
     label: '双人局不写入单人续玩 / 最高分 / 难度偏好 / 每日 / 挑战',
@@ -213,16 +241,30 @@ const WEAKENING_CASES: readonly {
   {
     section: DUEL_HEADING,
     prefix: DUEL_MISSING_PREFIX,
-    label: '把桌面键盘限定弱化为支持触屏',
-    from: '桌面键盘限定',
-    to: '支持桌面键盘与触屏',
+    label: '把桌面键盘与手柄两种分座弱化为仅支持桌面键盘',
+    from: '桌面支持键盘与手柄两种分座',
+    to: '仅支持桌面键盘',
   },
   {
     section: DUEL_HEADING,
     prefix: DUEL_MISSING_PREFIX,
-    label: '把仅支持桌面键盘弱化为支持触屏',
-    from: '仅支持桌面键盘',
-    to: '支持桌面键盘与触屏',
+    label: '把桌面手柄一人一个手柄弱化为两人共用一套键盘',
+    from: '桌面手柄一人一个手柄',
+    to: '仅支持两人共用一套键盘',
+  },
+  {
+    section: DUEL_HEADING,
+    prefix: DUEL_MISSING_PREFIX,
+    label: '把手柄 0 = 玩家 1、手柄 1 = 玩家 2 弱化为对调座位',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    section: DUEL_HEADING,
+    prefix: DUEL_MISSING_PREFIX,
+    label: '把只有一把手柄时玩家 2 仍可用键盘弱化为不能用键盘',
+    from: '只有一把手柄时玩家 2 仍可用键盘',
+    to: '只有一把手柄时玩家 2 不能使用键盘',
   },
   {
     section: DUEL_HEADING,
@@ -284,16 +326,30 @@ const WEAKENING_CASES: readonly {
   {
     section: LIMITS_HEADING,
     prefix: LIMITS_MISSING_PREFIX,
-    label: '把已知限制的桌面键盘限定弱化为支持触屏',
-    from: '贪食蛇双人同屏为桌面键盘限定',
-    to: '贪食蛇双人同屏也支持触屏',
+    label: '把已知限制的桌面键盘与手柄两种分座弱化为仅支持桌面键盘',
+    from: '桌面支持键盘与手柄两种分座',
+    to: '仅支持桌面键盘',
   },
   {
     section: LIMITS_HEADING,
     prefix: LIMITS_MISSING_PREFIX,
-    label: '把两人共用一套键盘弱化为各自使用键盘',
-    from: '仅支持两人共用一套键盘',
-    to: '支持两人各自使用键盘',
+    label: '把已知限制的手柄一人一个手柄弱化为两人共用一套键盘',
+    from: '手柄一人一个手柄',
+    to: '仅支持两人共用一套键盘',
+  },
+  {
+    section: LIMITS_HEADING,
+    prefix: LIMITS_MISSING_PREFIX,
+    label: '把已知限制的手柄 0/1 座位弱化为对调',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    section: LIMITS_HEADING,
+    prefix: LIMITS_MISSING_PREFIX,
+    label: '把已知限制的单手柄玩家 2 仍可用键盘弱化为不可用',
+    from: '只有一把手柄时玩家 2 仍可用键盘',
+    to: '只有一把手柄时玩家 2 不能使用键盘',
   },
   {
     section: LIMITS_HEADING,
