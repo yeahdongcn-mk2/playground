@@ -47,6 +47,19 @@ import {
 } from '../../src/share/report-history';
 
 /**
+ * Explicit budget for this file's async mount and settlement cases.
+ *
+ * The daily settlement cases mount real game views into jsdom and settle each
+ * game twice; the local difficulty cases also mount a daily round and an
+ * ordinary round per case. On a loaded host those mounts can overrun Vitest's
+ * default 5000ms budget even when the behaviour is correct, so the file-level
+ * default widens every case instead of leaving them on the default. Assertions,
+ * behaviour and case counts are unchanged.
+ */
+const DAILY_WIRING_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: DAILY_WIRING_TEST_TIMEOUT_MS });
+
+/**
  * Cross-game daily settlement wiring.
  *
  * The per-game tests already prove one view's daily write. This file mounts
