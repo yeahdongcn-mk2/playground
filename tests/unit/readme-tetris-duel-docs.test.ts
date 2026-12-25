@@ -72,8 +72,36 @@ const DUEL_FACTS: readonly DocFact[] = [
     fragments: ['同一 tick 双方都死亡判平局'],
   },
   {
-    label: '仅桌面键盘',
-    fragments: ['仅桌面键盘'],
+    label: '桌面支持键盘与手柄两种分座',
+    fragments: ['桌面支持键盘与手柄两种分座'],
+  },
+  {
+    label: '桌面手柄一人一个手柄',
+    fragments: ['桌面手柄一人一个手柄'],
+  },
+  {
+    label: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    fragments: ['手柄 0 = 玩家 1、手柄 1 = 玩家 2'],
+  },
+  {
+    label: '方向键 / 左摇杆按座位移动与旋转',
+    fragments: ['方向键 / 左摇杆按座位移动与旋转'],
+  },
+  {
+    label: '向下按住加速下落 / 松开停止',
+    fragments: ['向下按住加速下落 / 松开停止'],
+  },
+  {
+    label: 'A 为该座位硬降',
+    fragments: ['A 为该座位硬降'],
+  },
+  {
+    label: 'Start 暂停 / 继续与 Y 重新开始由任一已连接手柄共享',
+    fragments: ['Start 暂停 / 继续与 Y 重新开始由任一已连接手柄共享'],
+  },
+  {
+    label: '只有一把手柄时玩家 2 仍可用键盘',
+    fragments: ['只有一把手柄时玩家 2 仍可用键盘'],
   },
   {
     label: '手机 / 窄屏不显示双人入口',
@@ -99,8 +127,20 @@ const DUEL_FACTS: readonly DocFact[] = [
 /** Facts that must stay inside the `## 已知限制` section body. */
 const LIMIT_FACTS: readonly DocFact[] = [
   {
-    label: '俄罗斯方块双人同屏为桌面键盘限定',
-    fragments: ['俄罗斯方块双人同屏为桌面键盘限定'],
+    label: '桌面支持键盘与手柄两种分座',
+    fragments: ['桌面支持键盘与手柄两种分座'],
+  },
+  {
+    label: '手柄一人一个手柄',
+    fragments: ['手柄一人一个手柄'],
+  },
+  {
+    label: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    fragments: ['手柄 0 = 玩家 1、手柄 1 = 玩家 2'],
+  },
+  {
+    label: '只有一把手柄时玩家 2 仍可用键盘',
+    fragments: ['只有一把手柄时玩家 2 仍可用键盘'],
   },
   {
     label: '手机 / 窄屏没有双人入口',
@@ -186,9 +226,37 @@ const WEAKENING_CASES: readonly {
   {
     section: DUEL_HEADING,
     prefix: DUEL_MISSING_PREFIX,
-    label: '把仅桌面键盘弱化为支持触屏',
-    from: '仅桌面键盘',
-    to: '支持桌面键盘与触屏',
+    label: '把桌面键盘与手柄两种分座弱化为仅支持桌面键盘',
+    from: '桌面支持键盘与手柄两种分座',
+    to: '仅支持桌面键盘',
+  },
+  {
+    section: DUEL_HEADING,
+    prefix: DUEL_MISSING_PREFIX,
+    label: '把桌面手柄一人一个手柄弱化为两人共用一套键盘',
+    from: '桌面手柄一人一个手柄',
+    to: '仅支持两人共用一套键盘',
+  },
+  {
+    section: DUEL_HEADING,
+    prefix: DUEL_MISSING_PREFIX,
+    label: '把手柄 0/1 座位弱化为对调',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    section: DUEL_HEADING,
+    prefix: DUEL_MISSING_PREFIX,
+    label: '把座位硬降弱化为公共硬降',
+    from: 'A 为该座位硬降',
+    to: 'A 为公共硬降',
+  },
+  {
+    section: DUEL_HEADING,
+    prefix: DUEL_MISSING_PREFIX,
+    label: '把单手柄玩家 2 仍可用键盘弱化为不能用键盘',
+    from: '只有一把手柄时玩家 2 仍可用键盘',
+    to: '只有一把手柄时玩家 2 不能使用键盘',
   },
   {
     section: DUEL_HEADING,
@@ -222,9 +290,30 @@ const WEAKENING_CASES: readonly {
   {
     section: LIMITS_HEADING,
     prefix: LIMITS_MISSING_PREFIX,
-    label: '把俄罗斯方块双人同屏桌面键盘限定弱化为支持触屏',
-    from: '俄罗斯方块双人同屏为桌面键盘限定',
-    to: '俄罗斯方块双人同屏也支持触屏',
+    label: '把已知限制的桌面键盘与手柄两种分座弱化为仅支持桌面键盘',
+    from: '桌面支持键盘与手柄两种分座',
+    to: '仅支持桌面键盘',
+  },
+  {
+    section: LIMITS_HEADING,
+    prefix: LIMITS_MISSING_PREFIX,
+    label: '把已知限制的手柄一人一个手柄弱化为两人共用一套键盘',
+    from: '手柄一人一个手柄',
+    to: '仅支持两人共用一套键盘',
+  },
+  {
+    section: LIMITS_HEADING,
+    prefix: LIMITS_MISSING_PREFIX,
+    label: '把已知限制的手柄 0/1 座位弱化为对调',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    section: LIMITS_HEADING,
+    prefix: LIMITS_MISSING_PREFIX,
+    label: '把已知限制的单手柄玩家 2 仍可用键盘弱化为不可用',
+    from: '只有一把手柄时玩家 2 仍可用键盘',
+    to: '只有一把手柄时玩家 2 不能使用键盘',
   },
   {
     section: LIMITS_HEADING,
