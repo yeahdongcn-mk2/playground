@@ -6,10 +6,12 @@
  * Before is `e876509b`, the main commit before the #968 t1 router contract and
  * the t2 achievements page module merged: `#/achievements` falls through to the
  * generic unknown route and prints `路由 #achievements 不存在。`.
- * After is the product head that dispatches the route through the same lazy
- * loading pattern as `#/records` and `#/daily`, then mounts the read-only
- * achievements wall with the stored progress (`已解锁 0 / 18` on a fresh
- * profile).
+ * After is `origin/main` squash merge `3e744abc` (PR #1011), whose product tree
+ * is byte-identical to the historical PR branch commit: it dispatches the route
+ * through the same lazy loading pattern as `#/records` and `#/daily`, then
+ * mounts the read-only achievements wall with the stored progress
+ * (`已解锁 0 / 18` on a fresh profile). The historical commit is provenance only
+ * and is no longer a reproduction pin.
  *
  * Both phases are served by a production Vite build and captured in real
  * headless Chromium inside the fixed capture container with the same context
@@ -23,10 +25,10 @@
  *
  *   mkdir -p .plan/plan-968-wire-before .plan/plan-968-wire-after
  *   git archive e876509bee11f32f018b1905e4f96d491442e4eb | tar -x -C .plan/plan-968-wire-before
- *   git archive <after-commit> | tar -x -C .plan/plan-968-wire-after
+ *   git archive 3e744abce1ae6fc32ae646eec4501aa8454a74e1 | tar -x -C .plan/plan-968-wire-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs \
- *     --after-commit <after-commit>
+ *     --after-commit 3e744abce1ae6fc32ae646eec4501aa8454a74e1
  *
  * `--after-commit` must name the product commit the After screenshots describe;
  * the script validates it and checks both prepared trees for their expected
