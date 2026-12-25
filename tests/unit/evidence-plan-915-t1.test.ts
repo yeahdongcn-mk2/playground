@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -41,19 +49,25 @@ interface ScriptResult {
   readonly stderr: string;
 }
 
-function runCaptureScript(args: readonly string[]): ScriptResult {
+function runCaptureScript(
+  args: readonly string[],
+  envOverrides: NodeJS.ProcessEnv = {},
+): ScriptResult {
   const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 30_000,
-    // Every case must abort in argument parsing or the declaration branch.
-    // Neutralise the documented repro environment so a parsing regression can
-    // never fall through to preparing a real Before tree, running two Vite
-    // builds and overwriting the committed evidence.
+    // Every case must abort in argument parsing, the declaration branch or the
+    // port guard before any build. Neutralise the documented repro environment
+    // and let the port-boundary case override it with a controlled Before
+    // fixture, so a parsing regression can never fall through to preparing a
+    // real Before tree, running two Vite builds and overwriting the committed
+    // evidence.
     env: {
       ...process.env,
       BEFORE_ROOT: join(ROOT, '.plan', 'plan-915-t1-before-missing'),
       PREVIEW_PORT: '',
+      ...envOverrides,
     },
   });
   return {
@@ -249,4 +263,85 @@ describe('evidence/plan-915-t1 capture flag parsing', () => {
       'marker 回退必须晚于 git HEAD 回退',
     ).toBeGreaterThan(gitFallbackIndex);
   });
+});
+
+describe('evidence/plan-915-t1 preview port pair guard', () => {
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before side effects and accepts 65534',
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-915-t1-port-guard-'));
+      const existingBefore = join(temp, 'existing-before');
+      mkdirSync(existingBefore);
+      writeFileSync(
+        join(existingBefore, 'package.json'),
+        '{"name":"plan-915-t1-before-fixture"}\n',
+      );
+      try {
+        const overflow = runCaptureScript([], {
+          PREVIEW_PORT: '65535',
+          BEFORE_ROOT: existingBefore,
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(overflow.stderr).toContain('paired port 65536');
+        expect(
+          overflow.stderr,
+          '端口校验必须先于 Before 树准备',
+        ).not.toContain('Before worktree');
+        expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
+          'building',
+        );
+        expect(
+          existsSync(join(existingBefore, 'node_modules')),
+          '端口校验失败时不能改动已存在的 Before 树',
+        ).toBe(false);
+        expect(
+          readFileSync(join(existingBefore, 'package.json'), 'utf8'),
+          '端口校验失败时不能改写 Before 树文件',
+        ).toBe('{"name":"plan-915-t1-before-fixture"}\n');
+
+        const highestAcceptable = runCaptureScript([], {
+          PREVIEW_PORT: '65534',
+          BEFORE_ROOT: join(temp, 'missing-before'),
+        });
+        expect(highestAcceptable.status).toBe(1);
+        expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching tree preparation proves the 65534/65535 pair passed the
+        // port guard; the deliberately missing tree stops before any build.
+        expect(
+          highestAcceptable.stderr,
+          '65534/65535 必须通过端口校验',
+        ).toContain('Before worktree');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+
+      const source = readFileSync(SCRIPT_PATH, 'utf8');
+      expect(source, '必须复用共享配对端口解析').toMatch(
+        /const \{\s*port: AFTER_PORT,\s*pairedPort: BEFORE_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(source, '不能再用单端口解析后手动 +1').not.toContain(
+        'parsePreviewPort(',
+      );
+      expect(source).not.toContain('AFTER_PORT + 1');
+      expect(source).toContain('previewPort: AFTER_PORT,');
+      expect(source).toContain('beforePort: BEFORE_PORT,');
+
+      // The pair guard must run before preparing or starting any preview.
+      const parseAt = source.indexOf('parsePreviewPortPair(');
+      const prepareAt = source.indexOf('prepareBeforeRoot(beforeRoot)');
+      const firstBuildAt = source.indexOf('buildTree(beforeRoot');
+      const firstStartAt = source.indexOf('startPreview(beforeRoot, BEFORE_PORT)');
+      expect(parseAt).toBeGreaterThanOrEqual(0);
+      expect(prepareAt).toBeGreaterThan(parseAt);
+      expect(firstBuildAt).toBeGreaterThan(parseAt);
+      expect(firstStartAt).toBeGreaterThan(prepareAt);
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 });
