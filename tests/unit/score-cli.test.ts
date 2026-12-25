@@ -10,13 +10,28 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseBaseline } from '../../scripts/lib/score.mjs';
 import type { CheckStatus, ScoreBaseline } from '../../scripts/lib/score.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'score.mjs');
 const BASELINE_RELATIVE_PATH = join('docs', 'score-baseline.json');
+
+/**
+ * Explicit timeout for every case that runs the score CLI synchronously.
+ *
+ * runScoreCli spawns the real Node CLI with its own 30s timeout. On a host
+ * running several container CI jobs at once, Node startup can exceed Vitest's
+ * 5000ms default even though the CLI exits normally. The case budget stays
+ * above the subprocess timeout so a genuinely hung child reports its own
+ * failure instead of surfacing as an opaque "Test timed out" failure, and the
+ * file-level default covers every case (including the it.each cases) that
+ * calls runScoreCli.
+ */
+const SCORE_CLI_SPAWN_TIMEOUT_MS = 30_000;
+const SCORE_CLI_TEST_TIMEOUT_MS = SCORE_CLI_SPAWN_TIMEOUT_MS + 30_000;
+vi.setConfig({ testTimeout: SCORE_CLI_TEST_TIMEOUT_MS });
 
 /**
  * The CLI runs `npm run <script>` for the build and the six checks and reads
@@ -152,7 +167,7 @@ function runScoreCli(dir: string, args: string[] = []): CliResult {
   const result = spawnSync(process.execPath, [CLI, ...args], {
     cwd: dir,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: SCORE_CLI_SPAWN_TIMEOUT_MS,
     env: {
       ...process.env,
       PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH ?? ''}`,
