@@ -57,7 +57,10 @@ import {
   launchCaptureBrowser,
   parseCaptureEngine,
 } from '../../scripts/lib/capture-runtime.mjs';
-import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
+import {
+  assertPortAvailable,
+  parsePreviewPortPair,
+} from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-579-series-ui/capture-series.mjs';
@@ -81,8 +84,10 @@ const ENGINE = parseCaptureEngine(ARGS);
 const REPO_ROOT = CAPTURE_REPO_ROOT;
 const EVIDENCE_DIR = 'evidence/plan-579-series-ui';
 const DEFAULT_BEFORE_ROOT = '.plan/plan-579-before';
-const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = AFTER_PORT + 1;
+const { port: AFTER_PORT, pairedPort: BEFORE_PORT } = parsePreviewPortPair(
+  process.env.PREVIEW_PORT,
+  DEFAULT_PREVIEW_PORT,
+);
 const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
 const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 
