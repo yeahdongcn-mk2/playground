@@ -13,6 +13,25 @@ export interface Plan913TreeDigest {
   readonly fileCount: number;
 }
 
+export interface Plan913Viewport {
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+  readonly deviceScaleFactor: number;
+}
+
+export interface Plan913CapturePhaseOptions {
+  readonly capture?: (
+    browser: unknown,
+    origin: string,
+    phase: string,
+    viewport: Plan913Viewport,
+  ) => Promise<unknown>;
+  readonly assertRecord?: (record: unknown) => void;
+  readonly unlink?: (path: string) => void;
+  readonly log?: { log: (message: string) => void };
+}
+
 export interface Plan913PrepareAfterOptions {
   readonly computeDigest?: (root: string) => {
     readonly sha256: string;
@@ -97,4 +116,10 @@ export function startPreview(
   port: number,
   options?: Plan913StartPreviewOptions,
 ): unknown;
+export function capturePhase(
+  browser: unknown,
+  origin: string,
+  phase: string,
+  options?: Plan913CapturePhaseOptions,
+): Promise<readonly unknown[]>;
 export function runCapture(options?: Plan913CaptureOptions): Promise<void>;

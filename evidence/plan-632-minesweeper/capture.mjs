@@ -6,8 +6,9 @@
  * The lane is frozen (Issue #972): the settlement overlay renders the live
  * round duration and the exported report card keeps that wall-clock label, so
  * a re-run cannot reproduce the committed PNG bytes. The five PNGs are
- * historical evidence for product commit `048cf47e`; do not overwrite them.
- * A new evidence lane needs a new directory instead.
+ * historical evidence for product commit `b67b488a` (the PR #672 squash merge
+ * on `main`); do not overwrite them. A new evidence lane needs a new directory
+ * instead.
  *
  * Both trees play the same deterministic debug scenario:
  *
@@ -19,15 +20,15 @@
  * directories, and captures the overlay at 1440x1000 (DPR 1) and 320x640
  * (DPR 2) in the dark theme with reduced motion.
  *
- * Before (`d8a0e6c4`, task baseline main) has no save button. After adds the
- * shared 保存战报 action below the restart button; the script also clicks it in
+ * Before (`d8a0e6c4`, task baseline main) has no save button. After (`b67b488a`)
+ * adds the shared 保存战报 action below the restart button; the script also clicks it in
  * Chromium, verifies the downloaded PNG is 1080x1440 and keeps the file in this
  * directory as extra proof that the shared action is wired, not mocked.
  *
  * Usage (the flag is mandatory and must name the pinned After product commit):
  *
  *   node evidence/plan-632-minesweeper/capture.mjs \
- *     --after-commit 048cf47ea991c26b98760a68625a40dc255ba451
+ *     --after-commit b67b488a2584a2b71c41b7406a39c88adccf3bc5
  *
  * The script owns both preview servers and writes the PNGs, the downloaded
  * report card and `capture-report.json` into this directory. It expects the
@@ -37,7 +38,7 @@
  *   git archive d8a0e6c4 | tar -x -C .plan/plan-632-minesweeper-before
  *
  * Before any `vite build` it proves the baseline archive equals
- * `git archive d8a0e6c4` and the checkout equals the pinned `048cf47e` product
+ * `git archive d8a0e6c4` and the checkout equals the pinned `b67b488a` product
  * tree; a drifted tree is refused with every added / removed / modified path.
  * There is no `git rev-parse HEAD` fallback, so a newer checkout cannot be
  * labelled with the recorded After commit.
@@ -479,7 +480,7 @@ async function captureBaselineAndAfter() {
   // Prove the trees that will actually be built are the pinned product trees
   // before any Vite build starts. A drifted baseline archive or checkout must
   // fail here, listing every added / removed / modified path, instead of being
-  // captured under 048cf47e. The committed PNGs are frozen bytes.
+  // captured under b67b488a. The committed PNGs are frozen bytes.
   const beforeActual = computeProductTreeDigest(beforeRoot, {
     commit: BEFORE_PRODUCT_COMMIT,
   });
@@ -563,7 +564,7 @@ const report = {
   baselineCommit: BEFORE_PRODUCT_COMMIT,
   afterCommit: AFTER_PRODUCT_COMMIT,
   // Two different facts: `provenance.after` names the product commit the
-  // frozen evidence describes (048cf47e), while `afterBuildTree` names the
+  // frozen evidence describes (b67b488a), while `afterBuildTree` names the
   // tree the guards proved and that was actually built. A drifted tree can
   // never reach this report because both guards run before any build.
   provenance: {

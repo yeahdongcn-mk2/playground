@@ -4,8 +4,11 @@
  * (Issue #1822).
  *
  * Before: baseline main, whose Tetris card lists the old single-player copy.
- * After:  the product commit, whose Tetris card also lists the desktop-only
- *         duel entry and both players' keys.
+ * After:  the main-reachable squash merge of PR #1868 recorded in
+ *         `capture-report.json`, whose Tetris card also lists the desktop-only
+ *         duel entry and both players' keys. Its product tree is byte-identical
+ *         to the historical PR branch commit; the historical commit is
+ *         provenance only and is not a reproduction pin.
  *
  * Both trees are prepared from git archives on the host and pinned by the
  * sha256 of `src/games/tetris/index.ts` before any Vite build runs. The same hub
@@ -66,7 +69,7 @@ const TEMP_DIR = '.plan/plan-1822-captures';
 const BEFORE_ROOT = '.plan/plan-1822-before';
 const AFTER_ROOT = '.plan/plan-1822-after';
 const BEFORE_COMMIT = 'cc2bd9e90da9578d7a02f84bc80d9543cc86f069';
-const AFTER_COMMIT = '820733e056e133eb4f53fa4218b34d5aeae5161b';
+const AFTER_COMMIT = '9ab21db3f685c8bcf4d15fe7ed01607940bb081f';
 const BEFORE_INDEX_SHA256 =
   '6a8456aadd7d66014d70d64f4e405f7c21378b861ad6dc5fc6e44238d43cc45c';
 const AFTER_INDEX_SHA256 =
