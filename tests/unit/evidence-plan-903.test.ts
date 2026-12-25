@@ -1009,6 +1009,89 @@ function captureRecordFor(
   };
 }
 
+describe('evidence/plan-903 preview port pairing', () => {
+  it('rejects PREVIEW_PORT=65535 before creating directories or preparing product roots', async () => {
+    const sideEffects: string[] = [];
+    const regression = new Error('capture proceeded past port validation');
+    await expect(
+      runCapture({
+        repoRoot: '/tmp/plan-903-port-overflow',
+        env: { PREVIEW_PORT: '65535' },
+        afterCommitArg: AFTER_PRODUCT_COMMIT,
+        mkdir: () => {
+          sideEffects.push('mkdir');
+        },
+        prepareProductRoot: () => {
+          sideEffects.push('prepareProductRoot');
+          throw regression;
+        },
+        computeDigest: () => {
+          sideEffects.push('computeDigest');
+          return { sha256: '0'.repeat(64), files: {} };
+        },
+        assertProductTrees: () => {
+          sideEffects.push('assertProductTrees');
+        },
+        buildTree: () => {
+          sideEffects.push('buildTree');
+        },
+        assertPort: async () => {
+          sideEffects.push('assertPort');
+        },
+        startPreview: () => {
+          sideEffects.push('startPreview');
+          return {};
+        },
+        launchBrowser: async () => {
+          sideEffects.push('launchBrowser');
+          return {};
+        },
+      }),
+    ).rejects.toThrow(/PREVIEW_PORT.*1\.\.65535/);
+    expect(sideEffects, '端口上界失败必须早于任何副作用').toEqual([]);
+  });
+
+  it('accepts PREVIEW_PORT=65534 and passes the 65534/65535 pair to the capture pipeline', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-903-port-pair-'));
+    const assertPorts: number[] = [];
+    const startPorts: number[] = [];
+    const stop = new Error('stop after port checks');
+    try {
+      await expect(
+        runCapture({
+          repoRoot: temp,
+          env: { PREVIEW_PORT: '65534' },
+          afterCommitArg: AFTER_PRODUCT_COMMIT,
+          mkdir: () => {},
+          prepareProductRoot: () => {},
+          computeDigest: () => ({ sha256: '0'.repeat(64), files: {} }),
+          assertProductTrees: () => {},
+          buildTree: () => {},
+          assertPort: async (port: number) => {
+            assertPorts.push(port);
+          },
+          startPreview: (_root: string, port: number) => {
+            startPorts.push(port);
+            return { fake: true };
+          },
+          stopServer: async () => {},
+          waitForPreview: async () => {
+            throw stop;
+          },
+          launchBrowser: async () => ({ version: () => 'test' }),
+          closeBrowser: async () => {},
+        }),
+      ).rejects.toBe(stop);
+      expect(assertPorts, '端口探测必须收到 65534/65535 配对').toEqual([
+        65534, 65535,
+      ]);
+      expect(startPorts, 'Before 预览使用配对端口 65535').toEqual([65535]);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('evidence/plan-903/capture failure cleanup', () => {
   it('removes every .png.tmp from a capturePhase that fails in assertRecord', async () => {
     const temp = mkdtempSync(join(tmpdir(), 'plan-903-phase-cleanup-'));
