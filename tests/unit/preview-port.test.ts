@@ -140,6 +140,36 @@ describe('parsePreviewPortPair', () => {
     expect(() => parsePreviewPortPair(undefined, 65535)).toThrow(/1\.\.65535/);
   });
 
+  it.each([0, 1.5, Number.NaN])(
+    'rejects an invalid fallback base port %s before pairing',
+    (fallback) => {
+      let message = '';
+      try {
+        parsePreviewPortPair(undefined, fallback);
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+
+      expect(message).toContain('PREVIEW_PORT');
+      expect(message).toContain('base port');
+      expect(message).toContain('1..65535');
+    },
+  );
+
+  it('rejects a fallback base port above the valid range and names it', () => {
+    let message = '';
+    try {
+      parsePreviewPortPair(undefined, 65536);
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+
+    expect(message).toContain('PREVIEW_PORT');
+    expect(message).toMatch(
+      /base port 65536 is outside the valid range 1\.\.65535/,
+    );
+  });
+
   it.each(['abc', '0', '-1', '1.5', '65536'])(
     'keeps rejecting the invalid value %s',
     (value) => {
