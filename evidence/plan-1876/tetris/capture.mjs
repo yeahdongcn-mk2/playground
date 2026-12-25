@@ -99,7 +99,9 @@ const GAMEPAD_CONTROLS_SHA256 =
   'feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119';
 const GAMEPAD_RUNTIME_SHA256 =
   '30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c';
-const TETRIS_HASH = '#/games/tetris?debug=1&piece=T';
+// `seed=2` pins the debug 7-bag draw so the "next" preview (I) stays stable
+// across recaptures, keeping the READY screenshots byte-reproducible.
+const TETRIS_HASH = '#/games/tetris?debug=1&piece=T&seed=2';
 const SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
 const LOCALE = 'zh-CN';

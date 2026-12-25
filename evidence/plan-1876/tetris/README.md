@@ -6,7 +6,7 @@ Playwright 容器内由 Chromium 采集；截图是真实页面，不是 mockup�
 
 - **Before**：`main` 固定提交 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`；`tetris-view.ts` 尚未消费 `GameServices.gamepad`，无 `gamepad-hint`）。
 - **After**：`main` 固定提交 `789053b3e11ef51fe2b3719616ce6b2990d1c08a`（`789053b3`；PR #1899 的 squash 合并提交；注入同一个已连接标准手柄后显示唯一连接提示）。After 的产品树与历史 PR 分支提交 `470107ccd585d3e61f4fc782d64a68e8b9786d9a`（`470107cc`）逐字节一致——两者仅 `src/games/tetris/tetris-view.test.ts` 测试源不同，测试源不计入产品树；历史提交只作 provenance 说明，不再作为复现 pin。
-- **场景**：`#/games/tetris?debug=1&piece=T` 的 READY 页面，操作面板 / 状态区不变。
+- **场景**：`#/games/tetris?debug=1&piece=T&seed=2` 的 READY 页面；`seed=2` 固定 debug 7-bag，使「下一块」预览保持为 `I`，四张截图逐字节可复现。操作面板 / 状态区不变。
 - **注入**：页面脚本执行前用 `navigator.getGamepads` 提供 `index: 0`、`connected: true`、`mapping: 'standard'`、未按任何键的标准手柄。Before 与 After 采用完全相同的注入方式。
 - **环境**：固定截图容器 `playground-capture:v1.64.1-noble`（Chromium，镜像摘要 `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`），DPR 1，暗色主题，`prefers-reduced-motion: reduce`，`zh-CN`，`UTC`。
 - **视口**：`1440x1000` 与 `320x640`，成对捕获同一场景。
@@ -52,13 +52,15 @@ Playwright 容器内由 Chromium 采集；截图是真实页面，不是 mockup�
 | 文件 | 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- |
 | `before-ready-1440x1000.png` | `1440x1000` | 326578 | `f3f9a9671c93979cde027dd55d437c8f5c38783e63898d7cd0d5cc03d167a35a` |
-| `after-ready-1440x1000.png` | `1440x1000` | 326296 | `18e32a1fb74b8eca9206ecdc92c81a2d4b0bd1c48bff841b70f11368d6c93833` |
+| `after-ready-1440x1000.png` | `1440x1000` | 326329 | `d4c91cca89af610ae897e5d1c8e041f61778877b9b56ed44ac1edc98ea0b5708` |
 | `before-ready-320x640.png` | `320x640` | 133455 | `fdd4197079390b59d8211c6dbf22d3ba9191903aa5af1c8f01010bdfe12f5684` |
 | `after-ready-320x640.png` | `320x640` | 133144 | `4a6625ee487778391f5e6e8e1f4f04156eb53259d518083f5361aec15bf3f2e3` |
 
-已用固定容器对上述两棵归档树重新采集，四张 PNG 的尺寸、字节数与 sha256
-均与既有提交字节一致（未改变历史 PNG），报告 provenance 同步记录固定 After
-`789053b3`。截图只包含本地街机厅与俄罗斯方块页面，不含飞书内容或任何凭据。
+已用固定容器对上述两棵归档树重新采集（固定 `seed=2`）：Before 1440、两张
+320x640 的字节与既有提交一致；`after-ready-1440x1000.png` 的「下一块」预览由
+未固定 seed 的随机值改为固定的 `I`，尺寸不变，字节与 sha256 已如实更新。报告
+provenance 同步记录固定 After `789053b3`。截图只包含本地街机厅与俄罗斯方块页面，
+不含飞书内容或任何凭据。
 
 ## 复采命令
 

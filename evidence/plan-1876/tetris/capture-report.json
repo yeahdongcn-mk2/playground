@@ -28,7 +28,7 @@
     "reducedMotion": "reduce",
     "locale": "zh-CN",
     "timezone": "UTC",
-    "scenario": "#/games/tetris?debug=1&piece=T",
+    "scenario": "#/games/tetris?debug=1&piece=T&seed=2",
     "injectedGamepad": "standard-gamepad-1 (index 0, no buttons pressed)",
     "expectedHint": "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
     "captureCommand": "npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs --after-commit 789053b3e11ef51fe2b3719616ce6b2990d1c08a",
@@ -163,8 +163,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 326296,
-      "sha256": "18e32a1fb74b8eca9206ecdc92c81a2d4b0bd1c48bff841b70f11368d6c93833",
+      "bytes": 326329,
+      "sha256": "d4c91cca89af610ae897e5d1c8e041f61778877b9b56ed44ac1edc98ea0b5708",
       "observed": {
         "gamepadConnected": true,
         "hintCount": 1,

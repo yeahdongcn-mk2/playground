@@ -66,6 +66,7 @@ const GAMEPAD_RUNTIME_SHA256 =
   '30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c';
 const CAPTURE_COMMAND =
   `npm run screenshots:container -- ${EVIDENCE_RELATIVE}/capture.mjs --after-commit ${AFTER_COMMIT}`;
+const SCENARIO = '#/games/tetris?debug=1&piece=T&seed=2';
 
 const EXPECTED_FILES = [
   'README.md',
@@ -102,8 +103,8 @@ const SHOTS = [
     viewport: '1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 326296,
-    sha256: '18e32a1fb74b8eca9206ecdc92c81a2d4b0bd1c48bff841b70f11368d6c93833',
+    bytes: 326329,
+    sha256: 'd4c91cca89af610ae897e5d1c8e041f61778877b9b56ed44ac1edc98ea0b5708',
   },
   {
     file: 'after-ready-320x640.png',
@@ -278,6 +279,7 @@ describe('evidence/plan-1876/tetris evidence guard', () => {
     expect(report.meta.afterCommit).toBe(AFTER_COMMIT);
     expect(report.meta.afterShort).toBe(AFTER_SHORT);
     expect(report.meta.afterSource).toBe(`main ${AFTER_SHORT}`);
+    expect(report.meta.scenario).toBe(SCENARIO);
     expect(report.meta.phases).toEqual(['before', 'after']);
     expect(report.phases).toEqual({
       before: `main ${BEFORE_SHORT}`,
@@ -351,16 +353,23 @@ describe('evidence/plan-1876/tetris evidence guard', () => {
     expect(captureSource).toContain(
       'Refusing to capture an unpinned build',
     );
+    expect(captureSource).toContain(`const TETRIS_HASH = '${SCENARIO}';`);
+    expect(readme).toContain(SCENARIO);
     expect(captureSource).toContain('prepareRoot(roots[phaseId], phaseId)');
     expect(captureSource).not.toContain('      prepareRoot(root, phaseId);');
     const prepareBoth = captureSource.indexOf(
       "for (const phaseId of ['before', 'after'])",
     );
-    const firstServer = captureSource.indexOf('startDevServer(root, port)');
+    const firstServer = captureSource.indexOf(
+      'server = startDevServer(root, port)',
+    );
     expect(
       prepareBoth,
       'both archive trees must be prepared before the capture loop',
     ).toBeGreaterThan(-1);
+    expect(firstServer, 'capture must start a preview server').toBeGreaterThan(
+      -1,
+    );
     expect(
       prepareBoth,
       'both archive trees must be validated before the first server starts',
