@@ -1749,4 +1749,64 @@ describe('evidence/plan-716-records preview port guard', () => {
       rmSync(temp, { recursive: true, force: true });
     }
   });
+
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before touching an existing After tree and accepts 65534',
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-716-port-guard-'));
+      const afterRoot = createDriftedAfterRoot();
+      try {
+        const overflow = runCaptureScript(['--after-commit', AFTER_COMMIT], {
+          PREVIEW_PORT: '65535',
+          AFTER_ROOT: afterRoot,
+          BEFORE_ROOT: join(temp, 'missing-before'),
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(overflow.stderr, '端口校验必须先于树准备').not.toContain(
+          'After product tree',
+        );
+        expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
+          'building',
+        );
+        expect(
+          existsSync(join(afterRoot, 'node_modules')),
+          '端口校验失败时不能改动已存在的 After 树',
+        ).toBe(false);
+
+        const highestAcceptable = runCaptureScript(
+          ['--after-commit', AFTER_COMMIT],
+          {
+            PREVIEW_PORT: '65534',
+            AFTER_ROOT: afterRoot,
+            BEFORE_ROOT: join(temp, 'missing-before'),
+          },
+        );
+        expect(highestAcceptable.status).toBe(1);
+        expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching tree preparation proves the 65534/65535 pair passed the
+        // port guard; the drifted fixture stops before any Vite build.
+        expect(highestAcceptable.stderr).toContain(
+          'does not match the pinned #716 After product tree',
+        );
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+        rmSync(afterRoot, { recursive: true, force: true });
+      }
+
+      expect(script).toMatch(
+        /const \{\s*port: afterPort,\s*pairedPort: beforePort\s*\} =\s*parsePreviewPortPair\(\s*env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(script).not.toContain('parsePreviewPort(');
+      expect(script).not.toContain('afterPort + 1');
+      expect(script).toContain('start(beforeRoot, beforePort)');
+      expect(script).toContain('start(afterRoot, afterPort)');
+    },
+    60_000,
+  );
 });
