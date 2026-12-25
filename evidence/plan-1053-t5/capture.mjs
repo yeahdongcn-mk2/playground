@@ -49,6 +49,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
@@ -101,27 +102,9 @@ const VIEWPORTS = Object.freeze([
   { label: '320x640', width: 320, height: 640 },
 ]);
 
-const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
-
-if (isPrintCaptureTargetsRequested(ARGS)) {
-  printCaptureTargets(SCRIPT_NAME, DECLARED_CAPTURE_TARGETS, DEFAULT_PREVIEW_PORT);
-}
-
-const ENGINE = parseCaptureEngine(ARGS);
-if (ENGINE !== CHROMIUM_ENGINE) {
-  throw new Error(
-    `${SCRIPT_NAME} is a Chromium-only evidence capture; its committed PNGs ` +
-      'and desktop target fingerprint must stay a Chromium capture.',
-  );
-}
-
 const REPO_ROOT = CAPTURE_REPO_ROOT;
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = AFTER_PORT + 1;
-const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
-const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 
 /** Pin the baseline tree's source, so a drifted archive fails here. */
 function assertBeforeTree(root) {
@@ -456,118 +439,236 @@ function assertRecord(record) {
   assertGhostNotice(record);
 }
 
-async function capturePhase(browser, origin, phase) {
+export async function capturePhase(browser, origin, phase, options = {}) {
+  const {
+    capture: captureOne = capture,
+    assertRecord: assertOne = assertRecord,
+    unlink = unlinkSync,
+    log = console,
+  } = options;
   const records = [];
-  for (const viewport of VIEWPORTS) {
-    const record = await capture(browser, origin, phase, viewport);
-    assertRecord(record);
-    records.push(record);
-    console.log(
-      JSON.stringify({
-        name: record.name,
-        phase,
-        viewport: viewport.label,
-        png: record.png,
-        sha256: record.sha256,
-        ghostNotice: record.state.ghostNotice,
-      }),
-    );
+  const tempPaths = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      const record = await captureOne(browser, origin, phase, viewport);
+      tempPaths.push(record.tempPath);
+      assertOne(record);
+      records.push(record);
+      log.log(
+        JSON.stringify({
+          name: record.name,
+          phase,
+          viewport: viewport.label,
+          png: record.png,
+          sha256: record.sha256,
+          ghostNotice: record.state.ghostNotice,
+        }),
+      );
+    }
+    return records;
+  } catch (error) {
+    // Nothing from this phase is handed back on failure, so remove every
+    // `.png.tmp` it produced. The caller has no temp path for these records,
+    // including one whose assertion failed before it joined `records`.
+    for (const tempPath of tempPaths) {
+      try {
+        unlink(tempPath);
+      } catch {
+        // Best-effort: cleanup must never mask the capture or assertion error.
+      }
+    }
+    throw error;
   }
-  return records;
 }
 
-mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
+/**
+ * Run both phases against the fixed archive roots and publish the evidence.
+ *
+ * Dependencies are injectable so the guard suite can assert the failure-path
+ * cleanup and teardown contract without launching Vite or Chromium.
+ */
+export async function runCapture(options = {}) {
+  const {
+    repoRoot = REPO_ROOT,
+    env = process.env,
+    engine = CHROMIUM_ENGINE,
+    beforeRoot: beforeRootOption,
+    afterRoot: afterRootOption,
+    prepareRoot: prepareTree = prepareRoot,
+    assertFixedTree: assertTree = assertFixedTree,
+    buildTree: build = buildTree,
+    startPreview: start = startPreview,
+    stopServer: stop = stopServer,
+    assertPort = assertPortAvailable,
+    waitForPreview = waitForPreviewServer,
+    launchBrowser = launchCaptureBrowser,
+    closeBrowser = closeCaptureBrowser,
+    capture: captureRuns = capturePhase,
+    assertTargets = assertAllDeclaredCaptureTargets,
+    mkdir = mkdirSync,
+    rename = renameSync,
+    unlink = unlinkSync,
+    writeFile = writeFileSync,
+    log = console,
+  } = options;
 
-const beforeRoot = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? BEFORE_ROOT);
-const afterRoot = resolve(REPO_ROOT, process.env.AFTER_ROOT ?? AFTER_ROOT);
-prepareRoot(beforeRoot, 'before');
-prepareRoot(afterRoot, 'after');
-assertFixedTree(beforeRoot, 'before');
-assertFixedTree(afterRoot, 'after');
-buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch)`);
-
-let beforeServer = null;
-let afterServer = null;
-let browser = null;
-const records = [];
-let published = false;
-try {
-  await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
-  await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
-
-  beforeServer = startPreview(beforeRoot, BEFORE_PORT);
-  await waitForPreviewServer(beforeServer, {
-    origin: BEFORE_ORIGIN,
-    port: BEFORE_PORT,
-    timeoutMs: 60_000,
-  });
-  browser = await launchCaptureBrowser(ENGINE);
-  records.push(...(await capturePhase(browser, BEFORE_ORIGIN, 'before')));
-  await stopServer(beforeServer);
-  beforeServer = null;
-
-  afterServer = startPreview(afterRoot, AFTER_PORT);
-  await waitForPreviewServer(afterServer, {
-    origin: AFTER_ORIGIN,
-    port: AFTER_PORT,
-    timeoutMs: 60_000,
-  });
-  records.push(...(await capturePhase(browser, AFTER_ORIGIN, 'after')));
-
-  assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
-    source: SCRIPT_NAME,
-  });
-
-  // Publish only after every assertion passed, so a failed run cannot replace
-  // the committed evidence.
-  for (const record of records) {
-    renameSync(record.tempPath, record.path);
+  if (engine !== CHROMIUM_ENGINE) {
+    throw new Error(
+      `${SCRIPT_NAME} is a Chromium-only evidence capture; its committed PNGs ` +
+        'and desktop target fingerprint must stay a Chromium capture.',
+    );
   }
 
-  const report = {
-    engine: engineLabel(ENGINE),
-    imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
-    previewPort: AFTER_PORT,
-    beforePort: BEFORE_PORT,
-    beforeCommit: BASELINE_COMMIT,
-    afterCommit: AFTER_COMMIT,
-    afterPatch: AFTER_PATCH,
-    afterPatchSha256: AFTER_PATCH_SHA256,
-    beforeProductTreeSha256: BEFORE_TREE_SHA256,
-    afterProductTreeSha256: AFTER_TREE_SHA256,
-    page: GHOST_HASH,
-    invalidGhostCode: INVALID_GHOST_CODE,
-    noticeText: GHOST_NOTICE_TEXT,
-    viewports: VIEWPORTS,
-    rows: records.map((record) => ({
-      file: record.name,
-      phase: record.phase,
-      viewport: record.viewport,
-      url: record.url,
-      png: record.png,
-      sha256: record.sha256,
-      pageErrors: record.pageErrors,
-      state: record.state,
-    })),
+  const afterPort = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
+  const beforePort = afterPort + 1;
+  const afterOrigin = `http://127.0.0.1:${afterPort}`;
+  const beforeOrigin = `http://127.0.0.1:${beforePort}`;
+
+  mkdir(join(repoRoot, EVIDENCE_DIR), { recursive: true });
+
+  const beforeRoot =
+    beforeRootOption ?? resolve(repoRoot, env.BEFORE_ROOT ?? BEFORE_ROOT);
+  const afterRoot =
+    afterRootOption ?? resolve(repoRoot, env.AFTER_ROOT ?? AFTER_ROOT);
+  prepareTree(beforeRoot, 'before');
+  prepareTree(afterRoot, 'after');
+  assertTree(beforeRoot, 'before');
+  assertTree(afterRoot, 'after');
+  build(beforeRoot, `before (${BASELINE_SHORT})`);
+  build(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch)`);
+
+  let beforeServer = null;
+  let afterServer = null;
+  let browser = null;
+  const records = [];
+  const pendingTempPaths = new Set();
+  let published = false;
+  const remember = (captured) => {
+    for (const record of captured) {
+      records.push(record);
+      pendingTempPaths.add(record.tempPath);
+    }
   };
-  writeFileSync(
-    join(REPO_ROOT, EVIDENCE_DIR, REPORT_NAME),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
-  published = true;
-  console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
-} finally {
-  if (!published) {
+  const teardownErrors = [];
+  let bodyFailed = false;
+  let bodyError = null;
+  try {
+    await assertPort(afterPort, '127.0.0.1', { serverName: 'preview' });
+    await assertPort(beforePort, '127.0.0.1', { serverName: 'preview' });
+
+    beforeServer = start(beforeRoot, beforePort);
+    await waitForPreview(beforeServer, {
+      origin: beforeOrigin,
+      port: beforePort,
+      timeoutMs: 60_000,
+    });
+    browser = await launchBrowser(engine);
+    remember(await captureRuns(browser, beforeOrigin, 'before'));
+    await stop(beforeServer);
+    beforeServer = null;
+
+    afterServer = start(afterRoot, afterPort);
+    await waitForPreview(afterServer, {
+      origin: afterOrigin,
+      port: afterPort,
+      timeoutMs: 60_000,
+    });
+    remember(await captureRuns(browser, afterOrigin, 'after'));
+
+    assertTargets(DECLARED_CAPTURE_TARGETS, {
+      source: SCRIPT_NAME,
+    });
+
+    // Publish only after every assertion passed, so a failed run cannot replace
+    // the committed evidence.
     for (const record of records) {
+      rename(record.tempPath, record.path);
+      pendingTempPaths.delete(record.tempPath);
+    }
+
+    const report = {
+      engine: engineLabel(engine),
+      imageDigest: env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
+      previewPort: afterPort,
+      beforePort,
+      beforeCommit: BASELINE_COMMIT,
+      afterCommit: AFTER_COMMIT,
+      afterPatch: AFTER_PATCH,
+      afterPatchSha256: AFTER_PATCH_SHA256,
+      beforeProductTreeSha256: BEFORE_TREE_SHA256,
+      afterProductTreeSha256: AFTER_TREE_SHA256,
+      page: GHOST_HASH,
+      invalidGhostCode: INVALID_GHOST_CODE,
+      noticeText: GHOST_NOTICE_TEXT,
+      viewports: VIEWPORTS,
+      rows: records.map((record) => ({
+        file: record.name,
+        phase: record.phase,
+        viewport: record.viewport,
+        url: record.url,
+        png: record.png,
+        sha256: record.sha256,
+        pageErrors: record.pageErrors,
+        state: record.state,
+      })),
+    };
+    writeFile(
+      join(repoRoot, EVIDENCE_DIR, REPORT_NAME),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    published = true;
+    log.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
+  } catch (error) {
+    bodyFailed = true;
+    bodyError = error;
+  } finally {
+    if (!published) {
+      // Only temp files that were never renamed are still ours to remove; a
+      // partial publish must not unlink an already-published final path.
+      for (const tempPath of pendingTempPaths) {
+        try {
+          unlink(tempPath);
+        } catch {
+          // Best-effort: a cleanup error must not mask the original failure.
+        }
+      }
+    }
+    // Teardown still runs after a cleanup error, and when !published the
+    // original failure wins over any teardown error.
+    const teardown = [
+      () => closeBrowser(browser),
+      () => stop(beforeServer),
+      () => stop(afterServer),
+    ];
+    for (const step of teardown) {
       try {
-        unlinkSync(record.tempPath);
-      } catch {
-        // The record may already have been renamed or never written.
+        await step();
+      } catch (error) {
+        teardownErrors.push(error);
       }
     }
   }
-  await closeCaptureBrowser(browser);
-  await stopServer(beforeServer);
-  await stopServer(afterServer);
+  if (bodyFailed) {
+    throw bodyError;
+  }
+  if (teardownErrors.length > 0) {
+    throw teardownErrors[0];
+  }
+}
+
+/** Entry point: handle the declaration-only branch, then run the capture. */
+async function main(argv = process.argv.slice(2)) {
+  if (isPrintCaptureTargetsRequested(argv)) {
+    printCaptureTargets(SCRIPT_NAME, DECLARED_CAPTURE_TARGETS, DEFAULT_PREVIEW_PORT);
+    return;
+  }
+  await runCapture({ engine: parseCaptureEngine(argv) });
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  await main();
 }
