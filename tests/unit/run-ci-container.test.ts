@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
   CAPTURE_PLATFORM,
@@ -113,6 +113,19 @@ const GID = 1000;
 const LOCK_HASH = 'a'.repeat(64);
 const PINNED_IMAGE = `${PLAYWRIGHT_IMAGE_REPOSITORY}:${PLAYWRIGHT_IMAGE_PIN.tag}@${PLAYWRIGHT_IMAGE_PIN.digest}`;
 const LOCK_MARKER = 'node_modules/.capture-package-lock-hash';
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI entry cases spawn `scripts/run-ci-container.mjs` synchronously with
+ * a 30s child-process timeout. On a host running several container CI jobs at
+ * once, Node startup plus module loading can exceed Vitest's 5000ms default
+ * even when the CLI exits normally. The file-level budget stays above the
+ * subprocess timeout; assertions, case counts and the spawnSync timeout are
+ * unchanged.
+ */
+const RUN_CI_CONTAINER_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: RUN_CI_CONTAINER_TEST_TIMEOUT_MS });
 
 interface SpawnSyncCall {
   readonly command: string;
