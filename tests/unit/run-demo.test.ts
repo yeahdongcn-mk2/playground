@@ -415,6 +415,8 @@ describe('CLI entry point', () => {
     }
   });
 
+  // Spawning a fresh Node process can exceed Vitest's default 5s budget when
+  // several container CI runs share the host; the child keeps its own 30s timeout.
   it('exits non-zero when the script itself is executed with an invalid port', () => {
     const result = spawnSync(process.execPath, [RUN_DEMO_SCRIPT], {
       env: { ...process.env, DEMO_SITE_PORT: 'nope' },
@@ -428,7 +430,7 @@ describe('CLI entry point', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('DEMO_SITE_PORT');
     expect(result.stdout).not.toContain('Starting');
-  });
+  }, 60_000);
 });
 
 describe('waitForDemoReady contract', () => {
