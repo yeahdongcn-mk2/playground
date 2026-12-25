@@ -1170,6 +1170,66 @@ describe('evidence/plan-1102/capture provenance', () => {
     }
   });
 
+  it('rejects an overflowing PREVIEW_PORT pair before any build and accepts 65534', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-1102-port-guard-'));
+    const emptyPath = join(sandbox, 'empty-path');
+    const missingBefore = join(sandbox, 'missing-before');
+    const missingAfter = join(sandbox, 'missing-after');
+    mkdirSync(emptyPath);
+    try {
+      const overflow = runCaptureScript(['--after-commit', AFTER_COMMIT], {
+        PREVIEW_PORT: '65535',
+        AFTER_ROOT: missingAfter,
+        BEFORE_ROOT: missingBefore,
+        PATH: emptyPath,
+      });
+      expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+      expect(overflow.stderr).toContain('PREVIEW_PORT');
+      expect(overflow.stderr).toContain('paired port 65536');
+      expect(overflow.stderr).toContain('1..65535');
+      expect(overflow.stderr, '端口校验必须先于产品树准备').not.toContain(
+        'product tree',
+      );
+      expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain('building');
+
+      const highestAcceptable = runCaptureScript(
+        ['--after-commit', AFTER_COMMIT],
+        {
+          PREVIEW_PORT: '65534',
+          AFTER_ROOT: missingAfter,
+          BEFORE_ROOT: missingBefore,
+          PATH: emptyPath,
+        },
+      );
+      expect(highestAcceptable.status).toBe(1);
+      expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+      // Reaching product-tree preparation proves the 65534/65535 pair passed
+      // the port guard; the deliberately missing tree stops before any build.
+      expect(
+        highestAcceptable.stderr,
+        '65534/65535 必须通过端口校验',
+      ).toContain('After product tree');
+      expect(
+        highestAcceptable.stdout,
+        '失败必须发生在构建开始前',
+      ).not.toContain('building');
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+
+    const source = script();
+    expect(source, '必须复用共享配对端口解析').toContain('parsePreviewPortPair');
+    expect(source, '必须把 AFTER_PORT 作为 base、BEFORE_PORT 作为 pairedPort').toMatch(
+      /const \{\s*port: AFTER_PORT,\s*pairedPort: BEFORE_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+    );
+    expect(source, '不能再用单端口解析后手动 +1').not.toContain('parsePreviewPort(');
+    expect(source).not.toContain('AFTER_PORT + 1');
+    expect(source).toContain('startPreview(beforeRoot, BEFORE_PORT)');
+    expect(source).toContain('startPreview(afterRoot, AFTER_PORT)');
+    expect(source).toContain('previewPort: AFTER_PORT,');
+    expect(source).toContain('beforePort: BEFORE_PORT,');
+  });
+
   it('keeps both guards ahead of the builds and records the built tree', () => {
     const source = script();
     const commitGuard = source.indexOf('assertRecordedAfterCommit(');
