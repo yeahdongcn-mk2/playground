@@ -627,6 +627,41 @@ const vector = directions.vector(); // 对角线已归一化
 - **扫雷**：方向键 ↔ 移动棋盘焦点（指针侧对应目标格）；Enter / Space ↔ 左键点击或触屏轻点，翻开当前格（焦点在原生格子按钮上时由焦点规则保留原生激活）；KeyF ↔ 右键或触屏长按约 0.5 秒，切换插旗。
 - **镇煞**：Space / Enter 的 `press` / `release` ↔ 指针 / 触屏的按下 / 松开：按下格挡并开始蓄势，按住达到 220 毫秒后蓄势，松开时蓄势后棍击，短按只格挡；Space 与 Enter 语义完全相同。
 
+### 手柄输入契约（`src/share/gamepad-controls.ts` 与 `src/core/gamepad.ts`）
+
+共享纯模块 `src/share/gamepad-controls.ts` 为六款完整游戏（`snake`、`tetris`、`2048`、`breakout`、`minesweeper`、`zhen-sha`，按注册表顺序）定义唯一手柄契约；`GAMEPAD_GAME_IDS` 固定列出六款，`blank` 故意除外（`isGamepadGameId('blank')` 为 `false`，`gamepadControlsFor('blank')` 返回空冻结列表、`gamepadHintFor('blank')` 返回 `null`）。模块 data-only 且确定：不读时钟、随机数、DOM、存储或网络，也不导入任何游戏视图或引擎。`GAMEPAD_ACTIONS` 固定 `up` / `down` / `left` / `right` / `primary` / `flag` / `restart` / `pause` 8 个动作；`GAMEPAD_CONTROLS` 为每款游戏列出实际绑定的动作与中文文案，`GAMEPAD_HINTS` 为每款游戏提供唯一连接提示。
+
+标准布局由 `GAMEPAD_STANDARD_BUTTONS` 与 `GAMEPAD_ACTION_BINDINGS` 固定：A = button 0（`primary`）、X = button 2（`flag`）、Y = button 3（`restart`）、Start = button 9（`pause`）；方向来自 d-pad 按钮 12–15 与左摇杆 axes 0/1，摇杆死区 `GAMEPAD_STICK_DEADZONE = 0.5`（轴值超过 ±0.5 才触发，回中或回到死区内松开）；其余按钮与轴不映射并被运行时忽略。只按标准布局读取，无自定义键位 / 震动 / 非标准布局映射 / 菜单导航。
+
+**动作映射**（每格是 `GAMEPAD_CONTROLS` 中该游戏实际绑定动作的中文文案，`—` 表示该游戏不绑定此动作）：
+
+| 游戏 | 方向（d-pad / 左摇杆） | A（`primary`） | X（`flag`） | Y（`restart`） | Start（`pause`） |
+| --- | --- | --- | --- | --- | --- |
+| 贪食蛇（`snake`） | 向上转向 / 向下转向 / 向左转向 / 向右转向 | 开始 / 暂停 / 继续 | — | 重新开始 | 暂停 / 继续 |
+| 俄罗斯方块（`tetris`） | 旋转方块 / 加速下落 / 向左移动方块 / 向右移动方块 | 开始 / 继续 / 硬降 | — | 重新开始 | 暂停 / 继续 |
+| 2048（`2048`） | 向上滑动 / 向下滑动 / 向左滑动 / 向右滑动 | 开始 / 继续 | — | 开始 / 重新开始 | 暂停 / 继续 |
+| 打砖块（`breakout`） | 按住向左移动挡板 / 按住向右移动挡板 | 开始 / 发球 / 继续 | — | 重新开始 | 暂停 / 继续 |
+| 扫雷（`minesweeper`） | 棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移 | 翻开当前格 | 切换插旗 | 重新开始 | — |
+| 镇煞（`zhen-sha`） | — | 格挡 / 蓄势 / 棍击 | — | 重新开始 | — |
+
+每款游戏连接手柄时渲染唯一 `data-testid="gamepad-hint"`，文案由 `gamepadHintFor(gameId)` 返回并等于 `GAMEPAD_HINTS`：
+
+| 游戏 | 连接提示 |
+| --- | --- |
+| 贪食蛇（`snake`） | 方向键 / 左摇杆转向，A 开始 / 暂停 / 继续，Start 暂停 / 继续，Y 重新开始 |
+| 俄罗斯方块（`tetris`） | 方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始 |
+| 2048（`2048`） | 方向键 / 左摇杆滑动，A 开始 / 继续，Start 暂停 / 继续，Y 开始 / 重新开始 |
+| 打砖块（`breakout`） | 方向键 / 左摇杆左右移动挡板，A 开始 / 发球 / 继续，Start 暂停 / 继续，Y 重新开始 |
+| 扫雷（`minesweeper`） | 方向键 / 左摇杆移动棋盘焦点，A 翻开当前格，X 切换插旗，Y 重新开始 |
+| 镇煞（`zhen-sha`） | A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始 |
+
+- **输入语义**：运行时按每把手柄的 `index` 维护按住状态，动作事件为 `{type: 'action', index, action, phase, pressed}`，`phase` 取 `press` / `release` / `tap`。从未按下到按下的边沿同时派发 `press`（`pressed: true`）与 `tap`（`pressed: true`）；`tap` 只随首次按下出现一次，按住期间不重复触发 `tap`，松开边沿只派发 `release`（`pressed: false`）。d-pad 与左摇杆是同一逻辑动作的两个来源，合并为一次边沿，不产生重复事件。控制器断开或消失时先按 `GAMEPAD_ACTIONS` 顺序释放它仍按住的全部动作（逐个 `release`，`pressed: false`）再派发连接事件，避免粘键；`connectedIndices()` 按索引升序返回，`isPressed(index, action)` 与 `pressedActions(index)` 反映当前按住状态。`subscribe(listener, { gameId })` 的 `gameId` 只过滤动作事件（仅投递该游戏在 `GAMEPAD_CONTROLS` 中拥有的动作），连接事件始终投递；省略 `gameId` 时接收全部动作；某个订阅者回调抛错会被隔离，不中断轮询与其他订阅者。
+- **双人分座**：双人同屏只存在于贪食蛇与俄罗斯方块。两游戏都把前两把已连接手柄映射为：手柄 0 = 玩家 1、手柄 1 = 玩家 2（贪食蛇按 `connectedIndices()` 升序的前两个序号，俄罗斯方块按连接事件维护的 `gamepadOrder` 前两项），其余手柄在双人局中不占座位；一把手柄时玩家 2 仍可用键盘。双人局中暂停 / 继续（Start）与重开（Y）由任意已连接手柄共享：贪食蛇双人局方向按座位转向、A 不绑定；俄罗斯方块双人局方向与左摇杆按座位移动 / 旋转 / 加速下落（`down` 为按住 / 松开），A 按座位硬降。单人对局取第一个已连接手柄：贪食蛇、2048、打砖块取 `connectedIndices()[0]`，俄罗斯方块取 `gamepadOrder[0]`，其余手柄被忽略；扫雷与镇煞不区分手柄序号，任意已连接手柄都可操作当前棋局 / 决斗。
+- **生命周期**：`src/app/app.ts` 创建并持有单个 `GamepadService`（`GameServices` 下共享单例），在挂载游戏时经 `GameServices.gamepad` 传给每个视图，并在 `App.stop()` 调用 `destroy()`；`blank` 不订阅也不渲染。视图在挂载时 `subscribe`（带各自 `gameId` 过滤），在路由销毁 / 信号中止时取消订阅、移除 `gamepad-hint`。第一个订阅者挂接 `gamepadconnected` / `gamepaddisconnected` 热插拔事件；订阅时会立即轮询一次，只要存在已连接手柄，所有订阅者共享同一条 `requestAnimationFrame` 轮询循环（每帧读取 `navigator.getGamepads()`），没有已连接手柄时停止调度下一帧但保留连接监听，直到最后一个订阅取消或 `destroy()`。连接 / 断开事件与每帧轮询共同处理热插拔；取消最后一个订阅时停轮询、解绑连接 / 断开监听并清空已连接状态，`destroy()` 另外清空全部订阅与状态，此后的 `subscribe` 返回空操作取消函数且不再派发事件。
+- **缺失 API 降级**：缺失 `navigator.getGamepads`（或 `navigator` 不存在）、`getGamepads` 返回 `null` / `undefined` / 空列表 / 全空项、`connected: false`、或读取抛错时静默降级为「没有手柄」：`connectedIndices()` 为空、不派发连接或动作事件、不抛错、不显示 `gamepad-hint`，DOM 与布局保持不变；缺失 `requestAnimationFrame` 时不再调度后续帧（订阅时的同步读取仍可工作），缺失连接事件源时不注册连接 / 断开监听、仍由每帧轮询读回手柄，两者同样不抛错。`gamepad-hint` 仅在至少一把手柄连接时出现，最后一把断开后移除，未连接手柄时界面与无手柄现状完全一致。
+- **无存储 / 网络 / 原生激活**：`GamepadService` 与共享契约模块不读写存储、不新增存储键、不发 fetch / XHR / WebSocket、不合成 `keydown` / `keyup` / click 等 DOM 事件，也不调用原生按钮 `.click()` 或触发原生按钮激活；手柄只驱动各游戏已有的动作入口，键盘 / 鼠标 / 触屏可与手柄并用，相同动作下手柄与键盘得到等价状态与逐字节一致的存储。
+- **测试覆盖**：共享契约单测 `src/share/gamepad-controls.test.ts`（六款动作表、提示、标准映射、死区、`blank` 排除与模块纯度）与运行时单测 `src/core/gamepad.test.ts`（按下 / 松开 / `tap` 单次、d-pad 与左摇杆合并、`gameId` 过滤、连接 / 断开热插拔、共享单一 rAF、清理、订阅者异常隔离、缺失 API 降级、无存储 / 网络 / 原生激活）覆盖共享层；各游戏手柄单测 `src/games/breakout/gamepad.test.ts`、`src/games/breakout/scene.test.ts`、`src/games/snake/snake-view.test.ts`、`src/games/tetris/tetris-view.test.ts`、`src/games/tetris/scene.test.ts`、`src/games/tetris/duel-scene.test.ts`、`src/games/2048/view.test.ts`、`src/games/minesweeper/view.test.ts`、`src/games/zhen-sha/zhen-sha-view.test.ts` 与 `src/app/app.test.ts` 覆盖每款游戏接线、双人分座、提示与共享单例生命周期；大厅游戏卡提示由 `tests/unit/gamepad-card-controls.test.ts` 校验。三端端到端由共享 `tests/e2e/gamepad-cases.ts` 提供，桌面 `tests/e2e/gamepad.spec.ts`、Pixel 7 `tests/e2e/gamepad.mobile.spec.ts` 与 mobile-webkit `tests/e2e/gamepad.mobile.webkit.spec.ts` 只接线，覆盖六款游戏、双人分座、暂停 / 重开、提示连接 / 断开与无手柄手机回归，均不新增 skip。Before / After 证据位于 `evidence/plan-1876/snake`、`evidence/plan-1876/tetris`、`evidence/plan-1876/2048`、`evidence/plan-1876/breakout`、`evidence/plan-1877/t1`、`evidence/plan-1877/t2`、`evidence/plan-1878`、`evidence/plan-1879`；既有证据守卫为 `tests/unit/evidence-plan-1876-snake.test.ts`、`tests/unit/evidence-plan-1876-2048.test.ts`、`tests/unit/evidence-plan-1876-breakout.test.ts`、`tests/unit/evidence-plan-1877-t1.test.ts`、`tests/unit/evidence-plan-1877.test.ts`、`tests/unit/evidence-plan-1878.test.ts`、`tests/unit/evidence-plan-1879.test.ts`（`evidence/plan-1876/tetris` 暂无独立证据守卫）；本小节由 `tests/unit/framework-gamepad-docs.test.ts` 守卫。
+
 ### 双人同屏共享约定
 
 贪食蛇与俄罗斯方块各自提供桌面键盘限定的同屏对战；下面两小节并列固定各自与共享框架之间的边界，互不覆盖。
