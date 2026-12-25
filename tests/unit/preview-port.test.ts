@@ -4,6 +4,7 @@ import {
   assertPortAvailable,
   DEFAULT_PREVIEW_PORT,
   parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 
 const servers: Server[] = [];
@@ -65,6 +66,85 @@ describe('parsePreviewPort', () => {
     (value) => {
       expect(() => parsePreviewPort(value)).toThrow(/PREVIEW_PORT/);
       expect(() => parsePreviewPort(value, 4186)).toThrow(/PREVIEW_PORT/);
+    },
+  );
+});
+
+describe('parsePreviewPortPair', () => {
+  it('pairs the shared default port when unset', () => {
+    expect(parsePreviewPortPair()).toEqual({
+      port: DEFAULT_PREVIEW_PORT,
+      pairedPort: DEFAULT_PREVIEW_PORT + 1,
+    });
+    expect(parsePreviewPortPair(undefined)).toEqual({
+      port: DEFAULT_PREVIEW_PORT,
+      pairedPort: DEFAULT_PREVIEW_PORT + 1,
+    });
+    expect(parsePreviewPortPair('')).toEqual({
+      port: DEFAULT_PREVIEW_PORT,
+      pairedPort: DEFAULT_PREVIEW_PORT + 1,
+    });
+  });
+
+  it('accepts an explicit port and pairs the next one', () => {
+    expect(parsePreviewPortPair('5000')).toEqual({
+      port: 5000,
+      pairedPort: 5001,
+    });
+    expect(parsePreviewPortPair(' 4321 ')).toEqual({
+      port: 4321,
+      pairedPort: 4322,
+    });
+  });
+
+  it('uses a caller-provided fallback for the pair', () => {
+    expect(parsePreviewPortPair(undefined, 4186)).toEqual({
+      port: 4186,
+      pairedPort: 4187,
+    });
+    expect(parsePreviewPortPair('', 4186)).toEqual({
+      port: 4186,
+      pairedPort: 4187,
+    });
+  });
+
+  it('accepts the highest non-overflowing pair', () => {
+    expect(parsePreviewPortPair('65534')).toEqual({
+      port: 65534,
+      pairedPort: 65535,
+    });
+    expect(parsePreviewPortPair('', 65534)).toEqual({
+      port: 65534,
+      pairedPort: 65535,
+    });
+  });
+
+  it('rejects base port 65535 before the paired port overflows', () => {
+    let message = '';
+    try {
+      parsePreviewPortPair('65535');
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+
+    expect(message).toContain('PREVIEW_PORT');
+    expect(message).toContain('paired port 65536');
+    expect(message).toContain('1..65535');
+  });
+
+  it('rejects an overflowing fallback pair', () => {
+    expect(() => parsePreviewPortPair(undefined, 65535)).toThrow(
+      /PREVIEW_PORT/,
+    );
+    expect(() => parsePreviewPortPair(undefined, 65535)).toThrow(/65536/);
+    expect(() => parsePreviewPortPair(undefined, 65535)).toThrow(/1\.\.65535/);
+  });
+
+  it.each(['abc', '0', '-1', '1.5', '65536'])(
+    'keeps rejecting the invalid value %s',
+    (value) => {
+      expect(() => parsePreviewPortPair(value)).toThrow(/PREVIEW_PORT/);
+      expect(() => parsePreviewPortPair(value, 4186)).toThrow(/PREVIEW_PORT/);
     },
   );
 });

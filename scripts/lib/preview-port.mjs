@@ -35,6 +35,34 @@ export function parsePreviewPort(
 }
 
 /**
+ * Resolve a preview port together with its adjacent pair (`port + 1`).
+ *
+ * Dual-preview capture scripts bind both ports, so validating only the base
+ * port would let `PREVIEW_PORT=65535` through and fail later when the second
+ * server binds 65536, after a build or preview has already started. Reject an
+ * overflowing pair here, before callers can cause any side effects.
+ */
+export function parsePreviewPortPair(
+  value = process.env.PREVIEW_PORT,
+  fallback = DEFAULT_PREVIEW_PORT,
+) {
+  const port = parsePreviewPort(value, fallback);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(
+      `Invalid PREVIEW_PORT: base port ${port} is outside the valid range 1..65535.`,
+    );
+  }
+  const pairedPort = port + 1;
+  if (pairedPort > 65535) {
+    throw new Error(
+      `Invalid PREVIEW_PORT: base port ${port} has paired port ${pairedPort}, ` +
+        `outside the valid range 1..65535.`,
+    );
+  }
+  return { port, pairedPort };
+}
+
+/**
  * Reject before spawning the capture server when the port is already taken.
  *
  * Without this probe, `vite --strictPort` exits immediately but the capture
