@@ -20,7 +20,7 @@
  * are excluded because Vite never bundles them and evidence commits themselves
  * edit `src/**` test sources.
  *
- * The manifests are `git archive da8ceedb` and `git archive 5e1221fc` filtered
+ * The manifests are `git archive da8ceedb` and `git archive b805f57e` filtered
  * to the shared product roots and committed as `before-product-tree.json` /
  * `after-product-tree.json`, so the checks never depend on git history inside
  * the capture container. Re-check one pinned tree with:
@@ -62,9 +62,16 @@ export {
 export const BEFORE_PRODUCT_COMMIT =
   'da8ceedb74fde6efcf0b6468401b1b383ce2553b';
 
-/** After product commit the change screenshots serve (`git archive 5e1221fc`). */
+/**
+ * After product commit the change screenshots serve (`git archive b805f57e`).
+ *
+ * This is the main-reachable squash merge of PR #912. The historical PR branch
+ * commit `5e1221fca82763fb351b15874ffbf3294bd04a79` has a byte-identical
+ * product tree, but it is not an ancestor of `origin/main` after the squash
+ * merge, so it is provenance only and must never be used as a reproduction pin.
+ */
 export const AFTER_PRODUCT_COMMIT =
-  '5e1221fca82763fb351b15874ffbf3294bd04a79';
+  'b805f57e130a2b80e31f837c6147058b728a3db1';
 
 /**
  * Aggregate sha256 over `BEFORE_PRODUCT_TREE_FILES`: paths sorted, each file

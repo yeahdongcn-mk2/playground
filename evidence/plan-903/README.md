@@ -2,9 +2,10 @@
 
 本目录是「战绩册接入导出存档按钮」这一子任务的视觉证据。Before 是导出模块已合入、
 但战绩册还没有接线的构建 `da8ceedb`；After 是产品代码
-`5e1221fca82763fb351b15874ffbf3294bd04a79`。两版都从各自固定提交的
-`git archive` 树构建，使用同一条 URL、同一组 Playwright 上下文、同一视口、主题、
-预置战绩与等待条件，只是产品构建不同。
+`b805f57e130a2b80e31f837c6147058b728a3db1`（PR #912 的 squash 合并提交，
+`origin/main` 可达；产品树与历史 PR 分支提交 `5e1221fca82763fb351b15874ffbf3294bd04a79`
+逐字节一致）。两版都从各自固定提交的 `git archive` 树构建，使用同一条 URL、同一组
+Playwright 上下文、同一视口、主题、预置战绩与等待条件，只是产品构建不同。
 
 本目录的 4 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，
 不是 mockup，也不是手工拼接或替换过的替代图。PNG、采集脚本、产品树清单与来源
@@ -14,8 +15,8 @@
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（#909 合入导出模块后的提交；战绩册操作区没有导出按钮） | `5e1221fca82763fb351b15874ffbf3294bd04a79`（视觉 After；之后的证据、文档与评审修补提交不改变页面外观） |
-| 构建来源 | `.plan/plan-903-before`，由 `git archive da8ceedb` 展开的固定产品树 | `.plan/plan-903-after`，由 `git archive 5e1221fc` 展开的固定产品树 |
+| 产品代码 | `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（#909 合入导出模块后的提交；战绩册操作区没有导出按钮） | `b805f57e130a2b80e31f837c6147058b728a3db1`（视觉 After；PR #912 的 main 可达 squash 合并提交，产品树与历史 `5e1221fc` 一致） |
+| 构建来源 | `.plan/plan-903-before`，由 `git archive da8ceedb` 展开的固定产品树 | `.plan/plan-903-after`，由 `git archive b805f57e` 展开的固定产品树 |
 | 产品树 digest | `ed69c009061a6b478543b1db1f36acd7f99bea3f69e15967edf153ed4e46438c`（`before-product-tree.json`，130 个文件） | `d493c45a06291312ececbdcced489303fed85d02a61f5865285cb605d398d47b`（`after-product-tree.json`，131 个文件） |
 | 页面场景 | `/#/records` | 同左 |
 | 预置数据 | `localStorage` 键 `playground:v1:report.history` 中 2 条真实战绩（snake / tetris） | 同左 |
@@ -28,14 +29,18 @@
 
 两版都不再构建当前 checkout，而是构建固定提交的归档树：Before 用
 `.plan/plan-903-before`（`git archive da8ceedb`），After 用
-`.plan/plan-903-after`（`git archive 5e1221fc`）。`evidence/plan-903/provenance.mjs`
+`.plan/plan-903-after`（`git archive b805f57e`）。`evidence/plan-903/provenance.mjs`
 重导出共享的 `scripts/lib/product-tree-provenance.mjs`，并固定两个产品 commit、
 各自的产品树 digest 与逐文件清单：
 
 - `before-product-tree.json`：`da8ceedb` 的产品树清单，聚合 digest
   `ed69c009061a6b478543b1db1f36acd7f99bea3f69e15967edf153ed4e46438c`，130 个文件。
-- `after-product-tree.json`：`5e1221fc` 的产品树清单，聚合 digest
+- `after-product-tree.json`：`b805f57e` 的产品树清单，聚合 digest
   `d493c45a06291312ececbdcced489303fed85d02a61f5865285cb605d398d47b`，131 个文件。
+- `b805f57e` 是 PR #912 的 squash 合并提交，已在 `origin/main` 历史中；历史 PR
+  分支提交 `5e1221fca82763fb351b15874ffbf3294bd04a79` 与其产品树逐字节一致，但
+  squash 后不再是 `origin/main` 的祖先，只作为 provenance 说明保留，不再用于
+  `git archive` / `--after-commit` 复采。
 
 共享 `PRODUCT_TREE_ROOTS` 还包含这些固定归档中存在的受控 `scripts/` 构建输入
 （`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；两棵归档
@@ -56,7 +61,7 @@ After commit，否则在准备/构建树之前就失败；脚本不再读取 `gi
   `fileCount`），必须与 `provenance.after` 的 digest 一致。
 
 报告里的 `captureCommand` 记录容器的基础入口；复现时按「复现」追加
-`--after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79`。顶层
+`--after-commit b805f57e130a2b80e31f837c6147058b728a3db1`。顶层
 `baselineCommit` / `afterCommit` 保留为证据所描述的产品 commit，与原报告字段
 兼容。需要单独复核某棵树时：
 
@@ -129,10 +134,10 @@ rename 为最终名；任何断言失败都会删除临时文件，不会覆盖�
 ```sh
 mkdir -p .plan/plan-903-before .plan/plan-903-after
 git archive da8ceedb | tar -x -C .plan/plan-903-before
-git archive 5e1221fc | tar -x -C .plan/plan-903-after
+git archive b805f57e | tar -x -C .plan/plan-903-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs \
-  --after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79
+  --after-commit b805f57e130a2b80e31f837c6147058b728a3db1
 ```
 
 After 归档必须先展开：容器内 `.git` 指向挂载外，脚本无法在容器里执行
@@ -144,7 +149,7 @@ After 归档必须先展开：容器内 `.git` 指向挂载外，脚本无法在
 sha256、按钮数量与按钮盒以 JSON 打印到 stdout；`capture-report.json` 记录产品
 commit、两棵产品树 digest、实际构建的 After 树、镜像 digest、预置战绩和每张图的
 完整状态断言。采集时 `PREVIEW_PORT` 可覆盖 After 端口（Before 自动用 +1）。
-`--after-commit` 可省略（默认使用固定的 `5e1221fc`），传入时必须是同一个固定
+`--after-commit` 可省略（默认使用固定的 `b805f57e`），传入时必须是同一个固定
 commit。
 
 ## 实测重采记录（2026-12-10）
@@ -152,8 +157,9 @@ commit。
 在固定 Playwright 容器（镜像 digest
 `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`，
 Chromium `156.0.8078.80`）内按上面的复现步骤重采：分别构建
-`.plan/plan-903-before`（`da8ceedb`）与 `.plan/plan-903-after`（`5e1221fc`），
-再抓取 2 个视口。4 张 PNG 的 IHDR 尺寸（1440×1000 / 320×640）和 sha256 与提交值
+`.plan/plan-903-before`（`da8ceedb`）与 `.plan/plan-903-after`（当时固定的历史
+PR 分支提交 `5e1221fc`，其产品树与现在固定的 `b805f57e` 逐字节一致），再抓取
+2 个视口。4 张 PNG 的 IHDR 尺寸（1440×1000 / 320×640）和 sha256 与提交值
 逐字节一致，断言全部通过，`capture-report.json` 重新生成。报告中的
 `provenance.before.productTreeSha256` 与 `provenance.after.productTreeSha256`
 分别是 `ed69c009…4e46438c` 与 `d493c45a…d398d47b`，`afterBuildTree` 的 digest 与

@@ -6,8 +6,10 @@
  * save-export module but not the records-page wiring: the records page renders
  * its seeded list, clear and home actions, but has no
  * `[data-testid="save-export"]` button. After is the fixed archive of
- * `5e1221fc`, which adds the button in both the empty and the non-empty action
- * area. Neither lane builds the current checkout: merged main has drifted past
+ * `b805f57e`, the main-reachable squash merge of PR #912, which adds the
+ * button in both the empty and the non-empty action area and has the same
+ * product tree as the historical PR branch commit. Neither lane builds the
+ * current checkout: merged main has drifted past
  * both product commits, so building `REPO_ROOT` would serve different sources
  * while still writing the pinned commit into the report.
  *
@@ -34,10 +36,10 @@
  *
  *   mkdir -p .plan/plan-903-before .plan/plan-903-after
  *   git archive da8ceedb | tar -x -C .plan/plan-903-before
- *   git archive 5e1221fc | tar -x -C .plan/plan-903-after
+ *   git archive b805f57e | tar -x -C .plan/plan-903-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs \
- *     --after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79
+ *     --after-commit b805f57e130a2b80e31f837c6147058b728a3db1
  *
  * `--after-commit` is optional, but when present it must equal the pinned
  * After product commit; any other value fails before a tree is prepared or
@@ -762,7 +764,7 @@ try {
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
     // Two different facts: `provenance` names the product commits the evidence
-    // describes (da8ceedb / 5e1221fc), while `afterBuildTree` names the tree
+    // describes (da8ceedb / b805f57e), while `afterBuildTree` names the tree
     // that was actually built and proven equal to that commit's product tree.
     provenance: {
       before: {
