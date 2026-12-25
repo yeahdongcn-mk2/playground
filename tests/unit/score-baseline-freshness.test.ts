@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { measureBudget } from '../../scripts/lib/budget.mjs';
 import {
   BASELINE_RELATIVE_PATH,
@@ -19,6 +19,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-score-baseline.mjs');
 const ENTRY_FILE = 'index-abc123.js';
 const ENTRY_HTML = `<script type="module" crossorigin src="/assets/${ENTRY_FILE}"></script>`;
+
+/**
+ * Explicit timeout for every case that runs the score-baseline CLI.
+ *
+ * runCli spawns the real check-score-baseline CLI with its own 30s timeout.
+ * On a host running several container CI jobs at once, Node startup can exceed
+ * Vitest's 5000ms default even though the CLI exits normally. The case budget
+ * stays above the child-process timeout so a genuinely hung child reports its
+ * own failure; the file-level default covers every case in the file.
+ * Assertions, case counts and the child-process timeout are unchanged.
+ */
+const SCORE_BASELINE_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: SCORE_BASELINE_TEST_TIMEOUT_MS });
 
 interface StoredBytes {
   entryGzipBytes: number | null;
