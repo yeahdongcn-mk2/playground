@@ -2,7 +2,9 @@
   "meta": {
     "baselineCommit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
     "baselineShort": "3d82e8f6",
-    "afterSource": "working tree (#1876 t2)",
+    "afterCommit": "789053b3e11ef51fe2b3719616ce6b2990d1c08a",
+    "afterShort": "789053b3",
+    "afterSource": "main 789053b3",
     "engine": "Chromium",
     "browserVersion": "156.0.8078.80",
     "viewports": [
@@ -29,16 +31,36 @@
     "scenario": "#/games/tetris?debug=1&piece=T",
     "injectedGamepad": "standard-gamepad-1 (index 0, no buttons pressed)",
     "expectedHint": "方向键 / 左摇杆移动与旋转，A 开始 / 继续 / 硬降，Start 暂停 / 继续，Y 重新开始",
-    "captureCommand": "npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs",
+    "captureCommand": "npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs --after-commit 789053b3e11ef51fe2b3719616ce6b2990d1c08a",
     "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
     "phases": [
       "before",
       "after"
     ]
   },
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1876-tetris-before",
+      "commit": "3d82e8f6f0cf3b87a7cc9902443e321a53b9b503",
+      "short": "3d82e8f6",
+      "productTreeSha256": "098cd677f0d3fefa4d5470671bfe3ab6200842c44e60d287455490244492f063",
+      "fileCount": 178,
+      "tetrisViewSha256": "1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d"
+    },
+    "after": {
+      "root": ".plan/plan-1876-tetris-after",
+      "commit": "789053b3e11ef51fe2b3719616ce6b2990d1c08a",
+      "short": "789053b3",
+      "productTreeSha256": "d10da78e1cf2e442bdf9b80c84ef79e0f0acb1875cacf874f38678d4600cdef2",
+      "fileCount": 178,
+      "tetrisViewSha256": "2968a0ce5429d9a1f1dd1e3b79d16927caec5b734c86b8c88d675e9ea25f6772"
+    },
+    "gamepadControlsSha256": "feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119",
+    "gamepadRuntimeSha256": "30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c"
+  },
   "phases": {
     "before": "main 3d82e8f6",
-    "after": "working tree (#1876 t2)"
+    "after": "main 789053b3"
   },
   "shots": {
     "before/1440x1000": {
@@ -124,7 +146,7 @@
     "after/1440x1000": {
       "file": "after-ready-1440x1000.png",
       "phase": "after",
-      "source": "working tree (#1876 t2)",
+      "source": "main 789053b3",
       "engine": "Chromium",
       "browserVersion": "156.0.8078.80",
       "viewport": "1440x1000",
@@ -164,7 +186,7 @@
     "after/320x640": {
       "file": "after-ready-320x640.png",
       "phase": "after",
-      "source": "working tree (#1876 t2)",
+      "source": "main 789053b3",
       "engine": "Chromium",
       "browserVersion": "156.0.8078.80",
       "viewport": "320x640",
