@@ -73,6 +73,18 @@ vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
  */
 const PLAN632_FLAG_SPAWN_TEST_TIMEOUT_MS = 60_000;
 
+/**
+ * Explicit budget for the paired preview-port boundary cases: each case spawns
+ * the capture script twice (PREVIEW_PORT=65535 then 65534), and both spawns
+ * must abort before a tree is prepared or built. Keep the case budget above
+ * two serial child timeouts so a hung spawn is reported by the child timeout
+ * instead of being cut off by Vitest.
+ */
+const PLAN632_PORT_GUARD_SPAWN_COUNT = 2;
+const PLAN632_PORT_GUARD_SPAWN_TIMEOUT_MS = 60_000;
+const PLAN632_PORT_GUARD_TEST_TIMEOUT_MS =
+  PLAN632_PORT_GUARD_SPAWN_COUNT * PLAN632_PORT_GUARD_SPAWN_TIMEOUT_MS + 30_000;
+
 interface EvidenceSpec {
   /** Directory named under `evidence/`. */
   dir: string;
@@ -496,6 +508,8 @@ describe('docs/screenshots README #633–#636 evidence index', () => {
  */
 
 const PLAN632_DIR = join(EVIDENCE_ROOT, 'plan-632-minesweeper');
+const PLAN632_BREAKOUT_DIR = join(EVIDENCE_ROOT, 'plan-632-breakout');
+const PLAN632_BREAKOUT_SCRIPT_PATH = join(PLAN632_BREAKOUT_DIR, 'capture.mjs');
 const PLAN632_README_PATH = join(PLAN632_DIR, 'README.md');
 const PLAN632_SCRIPT_PATH = join(PLAN632_DIR, 'capture.mjs');
 const PLAN632_PROVENANCE_SCRIPT_PATH = join(PLAN632_DIR, 'provenance.mjs');
@@ -558,6 +572,7 @@ const PLAN632_EXPECTED_SIZES: Record<string, { width: number; height: number }> 
 
 const plan632Readme = readText(PLAN632_README_PATH);
 const plan632Script = readText(PLAN632_SCRIPT_PATH);
+const plan632BreakoutScript = readText(PLAN632_BREAKOUT_SCRIPT_PATH);
 const plan632Report = JSON.parse(
   readText(PLAN632_REPORT_PATH),
 ) as Plan632Report;
@@ -1348,6 +1363,100 @@ describe('evidence/plan-632-minesweeper provenance guards', () => {
     expect(plan632Script).toContain('fileCount: afterTreeFileCount');
     expect(plan632Script).toContain('afterCommit: AFTER_PRODUCT_COMMIT');
   });
+});
+
+/**
+ * `parsePreviewPortPair` destructuring contract shared by both #632 capture
+ * scripts: the primary preview port is `AFTER_PORT` and its adjacent pair is
+ * `BEFORE_PORT`. Matching this exact shape keeps 65534 resolving to
+ * 65534/65535 without a manual `+ 1`.
+ */
+const PLAN632_PORT_PAIR_DESTRUCTURE =
+  /const \{\s*port: AFTER_PORT,\s*pairedPort: BEFORE_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/;
+
+function plan632AssertPortPairGuard(options: {
+  readonly label: string;
+  readonly scriptPath: string;
+  readonly source: string;
+  readonly args: readonly string[];
+}): void {
+  const sandbox = mkdtempSync(join(tmpdir(), `plan-632-${options.label}-port-guard-`));
+  const missingBeforeRoot = join(sandbox, 'missing-before');
+  try {
+    const overflow = runPlan632Script(options.scriptPath, options.args, {
+      env: { PREVIEW_PORT: '65535', BEFORE_ROOT: missingBeforeRoot },
+    });
+    expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+    expect(overflow.stderr).toContain('PREVIEW_PORT');
+    expect(overflow.stderr).toContain('paired port 65536');
+    expect(overflow.stderr).toContain('1..65535');
+    expect(
+      overflow.stderr,
+      '配对端口校验必须先于产品树准备',
+    ).not.toContain('Before worktree');
+    expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain('building');
+
+    const highestAcceptable = runPlan632Script(options.scriptPath, options.args, {
+      env: { PREVIEW_PORT: '65534', BEFORE_ROOT: missingBeforeRoot },
+    });
+    expect(highestAcceptable.status).toBe(1);
+    expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+    // Reaching the missing product tree proves the 65534/65535 pair passed the
+    // port guard; the tree check stops the run before any build.
+    expect(
+      highestAcceptable.stderr,
+      '65534/65535 必须通过端口校验',
+    ).toContain('Before worktree');
+    expect(highestAcceptable.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
+
+  expect(options.source, '必须复用共享配对端口解析').toContain(
+    'parsePreviewPortPair',
+  );
+  expect(
+    options.source,
+    '必须把 AFTER_PORT 作为 base、BEFORE_PORT 作为 pairedPort',
+  ).toMatch(PLAN632_PORT_PAIR_DESTRUCTURE);
+  expect(options.source, '不能再用单端口解析后手动 +1').not.toContain(
+    'parsePreviewPort(',
+  );
+  expect(options.source).not.toContain('AFTER_PORT + 1');
+  expect(options.source).toContain('startPreview(beforeRoot, BEFORE_PORT)');
+  expect(options.source).toContain('startPreview(REPO_ROOT, AFTER_PORT)');
+  expect(options.source).toContain('previewPort: AFTER_PORT,');
+  expect(options.source).toContain('beforePort: BEFORE_PORT,');
+}
+
+describe('evidence/plan-632 capture preview-port pair guards', () => {
+  it(
+    'rejects an overflowing PREVIEW_PORT pair for plan-632-minesweeper before tree preparation and accepts 65534',
+    () => {
+      plan632AssertPortPairGuard({
+        label: 'minesweeper',
+        scriptPath: PLAN632_SCRIPT_PATH,
+        source: plan632Script,
+        args: ['--after-commit', AFTER_PRODUCT_COMMIT],
+      });
+    },
+    PLAN632_PORT_GUARD_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'rejects an overflowing PREVIEW_PORT pair for plan-632-breakout before tree preparation and accepts 65534',
+    () => {
+      plan632AssertPortPairGuard({
+        label: 'breakout',
+        scriptPath: PLAN632_BREAKOUT_SCRIPT_PATH,
+        source: plan632BreakoutScript,
+        args: [],
+      });
+    },
+    PLAN632_PORT_GUARD_TEST_TIMEOUT_MS,
+  );
 });
 
 function plan632ArchiveIsLocal(commit: string): boolean {
