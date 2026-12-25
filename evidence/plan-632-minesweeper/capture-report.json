@@ -4,7 +4,7 @@
   "beforePort": 4203,
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
   "baselineCommit": "d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02",
-  "afterCommit": "048cf47ea991c26b98760a68625a40dc255ba451",
+  "afterCommit": "b67b488a2584a2b71c41b7406a39c88adccf3bc5",
   "provenance": {
     "before": {
       "commit": "d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02",
@@ -12,7 +12,7 @@
       "fileCount": 99
     },
     "after": {
-      "commit": "048cf47ea991c26b98760a68625a40dc255ba451",
+      "commit": "b67b488a2584a2b71c41b7406a39c88adccf3bc5",
       "productTreeSha256": "3567dc6e3f14446216a0d2acf4707c8b8c458e51a68e5b054a1fe26709949941",
       "fileCount": 99
     },

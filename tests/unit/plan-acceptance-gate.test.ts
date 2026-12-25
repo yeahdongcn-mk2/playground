@@ -240,6 +240,10 @@ describe('plan acceptance gate registry', () => {
     );
     expect(VERIFY_PREPARATION_STEPS).toEqual(expectedPreparation);
     expect(VERIFY_PREPARATION_STEPS).toContain('Generate doc test counts');
+    expect(
+      VERIFY_PREPARATION_STEPS,
+      'the retired #632 evidence fetch step must not be registered again',
+    ).not.toContain('Fetch frozen');
   });
 
   it('maps every gate to the local container entry step by step', () => {

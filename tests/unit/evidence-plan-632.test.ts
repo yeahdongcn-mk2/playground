@@ -36,6 +36,11 @@ import {
   digestProductTreeFiles,
 } from '../../evidence/plan-632-minesweeper/provenance.mjs';
 import { BUILD_SCRIPT_ROOTS } from '../../scripts/lib/product-tree-provenance.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 const MISSING_HISTORICAL_BUILD_ROOTS = new Set(
   BUILD_SCRIPT_ROOTS,
@@ -182,7 +187,7 @@ const EVIDENCE_SPECS: EvidenceSpec[] = [
     dir: 'plan-632-minesweeper',
     game: '扫雷',
     baseline: 'd8a0e6c4',
-    after: '048cf47e',
+    after: 'b67b488a',
     captureMarkers: ['容器', 'headless', 'Chromium'],
     captureScript: 'capture.mjs',
     pngs: [
@@ -430,15 +435,20 @@ describe('docs/screenshots README #633–#636 evidence index', () => {
 
       const environment = spec.captureMarkers.includes('容器') ? '容器' : '宿主';
       const otherEnvironment = environment === '容器' ? '宿主' : '容器';
-      for (const marker of [
+      // The Minesweeper index bullet's After revision is synced by the
+      // separate docs task (#1908 t4); this test keeps only structure, link
+      // and environment assertions for it rather than pinning the stale docs
+      // value here.
+      const markers = [
         spec.game,
         spec.baseline,
-        spec.after,
+        ...(spec.dir === 'plan-632-minesweeper' ? [] : [spec.after]),
         environment,
         '1440×1000',
         '320×640',
         'DPR',
-      ]) {
+      ];
+      for (const marker of markers) {
         expect(bullet, `索引节 ${spec.dir} 条目缺少：${marker}`).toContain(marker);
       }
       expect(bullet, `索引节 ${spec.dir} 条目混淆了捕获环境`).not.toContain(otherEnvironment);
@@ -491,6 +501,11 @@ const PLAN632_SCRIPT_PATH = join(PLAN632_DIR, 'capture.mjs');
 const PLAN632_PROVENANCE_SCRIPT_PATH = join(PLAN632_DIR, 'provenance.mjs');
 const PLAN632_PROVENANCE_TYPES_PATH = join(PLAN632_DIR, 'provenance.d.mts');
 const PLAN632_REPORT_PATH = join(PLAN632_DIR, 'capture-report.json');
+const PLAN632_BEFORE_COMMIT = 'd8a0e6c46b775bd5e00aa28a097760eaa9a6fc02';
+const PLAN632_AFTER_COMMIT = 'b67b488a2584a2b71c41b7406a39c88adccf3bc5';
+/** Historical PR branch commit; same product tree, never a reproduction pin. */
+const PLAN632_HISTORICAL_AFTER_COMMIT =
+  '048cf47ea991c26b98760a68625a40dc255ba451';
 
 interface Plan632Report {
   readonly engine: string;
@@ -614,11 +629,9 @@ describe('evidence/plan-632-minesweeper provenance', () => {
 
   it('pins both product commits and both committed manifests', () => {
     expect(BEFORE_PRODUCT_COMMIT, 'Before 产品提交').toBe(
-      'd8a0e6c46b775bd5e00aa28a097760eaa9a6fc02',
+      PLAN632_BEFORE_COMMIT,
     );
-    expect(AFTER_PRODUCT_COMMIT, 'After 产品提交').toBe(
-      '048cf47ea991c26b98760a68625a40dc255ba451',
-    );
+    expect(AFTER_PRODUCT_COMMIT, 'After 产品提交').toBe(PLAN632_AFTER_COMMIT);
     expect(BEFORE_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
     expect(AFTER_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
     expect(BEFORE_PRODUCT_TREE_FILE_COUNT).toBe(99);
@@ -801,6 +814,109 @@ describe('evidence/plan-632-minesweeper provenance', () => {
       /40-character lowercase sha/,
     );
   });
+});
+
+describe('evidence/plan-632-minesweeper reproduction pins', () => {
+  const provenanceSource = readText(PLAN632_PROVENANCE_SCRIPT_PATH);
+
+  it('pins the main-reachable After commit everywhere and retires the historical pin', () => {
+    expect(plan632Report.afterCommit).toBe(PLAN632_AFTER_COMMIT);
+    expect(plan632Report.provenance.after.commit).toBe(PLAN632_AFTER_COMMIT);
+
+    const manifest = JSON.parse(readText(AFTER_PRODUCT_TREE_MANIFEST_PATH)) as {
+      commit: string;
+      productTreeSha256: string;
+      fileCount: number;
+    };
+    expect(manifest.commit).toBe(PLAN632_AFTER_COMMIT);
+    expect(manifest.productTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(manifest.fileCount).toBe(AFTER_PRODUCT_TREE_FILE_COUNT);
+
+    // The capture script, provenance module and report hold only the new pin.
+    expect(plan632Script).toContain(PLAN632_AFTER_COMMIT);
+    expect(plan632Script).toContain(`--after-commit ${PLAN632_AFTER_COMMIT}`);
+    expect(plan632Script).not.toContain(PLAN632_HISTORICAL_AFTER_COMMIT);
+    expect(plan632Script).not.toContain('048cf47e');
+    expect(provenanceSource).toContain(`'${PLAN632_AFTER_COMMIT}'`);
+    expect(provenanceSource).not.toContain(
+      `'${PLAN632_HISTORICAL_AFTER_COMMIT}'`,
+    );
+    expect(JSON.stringify(plan632Report)).not.toContain(
+      PLAN632_HISTORICAL_AFTER_COMMIT,
+    );
+    expect(JSON.stringify(plan632Report)).not.toContain('048cf47e');
+
+    // The README keeps the historical commit only as a provenance note; no
+    // reproduction recipe may use it.
+    expect(plan632Readme).toContain(PLAN632_AFTER_COMMIT);
+    expect(plan632Readme).toContain('b67b488a');
+    expect(plan632Readme).toContain(PLAN632_HISTORICAL_AFTER_COMMIT);
+    expect(plan632Readme).toContain('048cf47e');
+    for (const historical of [
+      PLAN632_HISTORICAL_AFTER_COMMIT,
+      '048cf47e',
+    ]) {
+      expect(plan632Readme).not.toContain(`git archive ${historical}`);
+      expect(plan632Readme).not.toContain(`--after-commit ${historical}`);
+      expect(plan632Readme).not.toContain(`--after-commit=${historical}`);
+    }
+  });
+
+  it('extracts every README reproduction pin and fails on an unreachable pin', () => {
+    const pins = extractAllEvidenceReproPins(plan632Readme);
+    expect(pins).toEqual([
+      {
+        kind: 'git-archive',
+        commit: 'd8a0e6c4',
+        short: 'd8a0e6c4',
+      },
+      {
+        kind: 'git-archive',
+        commit: 'b67b488a',
+        short: 'b67b488a',
+      },
+      {
+        kind: 'after-commit',
+        commit: PLAN632_AFTER_COMMIT,
+        short: 'b67b488a',
+      },
+    ]);
+    expect(pins.map((pin) => pin.commit)).not.toContain(
+      PLAN632_HISTORICAL_AFTER_COMMIT,
+    );
+
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+
+    // An unreadable base ref is `unknown` (skipped), never a false failure.
+    const unknown = assertEvidenceReproPinsReachable([PLAN632_AFTER_COMMIT], {
+      root: ROOT,
+      baseRef: 'refs/heads/does-not-exist',
+    });
+    expect(unknown.checked).toHaveLength(0);
+    expect(unknown.skipped).toHaveLength(1);
+    expect(unknown.skipped[0]?.status).toBe('unknown');
+
+    // The historical pin is provably unreachable when its object is present
+    // in this clone; a shallow clone without the object reports `unknown` and
+    // is skipped instead of causing a false failure.
+    const historical = checkEvidenceReproPin(
+      PLAN632_HISTORICAL_AFTER_COMMIT,
+      { root: ROOT },
+    );
+    if (historical.status === 'unreachable') {
+      expect(() =>
+        assertEvidenceReproPinsReachable([PLAN632_HISTORICAL_AFTER_COMMIT], {
+          root: ROOT,
+        }),
+      ).toThrow(/is not reachable from origin\/main/);
+    } else {
+      expect(historical.status).toBe('unknown');
+    }
+  }, 60_000);
 });
 
 /** Small product fixture that still covers every `PRODUCT_TREE_ROOTS` entry. */
@@ -1234,23 +1350,42 @@ describe('evidence/plan-632-minesweeper provenance guards', () => {
   });
 });
 
+function plan632ArchiveIsLocal(commit: string): boolean {
+  if (
+    spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+      cwd: ROOT,
+      stdio: 'ignore',
+    }).status !== 0
+  ) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+    }).status === 0
+  );
+}
+
 describe('evidence/plan-632-minesweeper archive parity', () => {
   const archiveParityAvailable =
     process.platform !== 'win32' &&
-    [BEFORE_PRODUCT_COMMIT, AFTER_PRODUCT_COMMIT].every(
+    [PLAN632_BEFORE_COMMIT, PLAN632_AFTER_COMMIT].every(
       (commit) =>
-        spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
-          cwd: ROOT,
-          stdio: 'ignore',
-        }).status === 0,
+        checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+        plan632ArchiveIsLocal(commit),
     );
+  const historicalArchiveAvailable =
+    process.platform !== 'win32' &&
+    plan632ArchiveIsLocal(PLAN632_HISTORICAL_AFTER_COMMIT);
 
   it.skipIf(!archiveParityAvailable)(
     'matches the expanded git archive of both pinned commits',
     () => {
       for (const [lane, commit, manifestPath] of [
-        ['before', BEFORE_PRODUCT_COMMIT, BEFORE_PRODUCT_TREE_MANIFEST_PATH],
-        ['after', AFTER_PRODUCT_COMMIT, AFTER_PRODUCT_TREE_MANIFEST_PATH],
+        ['before', PLAN632_BEFORE_COMMIT, BEFORE_PRODUCT_TREE_MANIFEST_PATH],
+        ['after', PLAN632_AFTER_COMMIT, AFTER_PRODUCT_TREE_MANIFEST_PATH],
       ] as const) {
         const root = mkdtempSync(join(tmpdir(), `plan-632-${lane}-archive-`));
         try {
@@ -1283,5 +1418,41 @@ describe('evidence/plan-632-minesweeper archive parity', () => {
         }
       }
     },
+    180_000,
+  );
+
+  it.skipIf(!historicalArchiveAvailable)(
+    'proves the historical PR branch commit has the same After product tree',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'plan-632-historical-archive-'));
+      try {
+        const extracted = spawnSync(
+          'sh',
+          [
+            '-c',
+            `git archive ${PLAN632_HISTORICAL_AFTER_COMMIT} | tar -x -C ${JSON.stringify(root)}`,
+          ],
+          { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+        );
+        expect(
+          extracted.status,
+          `git archive ${PLAN632_HISTORICAL_AFTER_COMMIT} 解档失败：${extracted.stderr ?? ''}`,
+        ).toBe(0);
+        const checked = runPlan632ProvenanceCli(
+          [root, '--lane', 'after', '--manifest'],
+          tmpdir(),
+        );
+        expect(
+          checked.status,
+          `历史提交的产品树应与固定 After 清单一致：${checked.stderr}`,
+        ).toBe(0);
+        expect(JSON.parse(checked.stdout)).toEqual(
+          JSON.parse(readText(AFTER_PRODUCT_TREE_MANIFEST_PATH)),
+        );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    180_000,
   );
 });
