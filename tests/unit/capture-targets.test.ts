@@ -48,11 +48,33 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
  * 1-minute load average above 20). The per-spawn timeout stays below the
  * per-test timeout, so a genuinely hung spawn names the failing command instead
  * of surfacing as an opaque "Test timed out" failure.
+ *
+ * A declaration case runs its real spawns in concurrent waves, so its explicit
+ * budget must cover the worst-case time of every wave, not just one spawn.
  */
 const PRINT_MODE_TIMEOUT_MS = 60_000;
-const SPAWN_CASE_TIMEOUT_MS = 90_000;
+/** Max real print-mode spawns the declaration helper runs at once. */
+const SPAWN_CONCURRENCY = 6;
+/** Max real print-mode spawns the environment-override cases run at once. */
+const ENV_CASE_CONCURRENCY = 3;
 /** Upper bound on real spawns inside one declaration test, keeping it short. */
 const SPAWN_SHARD_SIZE = 6;
+
+/** Worst-case wall-clock time of `spawnCount` spawns run at `concurrency`. */
+function spawnCaseMinimumTimeoutMs(
+  spawnCount: number,
+  concurrency: number,
+): number {
+  return Math.ceil(spawnCount / concurrency) * PRINT_MODE_TIMEOUT_MS;
+}
+
+/**
+ * Shared explicit Vitest budget for declaration cases that spawn real capture
+ * scripts. The slowest case using it runs 12 spawns at SPAWN_CONCURRENCY
+ * (2 waves, 120s worst case), so the budget stays above both that and the
+ * per-spawn timeout. The 18-spawn WebKit flags case has its own larger budget.
+ */
+const SPAWN_CASE_TIMEOUT_MS = 180_000;
 vi.setConfig({ testTimeout: SPAWN_CASE_TIMEOUT_MS });
 const SCRIPTS = readPackageScripts({
   packagePath: join(ROOT, 'package.json'),
@@ -162,6 +184,14 @@ const FLAG_BASE_CASES: NpmTargetCase[] = [
   }
   return found;
 });
+
+/**
+ * Explicit budget for `handles the WebKit flags on every capture script`:
+ * 6 scripts x 3 WebKit flags = 18 real print-mode spawns. At
+ * SPAWN_CONCURRENCY that is 3 waves (180s worst case), so it needs more than
+ * the shared 2-wave budget.
+ */
+const WEBKIT_FLAGS_CASE_TIMEOUT_MS = 240_000;
 
 interface DeclarationCase {
   label: string;
@@ -276,7 +306,7 @@ async function mapWithConcurrency<T>(
 async function assertDeclarationsMatchContainer(
   cases: readonly DeclarationCase[],
 ): Promise<void> {
-  await mapWithConcurrency(cases, 6, async (entry) => {
+  await mapWithConcurrency(cases, SPAWN_CONCURRENCY, async (entry) => {
     const args = [...entry.args, ...entry.extra];
     const { stdout } = await runPrintModeCached(entry.script, args);
     const declaration = parseDeclaration(stdout, entry.label);
@@ -458,6 +488,16 @@ describe('npm screenshot target declarations', () => {
       expect(shard.length).toBeGreaterThan(0);
       expect(shard.length).toBeLessThanOrEqual(SPAWN_SHARD_SIZE);
     }
+    // The shared explicit budget must cover the slowest other spawn case:
+    // 12 spawns at SPAWN_CONCURRENCY or 6 spawns at ENV_CASE_CONCURRENCY,
+    // both 2 waves, and stay above the per-spawn timeout.
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      spawnCaseMinimumTimeoutMs(FLAG_BASE_CASES.length * 2, SPAWN_CONCURRENCY),
+    );
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      spawnCaseMinimumTimeoutMs(FLAG_BASE_CASES.length, ENV_CASE_CONCURRENCY),
+    );
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(PRINT_MODE_TIMEOUT_MS);
   });
 
   for (const [index, shard] of NPM_TARGET_SHARDS.entries()) {
@@ -513,7 +553,7 @@ describe('npm screenshot target declarations', () => {
 
   it(
     'handles the WebKit flags on every capture script',
-    { timeout: SPAWN_CASE_TIMEOUT_MS },
+    { timeout: WEBKIT_FLAGS_CASE_TIMEOUT_MS },
     async () => {
       const cases = FLAG_BASE_CASES.flatMap((base) =>
         ['--webkit', '--webkit-narrow', '--webkit-narrow-before'].map((flag) => ({
@@ -525,6 +565,13 @@ describe('npm screenshot target declarations', () => {
         })),
       );
       expect(cases).toHaveLength(FLAG_BASE_CASES.length * 3);
+      // The explicit Vitest budget must cover all three concurrent waves of
+      // real spawns and stay above the subprocess timeout, so a hung spawn
+      // reports its own command instead of an opaque "Test timed out".
+      expect(WEBKIT_FLAGS_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+        spawnCaseMinimumTimeoutMs(cases.length, SPAWN_CONCURRENCY),
+      );
+      expect(WEBKIT_FLAGS_CASE_TIMEOUT_MS).toBeGreaterThan(PRINT_MODE_TIMEOUT_MS);
       await assertDeclarationsMatchContainer(cases);
     },
   );
@@ -681,7 +728,7 @@ describe('npm screenshot target declarations', () => {
         };
         delete env.BASE_URL;
 
-        await mapWithConcurrency(FLAG_BASE_CASES, 3, async (base) => {
+        await mapWithConcurrency(FLAG_BASE_CASES, ENV_CASE_CONCURRENCY, async (base) => {
           const { stdout, stderr } = await runPrintMode(
             base.script,
             base.args,
@@ -712,7 +759,7 @@ describe('npm screenshot target declarations', () => {
     async () => {
       const env: NodeJS.ProcessEnv = { ...process.env, PREVIEW_PORT: '4999' };
 
-      await mapWithConcurrency(FLAG_BASE_CASES, 3, async (base) => {
+      await mapWithConcurrency(FLAG_BASE_CASES, ENV_CASE_CONCURRENCY, async (base) => {
         const { stdout } = await runPrintMode(base.script, base.args, env);
         const declaration = parseDeclaration(stdout, base.target);
         // The declaration always names the script's own default; PREVIEW_PORT
