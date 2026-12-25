@@ -3,12 +3,25 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CONFIG_PATH = join(ROOT, '.pre-commit-config.yaml');
 const SCANNER_PATH = join(ROOT, 'scripts', 'scan-secrets.mjs');
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The scanner cases spawn scripts/scan-secrets.mjs synchronously with a 10s
+ * child-process timeout, and several cases run the scanner more than once. On
+ * a host running several container CI jobs at once those spawns can exceed
+ * Vitest's 5000ms default even when the scanner exits normally. The file-level
+ * budget stays above the subprocess timeout; assertions, case counts and the
+ * spawnSync timeout are unchanged.
+ */
+const PRECOMMIT_SECRET_SCAN_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: PRECOMMIT_SECRET_SCAN_TEST_TIMEOUT_MS });
 
 interface HookDefinition {
   id: string;

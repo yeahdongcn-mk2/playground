@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFile
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ScreenshotArtifactError,
   WEBKIT_DEVICE_SCALE_FACTOR,
@@ -22,6 +22,19 @@ const CLI = join(ROOT, 'scripts', 'verify-screenshot-artifacts.mjs');
 const HUB = 'after-hub-webkit.png';
 const NARROW = 'after-minesweeper-webkit-narrow-360x640.png';
 const SCORES = 'after-minesweeper-scores-webkit.png';
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn scripts/verify-screenshot-artifacts.mjs synchronously
+ * with a 30s child-process timeout. On a host running several container CI
+ * jobs at once, Node startup plus the artifact checks can exceed Vitest's
+ * 5000ms default even when the CLI exits normally. The file-level budget stays
+ * above the subprocess timeout; assertions, case counts and the spawnSync
+ * timeout are unchanged.
+ */
+const SCREENSHOT_ARTIFACTS_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: SCREENSHOT_ARTIFACTS_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 
