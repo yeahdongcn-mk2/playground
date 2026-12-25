@@ -1,16 +1,30 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import {
   assertProductTree,
+  computeProductTreeDigest,
   readProductTreeManifest,
 } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
- * Parameter contract for `evidence/plan-968-wire-0/capture.mjs`.
+ * Parameter contract and provenance guards for
+ * `evidence/plan-968-wire-0/capture.mjs`.
  *
  * The capture script used to read `--after-commit` with a local `flagValue`
  * helper that only understood the space-separated form, so
@@ -22,29 +36,171 @@ import {
  * The child processes below abort during argument parsing or in the
  * `--print-capture-targets` branch, both of which happen before the Before tree
  * is prepared or a Vite build starts. They never need Docker, git or a browser.
- * That #968 evidence lane is frozen: this file changes no PNG, capture report or
- * README. The provenance cases below read the committed manifest and the script
- * source only, so they stay on the same no-Docker, no-build path.
+ * The provenance cases read the committed manifest, README and report and,
+ * when a full clone is available, re-extract the pinned product trees. They
+ * never launch a browser, build or capture container.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SCRIPT_PATH = join(
-  ROOT,
-  'evidence',
-  'plan-968-wire-0',
-  'capture.mjs',
-);
+const EVIDENCE_RELATIVE = 'evidence/plan-968-wire-0';
+const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
+const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
+const README_PATH = join(EVIDENCE_DIR, 'README.md');
+const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_NAME = 'evidence/plan-968-wire-0/capture.mjs';
 const DEFAULT_PREVIEW_PORT = 4340;
-const AFTER_MANIFEST_PATH = join(
-  ROOT,
-  'evidence',
-  'plan-968-wire-0',
-  'after-product-tree.json',
-);
+const AFTER_MANIFEST_PATH = join(EVIDENCE_DIR, 'after-product-tree.json');
+
+const PINNED_BASELINE_COMMIT = 'e876509bee11f32f018b1905e4f96d491442e4eb';
+const PINNED_BASELINE_SHORT = 'e876509b';
+const PINNED_AFTER_COMMIT = '3e744abce1ae6fc32ae646eec4501aa8454a74e1';
+const PINNED_AFTER_SHORT = '3e744abc';
+/** Historical PR branch commit; same product tree, never a reproduction pin. */
+const HISTORICAL_AFTER_COMMIT = '5dc93b9b5fb152055ad382127be7b318c9da66e6';
+const HISTORICAL_AFTER_SHORT = '5dc93b9b';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '114562bb9531b4ac9fc7b993a08855edceb85de7f7b1aa208c6794b7dcfaaa20';
+const PRODUCT_FILE_COUNT = 136;
+const PNG_SIGNATURE = '89504e470d0a1a0a';
+
+const EXPECTED_PNGS = [
+  {
+    file: 'before-achievements-1440x1000.png',
+    phase: 'before',
+    width: 1440,
+    height: 1000,
+    sha256: '6c64478f5fea33b0f33c7110a1e3409cf95df26948a36437d0ebc176309b1778',
+  },
+  {
+    file: 'before-achievements-320x640.png',
+    phase: 'before',
+    width: 320,
+    height: 640,
+    sha256: '6d9f826a6299f6cbd654c2c284924106954ec5bbad39d851dfda6166fa2238c1',
+  },
+  {
+    file: 'after-achievements-1440x1000.png',
+    phase: 'after',
+    width: 1440,
+    height: 1000,
+    sha256: 'b34e346b931829923f97ee34c914a839daad6f7bb8326cadc469763276ece8f8',
+  },
+  {
+    file: 'after-achievements-320x640.png',
+    phase: 'after',
+    width: 320,
+    height: 640,
+    sha256: '504114644d65c7adacb611131e596fb87dc330917edfc4bda4ab10cb0979c784',
+  },
+] as const;
 
 /** Any syntactically valid 40-character lower-case sha fixture. */
 const AFTER_COMMIT = '0123456789abcdef0123456789abcdef01234567';
+
+interface CaptureReportRow {
+  readonly file: string;
+  readonly phase: 'before' | 'after';
+  readonly source: string;
+  readonly png: { readonly width: number; readonly height: number };
+  readonly sha256: string;
+}
+
+interface CaptureReport {
+  readonly baselineCommit: string;
+  readonly baselineShort: string;
+  readonly afterCommit: string;
+  readonly afterShort: string;
+  readonly captureCommand: string;
+  readonly provenance: {
+    readonly after: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+      readonly manifest: string;
+    };
+  };
+  readonly rows: readonly CaptureReportRow[];
+}
+
+const readme = readFileSync(README_PATH, 'utf8');
+const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
+const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
+
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/** True when `git archive` can expand the commit without a lazy fetch. */
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * Archive parity needs both pinned commits to be proven reachable from
+ * `origin/main`, their objects present and `git archive` able to expand them
+ * without a lazy fetch. Unknown verdicts (shallow clone, missing ref or
+ * object) skip this check instead of failing on history the checkout cannot
+ * inspect; a real unreachable pin is reported by the reachability guard below.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [PINNED_BASELINE_COMMIT, PINNED_AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
+
+/**
+ * The historical PR branch commit is not on `origin/main`, so a fresh clone
+ * usually lacks it. When its object is present, the suite proves the squash
+ * merge has the same product tree.
+ */
+const HISTORICAL_ARCHIVE_AVAILABLE =
+  process.platform !== 'win32' && archiveIsLocal(HISTORICAL_AFTER_COMMIT);
+
+function sha256(buffer: Buffer): string {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+function extractArchive(commit: string): string {
+  const root = mkdtempSync(
+    join(tmpdir(), `plan-968-${commit.slice(0, 8)}-archive-`),
+  );
+  const extracted = spawnSync(
+    'sh',
+    ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 120_000,
+      env: GIT_ENV,
+    },
+  );
+  expect(
+    extracted.status,
+    `git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+  ).toBe(0);
+  return root;
+}
 
 /**
  * Explicit budget for the spawn cases: eight children serially import the
@@ -291,4 +447,218 @@ describe('evidence/plan-968-wire-0 product-tree manifest mapping', () => {
     );
     expect(ensureBody).toContain('readProductTreeManifest(manifestPath, {');
   });
+});
+
+describe('evidence/plan-968-wire-0 inventory and PNGs', () => {
+  it('commits exactly the declared evidence files', () => {
+    expect(readdirSync(EVIDENCE_DIR).sort()).toEqual([
+      'README.md',
+      'after-achievements-1440x1000.png',
+      'after-achievements-320x640.png',
+      'after-product-tree.json',
+      'before-achievements-1440x1000.png',
+      'before-achievements-320x640.png',
+      'capture-report.json',
+      'capture.mjs',
+    ]);
+  });
+
+  it('keeps every PNG byte-identical with its pinned dimensions and sha256', () => {
+    for (const shot of EXPECTED_PNGS) {
+      const buffer = readFileSync(join(EVIDENCE_DIR, shot.file));
+      expect(buffer.subarray(0, 8).toString('hex'), `${shot.file} signature`).toBe(
+        PNG_SIGNATURE,
+      );
+      expect(
+        {
+          width: buffer.readUInt32BE(16),
+          height: buffer.readUInt32BE(20),
+        },
+        `${shot.file} dimensions`,
+      ).toEqual({ width: shot.width, height: shot.height });
+      expect(sha256(buffer), `${shot.file} sha256`).toBe(shot.sha256);
+
+      const row = report.rows.find((entry) => entry.file === shot.file);
+      expect(row?.phase, `${shot.file} report phase`).toBe(shot.phase);
+      expect(row?.png, `${shot.file} report dimensions`).toEqual({
+        width: shot.width,
+        height: shot.height,
+      });
+      expect(row?.sha256, `${shot.file} report sha256`).toBe(shot.sha256);
+      expect(readme).toContain(shot.file);
+      expect(readme).toContain(shot.sha256);
+    }
+  });
+});
+
+describe('evidence/plan-968-wire-0 reproduction pins', () => {
+  it('pins the main-reachable After commit everywhere and retires the historical pin', () => {
+    expect(report.baselineCommit).toBe(PINNED_BASELINE_COMMIT);
+    expect(report.baselineShort).toBe(PINNED_BASELINE_SHORT);
+    expect(report.afterCommit).toBe(PINNED_AFTER_COMMIT);
+    expect(report.afterShort).toBe(PINNED_AFTER_SHORT);
+    expect(report.provenance.after).toEqual({
+      commit: PINNED_AFTER_COMMIT,
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: PRODUCT_FILE_COUNT,
+      manifest: 'after-product-tree.json',
+    });
+    expect(report.captureCommand).toBe(
+      'npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs ' +
+        `--after-commit ${PINNED_AFTER_COMMIT}`,
+    );
+    expect(report.captureCommand).not.toContain(HISTORICAL_AFTER_COMMIT);
+
+    for (const row of report.rows) {
+      const commit =
+        row.phase === 'before' ? PINNED_BASELINE_COMMIT : PINNED_AFTER_COMMIT;
+      const short =
+        row.phase === 'before' ? PINNED_BASELINE_SHORT : PINNED_AFTER_SHORT;
+      expect(row.source, `${row.file} source`).toBe(`${short} (${commit})`);
+    }
+
+    const manifest = readProductTreeManifest(AFTER_MANIFEST_PATH, {
+      expectedCommit: PINNED_AFTER_COMMIT,
+      expectedSha256: AFTER_PRODUCT_TREE_SHA256,
+    });
+    expect(manifest.productTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(manifest.fileCount).toBe(PRODUCT_FILE_COUNT);
+    expect(manifest.commit).toBe(PINNED_AFTER_COMMIT);
+
+    // The capture script and report no longer use the old pin; the README
+    // keeps it only as a provenance note, never in a reproduction recipe.
+    expect(captureSource).toContain(PINNED_AFTER_COMMIT);
+    expect(captureSource).toContain(
+      `git archive ${PINNED_AFTER_COMMIT} | tar -x -C .plan/plan-968-wire-after`,
+    );
+    expect(captureSource).toContain(`--after-commit ${PINNED_AFTER_COMMIT}`);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_SHORT);
+    expect(JSON.stringify(report)).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(JSON.stringify(report)).not.toContain(HISTORICAL_AFTER_SHORT);
+
+    expect(readme).toContain(PINNED_AFTER_COMMIT);
+    expect(readme).toContain(PINNED_AFTER_SHORT);
+    expect(readme).toContain(AFTER_PRODUCT_TREE_SHA256);
+    expect(readme).toContain(String(PRODUCT_FILE_COUNT));
+    expect(readme).toContain(HISTORICAL_AFTER_COMMIT);
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(readme).not.toContain(`git archive ${historical}`);
+      expect(readme).not.toContain(`--after-commit ${historical}`);
+      expect(readme).not.toContain(`--after-commit=${historical}`);
+    }
+  });
+
+  it('extracts every README reproduction pin and fails on an unreachable pin', () => {
+    const pins = extractAllEvidenceReproPins(readme);
+    expect(pins).toEqual([
+      {
+        kind: 'git-archive',
+        commit: PINNED_BASELINE_COMMIT,
+        short: PINNED_BASELINE_SHORT,
+      },
+      {
+        kind: 'git-archive',
+        commit: PINNED_AFTER_COMMIT,
+        short: PINNED_AFTER_SHORT,
+      },
+      {
+        kind: 'after-commit',
+        commit: PINNED_AFTER_COMMIT,
+        short: PINNED_AFTER_SHORT,
+      },
+    ]);
+    expect(pins.map((pin) => pin.commit)).not.toContain(
+      HISTORICAL_AFTER_COMMIT,
+    );
+
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+
+    // An unreadable base ref is `unknown` (skipped), never a false failure.
+    const unknown = assertEvidenceReproPinsReachable([PINNED_AFTER_COMMIT], {
+      root: ROOT,
+      baseRef: 'refs/heads/does-not-exist',
+    });
+    expect(unknown.checked).toHaveLength(0);
+    expect(unknown.skipped).toHaveLength(1);
+    expect(unknown.skipped[0]?.status).toBe('unknown');
+
+    // The old pin is provably unreachable when its object is present in this
+    // clone; in a fresh clone without it the helper reports `unknown`.
+    const historical = checkEvidenceReproPin(HISTORICAL_AFTER_COMMIT, {
+      root: ROOT,
+    });
+    if (historical.status === 'unreachable') {
+      expect(() =>
+        assertEvidenceReproPinsReachable([HISTORICAL_AFTER_COMMIT], {
+          root: ROOT,
+        }),
+      ).toThrow(/is not reachable from origin\/main/);
+    } else {
+      expect(historical.status).toBe('unknown');
+    }
+  }, 60_000);
+});
+
+describe('evidence/plan-968-wire-0 product-tree parity', () => {
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds the pinned trees from origin/main history and matches the manifest',
+    () => {
+      for (const commit of [PINNED_BASELINE_COMMIT, PINNED_AFTER_COMMIT]) {
+        const root = extractArchive(commit);
+        try {
+          const tree = computeProductTreeDigest(root);
+          expect(Object.keys(tree.files), `${commit} file count`).toContain(
+            'package.json',
+          );
+          if (commit === PINNED_BASELINE_COMMIT) {
+            continue;
+          }
+          expect(tree.sha256, 'archived After product tree').toBe(
+            AFTER_PRODUCT_TREE_SHA256,
+          );
+          expect(Object.keys(tree.files), 'archived After file count').toHaveLength(
+            PRODUCT_FILE_COUNT,
+          );
+          const manifest = readProductTreeManifest(AFTER_MANIFEST_PATH, {
+            expectedCommit: PINNED_AFTER_COMMIT,
+            expectedSha256: AFTER_PRODUCT_TREE_SHA256,
+          });
+          expect(
+            assertProductTree(
+              root,
+              { sha256: manifest.productTreeSha256, files: manifest.files },
+              { commit: PINNED_AFTER_COMMIT },
+            ),
+          ).toBe(AFTER_PRODUCT_TREE_SHA256);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+
+      if (HISTORICAL_ARCHIVE_AVAILABLE) {
+        const root = extractArchive(HISTORICAL_AFTER_COMMIT);
+        try {
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, 'historical After product tree').toBe(
+            AFTER_PRODUCT_TREE_SHA256,
+          );
+          expect(
+            Object.keys(tree.files),
+            'historical After file count',
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    180_000,
+  );
 });

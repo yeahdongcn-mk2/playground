@@ -10,10 +10,14 @@
   （`data-route="achievements"`），与本目录的 Before 页视觉相近但状态不同；Issue 的
   Before 验收口径是**整面成就墙落地前**的 `e876509b`，所以本目录按该口径采集，
   并在此明确区分两者。
-- **After（本任务产品 head）**：`5dc93b9b5fb152055ad382127be7b318c9da66e6`
-  （分支 `agent/plan-968-t0`）。外壳用与 `#/records` / `#/daily` 相同的懒加载
-  分派挂载成就墙，空进度下摘要为 `已解锁 0 / 18`，18 枚徽章全部可见。本目录的
-  记录随后单独提交，只改 `evidence/plan-968-wire-0/`，不再改产品源码。
+- **After（`origin/main` 可达的产品提交）**：`3e744abce1ae6fc32ae646eec4501aa8454a74e1`
+  （`main` 上 PR #1011 的 squash 合并提交）。外壳用与 `#/records` / `#/daily` 相同的
+  懒加载分派挂载成就墙，空进度下摘要为 `已解锁 0 / 18`，18 枚徽章全部可见。After 的
+  产品树与历史 PR 分支 `agent/plan-968-t0` 上的产品提交
+  `5dc93b9b5fb152055ad382127be7b318c9da66e6` 逐字节一致（136 个产品文件，
+  `scripts/lib/product-tree-provenance.mjs` 摘要
+  `114562bb9531b4ac9fc7b993a08855edceb85de7f7b1aa208c6794b7dcfaaa20`）；历史提交只作
+  provenance 说明，不再作为复采 pin。证据记录与产品源码分开提交，不修改产品源码。
 - **场景**：`#/achievements`，空本地存储（After 是真实的首次打开状态，未注入进度）。
 - **视口**：1440×1000 与 320×640，DPR 1、Chromium、dark、`reducedMotion: reduce`、
   `locale: zh-CN`、UTC、固定时钟 `2026-12-08T12:00:00Z`、`fullPage: false`。
@@ -23,7 +27,7 @@
 | 状态 | 1440×1000 | 320×640 |
 | --- | --- | --- |
 | Before（`e876509b`） | `before-achievements-1440x1000.png` | `before-achievements-320x640.png` |
-| After（`5dc93b9b`） | `after-achievements-1440x1000.png` | `after-achievements-320x640.png` |
+| After（`3e744abc`） | `after-achievements-1440x1000.png` | `after-achievements-320x640.png` |
 
 ## SHA-256
 
@@ -45,16 +49,20 @@ After 树在构建前由 `scripts/lib/product-tree-provenance.mjs` 对决定构�
 `public/`、`src/` 与受控 `scripts/` 构建输入）计算 sha256；逐文件清单保存在
 [after-product-tree.json](after-product-tree.json)：
 
-- `commit`: `5dc93b9b5fb152055ad382127be7b318c9da66e6`
+- `commit`: `3e744abce1ae6fc32ae646eec4501aa8454a74e1`
 - `productTreeSha256`: `114562bb9531b4ac9fc7b993a08855edceb85de7f7b1aa208c6794b7dcfaaa20`
 - `fileCount`: 136
 
+After 的复采 pin 是 `origin/main` 可达的 squash 合并提交 `3e744abc`；它与历史 PR
+分支提交 `5dc93b9b` 的产品树逐字节相同，后者只保留为 provenance 说明，不再出现在
+复现命令中。仅含 `origin/main` 的克隆即可按下面的命令展开两棵固定树。
+
 重新采集时脚本会先读这份清单并逐文件比对；树漂移会列出新增 / 删除 / 修改的
-路径并失败，而不是把另一棵树标成 `5dc93b9b`。复核命令：
+路径并失败，而不是把另一棵树标成 `3e744abc`。复核命令：
 
 ```bash
 node scripts/lib/product-tree-provenance.mjs .plan/plan-968-wire-after \
-  --commit 5dc93b9b5fb152055ad382127be7b318c9da66e6 \
+  --commit 3e744abce1ae6fc32ae646eec4501aa8454a74e1 \
   --check evidence/plan-968-wire-0/after-product-tree.json
 ```
 
@@ -86,11 +94,15 @@ node scripts/lib/product-tree-provenance.mjs .plan/plan-968-wire-after \
 ```bash
 mkdir -p .plan/plan-968-wire-before .plan/plan-968-wire-after
 git archive e876509bee11f32f018b1905e4f96d491442e4eb | tar -x -C .plan/plan-968-wire-before
-git archive 5dc93b9b5fb152055ad382127be7b318c9da66e6 | tar -x -C .plan/plan-968-wire-after
+git archive 3e744abce1ae6fc32ae646eec4501aa8454a74e1 | tar -x -C .plan/plan-968-wire-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs \
-  --after-commit 5dc93b9b5fb152055ad382127be7b318c9da66e6
+  --after-commit 3e744abce1ae6fc32ae646eec4501aa8454a74e1
 ```
+
+两条 `git archive` 与 `--after-commit` 都使用 `origin/main` 可达的提交，仅含
+`origin/main` 的干净克隆也能展开两棵固定树并复核 provenance；历史 PR 分支提交
+`5dc93b9b` 不在复现命令中。
 
 脚本会先用源码标记核对两个树确实是 Before / After，再用两棵树的 Vite 生产构建
 起 `vite preview`（Before 4340、After 4341）并逐一截图；任一断言失败会删除
