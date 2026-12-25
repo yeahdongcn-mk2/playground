@@ -1,5 +1,13 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +18,27 @@ const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-665-report-states');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
+
+/** Two serial capture spawns for the PREVIEW_PORT boundary case. */
+const PORT_GUARD_SPAWN_TIMEOUT_MS = 60_000;
+const PORT_GUARD_CASE_TIMEOUT_MS = 150_000;
+
+/** Run the real capture script with an explicit environment and bounded wait. */
+function runCaptureScript(env: NodeJS.ProcessEnv) {
+  const result = spawnSync(process.execPath, [SCRIPT_PATH], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: PORT_GUARD_SPAWN_TIMEOUT_MS,
+    env: { ...process.env, PREVIEW_PORT: '', ...env },
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
 
 /** Task-start baseline recorded by the capture script and the README. */
 const BASELINE_COMMIT = 'f84a56eefb9ee9705648add87901f678df3fbeb5';
@@ -612,4 +641,78 @@ describe('evidence/plan-665-report-states', () => {
       expect(readme, `README 缺少行为说明 ${marker}`).toContain(marker);
     }
   });
+
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before any side effect and accepts 65534',
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-665-port-guard-'));
+      try {
+        const missingBefore = join(temp, 'before');
+
+        const overflow = runCaptureScript({
+          PREVIEW_PORT: '65535',
+          BEFORE_ROOT: missingBefore,
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(overflow.stderr).toContain('paired port 65536');
+        expect(overflow.stderr, '端口校验必须先于产品树准备').not.toContain(
+          'Before worktree',
+        );
+        expect(
+          overflow.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+        expect(overflow.stdout).not.toContain('Captured');
+
+        const highestAcceptable = runCaptureScript({
+          PREVIEW_PORT: '65534',
+          BEFORE_ROOT: missingBefore,
+        });
+        expect(highestAcceptable.status).toBe(1);
+        expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching tree preparation proves the 65534/65535 pair passed the
+        // port guard; the deliberately missing tree stops before any build.
+        expect(
+          highestAcceptable.stderr,
+          '65534/65535 必须通过端口校验',
+        ).toContain('Before worktree');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+        expect(highestAcceptable.stdout).not.toContain('Captured');
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+
+      expect(script, '必须复用共享配对端口解析').toMatch(
+        /const \{\s*port: AFTER_PORT,\s*pairedPort: BEFORE_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(script, '不能再用单端口解析后手动 +1').not.toContain(
+        'parsePreviewPort(',
+      );
+      expect(script).not.toContain('AFTER_PORT + 1');
+      expect(script).toContain('previewPort: AFTER_PORT,');
+      expect(script).toContain('beforePort: BEFORE_PORT,');
+
+      // The guard must run before preparing, building or previewing any tree.
+      const parseAt = script.indexOf('parsePreviewPortPair(');
+      const prepareAt = script.indexOf('prepareBeforeRoot(beforeRoot)');
+      const beforeBuildAt = script.indexOf('buildTree(beforeRoot');
+      const afterBuildAt = script.indexOf('buildTree(REPO_ROOT');
+      const beforeStartAt = script.indexOf(
+        'startPreview(beforeRoot, BEFORE_PORT)',
+      );
+      const afterStartAt = script.indexOf('startPreview(REPO_ROOT, AFTER_PORT)');
+      expect(parseAt).toBeGreaterThanOrEqual(0);
+      expect(prepareAt).toBeGreaterThan(parseAt);
+      expect(beforeBuildAt).toBeGreaterThan(prepareAt);
+      expect(afterBuildAt).toBeGreaterThan(beforeBuildAt);
+      expect(beforeStartAt).toBeGreaterThan(afterBuildAt);
+      expect(afterStartAt).toBeGreaterThan(beforeStartAt);
+    },
+    PORT_GUARD_CASE_TIMEOUT_MS,
+  );
 });
