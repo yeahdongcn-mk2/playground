@@ -71,6 +71,11 @@ const BUTTON_KEY_LABELS: Readonly<Record<ButtonColumn, string>> = {
   pause: 'Start',
 };
 
+/** Tetris evidence gained its own guard in #1974; the doc must list it. */
+const TETRIS_EVIDENCE_GUARD = 'tests/unit/evidence-plan-1876-tetris.test.ts';
+const STALE_TETRIS_EVIDENCE_GUARD_CLAIM =
+  '`evidence/plan-1876/tetris` 暂无独立证据守卫';
+
 const GAME_NAMES: Readonly<Record<GamepadGameId, string>> = {
   snake: '贪食蛇',
   tetris: '俄罗斯方块',
@@ -99,6 +104,7 @@ const COVERAGE_FILES = [
   'tests/e2e/gamepad.mobile.spec.ts',
   'tests/e2e/gamepad.mobile.webkit.spec.ts',
   'tests/unit/evidence-plan-1876-snake.test.ts',
+  TETRIS_EVIDENCE_GUARD,
   'tests/unit/evidence-plan-1876-2048.test.ts',
   'tests/unit/evidence-plan-1876-breakout.test.ts',
   'tests/unit/evidence-plan-1877-t1.test.ts',
@@ -107,6 +113,9 @@ const COVERAGE_FILES = [
   'tests/unit/evidence-plan-1879.test.ts',
   'tests/unit/framework-gamepad-docs.test.ts',
 ] as const;
+
+/** Claims that became false once the Tetris evidence guard landed. */
+const FORBIDDEN_FACTS = [STALE_TETRIS_EVIDENCE_GUARD_CLAIM] as const;
 
 const EVIDENCE_DIRECTORIES = [
   'evidence/plan-1876/snake',
@@ -264,7 +273,6 @@ const REQUIRED_FACTS = [
   '不调用原生按钮 `.click()` 或触发原生按钮激活',
   '键盘 / 鼠标 / 触屏可与手柄并用',
   '等价状态与逐字节一致的存储',
-  '`evidence/plan-1876/tetris` 暂无独立证据守卫',
   ...COVERAGE_FILES.map((file) => `\`${file}\``),
   ...EVIDENCE_DIRECTORIES.map((dir) => `\`${dir}\``),
 ] as const;
@@ -513,8 +521,16 @@ function collectWiringProblems(): string[] {
   return problems;
 }
 
-/** Collect every problem in the gamepad contract subsection of the doc. */
-function collectProblems(framework: string): string[] {
+/**
+ * Collect every problem in the gamepad contract subsection of the doc.
+ * The existence probe defaults to the real filesystem and is injectable so
+ * the mutation tests can prove a missing guard file fails the guard.
+ */
+function collectProblems(
+  framework: string,
+  exists: (relativePath: string) => boolean = (relativePath) =>
+    existsSync(join(ROOT, relativePath)),
+): string[] {
   const problems: string[] = [];
   const lines = framework.split(/\r?\n/u);
   const headings = gamepadHeadings(lines);
@@ -557,14 +573,19 @@ function collectProblems(framework: string): string[] {
       problems.push(`docs/framework.md「手柄输入契约」缺少必需内容：${fact}`);
     }
   }
+  for (const fact of FORBIDDEN_FACTS) {
+    if (section.includes(fact)) {
+      problems.push(`docs/framework.md「手柄输入契约」不得声称：${fact}`);
+    }
+  }
 
   for (const file of COVERAGE_FILES) {
-    if (!existsSync(join(ROOT, file))) {
+    if (!exists(file)) {
       problems.push(`手柄测试覆盖说明引用了不存在的文件：${file}`);
     }
   }
   for (const directory of EVIDENCE_DIRECTORIES) {
-    if (!existsSync(join(ROOT, directory))) {
+    if (!exists(directory)) {
       problems.push(`手柄证据说明引用了不存在的目录：${directory}`);
     }
   }
@@ -778,6 +799,52 @@ describe('docs/framework.md gamepad contract', () => {
     expect(missingRow).not.toBe(FRAMEWORK);
     expect(collectProblems(missingRow)).toEqual(
       expect.arrayContaining([expect.stringContaining('动作映射表游戏顺序')]),
+    );
+  });
+
+  it('requires the tetris evidence guard file and fails when it is unlisted or missing', () => {
+    expect(COVERAGE_FILES).toContain(TETRIS_EVIDENCE_GUARD);
+    expect(REQUIRED_FACTS).toContain(`\`${TETRIS_EVIDENCE_GUARD}\``);
+
+    const headings = gamepadHeadings(FRAMEWORK.split(/\r?\n/u));
+    const heading = headings[0];
+    if (heading === undefined) throw new Error('缺少手柄输入契约标题');
+
+    const unlisted = replaceSectionBody(FRAMEWORK, heading, (body) =>
+      body.split(TETRIS_EVIDENCE_GUARD).join(''),
+    );
+    expect(unlisted).not.toBe(FRAMEWORK);
+    expect(collectProblems(unlisted)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `缺少必需内容：\`${TETRIS_EVIDENCE_GUARD}\``,
+        ),
+      ]),
+    );
+
+    const missingGuardFile = collectProblems(
+      FRAMEWORK,
+      (relativePath) =>
+        relativePath !== TETRIS_EVIDENCE_GUARD &&
+        existsSync(join(ROOT, relativePath)),
+    );
+    expect(missingGuardFile).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `手柄测试覆盖说明引用了不存在的文件：${TETRIS_EVIDENCE_GUARD}`,
+        ),
+      ]),
+    );
+
+    const staleClaim = replaceSectionBody(FRAMEWORK, heading, (body) =>
+      body.replace(
+        '；本小节由',
+        `（${STALE_TETRIS_EVIDENCE_GUARD_CLAIM}）；本小节由`,
+      ),
+    );
+    expect(staleClaim).not.toBe(FRAMEWORK);
+    expect(collectProblems(staleClaim)).toEqual(
+      expect.arrayContaining([expect.stringContaining('不得声称')]),
     );
   });
 
