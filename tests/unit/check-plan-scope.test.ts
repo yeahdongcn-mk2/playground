@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PLAN_PATH as SCRIPT_DEFAULT_PLAN_PATH,
   MAX_TASKS,
@@ -42,6 +42,20 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-plan-scope.mjs');
 const DEFAULT_PLAN_PATH = SCRIPT_DEFAULT_PLAN_PATH;
+
+/**
+ * Explicit budget for every CLI contract case in this file.
+ *
+ * `runCli` spawns the real Node CLI with its own 30s timeout. On a host
+ * running several container CI jobs at once those spawns can exceed Vitest's
+ * 5000ms default even when the script exits normally. The case budget stays
+ * above the subprocess timeout so a genuinely hung child reports its own
+ * failure instead of an opaque "Test timed out", and the file-level default
+ * covers every CLI case. Assertions, case counts and the child timeout are
+ * unchanged.
+ */
+const CHECK_PLAN_SCOPE_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: CHECK_PLAN_SCOPE_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 

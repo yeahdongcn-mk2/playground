@@ -28,6 +28,17 @@ const NON_UI_FILES = [
   'tests/unit/check-pr-evidence-links.test.ts',
 ];
 
+/**
+ * Explicit budget for the standalone CLI case.
+ *
+ * It spawns the real Node CLI four times in sequence (`--help`, pass, fail and
+ * usage). On a host running several container CI jobs at once those spawns can
+ * exceed Vitest's 5000ms default even when every run exits normally. The child
+ * spawns keep their existing options (no timeout) and the case gets a budget
+ * well above the default; assertions and case counts are unchanged.
+ */
+const STANDALONE_CLI_TEST_TIMEOUT_MS = 90_000;
+
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
@@ -1250,7 +1261,7 @@ describe('standalone CLI and package script', () => {
     });
     expect(usage.status).toBe(2);
     expect(usage.stderr).toContain('unknown option: --nope');
-  });
+  }, STANDALONE_CLI_TEST_TIMEOUT_MS);
 
   it('exposes the gate command through package.json', () => {
     const packageJson = JSON.parse(
