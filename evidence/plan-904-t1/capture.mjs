@@ -69,7 +69,7 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 
@@ -868,8 +868,10 @@ export async function runCapture(options = {}) {
     log = console,
   } = options;
 
-  const afterPort = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-  const beforePort = afterPort + 1;
+  const { port: afterPort, pairedPort: beforePort } = parsePreviewPortPair(
+    env.PREVIEW_PORT,
+    DEFAULT_PREVIEW_PORT,
+  );
   const afterOrigin = `http://127.0.0.1:${afterPort}`;
   const beforeOrigin = `http://127.0.0.1:${beforePort}`;
 
