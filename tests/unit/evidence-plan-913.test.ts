@@ -447,6 +447,69 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     }
   });
 
+  it('keeps the original assertion failure when capturePhase cleanup throws', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-phase-cleanup-error-'));
+    const firstTemp = join(temp, '1440x1000.png.tmp');
+    const secondTemp = join(temp, '320x640.png.tmp');
+    try {
+      let captures = 0;
+      const cleanupAttempts: string[] = [];
+      const assertionFailure = new Error('fixture assertRecord failure');
+      const cleanupFailure = new Error('fixture cleanup unlink failure');
+      await expect(
+        capturePhase({}, 'http://127.0.0.1:1', 'before', {
+          capture: async (_browser, _origin, phase, viewport) => {
+            captures += 1;
+            const tempPath = join(temp, `${viewport.label}.png.tmp`);
+            writeFileSync(tempPath, 'png');
+            return {
+              name: `${phase}-${viewport.label}.png`,
+              path: join(temp, `${phase}-${viewport.label}.png`),
+              tempPath,
+              phase,
+              viewport,
+              url: 'http://127.0.0.1:1/#/records',
+              state: {
+                h1: '',
+                exportButtonCount: 0,
+                exportButton: null,
+                alert: '',
+                alertBox: null,
+                storedPlaygroundKeyCount: 0,
+              },
+              pageErrors: [],
+              png: { width: viewport.width, height: viewport.height },
+              sha256: '0'.repeat(64),
+            };
+          },
+          assertRecord: () => {
+            if (captures === 2) {
+              throw assertionFailure;
+            }
+          },
+          unlink: (path: string) => {
+            cleanupAttempts.push(path);
+            if (path === firstTemp) {
+              throw cleanupFailure;
+            }
+            unlinkSync(path);
+          },
+          log: { log: () => {} },
+        }),
+      ).rejects.toBe(assertionFailure);
+
+      expect(captures, 'both viewports captured before the assertion failure').toBe(2);
+      expect(
+        cleanupAttempts,
+        'every recorded temp path is attempted even after an unlink error',
+      ).toEqual([firstTemp, secondTemp]);
+      expect(existsSync(firstTemp), 'the failed unlink leaves its temp').toBe(true);
+      expect(existsSync(secondTemp), 'later temps are still removed').toBe(false);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   it('cleans only unpublished temps and still tears down when a partial publish fails', async () => {
     const temp = mkdtempSync(join(tmpdir(), 'plan-913-publish-failure-'));
     const beforeTemp = join(temp, 'before.png.tmp');
@@ -461,6 +524,8 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
       writeFileSync(afterTempB, 'after-b');
       const renameFailure = new Error('fixture rename failure');
       const cleanupFailure = new Error('fixture cleanup failure');
+      const closeFailure = new Error('fixture closeBrowser failure');
+      const stopFailure = new Error('fixture stopServer failure');
       const renameCalls: Array<{ readonly from: string; readonly to: string }> =
         [];
       const unlinked: string[] = [];
@@ -487,12 +552,16 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
           },
           stopServer: async (server: unknown) => {
             stopped.push(server);
+            if (server === null) {
+              throw stopFailure;
+            }
           },
           assertPort: async () => {},
           waitForPreview: async () => {},
           launchBrowser: async () => ({ fake: true }),
           closeBrowser: async () => {
             browserClosed = true;
+            throw closeFailure;
           },
           capture: async (_browser, _origin, phase) => {
             if (phase === 'before') {
@@ -540,11 +609,114 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
       expect(existsSync(afterPathA), 'failed rename creates no final file').toBe(
         false,
       );
-      expect(browserClosed, 'browser still closes after cleanup errors').toBe(
-        true,
+      expect(
+        browserClosed,
+        'browser closes even though cleanup and later teardown throw',
+      ).toBe(true);
+      expect(
+        stopped,
+        'every preview stop still runs after cleanup and teardown errors',
+      ).toEqual([servers[0], null, servers[1]]);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('propagates the first teardown failure after a successful publish and still stops later servers', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-teardown-failure-'));
+    const beforeRoot = join(temp, 'before-root');
+    const afterRoot = join(temp, 'after-root');
+    const beforeTemp = join(temp, 'before.png.tmp');
+    const beforePath = join(temp, 'before.png');
+    const afterTemp = join(temp, 'after.png.tmp');
+    const afterPath = join(temp, 'after.png');
+    try {
+      writeFileSync(beforeTemp, 'before');
+      writeFileSync(afterTemp, 'after');
+      const teardownFailure = new Error('fixture stopServer failure');
+      const stopped: unknown[] = [];
+      let browserCloseCalls = 0;
+      let reportPath = '';
+      const recordsFor = (phase: string) => [
+        {
+          name: `${phase}.png`,
+          path: phase === 'before' ? beforePath : afterPath,
+          tempPath: phase === 'before' ? beforeTemp : afterTemp,
+          phase,
+          viewport: {
+            label: '1440x1000',
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+          },
+          url: 'http://127.0.0.1:1/#/records',
+          state: {
+            h1: '战绩册',
+            exportButtonCount: 1,
+            exportButton: null,
+            alert: '',
+            alertBox: null,
+            storedPlaygroundKeyCount: 201,
+          },
+          pageErrors: [],
+          png: { width: 1440, height: 1000 },
+          sha256: '0'.repeat(64),
+        },
+      ];
+      await expect(
+        runCapture({
+          repoRoot: temp,
+          beforeRoot,
+          afterRoot,
+          env: { PREVIEW_PORT: '4310' },
+          prepareBefore: () => {},
+          prepareAfter: () => ({
+            sha256: AFTER_PRODUCT_TREE_SHA256,
+            fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+          }),
+          build: () => {},
+          startPreview: (root: string) => ({ name: root }),
+          stopServer: async (server: unknown) => {
+            stopped.push(server);
+            if (server === null) {
+              throw teardownFailure;
+            }
+          },
+          assertPort: async () => {},
+          waitForPreview: async () => {},
+          launchBrowser: async () => ({ fake: true }),
+          closeBrowser: async () => {
+            browserCloseCalls += 1;
+          },
+          capture: async (_browser, _origin, phase) => recordsFor(phase),
+          assertTargets: () => {},
+          mkdir: () => {},
+          rename: (from: string, to: string) => {
+            renameSync(from, to);
+          },
+          unlink: () => {},
+          writeFile: (path: string) => {
+            reportPath = path;
+          },
+          log: { log: () => {} },
+        }),
+      ).rejects.toBe(teardownFailure);
+
+      expect(browserCloseCalls, 'the browser closes before the failing stop').toBe(
+        1,
       );
-      expect(stopped, 'preview servers are still stopped').toContain(servers[0]);
-      expect(stopped).toContain(servers[1]);
+      expect(stopped, 'later preview stops still run after a stop error').toEqual([
+        { name: beforeRoot },
+        null,
+        { name: afterRoot },
+      ]);
+      expect(reportPath, 'the successful run still wrote its report').toBe(
+        join(temp, 'evidence', 'plan-913', 'capture-report.json'),
+      );
+      expect(existsSync(beforePath), 'published before evidence stays').toBe(true);
+      expect(existsSync(afterPath), 'published after evidence stays').toBe(true);
+      expect(existsSync(beforeTemp), 'published before temp is gone').toBe(false);
+      expect(existsSync(afterTemp), 'published after temp is gone').toBe(false);
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
