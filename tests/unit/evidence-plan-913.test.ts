@@ -6,7 +6,9 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildTree,
+  capturePhase,
   prepareAfterRoot,
   runCapture,
   startPreview,
@@ -386,6 +389,447 @@ describe('evidence/plan-913 fixed-archive evidence guard', () => {
     expect(written.afterProductTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
     expect(written.afterProductTreeFileCount).toBe(AFTER_PRODUCT_TREE_FILE_COUNT);
     expect(written.rows).toEqual([]);
+  });
+
+  it('removes every .png.tmp from a capturePhase that fails in assertRecord', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-phase-cleanup-'));
+    try {
+      let captures = 0;
+      const temps: string[] = [];
+      const assertionFailure = new Error('fixture assertRecord failure');
+      await expect(
+        capturePhase({}, 'http://127.0.0.1:1', 'before', {
+          capture: async (_browser, _origin, phase, viewport) => {
+            captures += 1;
+            const tempPath = join(temp, `${viewport.label}.png.tmp`);
+            writeFileSync(tempPath, 'png');
+            temps.push(tempPath);
+            return {
+              name: `${phase}-${viewport.label}.png`,
+              path: join(temp, `${phase}-${viewport.label}.png`),
+              tempPath,
+              phase,
+              viewport,
+              url: 'http://127.0.0.1:1/#/records',
+              state: {
+                h1: '',
+                exportButtonCount: 0,
+                exportButton: null,
+                alert: '',
+                alertBox: null,
+                storedPlaygroundKeyCount: 0,
+              },
+              pageErrors: [],
+              png: { width: viewport.width, height: viewport.height },
+              sha256: '0'.repeat(64),
+            };
+          },
+          assertRecord: () => {
+            if (captures === 2) {
+              throw assertionFailure;
+            }
+          },
+          log: { log: () => {} },
+        }),
+      ).rejects.toBe(assertionFailure);
+
+      expect(captures, 'both viewports captured before the assertion failure').toBe(2);
+      expect(temps).toHaveLength(2);
+      expect(
+        readdirSync(temp),
+        'a failed capturePhase must not leave .png.tmp behind',
+      ).toEqual([]);
+      for (const tempPath of temps) {
+        expect(existsSync(tempPath), `leftover temp ${tempPath}`).toBe(false);
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the original assertion failure when capturePhase cleanup throws', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-phase-cleanup-error-'));
+    const firstTemp = join(temp, '1440x1000.png.tmp');
+    const secondTemp = join(temp, '320x640.png.tmp');
+    try {
+      let captures = 0;
+      const cleanupAttempts: string[] = [];
+      const assertionFailure = new Error('fixture assertRecord failure');
+      const cleanupFailure = new Error('fixture cleanup unlink failure');
+      await expect(
+        capturePhase({}, 'http://127.0.0.1:1', 'before', {
+          capture: async (_browser, _origin, phase, viewport) => {
+            captures += 1;
+            const tempPath = join(temp, `${viewport.label}.png.tmp`);
+            writeFileSync(tempPath, 'png');
+            return {
+              name: `${phase}-${viewport.label}.png`,
+              path: join(temp, `${phase}-${viewport.label}.png`),
+              tempPath,
+              phase,
+              viewport,
+              url: 'http://127.0.0.1:1/#/records',
+              state: {
+                h1: '',
+                exportButtonCount: 0,
+                exportButton: null,
+                alert: '',
+                alertBox: null,
+                storedPlaygroundKeyCount: 0,
+              },
+              pageErrors: [],
+              png: { width: viewport.width, height: viewport.height },
+              sha256: '0'.repeat(64),
+            };
+          },
+          assertRecord: () => {
+            if (captures === 2) {
+              throw assertionFailure;
+            }
+          },
+          unlink: (path: string) => {
+            cleanupAttempts.push(path);
+            if (path === firstTemp) {
+              throw cleanupFailure;
+            }
+            unlinkSync(path);
+          },
+          log: { log: () => {} },
+        }),
+      ).rejects.toBe(assertionFailure);
+
+      expect(captures, 'both viewports captured before the assertion failure').toBe(2);
+      expect(
+        cleanupAttempts,
+        'every recorded temp path is attempted even after an unlink error',
+      ).toEqual([firstTemp, secondTemp]);
+      expect(existsSync(firstTemp), 'the failed unlink leaves its temp').toBe(true);
+      expect(existsSync(secondTemp), 'later temps are still removed').toBe(false);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('cleans only unpublished temps and still tears down when a partial publish fails', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-publish-failure-'));
+    const beforeTemp = join(temp, 'before.png.tmp');
+    const beforePath = join(temp, 'before.png');
+    const afterTempA = join(temp, 'after-a.png.tmp');
+    const afterPathA = join(temp, 'after-a.png');
+    const afterTempB = join(temp, 'after-b.png.tmp');
+    const afterPathB = join(temp, 'after-b.png');
+    try {
+      writeFileSync(beforeTemp, 'before');
+      writeFileSync(afterTempA, 'after-a');
+      writeFileSync(afterTempB, 'after-b');
+      const renameFailure = new Error('fixture rename failure');
+      const cleanupFailure = new Error('fixture cleanup failure');
+      const closeFailure = new Error('fixture closeBrowser failure');
+      const stopFailure = new Error('fixture stopServer failure');
+      const renameCalls: Array<{ readonly from: string; readonly to: string }> =
+        [];
+      const unlinked: string[] = [];
+      const servers: Array<{ readonly name: string }> = [];
+      const stopped: unknown[] = [];
+      let browserClosed = false;
+
+      await expect(
+        runCapture({
+          repoRoot: temp,
+          beforeRoot: join(temp, 'before-root'),
+          afterRoot: join(temp, 'after-root'),
+          env: { PREVIEW_PORT: '4310' },
+          prepareBefore: () => {},
+          prepareAfter: () => ({
+            sha256: AFTER_PRODUCT_TREE_SHA256,
+            fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+          }),
+          build: () => {},
+          startPreview: (root: string) => {
+            const server = { name: root };
+            servers.push(server);
+            return server;
+          },
+          stopServer: async (server: unknown) => {
+            stopped.push(server);
+            if (server === null) {
+              throw stopFailure;
+            }
+          },
+          assertPort: async () => {},
+          waitForPreview: async () => {},
+          launchBrowser: async () => ({ fake: true }),
+          closeBrowser: async () => {
+            browserClosed = true;
+            throw closeFailure;
+          },
+          capture: async (_browser, _origin, phase) => {
+            if (phase === 'before') {
+              return [
+                { name: 'before.png', tempPath: beforeTemp, path: beforePath },
+              ];
+            }
+            return [
+              { name: 'after-a.png', tempPath: afterTempA, path: afterPathA },
+              { name: 'after-b.png', tempPath: afterTempB, path: afterPathB },
+            ];
+          },
+          assertTargets: () => {},
+          mkdir: () => {},
+          rename: (from: string, to: string) => {
+            renameCalls.push({ from, to });
+            if (from === afterTempA) {
+              throw renameFailure;
+            }
+            renameSync(from, to);
+          },
+          unlink: (path: string) => {
+            unlinked.push(path);
+            unlinkSync(path);
+            throw cleanupFailure;
+          },
+          writeFile: () => {
+            throw new Error('the report must not be written after a failed publish');
+          },
+          log: { log: () => {} },
+        }),
+      ).rejects.toBe(renameFailure);
+
+      expect(renameCalls).toEqual([
+        { from: beforeTemp, to: beforePath },
+        { from: afterTempA, to: afterPathA },
+      ]);
+      expect(
+        unlinked,
+        'only the unpublished temp files are cleaned up',
+      ).toEqual([afterTempA, afterTempB]);
+      expect(existsSync(beforePath), 'published evidence stays').toBe(true);
+      expect(existsSync(afterTempA), 'unpublished temp A is removed').toBe(false);
+      expect(existsSync(afterTempB), 'unpublished temp B is removed').toBe(false);
+      expect(existsSync(afterPathA), 'failed rename creates no final file').toBe(
+        false,
+      );
+      expect(
+        browserClosed,
+        'browser closes even though cleanup and later teardown throw',
+      ).toBe(true);
+      expect(
+        stopped,
+        'every preview stop still runs after cleanup and teardown errors',
+      ).toEqual([servers[0], null, servers[1]]);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('propagates the first teardown failure after a successful publish and still stops later servers', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-913-teardown-failure-'));
+    const beforeRoot = join(temp, 'before-root');
+    const afterRoot = join(temp, 'after-root');
+    const beforeTemp = join(temp, 'before.png.tmp');
+    const beforePath = join(temp, 'before.png');
+    const afterTemp = join(temp, 'after.png.tmp');
+    const afterPath = join(temp, 'after.png');
+    try {
+      writeFileSync(beforeTemp, 'before');
+      writeFileSync(afterTemp, 'after');
+      const teardownFailure = new Error('fixture stopServer failure');
+      const stopped: unknown[] = [];
+      let browserCloseCalls = 0;
+      let reportPath = '';
+      const recordsFor = (phase: string) => [
+        {
+          name: `${phase}.png`,
+          path: phase === 'before' ? beforePath : afterPath,
+          tempPath: phase === 'before' ? beforeTemp : afterTemp,
+          phase,
+          viewport: {
+            label: '1440x1000',
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+          },
+          url: 'http://127.0.0.1:1/#/records',
+          state: {
+            h1: '战绩册',
+            exportButtonCount: 1,
+            exportButton: null,
+            alert: '',
+            alertBox: null,
+            storedPlaygroundKeyCount: 201,
+          },
+          pageErrors: [],
+          png: { width: 1440, height: 1000 },
+          sha256: '0'.repeat(64),
+        },
+      ];
+      await expect(
+        runCapture({
+          repoRoot: temp,
+          beforeRoot,
+          afterRoot,
+          env: { PREVIEW_PORT: '4310' },
+          prepareBefore: () => {},
+          prepareAfter: () => ({
+            sha256: AFTER_PRODUCT_TREE_SHA256,
+            fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+          }),
+          build: () => {},
+          startPreview: (root: string) => ({ name: root }),
+          stopServer: async (server: unknown) => {
+            stopped.push(server);
+            if (server === null) {
+              throw teardownFailure;
+            }
+          },
+          assertPort: async () => {},
+          waitForPreview: async () => {},
+          launchBrowser: async () => ({ fake: true }),
+          closeBrowser: async () => {
+            browserCloseCalls += 1;
+          },
+          capture: async (_browser, _origin, phase) => recordsFor(phase),
+          assertTargets: () => {},
+          mkdir: () => {},
+          rename: (from: string, to: string) => {
+            renameSync(from, to);
+          },
+          unlink: () => {},
+          writeFile: (path: string) => {
+            reportPath = path;
+          },
+          log: { log: () => {} },
+        }),
+      ).rejects.toBe(teardownFailure);
+
+      expect(browserCloseCalls, 'the browser closes before the failing stop').toBe(
+        1,
+      );
+      expect(stopped, 'later preview stops still run after a stop error').toEqual([
+        { name: beforeRoot },
+        null,
+        { name: afterRoot },
+      ]);
+      expect(reportPath, 'the successful run still wrote its report').toBe(
+        join(temp, 'evidence', 'plan-913', 'capture-report.json'),
+      );
+      expect(existsSync(beforePath), 'published before evidence stays').toBe(true);
+      expect(existsSync(afterPath), 'published after evidence stays').toBe(true);
+      expect(existsSync(beforeTemp), 'published before temp is gone').toBe(false);
+      expect(existsSync(afterTemp), 'published after temp is gone').toBe(false);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects PREVIEW_PORT=65535 before builds or previews and accepts 65534', async () => {
+    const sideEffects: string[] = [];
+    let caught: unknown;
+    try {
+      await runCapture({
+        beforeRoot: '/tmp/plan-913-port-before',
+        afterRoot: '/tmp/plan-913-port-after',
+        env: { PREVIEW_PORT: '65535' },
+        prepareBefore: () => {
+          sideEffects.push('prepareBefore');
+        },
+        prepareAfter: () => {
+          sideEffects.push('prepareAfter');
+          return {
+            sha256: AFTER_PRODUCT_TREE_SHA256,
+            fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+          };
+        },
+        build: () => {
+          sideEffects.push('build');
+        },
+        startPreview: () => {
+          sideEffects.push('startPreview');
+          return {};
+        },
+        stopServer: async () => {
+          sideEffects.push('stopServer');
+        },
+        assertPort: async () => {
+          sideEffects.push('assertPort');
+        },
+        waitForPreview: async () => {
+          sideEffects.push('waitForPreview');
+        },
+        launchBrowser: async () => {
+          sideEffects.push('launchBrowser');
+          return {};
+        },
+        closeBrowser: async () => {
+          sideEffects.push('closeBrowser');
+        },
+        capture: async () => {
+          sideEffects.push('capture');
+          return [];
+        },
+        assertTargets: () => {
+          sideEffects.push('assertTargets');
+        },
+        mkdir: () => {
+          sideEffects.push('mkdir');
+        },
+        rename: () => {
+          sideEffects.push('rename');
+        },
+        unlink: () => {
+          sideEffects.push('unlink');
+        },
+        writeFile: () => {
+          sideEffects.push('writeFile');
+        },
+        log: { log: () => {} },
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    const message = caught instanceof Error ? caught.message : '';
+    expect(message).toContain('PREVIEW_PORT');
+    expect(message).toContain('between 1 and 65535');
+    expect(message).toContain('beforePort');
+    expect(message).toContain('65536');
+    expect(sideEffects, 'port guard precedes every build and preview step').toEqual(
+      [],
+    );
+
+    const previews: Array<{ readonly root: string; readonly port: number }> = [];
+    await runCapture({
+      beforeRoot: '/tmp/plan-913-port-before',
+      afterRoot: '/tmp/plan-913-port-after',
+      env: { PREVIEW_PORT: '65534' },
+      prepareBefore: () => {},
+      prepareAfter: () => ({
+        sha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+      }),
+      build: () => {},
+      startPreview: (root: string, port: number) => {
+        previews.push({ root, port });
+        return { root };
+      },
+      stopServer: async () => {},
+      assertPort: async () => {},
+      waitForPreview: async () => {},
+      launchBrowser: async () => ({}),
+      closeBrowser: async () => {},
+      capture: async () => [],
+      assertTargets: () => {},
+      mkdir: () => {},
+      rename: () => {},
+      unlink: () => {},
+      writeFile: () => {},
+      log: { log: () => {} },
+    });
+    expect(previews).toEqual([
+      { root: '/tmp/plan-913-port-before', port: 65535 },
+      { root: '/tmp/plan-913-port-after', port: 65534 },
+    ]);
   });
 
   it('pins report provenance and both alerts to the fixed archives', () => {

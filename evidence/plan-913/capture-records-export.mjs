@@ -609,30 +609,52 @@ function assertRecord(record) {
   }
 }
 
-async function capturePhase(browser, origin, phase) {
+export async function capturePhase(browser, origin, phase, options = {}) {
+  const {
+    capture: captureOne = capture,
+    assertRecord: assertOne = assertRecord,
+    unlink = unlinkSync,
+    log = console,
+  } = options;
   const records = [];
-  for (const viewport of VIEWPORTS) {
-    const record = await capture(browser, origin, phase, viewport);
-    assertRecord(record);
-    records.push(record);
-    console.log(
-      JSON.stringify({
-        name: record.name,
-        phase,
-        viewport: viewport.label,
-        url: record.url,
-        png: record.png,
-        sha256: record.sha256,
-        h1: record.state.h1,
-        exportButtonCount: record.state.exportButtonCount,
-        exportButtonBox: record.state.exportButton?.box ?? null,
-        alert: record.state.alert,
-        alertBox: record.state.alertBox,
-        storedPlaygroundKeyCount: record.state.storedPlaygroundKeyCount,
-      }),
-    );
+  const tempPaths = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      const record = await captureOne(browser, origin, phase, viewport);
+      tempPaths.push(record.tempPath);
+      assertOne(record);
+      records.push(record);
+      log.log(
+        JSON.stringify({
+          name: record.name,
+          phase,
+          viewport: viewport.label,
+          url: record.url,
+          png: record.png,
+          sha256: record.sha256,
+          h1: record.state.h1,
+          exportButtonCount: record.state.exportButtonCount,
+          exportButtonBox: record.state.exportButton?.box ?? null,
+          alert: record.state.alert,
+          alertBox: record.state.alertBox,
+          storedPlaygroundKeyCount: record.state.storedPlaygroundKeyCount,
+        }),
+      );
+    }
+    return records;
+  } catch (error) {
+    // Nothing from this phase is handed back on failure, so remove every
+    // `.png.tmp` it produced. The caller has no temp path for these records,
+    // including one whose assertion failed before it joined `records`.
+    for (const tempPath of tempPaths) {
+      try {
+        unlink(tempPath);
+      } catch {
+        // Best-effort: cleanup must never mask the capture or assertion error.
+      }
+    }
+    throw error;
   }
-  return records;
 }
 
 /**
@@ -668,6 +690,24 @@ export async function runCapture(options = {}) {
 
   const afterPort = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
   const beforePort = afterPort + 1;
+  if (
+    !Number.isInteger(afterPort) ||
+    afterPort < 1 ||
+    afterPort > 65535 ||
+    !Number.isInteger(beforePort) ||
+    beforePort < 1 ||
+    beforePort > 65535
+  ) {
+    const requested =
+      env.PREVIEW_PORT === undefined || env.PREVIEW_PORT === ''
+        ? String(afterPort)
+        : String(env.PREVIEW_PORT);
+    throw new Error(
+      `Invalid PREVIEW_PORT "${requested}": afterPort (${afterPort}) and ` +
+        `beforePort = afterPort + 1 (${beforePort}) must both be integers ` +
+        'between 1 and 65535.',
+    );
+  }
   const afterOrigin = `http://127.0.0.1:${afterPort}`;
   const beforeOrigin = `http://127.0.0.1:${beforePort}`;
 
@@ -687,7 +727,17 @@ export async function runCapture(options = {}) {
   let afterServer = null;
   let browser = null;
   const records = [];
+  const pendingTempPaths = new Set();
   let published = false;
+  const remember = (captured) => {
+    for (const record of captured) {
+      records.push(record);
+      pendingTempPaths.add(record.tempPath);
+    }
+  };
+  const teardownErrors = [];
+  let bodyFailed = false;
+  let bodyError = null;
   try {
     await assertPort(afterPort, '127.0.0.1', { serverName: 'preview' });
     await assertPort(beforePort, '127.0.0.1', { serverName: 'preview' });
@@ -699,7 +749,7 @@ export async function runCapture(options = {}) {
       timeoutMs: 60_000,
     });
     browser = await launchBrowser(engine);
-    records.push(...(await captureRuns(browser, beforeOrigin, 'before')));
+    remember(await captureRuns(browser, beforeOrigin, 'before'));
     await stop(beforeServer);
     beforeServer = null;
 
@@ -709,7 +759,7 @@ export async function runCapture(options = {}) {
       port: afterPort,
       timeoutMs: 60_000,
     });
-    records.push(...(await captureRuns(browser, afterOrigin, 'after')));
+    remember(await captureRuns(browser, afterOrigin, 'after'));
 
     assertTargets(DECLARED_CAPTURE_TARGETS, { source: SCRIPT_NAME });
 
@@ -717,6 +767,7 @@ export async function runCapture(options = {}) {
     // the committed evidence.
     for (const record of records) {
       rename(record.tempPath, record.path);
+      pendingTempPaths.delete(record.tempPath);
     }
 
     const report = {
@@ -758,15 +809,41 @@ export async function runCapture(options = {}) {
     );
     published = true;
     log.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
+  } catch (error) {
+    bodyFailed = true;
+    bodyError = error;
   } finally {
     if (!published) {
-      for (const record of records) {
-        unlink(record.tempPath);
+      // Only temp files that were never renamed are still ours to remove; a
+      // partial publish must not unlink an already-published final path.
+      for (const tempPath of pendingTempPaths) {
+        try {
+          unlink(tempPath);
+        } catch {
+          // Best-effort: a cleanup error must not mask the original failure.
+        }
       }
     }
-    await closeBrowser(browser);
-    await stop(beforeServer);
-    await stop(afterServer);
+    // Teardown still runs after a cleanup error, and when !published the
+    // original failure wins over any teardown error.
+    const teardown = [
+      () => closeBrowser(browser),
+      () => stop(beforeServer),
+      () => stop(afterServer),
+    ];
+    for (const step of teardown) {
+      try {
+        await step();
+      } catch (error) {
+        teardownErrors.push(error);
+      }
+    }
+  }
+  if (bodyFailed) {
+    throw bodyError;
+  }
+  if (teardownErrors.length > 0) {
+    throw teardownErrors[0];
   }
 }
 
