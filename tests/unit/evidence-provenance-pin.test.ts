@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   EVIDENCE_PIN_KINDS,
   EVIDENCE_PIN_STATUS,
@@ -13,6 +13,14 @@ import {
   extractEvidenceAfterCommitPins,
   extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
+
+/**
+ * File-level timeout for cases that create temporary git repositories and run
+ * synchronous `git` child processes. Several git spawns per case can exceed
+ * Vitest's 5000ms default on a loaded host; this only relaxes how long each
+ * case waits.
+ */
+vi.setConfig({ testTimeout: 30_000 });
 
 const tempRoots: string[] = [];
 

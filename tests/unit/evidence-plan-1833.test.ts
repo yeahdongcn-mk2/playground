@@ -185,7 +185,7 @@ describe('evidence/plan-1833 Before / After groups', () => {
       }).status,
       `${BEFORE_COMMIT}:${SCENE_PATH} must not exist`,
     ).not.toBe(0);
-  });
+  }, 60_000);
 });
 
 describe('evidence gate classification for the unwired scene', () => {

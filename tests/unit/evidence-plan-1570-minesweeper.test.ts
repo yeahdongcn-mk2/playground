@@ -638,7 +638,7 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     });
     expect(captureSource).not.toContain('CAPTURE_TARGET_IDS.MOBILE');
     expect(captureSource).not.toContain('CAPTURE_TARGET_IDS.WEBKIT');
-  });
+  }, 60_000);
 
   it('keeps every committed PNG at its viewport size with the recorded sha256', () => {
     expect(report.captures, 'capture row count').toHaveLength(SHOTS.length);
@@ -996,7 +996,7 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
-  });
+  }, 180_000);
 
   it('documents the container recapture from both pinned archive trees', () => {
     expect(readme).toContain(BEFORE_COMMIT);

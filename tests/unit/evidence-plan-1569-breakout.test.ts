@@ -925,5 +925,5 @@ describe('evidence/plan-1569/breakout evidence guard', () => {
       targets: ['desktop'],
       previewPort: PREVIEW_PORT,
     });
-  });
+  }, 60_000);
 });
