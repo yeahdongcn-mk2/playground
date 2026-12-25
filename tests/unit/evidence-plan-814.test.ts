@@ -44,6 +44,14 @@ import { decodeChallengeLink } from '../../src/share/challenge-link';
 const README_PIN_CASE_TIMEOUT_MS = 60_000;
 
 /**
+ * Explicit Vitest budget for the product-tree digest case: it calls
+ * `computeProductTreeDigest` repeatedly, walking and hashing the product files
+ * on each pass, which can exceed Vitest's 5000ms default on a loaded host. The
+ * digest implementation and its assertions are unchanged.
+ */
+const PRODUCT_TREE_DIGEST_CASE_TIMEOUT_MS = 60_000;
+
+/**
  * Structure guard for the #814 Before / After evidence: the 320×640 Snake
  * settlement before and after the terminal overlay stopped being clipped by the
  * square stage.
@@ -813,7 +821,7 @@ describe('evidence/plan-814', () => {
     } finally {
       rmSync(missing, { recursive: true, force: true });
     }
-  });
+  }, PRODUCT_TREE_DIGEST_CASE_TIMEOUT_MS);
 
   it('uses the shared challenge fixture and encodes it with the product codec', () => {
     const decoded = decodeChallengeLink(report.challengeHash.split('challenge=')[1] ?? '');
