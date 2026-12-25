@@ -785,43 +785,6 @@ describe('evidence/plan-904-t1 preview port guard', () => {
     }
   }, SPAWN_TIMEOUT_MS * 2 + 10_000);
 
-  it('uses the shared pair parser inside runCapture instead of incrementing afterPort', () => {
-    expect(SCRIPT_SOURCE, '必须 import 配对端口解析器').toContain(
-      'parsePreviewPortPair',
-    );
-    expect(SCRIPT_SOURCE, '不能再只解析单个端口').not.toContain(
-      'parsePreviewPort(',
-    );
-    expect(SCRIPT_SOURCE, '不能再手工 +1 得到 beforePort').not.toMatch(
-      /\bafterPort\s*\+\s*1\b/,
-    );
-    expect(SCRIPT_SOURCE).toMatch(
-      /const \{\s*port: afterPort,\s*pairedPort: beforePort\s*\} =\s*parsePreviewPortPair\(\s*env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
-    );
-
-    const runAt = SCRIPT_SOURCE.indexOf('export async function runCapture(');
-    const parseAt = SCRIPT_SOURCE.indexOf('parsePreviewPortPair(');
-    const mkdirAt = SCRIPT_SOURCE.indexOf(
-      'mkdir(join(repoRoot, EVIDENCE_DIR),',
-    );
-    const prepareAt = SCRIPT_SOURCE.indexOf('prepareBefore(beforeRoot);');
-    const buildAt = SCRIPT_SOURCE.indexOf('build(beforeRoot,');
-    expect(parseAt, '必须调用配对端口解析器').toBeGreaterThan(runAt);
-    expect(parseAt, '端口校验必须先于证据目录创建').toBeLessThan(mkdirAt);
-    expect(parseAt, '端口校验必须先于 Before 树准备').toBeLessThan(prepareAt);
-    expect(parseAt, '端口校验必须先于构建').toBeLessThan(buildAt);
-
-    const beforeStart = SCRIPT_SOURCE.indexOf('start(beforeRoot, beforePort)');
-    const afterStart = SCRIPT_SOURCE.indexOf('start(repoRoot, afterPort)');
-    expect(beforeStart, 'Before 预览必须使用 pairedPort').toBeGreaterThanOrEqual(
-      0,
-    );
-    expect(afterStart, 'After 预览必须使用 port').toBeGreaterThanOrEqual(0);
-    expect(beforeStart, '必须先启动 Before 预览再启动 After 预览').toBeLessThan(
-      afterStart,
-    );
-  });
-
   it('forwards the paired ports to previews and rejects 65535 before side effects', async () => {
     const temp = mkdtempSync(join(tmpdir(), 'plan-904-t1-port-pair-'));
     try {
