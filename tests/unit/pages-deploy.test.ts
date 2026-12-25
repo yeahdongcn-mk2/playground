@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PAGES_BASE_PATH,
   PAGES_SITE_URL,
@@ -34,6 +34,19 @@ const MODULE_PATH = join(ROOT, 'scripts', 'lib', 'pages-deploy.mjs');
 const MODULE_SOURCE = readFileSync(MODULE_PATH, 'utf8');
 /** The leading module JSDoc block, which ends before the first import. */
 const MODULE_HEADER = MODULE_SOURCE.slice(0, MODULE_SOURCE.indexOf('*/') + 2);
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn `scripts/check-pages-build.mjs` synchronously with a 30s
+ * child-process timeout. On a host running several container CI jobs at once,
+ * Node startup plus the Pages checks can exceed Vitest's 5000ms default even
+ * when the CLI exits normally. The file-level budget stays above the
+ * subprocess timeout; assertions, case counts and the spawnSync timeout are
+ * unchanged.
+ */
+const PAGES_DEPLOY_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: PAGES_DEPLOY_TEST_TIMEOUT_MS });
 
 const BASE = '/playground/';
 const SOCIAL_PREVIEW_IMAGE_URL = `${PAGES_SITE_URL}social-preview.png`;
