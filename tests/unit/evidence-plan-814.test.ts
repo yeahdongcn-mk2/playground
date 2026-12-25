@@ -308,11 +308,13 @@ function sha256(path: string): string {
  */
 function runCaptureScript(
   args: readonly string[],
+  env: Record<string, string> = {},
 ): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 30_000,
+    env: { ...process.env, ...env },
   });
   return {
     status: result.status,
@@ -702,6 +704,62 @@ describe('evidence/plan-814', () => {
       );
     },
     30_000,
+  );
+
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before any build or preview and accepts 65534',
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-814-port-guard-'));
+      try {
+        const missingBefore = join(temp, 'before');
+        const missingAfter = join(temp, 'after');
+
+        const overflow = runCaptureScript(['--after-commit', AFTER_COMMIT], {
+          PREVIEW_PORT: '65535',
+          BEFORE_ROOT: missingBefore,
+          AFTER_ROOT: missingAfter,
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(overflow.stderr, '端口校验必须先于树准备').not.toContain(
+          'Before worktree',
+        );
+        expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
+          'building',
+        );
+        expect(overflow.stdout).not.toContain('Captured');
+
+        const highestAcceptable = runCaptureScript(
+          ['--after-commit', AFTER_COMMIT],
+          {
+            PREVIEW_PORT: '65534',
+            BEFORE_ROOT: missingBefore,
+            AFTER_ROOT: missingAfter,
+          },
+        );
+        expect(highestAcceptable.status).toBe(1);
+        expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching tree preparation proves the 65534/65535 pair passed the
+        // port guard; the deliberately missing tree stops before any build.
+        expect(highestAcceptable.stderr).toContain('Before worktree');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+
+      expect(script).toMatch(
+        /const \{\s*port: AFTER_PORT,\s*pairedPort: BEFORE_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(script).not.toContain('parsePreviewPort(');
+      expect(script).not.toContain('AFTER_PORT + 1');
+      expect(script).toContain("runPhase('before', BEFORE_PORT");
+      expect(script).toContain("runPhase('after', AFTER_PORT");
+    },
+    90_000,
   );
 
   it('computes a deterministic product-tree digest that ignores test sources', () => {

@@ -84,7 +84,7 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
@@ -151,8 +151,10 @@ if (isPrintCaptureTargetsRequested(ARGS)) {
 const ENGINE = parseCaptureEngine(ARGS);
 const REPO_ROOT = CAPTURE_REPO_ROOT;
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = AFTER_PORT + 1;
+const { port: AFTER_PORT, pairedPort: BEFORE_PORT } = parsePreviewPortPair(
+  process.env.PREVIEW_PORT,
+  DEFAULT_PREVIEW_PORT,
+);
 const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
 const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 

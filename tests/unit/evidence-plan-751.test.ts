@@ -92,6 +92,10 @@ const CAPTURE_GUARD_SPAWN_COUNT = 8;
 const CAPTURE_SPAWN_TIMEOUT_MS = 30_000;
 const CAPTURE_GUARD_TIMEOUT_MS =
   CAPTURE_GUARD_SPAWN_COUNT * CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
+/** Two serial spawns for the PREVIEW_PORT boundary case (65535, then 65534). */
+const PORT_GUARD_SPAWN_COUNT = 2;
+const PORT_GUARD_TIMEOUT_MS =
+  PORT_GUARD_SPAWN_COUNT * CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
 
 /**
  * Explicit budget for the provenance CLI drift test, which spawns the CLI
@@ -908,8 +912,14 @@ function runScript(
   };
 }
 
-function runCaptureScript(args: readonly string[]) {
-  return runScript(SCRIPT_PATH, args, { timeout: CAPTURE_SPAWN_TIMEOUT_MS });
+function runCaptureScript(
+  args: readonly string[],
+  env?: NodeJS.ProcessEnv,
+) {
+  return runScript(SCRIPT_PATH, args, {
+    timeout: CAPTURE_SPAWN_TIMEOUT_MS,
+    env,
+  });
 }
 
 function runProvenanceCli(args: readonly string[], cwd: string) {
@@ -1214,6 +1224,59 @@ describe('evidence/plan-751 provenance', () => {
       ).not.toContain('building');
     },
     CAPTURE_GUARD_TIMEOUT_MS,
+  );
+
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before any build or preview and accepts 65534',
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-751-port-guard-'));
+      try {
+        const missingBefore = join(temp, 'before');
+
+        const overflow = runCaptureScript(['--after-commit', AFTER_COMMIT], {
+          PREVIEW_PORT: '65535',
+          BEFORE_ROOT: missingBefore,
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(overflow.stderr, '端口校验必须先于树准备').not.toContain(
+          'Before worktree',
+        );
+        expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
+          'building',
+        );
+        expect(overflow.stdout).not.toContain('Captured');
+
+        const highestAcceptable = runCaptureScript(
+          ['--after-commit', AFTER_COMMIT],
+          {
+            PREVIEW_PORT: '65534',
+            BEFORE_ROOT: missingBefore,
+          },
+        );
+        expect(highestAcceptable.status).toBe(1);
+        expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching tree preparation proves the 65534/65535 pair passed the
+        // port guard; the deliberately missing tree stops before any build.
+        expect(highestAcceptable.stderr).toContain('Before worktree');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+
+      expect(script).toMatch(
+        /const \{\s*port: AFTER_PORT,\s*pairedPort: BEFORE_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(script).not.toContain('parsePreviewPort(');
+      expect(script).not.toContain('AFTER_PORT + 1');
+      expect(script).toContain('startPreview(beforeRoot, BEFORE_PORT)');
+      expect(script).toContain('startPreview(REPO_ROOT, AFTER_PORT)');
+    },
+    PORT_GUARD_TIMEOUT_MS,
   );
 
   it('keeps both tree guards ahead of the builds and records the built tree', () => {
