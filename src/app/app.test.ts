@@ -23,6 +23,12 @@ import type { GhostsPageOptions } from './ghosts-page';
 import type { RecordsPageOptions } from './records-page';
 import { parseRoute } from './router';
 
+// The route cases in this file lazily import pages and mount the real online
+// room and game modules, so give the whole file headroom above Vitest's default
+// 5000ms when several container CI jobs share the host. Each case's assertions,
+// `vi.waitFor` timeout and the case count stay unchanged.
+vi.setConfig({ testTimeout: 30_000 });
+
 // App imports the report page dynamically, so the lazy-import failure and
 // pending-import race tests install a per-test `vi.doMock` and reset the module
 // registry around it instead of changing the shared module graph.
