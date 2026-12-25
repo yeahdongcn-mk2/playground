@@ -360,6 +360,11 @@ function expectImmutableGithubLinks(markdown: string): void {
     (match) => match[1] ?? '',
   );
   expect(urls.length).toBeGreaterThan(0);
+  // The evidence README links several files at the same pinned commit.
+  // Resolve each unique ref's origin/main reachability once instead of
+  // spawning the same git queries again for every file link; every URL still
+  // goes through the immutable-ref and historical-commit assertions below.
+  const reachabilityByRef = new Map<string, string>();
   for (const url of urls) {
     const match =
       /^https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//u.exec(
@@ -378,10 +383,12 @@ function expectImmutableGithubLinks(markdown: string): void {
     if (ref === 'main') {
       continue;
     }
-    expect(
-      checkEvidenceReproPin(ref, { root: ROOT }).status,
-      `README link commit ${ref}`,
-    ).not.toBe('unreachable');
+    let reachability = reachabilityByRef.get(ref);
+    if (reachability === undefined) {
+      reachability = checkEvidenceReproPin(ref, { root: ROOT }).status;
+      reachabilityByRef.set(ref, reachability);
+    }
+    expect(reachability, `README link commit ${ref}`).not.toBe('unreachable');
   }
   expect(markdown).not.toContain('blob/agent/');
 }
@@ -741,6 +748,10 @@ describe('evidence/plan-1879 PNGs and page assertions', () => {
     expect(CAPTURE_SOURCE).not.toMatch(/gamepadHintAfter:\s*phase\s*===/u);
   });
 
+  // Resolving the README's pinned source links against origin/main needs git
+  // in the repository root; on a loaded host that can overrun Vitest's 5000ms
+  // default even though the links are valid, so this guard gets explicit
+  // headroom like the other evidence reachability guards.
   it('keeps README image links resolvable and source links immutable', () => {
     const imageTargets = [
       ...README.matchAll(/!\[[^\]]*\]\(([^)]+)\)/gu),
@@ -782,5 +793,5 @@ describe('evidence/plan-1879 PNGs and page assertions', () => {
     expect(README).toContain(
       `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/share/gamepad-controls.ts`,
     );
-  });
+  }, 60_000);
 });
