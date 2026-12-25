@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MEASUREMENT_CALIBER,
   PRODUCTION_DIR,
@@ -21,6 +21,18 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SNAPSHOT_FILE = join(ROOT, SNAPSHOT_PATH);
 const CLI = join(ROOT, 'scripts', 'sync-zhen-sha-size.mjs');
+
+/**
+ * Explicit timeout for every case in this file.
+ *
+ * The write case spawns the real sync CLI synchronously twice in a row. On a
+ * host running several container CI jobs at once, two Node startups and the
+ * snapshot writes can exceed Vitest's 5000ms default even though the CLI exits
+ * normally. The file-level budget covers the serial spawns; assertions, case
+ * counts and the subprocess invocations are unchanged.
+ */
+const ZHEN_SHA_SIZE_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: ZHEN_SHA_SIZE_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 

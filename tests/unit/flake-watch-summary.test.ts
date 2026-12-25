@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_E2E_REPORT_PATH, TARGET_CASES } from '../../scripts/lib/e2e-flakes.mjs';
 import type {
   E2eFlakeTarget,
@@ -14,6 +14,18 @@ import type {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SUMMARY_SCRIPT = join(ROOT, 'scripts', 'flake-watch-summary.mjs');
+
+/**
+ * Explicit timeout for every case in this file.
+ *
+ * Every case launches the summary script synchronously through execFileSync.
+ * On a host running several container CI jobs at once, Node startup can exceed
+ * Vitest's 5000ms default even though the script exits normally. The file-level
+ * budget covers every summary invocation; assertions, case counts and the
+ * execFileSync calls are unchanged.
+ */
+const FLAKE_WATCH_SUMMARY_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: FLAKE_WATCH_SUMMARY_TEST_TIMEOUT_MS });
 
 /** One first-run repeat of a guarded case, as the JSON reporter records it. */
 type RepeatOutcome = 'passed' | 'failed' | 'skipped' | 'flaky';

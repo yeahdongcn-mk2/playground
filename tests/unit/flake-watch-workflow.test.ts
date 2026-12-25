@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { DEFAULT_E2E_REPORT_PATH, TARGET_CASES } from '../../scripts/lib/e2e-flakes.mjs';
 import {
@@ -18,6 +18,17 @@ const WORKFLOW_PATH = join(ROOT, '.github', 'workflows', 'flake-watch.yml');
 const CI_WORKFLOW_PATH = join(ROOT, '.github', 'workflows', 'ci.yml');
 const WORKFLOW_SOURCE = readFileSync(WORKFLOW_PATH, 'utf8');
 const SUMMARY_SCRIPT = join(ROOT, 'scripts', 'flake-watch-summary.mjs');
+
+/**
+ * Explicit timeout for this file, which includes the case that runs the summary
+ * script synchronously twice through execFileSync. On a host running several
+ * container CI jobs at once, the two Node startups can exceed Vitest's 5000ms
+ * default even though both scripts exit normally. Assertions, case counts and
+ * the execFileSync calls are unchanged.
+ */
+const FLAKE_WATCH_WORKFLOW_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: FLAKE_WATCH_WORKFLOW_TEST_TIMEOUT_MS });
+
 const REPEAT_COUNT = 5;
 const TEST_STEP_ID = 'flake-watch';
 /** Steps the pinned image makes unnecessary; Issue #213 removed them. */
