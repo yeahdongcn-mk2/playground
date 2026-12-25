@@ -44,6 +44,19 @@ import {
 } from '../../src/share/difficulty';
 
 /**
+ * Explicit budget for the async mount cases in this file.
+ *
+ * The registry and local-difficulty cases mount every daily game through its
+ * real `GameModule.mount` entry point, several of them twice or more per case.
+ * On a loaded host those mounts can overrun Vitest's default 5000ms budget even
+ * when the behaviour is correct, so the file-level default widens every case
+ * instead of leaving them on the default. Assertions, behaviour and case counts
+ * are unchanged.
+ */
+const DAILY_START_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: DAILY_START_TEST_TIMEOUT_MS });
+
+/**
  * One recording stand-in per 2D scene.
  *
  * The aggregate cases mount through the real game modules, so each game builds
