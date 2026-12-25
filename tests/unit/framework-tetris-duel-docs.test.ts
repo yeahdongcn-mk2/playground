@@ -120,7 +120,12 @@ const REQUIRED_FACTS = [
   '`ghost.history`',
   '不改 localStorage',
   '不发起 fetch / XHR / WebSocket',
-  '桌面键盘限定',
+  '仅限桌面',
+  '桌面支持键盘与手柄两种分座',
+  '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+  '单手柄时玩家 2 仍可用键盘',
+  '手机 / 窄屏不显示双人入口',
+  '不支持触屏、联机或观战',
   '`tetris-duel-start`',
   '在手机 / 窄屏（`max-width: 560px`）与粗指针设备隐藏',
   '320×640 无横向溢出',
@@ -279,9 +284,34 @@ const WEAKENED_FACTS = [
     to: '可发起 fetch / XHR / WebSocket',
   },
   {
-    label: '桌面键盘限定',
-    from: '桌面键盘限定',
+    label: '仅限桌面',
+    from: '仅限桌面',
     to: '桌面与手机通用',
+  },
+  {
+    label: '桌面支持键盘与手柄两种分座',
+    from: '桌面支持键盘与手柄两种分座',
+    to: '桌面只支持键盘分座',
+  },
+  {
+    label: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    label: '单手柄时玩家 2 仍可用键盘',
+    from: '单手柄时玩家 2 仍可用键盘',
+    to: '单手柄时玩家 2 不能使用键盘',
+  },
+  {
+    label: '手机 / 窄屏不显示双人入口',
+    from: '手机 / 窄屏不显示双人入口',
+    to: '手机 / 窄屏显示双人入口',
+  },
+  {
+    label: '不支持触屏、联机或观战',
+    from: '不支持触屏、联机或观战',
+    to: '支持触屏、联机或观战',
   },
   {
     label: '窄屏与粗指针隐藏入口',
@@ -569,6 +599,9 @@ function collectProblems(framework: string): string[] {
 describe('docs/framework.md 俄罗斯方块双人同屏共享约定守卫', () => {
   it('文档中的俄罗斯方块共享约定满足全部必需事实', () => {
     expect(collectProblems(FRAMEWORK)).toEqual([]);
+    expect(sectionBody(FRAMEWORK, DUEL_HEADING)).not.toMatch(
+      /桌面键盘限定|仅支持桌面键盘|仅支持两人共用一套键盘|共用一套键盘/u,
+    );
   });
 
   it('keeps the documented keyboard table derived from DUEL_KEY_BINDINGS', () => {

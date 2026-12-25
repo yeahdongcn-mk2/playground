@@ -71,6 +71,23 @@ const BUTTON_KEY_LABELS: Readonly<Record<ButtonColumn, string>> = {
   pause: 'Start',
 };
 
+/** Evidence guards the gamepad contract lists as existing; each must exist. */
+const EVIDENCE_GUARD_FILES = [
+  'tests/unit/evidence-plan-1876-snake.test.ts',
+  'tests/unit/evidence-plan-1876-tetris.test.ts',
+  'tests/unit/evidence-plan-1876-2048.test.ts',
+  'tests/unit/evidence-plan-1876-breakout.test.ts',
+  'tests/unit/evidence-plan-1877-t1.test.ts',
+  'tests/unit/evidence-plan-1877.test.ts',
+  'tests/unit/evidence-plan-1878.test.ts',
+  'tests/unit/evidence-plan-1879.test.ts',
+] as const;
+
+/** The Tetris evidence guard landed in #1974; the old claim is now false. */
+const STALE_TETRIS_EVIDENCE_GUARD_CLAIM =
+  '`evidence/plan-1876/tetris` 暂无独立证据守卫';
+const FORBIDDEN_FACTS = [STALE_TETRIS_EVIDENCE_GUARD_CLAIM] as const;
+
 const GAME_NAMES: Readonly<Record<GamepadGameId, string>> = {
   snake: '贪食蛇',
   tetris: '俄罗斯方块',
@@ -98,13 +115,7 @@ const COVERAGE_FILES = [
   'tests/e2e/gamepad.spec.ts',
   'tests/e2e/gamepad.mobile.spec.ts',
   'tests/e2e/gamepad.mobile.webkit.spec.ts',
-  'tests/unit/evidence-plan-1876-snake.test.ts',
-  'tests/unit/evidence-plan-1876-2048.test.ts',
-  'tests/unit/evidence-plan-1876-breakout.test.ts',
-  'tests/unit/evidence-plan-1877-t1.test.ts',
-  'tests/unit/evidence-plan-1877.test.ts',
-  'tests/unit/evidence-plan-1878.test.ts',
-  'tests/unit/evidence-plan-1879.test.ts',
+  ...EVIDENCE_GUARD_FILES,
   'tests/unit/framework-gamepad-docs.test.ts',
 ] as const;
 
@@ -234,9 +245,14 @@ const REQUIRED_FACTS = [
   '连接事件始终投递',
   '订阅者回调抛错会被隔离',
   '双人同屏只存在于贪食蛇与俄罗斯方块',
+  '两游戏都把前两把已连接手柄映射为',
   '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
   '贪食蛇按 `connectedIndices()` 升序的前两个序号，俄罗斯方块按连接事件维护的 `gamepadOrder` 前两项',
+  '其余手柄在双人局中不占座位',
   '一把手柄时玩家 2 仍可用键盘',
+  '双人局中暂停 / 继续（Start）与重开（Y）由任意已连接手柄共享',
+  '贪食蛇双人局方向按座位转向、A 不绑定',
+  '俄罗斯方块双人局方向与左摇杆按座位移动 / 旋转 / 加速下落（`down` 为按住 / 松开），A 按座位硬降',
   '单人对局取第一个已连接手柄',
   '贪食蛇、2048、打砖块取 `connectedIndices()[0]`，俄罗斯方块取 `gamepadOrder[0]`',
   '扫雷与镇煞不区分手柄序号',
@@ -264,9 +280,52 @@ const REQUIRED_FACTS = [
   '不调用原生按钮 `.click()` 或触发原生按钮激活',
   '键盘 / 鼠标 / 触屏可与手柄并用',
   '等价状态与逐字节一致的存储',
-  '`evidence/plan-1876/tetris` 暂无独立证据守卫',
   ...COVERAGE_FILES.map((file) => `\`${file}\``),
   ...EVIDENCE_DIRECTORIES.map((dir) => `\`${dir}\``),
+] as const;
+
+/** Dual-seat and evidence-guard facts whose weakening must fail the guard. */
+const WEAKENED_FACTS = [
+  {
+    label: '双人同屏只存在于贪食蛇与俄罗斯方块',
+    from: '双人同屏只存在于贪食蛇与俄罗斯方块',
+    to: '双人同屏在六款游戏中都可用',
+  },
+  {
+    label: '前两把已连接手柄分座',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    label: '其余手柄在双人局中不占座位',
+    from: '其余手柄在双人局中不占座位',
+    to: '其余手柄在双人局中也占座位',
+  },
+  {
+    label: '一把手柄时玩家 2 仍可用键盘',
+    from: '一把手柄时玩家 2 仍可用键盘',
+    to: '一把手柄时玩家 2 不能使用键盘',
+  },
+  {
+    label: '双人局暂停 / 重开由任意已连接手柄共享',
+    from: '双人局中暂停 / 继续（Start）与重开（Y）由任意已连接手柄共享',
+    to: '双人局中暂停 / 继续与重开只能由玩家 1 的手柄操作',
+  },
+  {
+    label: '贪食蛇双人局按座位转向且 A 不绑定',
+    from: '贪食蛇双人局方向按座位转向、A 不绑定',
+    to: '贪食蛇双人局方向不按座位转向、A 绑定',
+  },
+  {
+    label: '俄罗斯方块双人局按座位操作且 A 按座位硬降',
+    from: '俄罗斯方块双人局方向与左摇杆按座位移动 / 旋转 / 加速下落（`down` 为按住 / 松开），A 按座位硬降',
+    to: '俄罗斯方块双人局方向与左摇杆不按座位操作，A 不硬降',
+  },
+  {
+    label: 'tetris 证据守卫列入清单',
+    from: '`tests/unit/evidence-plan-1876-tetris.test.ts`',
+    to: '`tests/unit/framework-gamepad-docs.test.ts`',
+  },
 ] as const;
 
 interface HeadingLocation {
@@ -513,8 +572,16 @@ function collectWiringProblems(): string[] {
   return problems;
 }
 
-/** Collect every problem in the gamepad contract subsection of the doc. */
-function collectProblems(framework: string): string[] {
+/**
+ * Collect every problem in the gamepad contract subsection of the doc.
+ * The existence probe defaults to the real filesystem and is injectable so
+ * the mutation tests can prove a missing guard file fails the guard.
+ */
+function collectProblems(
+  framework: string,
+  exists: (relativePath: string) => boolean = (relativePath) =>
+    existsSync(join(ROOT, relativePath)),
+): string[] {
   const problems: string[] = [];
   const lines = framework.split(/\r?\n/u);
   const headings = gamepadHeadings(lines);
@@ -557,14 +624,19 @@ function collectProblems(framework: string): string[] {
       problems.push(`docs/framework.md「手柄输入契约」缺少必需内容：${fact}`);
     }
   }
+  for (const fact of FORBIDDEN_FACTS) {
+    if (section.includes(fact)) {
+      problems.push(`docs/framework.md「手柄输入契约」不得声称：${fact}`);
+    }
+  }
 
   for (const file of COVERAGE_FILES) {
-    if (!existsSync(join(ROOT, file))) {
+    if (!exists(file)) {
       problems.push(`手柄测试覆盖说明引用了不存在的文件：${file}`);
     }
   }
   for (const directory of EVIDENCE_DIRECTORIES) {
-    if (!existsSync(join(ROOT, directory))) {
+    if (!exists(directory)) {
       problems.push(`手柄证据说明引用了不存在的目录：${directory}`);
     }
   }
@@ -797,6 +869,70 @@ describe('docs/framework.md gamepad contract', () => {
       ).toEqual(
         expect.arrayContaining([expect.stringContaining('缺少必需内容')]),
       );
+    }
+  });
+
+  it('requires every listed evidence guard file to exist and keeps the stale claim forbidden', () => {
+    for (const guard of EVIDENCE_GUARD_FILES) {
+      expect(COVERAGE_FILES).toContain(guard);
+      expect(REQUIRED_FACTS).toContain(`\`${guard}\``);
+    }
+
+    const headings = gamepadHeadings(FRAMEWORK.split(/\r?\n/u));
+    const heading = headings[0];
+    if (heading === undefined) throw new Error('缺少手柄输入契约标题');
+
+    for (const guard of EVIDENCE_GUARD_FILES) {
+      const unlisted = replaceSectionBody(FRAMEWORK, heading, (body) =>
+        body.split(guard).join(''),
+      );
+      expect(unlisted).not.toBe(FRAMEWORK);
+      expect(collectProblems(unlisted)).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`缺少必需内容：\`${guard}\``),
+        ]),
+      );
+
+      const missing = collectProblems(
+        FRAMEWORK,
+        (relativePath) =>
+          relativePath !== guard && existsSync(join(ROOT, relativePath)),
+      );
+      expect(missing).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(
+            `手柄测试覆盖说明引用了不存在的文件：${guard}`,
+          ),
+        ]),
+      );
+    }
+
+    const stale = replaceSectionBody(FRAMEWORK, heading, (body) =>
+      body.replace(
+        '；本小节由',
+        `（${STALE_TETRIS_EVIDENCE_GUARD_CLAIM}）；本小节由`,
+      ),
+    );
+    expect(stale).not.toBe(FRAMEWORK);
+    expect(collectProblems(stale)).toEqual(
+      expect.arrayContaining([expect.stringContaining('不得声称')]),
+    );
+  });
+
+  it('fails when any dual-seat or evidence-guard fact is weakened', () => {
+    const headings = gamepadHeadings(FRAMEWORK.split(/\r?\n/u));
+    const heading = headings[0];
+    if (heading === undefined) throw new Error('缺少手柄输入契约标题');
+
+    for (const { label, from, to } of WEAKENED_FACTS) {
+      const mutated = replaceSectionBody(FRAMEWORK, heading, (body) =>
+        body.split(from).join(to),
+      );
+      expect(mutated, `弱化「${label}」后文档没有变化`).not.toBe(FRAMEWORK);
+      expect(
+        collectProblems(mutated),
+        `弱化「${label}」（${from} -> ${to}）后守卫没有失败`,
+      ).not.toEqual([]);
     }
   });
 });
