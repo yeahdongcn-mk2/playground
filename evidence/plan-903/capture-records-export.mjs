@@ -62,6 +62,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
@@ -161,40 +162,9 @@ const VIEWPORTS = [
   { label: '320x640', width: 320, height: 640, deviceScaleFactor: 1 },
 ];
 
-const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
-
-/**
- * Optional explicit After product commit.
- *
- * The pinned archive always supplies the built sources; this flag only labels
- * the report. When present it must equal the pinned commit, so a capture cannot
- * label one product tree with another commit. The shared parser accepts both
- * `--after-commit <sha>` and `--after-commit=<sha>`, returns `null` only when
- * the option is absent, and throws a usage error for a missing / empty /
- * malformed value before any tree is prepared or built. Only the absent case
- * may fall back to the pinned commit; an explicit value is never ignored.
- */
-const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
-const AFTER_COMMIT = assertRecordedAfterCommit(
-  AFTER_COMMIT_ARG ?? AFTER_PRODUCT_COMMIT,
-);
-
-if (isPrintCaptureTargetsRequested(ARGS)) {
-  printCaptureTargets(
-    SCRIPT_NAME,
-    DECLARED_CAPTURE_TARGETS,
-    DEFAULT_PREVIEW_PORT,
-  );
-}
-
-const ENGINE = parseCaptureEngine(ARGS);
 const REPO_ROOT = CAPTURE_REPO_ROOT;
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = AFTER_PORT + 1;
-const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
-const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 const RECORDS_HASH = '#/records';
 
 function pageUrl(origin) {
@@ -260,11 +230,16 @@ function displayRoot(root) {
  * checkout the helper expands a missing archive itself, but a missing tree in
  * the container still fails with the exact archive command to run on the host.
  */
-function prepareProductRoot(root, { commit, name }) {
-  if (!existsSync(join(root, 'package.json'))) {
-    expandArchive(commit, root);
+export function prepareProductRoot(root, { commit, name }, options = {}) {
+  const {
+    exists = existsSync,
+    expand = expandArchive,
+    linkDependencies = linkSharedDependencies,
+  } = options;
+  if (!exists(join(root, 'package.json'))) {
+    expand(commit, root);
   }
-  if (!existsSync(join(root, 'package.json'))) {
+  if (!exists(join(root, 'package.json'))) {
     const label = displayRoot(root);
     throw new Error(
       `${name} product tree ${root} is missing. Prepare the pinned ` +
@@ -275,25 +250,38 @@ function prepareProductRoot(root, { commit, name }) {
         'archive step on the host before the container command.',
     );
   }
-  linkSharedDependencies(root);
+  linkDependencies(root);
 }
 
-function buildTree(root, label) {
-  if (!existsSync(VITE_ENTRY)) {
-    throw new Error(`Missing ${VITE_ENTRY}; run npm ci or npm run deps:worktree.`);
+export function buildTree(root, label, options = {}) {
+  const {
+    exists = existsSync,
+    execFile = execFileSync,
+    viteEntry = VITE_ENTRY,
+    log = console,
+  } = options;
+  if (!exists(viteEntry)) {
+    throw new Error(
+      `Missing ${viteEntry}; run npm ci or npm run deps:worktree.`,
+    );
   }
-  console.log(`building ${label}: ${root}`);
-  execFileSync(process.execPath, [VITE_ENTRY, 'build'], {
+  log.log(`building ${label}: ${root}`);
+  execFile(process.execPath, [viteEntry, 'build'], {
     cwd: root,
     stdio: 'inherit',
   });
 }
 
-function startPreview(root, port) {
-  return spawn(
-    process.execPath,
+export function startPreview(root, port, options = {}) {
+  const {
+    spawnChild = spawn,
+    viteEntry = VITE_ENTRY,
+    execPath = process.execPath,
+  } = options;
+  return spawnChild(
+    execPath,
     [
-      VITE_ENTRY,
+      viteEntry,
       'preview',
       '--host',
       '127.0.0.1',
@@ -655,176 +643,326 @@ function assertRecord(record) {
   }
 }
 
-async function capturePhase(browser, origin, phase) {
+export async function capturePhase(browser, origin, phase, options = {}) {
+  const {
+    capture: captureOne = capture,
+    assertRecord: assertOne = assertRecord,
+    unlink = unlinkSync,
+    log = console,
+  } = options;
   const records = [];
-  for (const viewport of VIEWPORTS) {
-    const record = await capture(browser, origin, phase, viewport);
-    assertRecord(record);
-    records.push(record);
-    console.log(
-      JSON.stringify({
-        name: record.name,
-        phase,
-        viewport: viewport.label,
+  const tempPaths = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      const record = await captureOne(browser, origin, phase, viewport);
+      tempPaths.push(record.tempPath);
+      assertOne(record);
+      records.push(record);
+      log.log(
+        JSON.stringify({
+          name: record.name,
+          phase,
+          viewport: viewport.label,
+          url: record.url,
+          png: record.png,
+          sha256: record.sha256,
+          h1: record.state.h1,
+          exportButtonCount: record.state.exportButtonCount,
+          exportButtonBox: record.state.exportButton?.box ?? null,
+          recordsEntryCount: record.state.recordsEntryCount,
+        }),
+      );
+    }
+    return records;
+  } catch (error) {
+    // Nothing from this phase is handed back on failure, so remove every
+    // `.png.tmp` it produced. The caller has no temp path for these records,
+    // including one whose assertion failed before it joined `records`.
+    for (const tempPath of tempPaths) {
+      try {
+        unlink(tempPath);
+      } catch {
+        // Best-effort: cleanup must never mask the capture or assertion error.
+      }
+    }
+    throw error;
+  }
+}
+
+const defaultPrepareProductRoot = prepareProductRoot;
+const defaultBuildTree = buildTree;
+const defaultStartPreview = startPreview;
+const defaultStopServer = stopServer;
+const defaultCapturePhase = capturePhase;
+const defaultAssertProductTrees = assertProductTrees;
+
+/**
+ * Run both phases against the fixed archive roots and publish the evidence.
+ *
+ * Dependencies are injectable so the guard suite can exercise the failure
+ * cleanup paths (failed assertions, partial publish, teardown errors) without
+ * launching Vite or Chromium. The CLI arguments are unchanged: the entry point
+ * validates an explicit `--after-commit` against the pinned product commit
+ * before any tree is prepared or built, and keeps the declaration-only
+ * `--print-capture-targets` branch.
+ */
+export async function runCapture(options = {}) {
+  const {
+    repoRoot = REPO_ROOT,
+    env = process.env,
+    engine = parseCaptureEngine([]),
+    afterCommitArg = null,
+    beforeRoot: beforeRootOption,
+    afterRoot: afterRootOption,
+    prepareProductRoot = defaultPrepareProductRoot,
+    computeDigest = computeProductTreeDigest,
+    assertProductTrees = defaultAssertProductTrees,
+    buildTree = defaultBuildTree,
+    startPreview = defaultStartPreview,
+    stopServer = defaultStopServer,
+    assertPort = assertPortAvailable,
+    waitForPreview = waitForPreviewServer,
+    launchBrowser = launchCaptureBrowser,
+    closeBrowser = closeCaptureBrowser,
+    capturePhase = defaultCapturePhase,
+    assertTargets = assertAllDeclaredCaptureTargets,
+    mkdir = mkdirSync,
+    rename = renameSync,
+    unlink = unlinkSync,
+    writeFile = writeFileSync,
+    log = console,
+  } = options;
+
+  const AFTER_COMMIT = assertRecordedAfterCommit(
+    afterCommitArg ?? AFTER_PRODUCT_COMMIT,
+  );
+  const AFTER_PORT = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
+  const BEFORE_PORT = AFTER_PORT + 1;
+  const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
+  const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
+
+  mkdir(join(repoRoot, EVIDENCE_DIR), { recursive: true });
+
+  const beforeRoot =
+    beforeRootOption ??
+    resolve(repoRoot, env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT);
+  const afterRoot =
+    afterRootOption ??
+    resolve(repoRoot, env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT);
+
+  prepareProductRoot(afterRoot, {
+    commit: AFTER_PRODUCT_COMMIT,
+    name: 'After',
+  });
+  prepareProductRoot(beforeRoot, {
+    commit: BEFORE_PRODUCT_COMMIT,
+    name: 'Before',
+  });
+
+  // Snapshot both actual trees for the report, then prove them against the
+  // pinned manifests before any Vite build starts. A drifted archive must fail
+  // here, listing every added / removed / modified path, instead of being
+  // captured under a pinned commit it does not actually contain.
+  const beforeTree = computeDigest(beforeRoot);
+  const afterTree = computeDigest(afterRoot);
+  assertProductTrees({
+    beforeRoot,
+    afterRoot,
+    beforeActual: beforeTree,
+    afterActual: afterTree,
+  });
+  const beforeTreeFileCount = Object.keys(beforeTree.files).length;
+  const afterTreeFileCount = Object.keys(afterTree.files).length;
+  const afterRootLabel = displayRoot(afterRoot);
+
+  buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
+  buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
+
+  let beforeServer = null;
+  let afterServer = null;
+  let browser = null;
+  const records = [];
+  const pendingTempPaths = new Set();
+  let published = false;
+  const remember = (captured) => {
+    for (const record of captured) {
+      records.push(record);
+      pendingTempPaths.add(record.tempPath);
+    }
+  };
+  const teardownErrors = [];
+  let bodyFailed = false;
+  let bodyError = null;
+  try {
+    await assertPort(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
+    await assertPort(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
+
+    beforeServer = startPreview(beforeRoot, BEFORE_PORT);
+    await waitForPreview(beforeServer, {
+      origin: BEFORE_ORIGIN,
+      port: BEFORE_PORT,
+      timeoutMs: 60_000,
+    });
+    browser = await launchBrowser(engine);
+    remember(await capturePhase(browser, BEFORE_ORIGIN, 'before'));
+    await stopServer(beforeServer);
+    beforeServer = null;
+
+    afterServer = startPreview(afterRoot, AFTER_PORT);
+    await waitForPreview(afterServer, {
+      origin: AFTER_ORIGIN,
+      port: AFTER_PORT,
+      timeoutMs: 60_000,
+    });
+    remember(await capturePhase(browser, AFTER_ORIGIN, 'after'));
+
+    assertTargets(DECLARED_CAPTURE_TARGETS, {
+      source: SCRIPT_NAME,
+    });
+
+    // Publish only after every assertion passed, so a failed run cannot replace
+    // the committed evidence.
+    for (const record of records) {
+      rename(record.tempPath, record.path);
+      pendingTempPaths.delete(record.tempPath);
+    }
+
+    const report = {
+      baselineCommit: BASELINE_COMMIT,
+      baselineShort: BASELINE_SHORT,
+      afterCommit: AFTER_COMMIT,
+      afterShort: AFTER_COMMIT.slice(0, 8),
+      // Two different facts: `provenance` names the product commits the
+      // evidence describes (da8ceedb / 5e1221fc), while `afterBuildTree` names
+      // the tree that was actually built and proven equal to that commit's
+      // product tree.
+      provenance: {
+        before: {
+          commit: BEFORE_PRODUCT_COMMIT,
+          productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+          fileCount: beforeTreeFileCount,
+        },
+        after: {
+          commit: AFTER_PRODUCT_COMMIT,
+          productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+          fileCount: afterTreeFileCount,
+        },
+        productTreeRoots: [...PRODUCT_TREE_ROOTS],
+      },
+      afterBuildTree: {
+        root: afterRootLabel,
+        productTreeSha256: afterTree.sha256,
+        fileCount: afterTreeFileCount,
+      },
+      engine: engineLabel(engine),
+      browserVersion: browser.version(),
+      imageDigest: env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
+      captureCommand:
+        'npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs',
+      capturedAt: new Date().toISOString(),
+      previewPort: AFTER_PORT,
+      beforePort: BEFORE_PORT,
+      seededHistoryKey: HISTORY_KEY,
+      seededRecords: SEEDED_RECORDS,
+      phases: PHASES,
+      page: RECORDS_HASH,
+      viewports: VIEWPORTS.map(
+        ({ label, width, height, deviceScaleFactor }) => ({
+          label,
+          width,
+          height,
+          deviceScaleFactor,
+        }),
+      ),
+      rows: records.map((record) => ({
+        file: record.name,
+        phase: record.phase,
+        viewport: record.viewport.label,
+        deviceScaleFactor: record.viewport.deviceScaleFactor,
         url: record.url,
         png: record.png,
         sha256: record.sha256,
-        h1: record.state.h1,
-        exportButtonCount: record.state.exportButtonCount,
-        exportButtonBox: record.state.exportButton?.box ?? null,
-        recordsEntryCount: record.state.recordsEntryCount,
-      }),
+        state: record.state,
+        pageErrors: record.pageErrors,
+      })),
+    };
+    writeFile(
+      join(repoRoot, EVIDENCE_DIR, 'capture-report.json'),
+      `${JSON.stringify(report, null, 2)}\n`,
     );
-  }
-  return records;
-}
-
-mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
-
-const beforeRoot = resolve(
-  REPO_ROOT,
-  process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
-);
-const afterRoot = resolve(
-  REPO_ROOT,
-  process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT,
-);
-
-prepareProductRoot(afterRoot, {
-  commit: AFTER_PRODUCT_COMMIT,
-  name: 'After',
-});
-prepareProductRoot(beforeRoot, {
-  commit: BEFORE_PRODUCT_COMMIT,
-  name: 'Before',
-});
-
-// Snapshot both actual trees for the report, then prove them against the pinned
-// manifests before any Vite build starts. A drifted archive must fail here,
-// listing every added / removed / modified path, instead of being captured
-// under a pinned commit it does not actually contain.
-const beforeTree = computeProductTreeDigest(beforeRoot);
-const afterTree = computeProductTreeDigest(afterRoot);
-assertProductTrees({
-  beforeRoot,
-  afterRoot,
-  beforeActual: beforeTree,
-  afterActual: afterTree,
-});
-const beforeTreeFileCount = Object.keys(beforeTree.files).length;
-const afterTreeFileCount = Object.keys(afterTree.files).length;
-const afterRootLabel = displayRoot(afterRoot);
-
-buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
-
-let beforeServer = null;
-let afterServer = null;
-let browser = null;
-const records = [];
-let published = false;
-try {
-  await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
-  await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
-
-  beforeServer = startPreview(beforeRoot, BEFORE_PORT);
-  await waitForPreviewServer(beforeServer, {
-    origin: BEFORE_ORIGIN,
-    port: BEFORE_PORT,
-    timeoutMs: 60_000,
-  });
-  browser = await launchCaptureBrowser(ENGINE);
-  records.push(...(await capturePhase(browser, BEFORE_ORIGIN, 'before')));
-  await stopServer(beforeServer);
-  beforeServer = null;
-
-  afterServer = startPreview(afterRoot, AFTER_PORT);
-  await waitForPreviewServer(afterServer, {
-    origin: AFTER_ORIGIN,
-    port: AFTER_PORT,
-    timeoutMs: 60_000,
-  });
-  records.push(...(await capturePhase(browser, AFTER_ORIGIN, 'after')));
-
-  assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
-    source: SCRIPT_NAME,
-  });
-
-  // Publish only after every assertion passed, so a failed run cannot replace
-  // the committed evidence.
-  for (const record of records) {
-    renameSync(record.tempPath, record.path);
-  }
-
-  const report = {
-    baselineCommit: BASELINE_COMMIT,
-    baselineShort: BASELINE_SHORT,
-    afterCommit: AFTER_COMMIT,
-    afterShort: AFTER_COMMIT.slice(0, 8),
-    // Two different facts: `provenance` names the product commits the evidence
-    // describes (da8ceedb / 5e1221fc), while `afterBuildTree` names the tree
-    // that was actually built and proven equal to that commit's product tree.
-    provenance: {
-      before: {
-        commit: BEFORE_PRODUCT_COMMIT,
-        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
-        fileCount: beforeTreeFileCount,
-      },
-      after: {
-        commit: AFTER_PRODUCT_COMMIT,
-        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
-        fileCount: afterTreeFileCount,
-      },
-      productTreeRoots: [...PRODUCT_TREE_ROOTS],
-    },
-    afterBuildTree: {
-      root: afterRootLabel,
-      productTreeSha256: afterTree.sha256,
-      fileCount: afterTreeFileCount,
-    },
-    engine: engineLabel(ENGINE),
-    browserVersion: browser.version(),
-    imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
-    captureCommand:
-      'npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs',
-    capturedAt: new Date().toISOString(),
-    previewPort: AFTER_PORT,
-    beforePort: BEFORE_PORT,
-    seededHistoryKey: HISTORY_KEY,
-    seededRecords: SEEDED_RECORDS,
-    phases: PHASES,
-    page: RECORDS_HASH,
-    viewports: VIEWPORTS.map(({ label, width, height, deviceScaleFactor }) => ({
-      label,
-      width,
-      height,
-      deviceScaleFactor,
-    })),
-    rows: records.map((record) => ({
-      file: record.name,
-      phase: record.phase,
-      viewport: record.viewport.label,
-      deviceScaleFactor: record.viewport.deviceScaleFactor,
-      url: record.url,
-      png: record.png,
-      sha256: record.sha256,
-      state: record.state,
-      pageErrors: record.pageErrors,
-    })),
-  };
-  writeFileSync(
-    join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json'),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
-  published = true;
-  console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
-} finally {
-  if (!published) {
-    for (const record of records) {
-      unlinkSync(record.tempPath);
+    published = true;
+    log.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
+  } catch (error) {
+    bodyFailed = true;
+    bodyError = error;
+  } finally {
+    if (!published) {
+      // Only temp files that were never renamed are still ours to remove; a
+      // partial publish must not unlink an already-published final path.
+      for (const tempPath of pendingTempPaths) {
+        try {
+          unlink(tempPath);
+        } catch {
+          // Best-effort: a cleanup error must not mask the original failure.
+        }
+      }
+    }
+    // Teardown still runs after a cleanup error, and when !published the
+    // original failure wins over any teardown error.
+    const teardown = [
+      () => closeBrowser(browser),
+      () => stopServer(beforeServer),
+      () => stopServer(afterServer),
+    ];
+    for (const step of teardown) {
+      try {
+        await step();
+      } catch (error) {
+        teardownErrors.push(error);
+      }
     }
   }
-  await closeCaptureBrowser(browser);
-  await stopServer(beforeServer);
-  await stopServer(afterServer);
+  if (bodyFailed) {
+    throw bodyError;
+  }
+  if (teardownErrors.length > 0) {
+    throw teardownErrors[0];
+  }
+}
+
+/**
+ * Optional explicit After product commit.
+ *
+ * The pinned archive always supplies the built sources; this flag only labels
+ * the report. When present it must equal the pinned commit, so a capture cannot
+ * label one product tree with another commit. The shared parser accepts both
+ * `--after-commit <sha>` and `--after-commit=<sha>`, returns `null` only when
+ * the option is absent, and throws a usage error for a missing / empty /
+ * malformed value before any tree is prepared or built. Only the absent case
+ * may fall back to the pinned commit; an explicit value is never ignored.
+ */
+async function main(argv = process.argv.slice(2)) {
+  const ARGS = argv;
+  const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
+  if (isPrintCaptureTargetsRequested(ARGS)) {
+    assertRecordedAfterCommit(AFTER_COMMIT_ARG ?? AFTER_PRODUCT_COMMIT);
+    printCaptureTargets(
+      SCRIPT_NAME,
+      DECLARED_CAPTURE_TARGETS,
+      DEFAULT_PREVIEW_PORT,
+    );
+    return;
+  }
+  await runCapture({
+    engine: parseCaptureEngine(ARGS),
+    afterCommitArg: AFTER_COMMIT_ARG,
+  });
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  await main();
 }
