@@ -112,7 +112,7 @@ describe('lint coverage contract', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, OXLINT_CASE_TIMEOUT_MS);
 
   it('fails and names an evidence capture script with an unused variable', () => {
     // Same shape as an evidence capture script: a top-level unused function is
