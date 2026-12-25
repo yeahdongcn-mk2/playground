@@ -1,8 +1,23 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structural guard for the Tetris hub card controls Before / After evidence
@@ -12,8 +27,16 @@ import { describe, expect, it } from 'vitest';
  * assertions that make the copy change falsifiable, and the read-only source
  * index appended to docs/screenshots/README.md.
  *
- * The suite only reads committed text and PNG bytes: no browser, build or
- * container runs.
+ * Before is the task starting main baseline; After is the `origin/main` squash
+ * merge whose product tree is byte-identical to the historical PR branch
+ * commit. The historical commit is provenance only: reproduction pins must stay
+ * reachable from `origin/main` (unknown verdicts are skipped, unreachable ones
+ * fail), and the pinned archives are re-extracted and digested when a full
+ * clone is available.
+ *
+ * The suite reads committed text and PNG bytes and, when the local clone has
+ * the pinned commits, archives them into temporary directories. It never
+ * launches a browser, build or capture container.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -26,11 +49,23 @@ const SCREENSHOTS_README_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 const SCREENSHOTS_DIR = join(ROOT, 'docs', 'screenshots');
 
 const BASELINE_COMMIT = 'cc2bd9e90da9578d7a02f84bc80d9543cc86f069';
-const AFTER_COMMIT = '820733e056e133eb4f53fa4218b34d5aeae5161b';
+const BASELINE_SHORT = 'cc2bd9e9';
+const AFTER_COMMIT = '9ab21db3f685c8bcf4d15fe7ed01607940bb081f';
+const AFTER_SHORT = '9ab21db3';
+/** Historical PR branch commit; same product tree, never a reproduction pin. */
+const HISTORICAL_AFTER_COMMIT = '820733e056e133eb4f53fa4218b34d5aeae5161b';
+const HISTORICAL_AFTER_SHORT = '820733e0';
 const BEFORE_INDEX_SHA256 =
   '6a8456aadd7d66014d70d64f4e405f7c21378b861ad6dc5fc6e44238d43cc45c';
 const AFTER_INDEX_SHA256 =
   '75c36e6421a5db019d0b1e2b0a87047b87475e7df3d03d6dac003bccdd27e559';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92';
+const AFTER_PRODUCT_TREE_SHA256 =
+  'df4937ed32c0ead965a0a84092677c0116c45685c81a68a2128dfb23960cd1b8';
+const PRODUCT_FILE_COUNT = 176;
+const PIN_TEST_TIMEOUT_MS = 60_000;
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-1822/capture.mjs';
 const OLD_CONTROLS =
@@ -71,7 +106,9 @@ interface CaptureRecord {
 interface CaptureReport {
   readonly title: string;
   readonly baselineCommit: string;
+  readonly baselineShort: string;
   readonly afterCommit: string;
+  readonly afterShort: string;
   readonly provenance: {
     readonly before: { readonly commit: string; readonly indexSha256: string };
     readonly after: { readonly commit: string; readonly indexSha256: string };
@@ -150,6 +187,74 @@ function sectionBody(text: string, heading: string): string {
   return text.slice(from, next === -1 ? text.length : next);
 }
 
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * The pinned Before and After commits are both on `origin/main`, so a full
+ * clone of main can expand and digest them. A shallow clone or a container
+ * without git metadata reports them as unknown and skips the archive cases.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BASELINE_COMMIT, AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
+
+/**
+ * The historical PR branch commit is not on `origin/main`, so a fresh clone
+ * usually lacks it. When its object is present (for example in this worktree),
+ * the suite proves the squash merge has the same product tree; otherwise the
+ * digest equality stays a documented provenance fact.
+ */
+const HISTORICAL_ARCHIVE_AVAILABLE =
+  process.platform !== 'win32' && archiveIsLocal(HISTORICAL_AFTER_COMMIT);
+
+function extractArchive(commit: string): string {
+  const root = mkdtempSync(
+    join(tmpdir(), `plan-1822-${commit.slice(0, 8)}-archive-`),
+  );
+  const extracted = spawnSync(
+    'sh',
+    ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 120_000,
+      env: GIT_ENV,
+    },
+  );
+  expect(
+    extracted.status,
+    `git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+  ).toBe(0);
+  return root;
+}
+
 describe('evidence/plan-1822 inventory', () => {
   it('commits exactly the declared evidence files', () => {
     expect(readdirSync(EVIDENCE_DIR).sort()).toEqual(EXPECTED_FILES);
@@ -209,9 +314,12 @@ describe('evidence/plan-1822 PNGs', () => {
 });
 
 describe('evidence/plan-1822 report', () => {
-  it('pins the Before main baseline and the After product commit', () => {
+  it('pins the Before main baseline and the main-reachable After squash commit', () => {
     expect(report.baselineCommit).toBe(BASELINE_COMMIT);
+    expect(report.baselineShort).toBe(BASELINE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.afterCommit).not.toBe(HISTORICAL_AFTER_COMMIT);
+    expect(report.afterShort).toBe(AFTER_SHORT);
     expect(report.provenance.before).toEqual({
       commit: BASELINE_COMMIT,
       indexSha256: BEFORE_INDEX_SHA256,
@@ -222,12 +330,24 @@ describe('evidence/plan-1822 report', () => {
     });
     expect(captureSource).toContain(BASELINE_COMMIT);
     expect(captureSource).toContain(AFTER_COMMIT);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
     expect(captureSource).toContain(BEFORE_INDEX_SHA256);
     expect(captureSource).toContain(AFTER_INDEX_SHA256);
-    expect(readme).toContain(BASELINE_COMMIT);
-    expect(readme).toContain(AFTER_COMMIT);
-    expect(readme).toContain(BEFORE_INDEX_SHA256);
-    expect(readme).toContain(AFTER_INDEX_SHA256);
+    for (const text of [
+      BASELINE_COMMIT,
+      BASELINE_SHORT,
+      AFTER_COMMIT,
+      AFTER_SHORT,
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+      BEFORE_INDEX_SHA256,
+      AFTER_INDEX_SHA256,
+      BEFORE_PRODUCT_TREE_SHA256,
+      AFTER_PRODUCT_TREE_SHA256,
+      String(PRODUCT_FILE_COUNT),
+    ]) {
+      expect(readme, `README documents ${text}`).toContain(text);
+    }
   });
 
   it('captures the same hub card scene with one desktop viewport', () => {
@@ -329,7 +449,7 @@ describe('evidence/plan-1822 immutable links', () => {
     expect(captureSource).not.toContain('blob/agent/');
   });
 
-  it('pins README source links to the recorded Before and After commits', () => {
+  it('pins README source links to the recorded Before and main-reachable After commits', () => {
     expect(readme).toContain(
       `https://github.com/yeahdongcn-mk2/playground/blob/${BASELINE_COMMIT}/src/games/tetris/index.ts`,
     );
@@ -339,7 +459,163 @@ describe('evidence/plan-1822 immutable links', () => {
     expect(readme).toContain(
       `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/app/hub.ts`,
     );
+    for (const text of [readme, captureSource]) {
+      expect(text).not.toContain(`blob/${HISTORICAL_AFTER_COMMIT}`);
+      expect(text).not.toContain(`blob/${HISTORICAL_AFTER_SHORT}`);
+    }
   });
+});
+
+describe('evidence/plan-1822 reproduction pins', () => {
+  it('keeps the README recipe on the fixed Before and After archives', () => {
+    for (const recipe of [
+      'rm -rf .plan/plan-1822-before .plan/plan-1822-after',
+      'mkdir -p .plan/plan-1822-before .plan/plan-1822-after',
+      `git archive ${BASELINE_COMMIT} | tar -x -C .plan/plan-1822-before`,
+      `git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1822-after`,
+      'npm run deps:worktree',
+      CAPTURE_COMMAND,
+    ]) {
+      expect(readme, `README recipe: ${recipe}`).toContain(recipe);
+    }
+    expect(readme).toContain('.plan/plan-1822-before');
+    expect(readme).toContain('.plan/plan-1822-after');
+  });
+
+  it('keeps every README reproduction pin reachable and retires the historical pin', () => {
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins).toEqual([
+      { commit: BASELINE_COMMIT, short: BASELINE_SHORT },
+      { commit: AFTER_COMMIT, short: AFTER_SHORT },
+    ]);
+    const allPins = extractAllEvidenceReproPins(readme);
+    expect(allPins).toEqual([
+      { kind: 'git-archive', commit: BASELINE_COMMIT, short: BASELINE_SHORT },
+      { kind: 'git-archive', commit: AFTER_COMMIT, short: AFTER_SHORT },
+    ]);
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(readme).not.toContain(`git archive ${historical}`);
+      expect(readme).not.toContain(`--after-commit ${historical}`);
+      expect(readme).not.toContain(`--after-commit=${historical}`);
+    }
+    // The historical commit stays only as a provenance note in the README.
+    expect(readme).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(readme).toContain(HISTORICAL_AFTER_SHORT);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(captureSource).not.toContain(HISTORICAL_AFTER_SHORT);
+    expect(JSON.stringify(report)).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(JSON.stringify(report)).not.toContain(HISTORICAL_AFTER_SHORT);
+    expect(
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status,
+      `README After pin ${AFTER_COMMIT}`,
+    ).not.toBe('unreachable');
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const refs = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\//g,
+      ),
+    ].map((match) => match[1] ?? '');
+    for (const ref of new Set(refs)) {
+      if (ref === 'main') {
+        continue;
+      }
+      expect(
+        checkEvidenceReproPin(ref, { root: ROOT }).status,
+        `README link commit ${ref}`,
+      ).not.toBe('unreachable');
+    }
+  }, PIN_TEST_TIMEOUT_MS);
+
+  it('skips unknown verdicts but rejects a provably unreachable pin', () => {
+    const unknown = assertEvidenceReproPinsReachable([AFTER_COMMIT], {
+      root: ROOT,
+      baseRef: 'refs/heads/does-not-exist',
+    });
+    expect(unknown.checked).toHaveLength(0);
+    expect(unknown.skipped).toHaveLength(1);
+    expect(unknown.skipped[0]?.status).toBe('unknown');
+
+    const historical = checkEvidenceReproPin(HISTORICAL_AFTER_COMMIT, {
+      root: ROOT,
+    });
+    if (historical.status === 'unreachable') {
+      expect(() =>
+        assertEvidenceReproPinsReachable([HISTORICAL_AFTER_COMMIT], {
+          root: ROOT,
+        }),
+      ).toThrow(/is not reachable from origin\/main/);
+    } else {
+      expect(historical.status).toBe('unknown');
+    }
+  }, PIN_TEST_TIMEOUT_MS);
+});
+
+describe('evidence/plan-1822 product tree parity', () => {
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds both pinned product trees from origin/main and matches the historical After tree',
+    () => {
+      for (const [lane, commit, expectedTreeSha, expectedIndexSha] of [
+        [
+          'before',
+          BASELINE_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          BEFORE_INDEX_SHA256,
+        ],
+        [
+          'after',
+          AFTER_COMMIT,
+          AFTER_PRODUCT_TREE_SHA256,
+          AFTER_INDEX_SHA256,
+        ],
+      ] as const) {
+        const root = extractArchive(commit);
+        try {
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} archived product tree`).toBe(
+            expectedTreeSha,
+          );
+          expect(
+            Object.keys(tree.files),
+            `${lane} archived product file count`,
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+          expect(
+            sha256(
+              readFileSync(join(root, 'src/games/tetris/index.ts')),
+            ),
+            `${lane} archived tetris/index.ts sha256`,
+          ).toBe(expectedIndexSha);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+
+      if (HISTORICAL_ARCHIVE_AVAILABLE) {
+        const root = extractArchive(HISTORICAL_AFTER_COMMIT);
+        try {
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, 'historical After archived product tree').toBe(
+            AFTER_PRODUCT_TREE_SHA256,
+          );
+          expect(
+            Object.keys(tree.files),
+            'historical After archived product file count',
+          ).toHaveLength(PRODUCT_FILE_COUNT);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    180_000,
+  );
 });
 
 describe('docs/screenshots/README.md Issue #1822 source index', () => {
@@ -354,21 +630,6 @@ describe('docs/screenshots/README.md Issue #1822 source index', () => {
     expect(body).toContain('不复制 PNG 进 `docs/screenshots/`');
     expect(body).toContain(CAPTURE_COMMAND);
     expect(body).toContain('tests/unit/evidence-plan-1822.test.ts');
-  });
-
-  it('pins the Before and After source links to immutable commits', () => {
-    expect(body).toContain(BASELINE_COMMIT);
-    expect(body).toContain(AFTER_COMMIT);
-    expect(body).toContain(
-      `https://github.com/yeahdongcn-mk2/playground/blob/${BASELINE_COMMIT}/src/games/tetris/index.ts`,
-    );
-    expect(body).toContain(
-      `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/games/tetris/index.ts`,
-    );
-    expect(body).toContain(
-      `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/app/hub.ts`,
-    );
-    expect(body).not.toContain('blob/agent/');
   });
 
   it('uses only main or commit SHA GitHub links in its section', () => {
