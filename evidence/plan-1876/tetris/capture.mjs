@@ -7,20 +7,27 @@
  *   before: baseline main 3d82e8f6 (the page ignores GameServices.gamepad and
  *           renders no connection hint even when a standard controller is
  *           connected);
- *   after:  this branch's working tree (the first connected controller feeds
- *           the player-1 input path, and one connection hint appears in the
- *           existing operations panel).
+ *   after:  main 789053b3, the squash merge of PR #1899 (the first connected
+ *           controller feeds the player-1 input path, and one connection hint
+ *           appears in the existing operations panel). Its product tree is
+ *           byte-identical to the historical PR branch commit, which is
+ *           provenance only and is never a reproduction pin.
  *
  * The linked worktree's `.git` file points outside the capture container, so
- * the baseline tree is expanded on the host first:
+ * both archives are expanded on the host first:
  *
- *   mkdir -p .plan/plan-1876-tetris-before
+ *   rm -rf .plan/plan-1876-tetris-before .plan/plan-1876-tetris-after
+ *   mkdir -p .plan/plan-1876-tetris-before .plan/plan-1876-tetris-after
  *   git archive 3d82e8f6f0cf3b87a7cc9902443e321a53b9b503 | tar -x -C .plan/plan-1876-tetris-before
+ *   git archive 789053b3e11ef51fe2b3719616ce6b2990d1c08a | tar -x -C .plan/plan-1876-tetris-after
  *   npm run deps:worktree
  *
- * Then run both phases through the fixed capture container entry:
+ * Then run both phases through the fixed capture container entry. The
+ * `--after-commit` flag is optional, but when present it must equal the pinned
+ * After commit; both archives are checked against their pinned product-tree
+ * digests before any server starts, so an unpinned or drifted build is refused.
  *
- *   npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs
+ *   npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs --after-commit 789053b3e11ef51fe2b3719616ce6b2990d1c08a
  *
  * Each phase is served by the same Vite dev server definition, rendered by
  * real Chromium headless at 1440x1000 and 320x640, DPR 1, dark theme,
@@ -66,15 +73,35 @@ import {
   parsePreviewPort,
 } from '../../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../../scripts/lib/preview-server.mjs';
+import { parseCommitFlagValue } from '../../../scripts/lib/capture-flags.mjs';
+import { computeProductTreeDigest } from '../../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1876/tetris/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1876/tetris';
 const REPORT_NAME = 'capture-report.json';
 const DEFAULT_PREVIEW_PORT = 4862;
 const BEFORE_ROOT = '.plan/plan-1876-tetris-before';
-const BASELINE_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
-const BASELINE_SHORT = '3d82e8f6';
-const TETRIS_HASH = '#/games/tetris?debug=1&piece=T';
+const AFTER_ROOT = '.plan/plan-1876-tetris-after';
+const BEFORE_COMMIT = '3d82e8f6f0cf3b87a7cc9902443e321a53b9b503';
+const BEFORE_SHORT = '3d82e8f6';
+const AFTER_COMMIT = '789053b3e11ef51fe2b3719616ce6b2990d1c08a';
+const AFTER_SHORT = '789053b3';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '098cd677f0d3fefa4d5470671bfe3ab6200842c44e60d287455490244492f063';
+const AFTER_PRODUCT_TREE_SHA256 =
+  'd10da78e1cf2e442bdf9b80c84ef79e0f0acb1875cacf874f38678d4600cdef2';
+const PRODUCT_FILE_COUNT = 178;
+const BEFORE_VIEW_SHA256 =
+  '1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d';
+const AFTER_VIEW_SHA256 =
+  '2968a0ce5429d9a1f1dd1e3b79d16927caec5b734c86b8c88d675e9ea25f6772';
+const GAMEPAD_CONTROLS_SHA256 =
+  'feabe2dacfaca452b9153c38ab1c59d36a503d2b534c136161c63020f69c2119';
+const GAMEPAD_RUNTIME_SHA256 =
+  '30083ac80dc58c1d8574b92e6a9b7fe9ee4ec10e2e53caa7ff213812a7391f4c';
+// `seed=2` pins the debug 7-bag draw so the "next" preview (I) stays stable
+// across recaptures, keeping the READY screenshots byte-reproducible.
+const TETRIS_HASH = '#/games/tetris?debug=1&piece=T&seed=2';
 const SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
 const LOCALE = 'zh-CN';
@@ -90,41 +117,110 @@ const VIEWPORTS = Object.freeze([
   Object.freeze({ label: '1440x1000', width: 1440, height: 1000 }),
   Object.freeze({ label: '320x640', width: 320, height: 640 }),
 ]);
+const PINNED_TREES = Object.freeze({
+  before: Object.freeze({
+    commit: BEFORE_COMMIT,
+    short: BEFORE_SHORT,
+    root: BEFORE_ROOT,
+    productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+    tetrisViewSha256: BEFORE_VIEW_SHA256,
+  }),
+  after: Object.freeze({
+    commit: AFTER_COMMIT,
+    short: AFTER_SHORT,
+    root: AFTER_ROOT,
+    productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+    tetrisViewSha256: AFTER_VIEW_SHA256,
+  }),
+});
+const ARGS = process.argv.slice(2);
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
+if (AFTER_COMMIT_ARG !== null && AFTER_COMMIT_ARG !== AFTER_COMMIT) {
+  throw new Error(
+    `--after-commit ${AFTER_COMMIT_ARG} does not match the pinned After commit ` +
+      `${AFTER_COMMIT} (${AFTER_SHORT}); refusing to capture an unpinned After build.`,
+  );
+}
+const RECORDED_AFTER_COMMIT = AFTER_COMMIT_ARG ?? AFTER_COMMIT;
 const PHASES = Object.freeze({
   before: Object.freeze({
     root: BEFORE_ROOT,
-    source: `main ${BASELINE_SHORT}`,
+    source: `main ${BEFORE_SHORT}`,
     expectHint: false,
   }),
   after: Object.freeze({
-    root: CAPTURE_REPO_ROOT,
-    source: 'working tree (#1876 t2)',
+    root: AFTER_ROOT,
+    source: `main ${AFTER_SHORT}`,
     expectHint: true,
   }),
 });
 
-const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(SCRIPT_NAME, DECLARED_CAPTURE_TARGETS, DEFAULT_PREVIEW_PORT);
 }
 
+function sha256File(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+function prepareTreeHint(pinned) {
+  return (
+    `mkdir -p ${pinned.root}\n` +
+    `git archive ${pinned.commit} | tar -x -C ${pinned.root}`
+  );
+}
+
 function prepareRoot(root, phaseId) {
-  const viewPath = join(root, 'src', 'games', 'tetris', 'tetris-view.ts');
-  if (!existsSync(viewPath)) {
+  const pinned = PINNED_TREES[phaseId];
+  const cleanup = `rm -rf ${pinned.root}\n`;
+  if (!existsSync(join(root, 'package.json'))) {
     throw new Error(
-      `Source tree not found at ${root}. Prepare the baseline with: ` +
-        `mkdir -p ${BEFORE_ROOT} && git archive ${BASELINE_SHORT} | tar -x -C ${BEFORE_ROOT}`,
+      `${phaseId} archive tree not found at ${root}. Prepare it on the host:\n` +
+        cleanup +
+        prepareTreeHint(pinned),
     );
   }
+  const tree = computeProductTreeDigest(root);
+  const fileCount = Object.keys(tree.files).length;
+  if (
+    tree.sha256 !== pinned.productTreeSha256 ||
+    fileCount !== PRODUCT_FILE_COUNT
+  ) {
+    throw new Error(
+      `${phaseId}: ${root} is not the pinned product tree for ${pinned.commit} ` +
+        `(${pinned.short}). Expected product tree sha256 ` +
+        `${pinned.productTreeSha256} with ${PRODUCT_FILE_COUNT} files, found ` +
+        `${tree.sha256} with ${fileCount} files. ` +
+        `Refusing to capture an unpinned build. Rebuild it with:\n${cleanup}${prepareTreeHint(pinned)}`,
+    );
+  }
+
+  const viewPath = join(root, 'src', 'games', 'tetris', 'tetris-view.ts');
   const viewSource = readFileSync(viewPath, 'utf8');
+  if (sha256File(viewPath) !== pinned.tetrisViewSha256) {
+    throw new Error(
+      `${phaseId}: ${viewPath} sha256 drifted from the pinned ${pinned.short} tree.`,
+    );
+  }
+  for (const [relativePath, expectedSha256] of [
+    ['src/share/gamepad-controls.ts', GAMEPAD_CONTROLS_SHA256],
+    ['src/core/gamepad.ts', GAMEPAD_RUNTIME_SHA256],
+  ]) {
+    const path = join(root, ...relativePath.split('/'));
+    if (!existsSync(path) || sha256File(path) !== expectedSha256) {
+      throw new Error(
+        `${phaseId}: ${relativePath} sha256 drifted from the shared gamepad contract.`,
+      );
+    }
+  }
   if (phaseId === 'before') {
     if (
       viewSource.includes('gamepad-hint') ||
       viewSource.includes("gamepadHintFor('tetris')")
     ) {
       throw new Error(
-        `before: ${root} already contains the tetris gamepad hint; it is not ${BASELINE_SHORT}.`,
+        `before: ${root} already contains the tetris gamepad hint; it is not ${BEFORE_SHORT}.`,
       );
     }
   } else if (
@@ -134,10 +230,6 @@ function prepareRoot(root, phaseId) {
     throw new Error(
       `after: ${root} is missing the tetris gamepad hint implementation.`,
     );
-  }
-
-  if (phaseId === 'after') {
-    return;
   }
 
   const link = join(root, 'node_modules');
@@ -422,55 +514,61 @@ async function capturePhase() {
   const phases = { ...previous.phases };
   let browserVersion = previous.meta?.browserVersion ?? null;
 
-  try {
-    for (const [phaseIndex, phaseId] of ['before', 'after'].entries()) {
-      const phase = PHASES[phaseId];
-      const root = resolve(CAPTURE_REPO_ROOT, phase.root);
-      prepareRoot(root, phaseId);
-      const port = parsePreviewPort(
-        process.env.PREVIEW_PORT,
-        DEFAULT_PREVIEW_PORT + phaseIndex,
-      );
-      const origin = `http://127.0.0.1:${port}`;
-      let server = null;
-      let browser = null;
-      try {
-        await assertPortAvailable(port, '127.0.0.1', { serverName: 'dev' });
-        server = startDevServer(root, port);
-        await waitForPreviewServer(server, {
+  const roots = {
+    before: resolve(CAPTURE_REPO_ROOT, PHASES.before.root),
+    after: resolve(CAPTURE_REPO_ROOT, PHASES.after.root),
+  };
+  // Validate both fixed archive trees before the first preview server starts,
+  // so a missing or drifted After tree cannot overwrite the Before evidence.
+  for (const phaseId of ['before', 'after']) {
+    prepareRoot(roots[phaseId], phaseId);
+  }
+  for (const [phaseIndex, phaseId] of ['before', 'after'].entries()) {
+    const phase = PHASES[phaseId];
+    const root = roots[phaseId];
+    const port = parsePreviewPort(
+      process.env.PREVIEW_PORT,
+      DEFAULT_PREVIEW_PORT + phaseIndex,
+    );
+    const origin = `http://127.0.0.1:${port}`;
+    let server = null;
+    let browser = null;
+    try {
+      await assertPortAvailable(port, '127.0.0.1', { serverName: 'dev' });
+      server = startDevServer(root, port);
+      await waitForPreviewServer(server, {
+        origin,
+        port,
+        serverName: 'dev',
+        timeoutMs: 60_000,
+      });
+      browser = await launchCaptureBrowser(engine);
+      browserVersion = browser.version();
+      phases[phaseId] = phase.source;
+      for (const viewport of VIEWPORTS) {
+        const shot = await captureViewport(
+          browser,
+          engine,
           origin,
-          port,
-          serverName: 'dev',
-          timeoutMs: 60_000,
-        });
-        browser = await launchCaptureBrowser(engine);
-        browserVersion = browser.version();
-        phases[phaseId] = phase.source;
-        for (const viewport of VIEWPORTS) {
-          const shot = await captureViewport(
-            browser,
-            engine,
-            origin,
-            phaseId,
-            phase,
-            viewport,
-          );
-          shots[`${phaseId}/${viewport.label}`] = shot;
-        }
-      } finally {
-        await closeCaptureBrowser(browser);
-        await stopServer(server);
+          phaseId,
+          phase,
+          viewport,
+        );
+        shots[`${phaseId}/${viewport.label}`] = shot;
       }
+    } finally {
+      await closeCaptureBrowser(browser);
+      await stopServer(server);
     }
-  } finally {
-    // Written even when a later assertion fails so partial captures stay traceable.
   }
 
   assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS);
   const report = {
     meta: {
-      baselineCommit: BASELINE_COMMIT,
-      baselineShort: BASELINE_SHORT,
+      baselineCommit: BEFORE_COMMIT,
+      baselineShort: BEFORE_SHORT,
+      afterCommit: AFTER_COMMIT,
+      afterShort: AFTER_SHORT,
       afterSource: PHASES.after.source,
       engine: engineLabel(engine),
       browserVersion,
@@ -488,9 +586,29 @@ async function capturePhase() {
       scenario: TETRIS_HASH,
       injectedGamepad: 'standard-gamepad-1 (index 0, no buttons pressed)',
       expectedHint: EXPECTED_HINT,
-      captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
+      captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${RECORDED_AFTER_COMMIT}`,
       imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
       phases: ['before', 'after'],
+    },
+    provenance: {
+      before: {
+        root: BEFORE_ROOT,
+        commit: BEFORE_COMMIT,
+        short: BEFORE_SHORT,
+        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+        fileCount: PRODUCT_FILE_COUNT,
+        tetrisViewSha256: BEFORE_VIEW_SHA256,
+      },
+      after: {
+        root: AFTER_ROOT,
+        commit: AFTER_COMMIT,
+        short: AFTER_SHORT,
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: PRODUCT_FILE_COUNT,
+        tetrisViewSha256: AFTER_VIEW_SHA256,
+      },
+      gamepadControlsSha256: GAMEPAD_CONTROLS_SHA256,
+      gamepadRuntimeSha256: GAMEPAD_RUNTIME_SHA256,
     },
     phases,
     shots,
