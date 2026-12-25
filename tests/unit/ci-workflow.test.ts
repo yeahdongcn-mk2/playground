@@ -34,6 +34,17 @@ const README_PATH = join(ROOT, 'README.md');
 const TECH_STACK_DECISION_PATH = join(ROOT, 'docs', 'tech-stack-decision.md');
 
 /**
+ * Explicit budget for the two cases that dynamically import
+ * `playwright.config.ts` or synchronously spawn the PR evidence CLI.
+ *
+ * On a host running several container CI jobs at once, module loading and Node
+ * startup can exceed Vitest's 5000ms default even though they complete
+ * normally. The case-level budget covers only those two slow cases; assertions,
+ * case counts and the spawnSync invocation are unchanged.
+ */
+const CI_WORKFLOW_SLOW_CASE_TIMEOUT_MS = 60_000;
+
+/**
  * Ordered gating `verify` checks. The README documents these as the
  * human-facing gate contract; ci.yml must run them in the same order.
  *
@@ -786,7 +797,7 @@ describe('CI workflow', () => {
         process.env.CI = previousCi;
       }
     }
-  });
+  }, CI_WORKFLOW_SLOW_CASE_TIMEOUT_MS);
 
   it('keeps the CI narrow screenshot manifest aligned with the WebKit artifact list', () => {
     expect(narrowManifest).toHaveLength(4);
@@ -1090,7 +1101,7 @@ describe('CI workflow', () => {
     ]) {
       expect(section, `README CI section must document ${fragment}`).toContain(fragment);
     }
-  });
+  }, CI_WORKFLOW_SLOW_CASE_TIMEOUT_MS);
 
   it('documents the gating verify check order in README as the workflow runs it', () => {
     // The README list is the human-facing contract for the verify order; the
