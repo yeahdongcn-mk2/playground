@@ -80,12 +80,18 @@ const DEBUG_HASH =
 const TARGET_WAIT_MS = 6_000;
 
 /**
- * Explicit timeout for the capture-script guard test: it spawns the capture
- * script three times, and each spawn allows up to 30s. The Vitest default 5s
- * is too tight under parallel load, so this only adds load headroom; the
- * assertions (including "fails before any build") stay unchanged.
+ * Explicit budget for the capture-script guard test: it spawns the capture
+ * script 8 times serially, and each spawn allows up to
+ * CAPTURE_SPAWN_TIMEOUT_MS. The case budget covers every serial child timeout
+ * plus load headroom, matching the spawn-derived budget in
+ * evidence-plan-1446-t2, so the Vitest case timeout never truncates a child
+ * spawn first; the assertions (including "fails before any build") stay
+ * unchanged.
  */
-const CAPTURE_GUARD_TIMEOUT_MS = 30_000;
+const CAPTURE_GUARD_SPAWN_COUNT = 8;
+const CAPTURE_SPAWN_TIMEOUT_MS = 30_000;
+const CAPTURE_GUARD_TIMEOUT_MS =
+  CAPTURE_GUARD_SPAWN_COUNT * CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
 
 const DOCS_HEADING =
   '## 挑战结果 Before/After 来源（Issue #751 / 子任务 0）';
@@ -868,12 +874,16 @@ function withFixture(
 function runScript(
   scriptPath: string,
   args: readonly string[],
-  options: { readonly cwd?: string; readonly env?: NodeJS.ProcessEnv } = {},
+  options: {
+    readonly cwd?: string;
+    readonly env?: NodeJS.ProcessEnv;
+    readonly timeout?: number;
+  } = {},
 ): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
   const result = spawnSync(process.execPath, [scriptPath, ...args], {
     cwd: options.cwd ?? ROOT,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: options.timeout ?? 30_000,
     env: { ...process.env, ...options.env },
   });
   return {
@@ -886,7 +896,7 @@ function runScript(
 }
 
 function runCaptureScript(args: readonly string[]) {
-  return runScript(SCRIPT_PATH, args);
+  return runScript(SCRIPT_PATH, args, { timeout: CAPTURE_SPAWN_TIMEOUT_MS });
 }
 
 function runProvenanceCli(args: readonly string[], cwd: string) {
