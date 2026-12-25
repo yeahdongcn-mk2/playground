@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_REPRO_LOAD_RUNS,
   DEFAULT_REPRO_LOAD_TARGETS,
@@ -27,6 +27,19 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCRIPT = join(ROOT, 'scripts', 'check-repro-load-inputs.mjs');
 const MANIFEST_PATH = join(ROOT, DEFAULT_MANIFEST_PATH);
+
+/**
+ * Explicit timeout for every case in this file.
+ *
+ * The CLI cases launch the check-repro-load-inputs script synchronously. On a
+ * host running several container CI jobs at once, Node startup can exceed
+ * Vitest's 5000ms default even though the script exits normally. The file-level
+ * budget covers every CLI spawn; assertions, case counts and the spawnSync
+ * calls are unchanged.
+ */
+const REPRO_LOAD_INPUTS_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: REPRO_LOAD_INPUTS_TEST_TIMEOUT_MS });
+
 const SUPPORTED = [
   'screenshots:webkit',
   'screenshots:breakout:webkit',
