@@ -67,6 +67,9 @@ const GAMEPAD_RUNTIME_SHA256 =
 const CAPTURE_COMMAND =
   `npm run screenshots:container -- ${EVIDENCE_RELATIVE}/capture.mjs --after-commit ${AFTER_COMMIT}`;
 const SCENARIO = '#/games/tetris?debug=1&piece=T&seed=2';
+const IMAGE_DIGEST =
+  'sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
+const BROWSER_VERSION = '156.0.8078.80';
 
 const EXPECTED_FILES = [
   'README.md',
@@ -122,6 +125,13 @@ interface CaptureShot {
   readonly phase: string;
   readonly source: string;
   readonly viewport: string;
+  readonly engine: string;
+  readonly browserVersion: string;
+  readonly dpr: number;
+  readonly theme: string;
+  readonly reducedMotion: string;
+  readonly locale: string;
+  readonly timezone: string;
   readonly png: { readonly width: number; readonly height: number };
   readonly bytes: number;
   readonly sha256: string;
@@ -134,7 +144,16 @@ interface CaptureReport {
     readonly afterCommit: string;
     readonly afterShort: string;
     readonly afterSource: string;
+    readonly engine: string;
+    readonly browserVersion: string;
+    readonly dpr: number;
+    readonly theme: string;
+    readonly reducedMotion: string;
+    readonly locale: string;
+    readonly timezone: string;
+    readonly scenario: string;
     readonly captureCommand: string;
+    readonly imageDigest: string;
     readonly phases: readonly string[];
   };
   readonly provenance: {
@@ -187,6 +206,16 @@ function gitSucceeds(args: readonly string[]): boolean {
       env: GIT_ENV,
     }).status === 0
   );
+}
+
+function gitBlob(ref: string, path: string): Buffer | null {
+  const result = spawnSync('git', ['show', `${ref}:${path}`], {
+    cwd: ROOT,
+    env: GIT_ENV,
+    timeout: 60_000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return result.status === 0 ? (result.stdout as Buffer) : null;
 }
 
 function archiveIsLocal(commit: string): boolean {
@@ -267,6 +296,32 @@ function assertREADMEvidenceLinks(): void {
       `README link ${target}`,
     ).toBe(true);
   }
+  for (const match of readme.matchAll(
+    /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/]+)\/([^)\s]+)/g,
+  )) {
+    const ref = match[1] ?? '';
+    const path = match[2] ?? '';
+    expect(existsSync(join(ROOT, path)), `README GitHub path ${path}`).toBe(
+      true,
+    );
+    if (!path.startsWith(`${EVIDENCE_RELATIVE}/`) || ref === 'main') {
+      continue;
+    }
+    // The recaptured After 1440 PNG only reaches main with this PR merge, so
+    // main links are path-checked above; every fixed-SHA evidence link must
+    // still show bytes identical to the committed file.
+    if (checkEvidenceReproPin(ref, { root: ROOT }).status !== 'reachable') {
+      continue;
+    }
+    const blob = gitBlob(ref, path);
+    expect(blob, `git show ${ref}:${path}`).not.toBeNull();
+    if (blob !== null) {
+      expect(
+        blob.equals(readFileSync(join(ROOT, path))),
+        `${ref}:${path} must match the committed evidence bytes`,
+      ).toBe(true);
+    }
+  }
 }
 
 describe('evidence/plan-1876/tetris evidence guard', () => {
@@ -280,6 +335,14 @@ describe('evidence/plan-1876/tetris evidence guard', () => {
     expect(report.meta.afterShort).toBe(AFTER_SHORT);
     expect(report.meta.afterSource).toBe(`main ${AFTER_SHORT}`);
     expect(report.meta.scenario).toBe(SCENARIO);
+    expect(report.meta.engine).toBe('Chromium');
+    expect(report.meta.browserVersion).toBe(BROWSER_VERSION);
+    expect(report.meta.imageDigest).toBe(IMAGE_DIGEST);
+    expect(report.meta.dpr).toBe(1);
+    expect(report.meta.theme).toBe('dark');
+    expect(report.meta.reducedMotion).toBe('reduce');
+    expect(report.meta.locale).toBe('zh-CN');
+    expect(report.meta.timezone).toBe('UTC');
     expect(report.meta.phases).toEqual(['before', 'after']);
     expect(report.phases).toEqual({
       before: `main ${BEFORE_SHORT}`,
@@ -380,22 +443,64 @@ describe('evidence/plan-1876/tetris evidence guard', () => {
     expect(captureSource).not.toContain(HISTORICAL_AFTER_SHORT);
   });
 
-  it('rejects a mismatched or malformed --after-commit before capturing', () => {
-    const mismatched = spawnSync(
-      process.execPath,
-      [SCRIPT_PATH, '--after-commit', '1'.repeat(40)],
-      { cwd: ROOT, encoding: 'utf8', timeout: 60_000, env: GIT_ENV },
-    );
-    expect(mismatched.status, mismatched.stderr).not.toBe(0);
-    expect(mismatched.stderr).toContain(
-      'does not match the pinned After commit',
-    );
+  it('accepts both pinned --after-commit forms and rejects mismatches before capturing', () => {
+    const run = (args: readonly string[]) =>
+      spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: 60_000,
+        env: GIT_ENV,
+      });
 
-    const malformed = spawnSync(
-      process.execPath,
-      [SCRIPT_PATH, '--after-commit=not-a-sha'],
-      { cwd: ROOT, encoding: 'utf8', timeout: 60_000, env: GIT_ENV },
-    );
+    const plain = run(['--print-capture-targets']);
+    expect(plain.status, plain.stderr).toBe(0);
+    expect(plain.stderr).toBe('');
+    expect(JSON.parse(plain.stdout)).toEqual({
+      script: 'evidence/plan-1876/tetris/capture.mjs',
+      targets: ['desktop'],
+      previewPort: 4862,
+    });
+
+    const space = run([
+      '--after-commit',
+      AFTER_COMMIT,
+      '--print-capture-targets',
+    ]);
+    const equals = run([
+      `--after-commit=${AFTER_COMMIT}`,
+      '--print-capture-targets',
+    ]);
+    for (const accepted of [space, equals]) {
+      expect(accepted.status, accepted.stderr).toBe(0);
+      expect(accepted.stderr).toBe('');
+      expect(accepted.stdout).not.toContain('building');
+    }
+    expect(
+      equals.stdout,
+      'both --after-commit forms must be equivalent',
+    ).toBe(space.stdout);
+
+    const mismatchedSpace = run([
+      '--after-commit',
+      '1'.repeat(40),
+      '--print-capture-targets',
+    ]);
+    const mismatchedEquals = run([
+      `--after-commit=${'1'.repeat(40)}`,
+      '--print-capture-targets',
+    ]);
+    for (const rejected of [mismatchedSpace, mismatchedEquals]) {
+      expect(rejected.status, rejected.stderr).not.toBe(0);
+      expect(rejected.stderr).toContain(
+        'does not match the pinned After commit',
+      );
+      expect(rejected.stdout).not.toContain('"script"');
+    }
+
+    const malformed = run([
+      '--after-commit=not-a-sha',
+      '--print-capture-targets',
+    ]);
     expect(malformed.status, malformed.stderr).not.toBe(0);
     expect(malformed.stderr).toContain(
       '--after-commit must be a 40-character lowercase sha',
@@ -553,13 +658,23 @@ describe('evidence/plan-1876/tetris evidence guard', () => {
           `main ${shot.phase === 'before' ? BEFORE_SHORT : AFTER_SHORT}`,
         );
         expect(row.viewport).toBe(shot.viewport);
+        expect(row.engine).toBe('Chromium');
+        expect(row.browserVersion).toBe(BROWSER_VERSION);
+        expect(row.dpr).toBe(1);
+        expect(row.theme).toBe('dark');
+        expect(row.reducedMotion).toBe('reduce');
+        expect(row.locale).toBe('zh-CN');
+        expect(row.timezone).toBe('UTC');
         expect(row.png).toEqual({ width: shot.width, height: shot.height });
         expect(row.bytes).toBe(shot.bytes);
         expect(row.sha256).toBe(shot.sha256);
       }
-      expect(readme).toContain(shot.file);
-      expect(readme).toContain(shot.sha256);
-      expect(readme).toContain(String(shot.bytes));
+      expect(
+        readme,
+        `README table row for ${shot.file}`,
+      ).toContain(
+        `| \`${shot.file}\` | \`${shot.viewport}\` | ${shot.bytes} | \`${shot.sha256}\` |`,
+      );
     }
   });
 });

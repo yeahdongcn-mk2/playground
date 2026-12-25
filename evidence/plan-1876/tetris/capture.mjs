@@ -197,9 +197,6 @@ function prepareRoot(root, phaseId) {
   }
 
   const viewPath = join(root, 'src', 'games', 'tetris', 'tetris-view.ts');
-  if (!existsSync(viewPath)) {
-    throw new Error(`Source tree not found at ${viewPath}.`);
-  }
   const viewSource = readFileSync(viewPath, 'utf8');
   if (sha256File(viewPath) !== pinned.tetrisViewSha256) {
     throw new Error(
@@ -517,56 +514,52 @@ async function capturePhase() {
   const phases = { ...previous.phases };
   let browserVersion = previous.meta?.browserVersion ?? null;
 
-  try {
-    const roots = {
-      before: resolve(CAPTURE_REPO_ROOT, PHASES.before.root),
-      after: resolve(CAPTURE_REPO_ROOT, PHASES.after.root),
-    };
-    // Validate both fixed archive trees before the first preview server starts,
-    // so a missing or drifted After tree cannot overwrite the Before evidence.
-    for (const phaseId of ['before', 'after']) {
-      prepareRoot(roots[phaseId], phaseId);
-    }
-    for (const [phaseIndex, phaseId] of ['before', 'after'].entries()) {
-      const phase = PHASES[phaseId];
-      const root = roots[phaseId];
-      const port = parsePreviewPort(
-        process.env.PREVIEW_PORT,
-        DEFAULT_PREVIEW_PORT + phaseIndex,
-      );
-      const origin = `http://127.0.0.1:${port}`;
-      let server = null;
-      let browser = null;
-      try {
-        await assertPortAvailable(port, '127.0.0.1', { serverName: 'dev' });
-        server = startDevServer(root, port);
-        await waitForPreviewServer(server, {
+  const roots = {
+    before: resolve(CAPTURE_REPO_ROOT, PHASES.before.root),
+    after: resolve(CAPTURE_REPO_ROOT, PHASES.after.root),
+  };
+  // Validate both fixed archive trees before the first preview server starts,
+  // so a missing or drifted After tree cannot overwrite the Before evidence.
+  for (const phaseId of ['before', 'after']) {
+    prepareRoot(roots[phaseId], phaseId);
+  }
+  for (const [phaseIndex, phaseId] of ['before', 'after'].entries()) {
+    const phase = PHASES[phaseId];
+    const root = roots[phaseId];
+    const port = parsePreviewPort(
+      process.env.PREVIEW_PORT,
+      DEFAULT_PREVIEW_PORT + phaseIndex,
+    );
+    const origin = `http://127.0.0.1:${port}`;
+    let server = null;
+    let browser = null;
+    try {
+      await assertPortAvailable(port, '127.0.0.1', { serverName: 'dev' });
+      server = startDevServer(root, port);
+      await waitForPreviewServer(server, {
+        origin,
+        port,
+        serverName: 'dev',
+        timeoutMs: 60_000,
+      });
+      browser = await launchCaptureBrowser(engine);
+      browserVersion = browser.version();
+      phases[phaseId] = phase.source;
+      for (const viewport of VIEWPORTS) {
+        const shot = await captureViewport(
+          browser,
+          engine,
           origin,
-          port,
-          serverName: 'dev',
-          timeoutMs: 60_000,
-        });
-        browser = await launchCaptureBrowser(engine);
-        browserVersion = browser.version();
-        phases[phaseId] = phase.source;
-        for (const viewport of VIEWPORTS) {
-          const shot = await captureViewport(
-            browser,
-            engine,
-            origin,
-            phaseId,
-            phase,
-            viewport,
-          );
-          shots[`${phaseId}/${viewport.label}`] = shot;
-        }
-      } finally {
-        await closeCaptureBrowser(browser);
-        await stopServer(server);
+          phaseId,
+          phase,
+          viewport,
+        );
+        shots[`${phaseId}/${viewport.label}`] = shot;
       }
+    } finally {
+      await closeCaptureBrowser(browser);
+      await stopServer(server);
     }
-  } finally {
-    // Written even when a later assertion fails so partial captures stay traceable.
   }
 
   assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS);

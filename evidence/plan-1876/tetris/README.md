@@ -85,10 +85,10 @@ After（默认端口 `4863`）的 Vite 开发服务器，用固定容器中的 C
 
 ## 不可变源码与截图链接
 
-以下链接固定到 `origin/main` 可达的 commit SHA，分支清理后仍有效：
+以下源码与未改字节的截图固定到 `origin/main` 可达的 commit SHA；`after-ready-1440x1000.png` 因本次修订按固定 `seed=2` 重新采集，链接指向 `main`（合并后即新字节，`789053b3` 中仍是未固定 seed 时的旧「下一块」字节）。分支清理后这些链接仍有效：
 
 - Before 源码 [`src/games/tetris/tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3d82e8f6f0cf3b87a7cc9902443e321a53b9b503/src/games/tetris/tetris-view.ts)
 - After 源码 [`src/games/tetris/tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/src/games/tetris/tetris-view.ts)、共享契约 [`src/share/gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/src/share/gamepad-controls.ts)、运行时 [`src/core/gamepad.ts`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/src/core/gamepad.ts)
 - Before 截图 [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/evidence/plan-1876/tetris/before-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/evidence/plan-1876/tetris/before-ready-320x640.png)
-- After 截图 [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/evidence/plan-1876/tetris/after-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/evidence/plan-1876/tetris/after-ready-320x640.png)
+- After 截图 [`1440x1000`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1876/tetris/after-ready-1440x1000.png) / [`320x640`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/evidence/plan-1876/tetris/after-ready-320x640.png)
 - 复采脚本与报告见 [`capture.mjs`](capture.mjs)、[`capture-report.json`](capture-report.json)，守卫单测见 [`tests/unit/evidence-plan-1876-tetris.test.ts`](../../../tests/unit/evidence-plan-1876-tetris.test.ts)。
