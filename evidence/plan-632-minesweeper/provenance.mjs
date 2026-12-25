@@ -16,15 +16,18 @@
  * `capture.mjs` calls `assertProductTrees` before any Vite build, so a drifted
  * checkout or baseline archive is refused instead of being captured under an
  * old commit label, and `assertRecordedAfterCommit` requires `--after-commit`
- * to equal the pinned After product commit.
+ * to equal the pinned main-reachable After product commit.
  *
  * The lane is frozen: the settlement overlay renders the current wall clock
  * (`timeLabel`) and the exported report card keeps that label, so a re-run
  * cannot reproduce the committed PNG bytes. The five committed PNGs are
- * historical evidence for `048cf47e`; do not overwrite them. The manifests are
- * `git archive d8a0e6c4` / `git archive 048cf47e` filtered to the shared
- * product roots and committed, so the check never depends on git history
- * inside the capture container. Re-check an expanded archive with:
+ * historical evidence for `b67b488a`, the squash merge of PR #672 on `main`;
+ * its product tree is byte-identical to the historical PR branch commit
+ * `048cf47e`, which is kept only as a provenance note. Do not overwrite the
+ * PNGs. The manifests are `git archive d8a0e6c4` / `git archive b67b488a`
+ * filtered to the shared product roots and committed, so the check never
+ * depends on git history inside the capture container. Re-check an expanded
+ * archive with:
  *
  *   node evidence/plan-632-minesweeper/provenance.mjs <archive-root> --lane before
  *   node evidence/plan-632-minesweeper/provenance.mjs <archive-root> --lane after
@@ -63,9 +66,9 @@ export {
 export const BEFORE_PRODUCT_COMMIT =
   'd8a0e6c46b775bd5e00aa28a097760eaa9a6fc02';
 
-/** Product commit the After screenshots serve (`git archive 048cf47e`). */
+/** Main-reachable product commit the After screenshots serve (`git archive b67b488a`). */
 export const AFTER_PRODUCT_COMMIT =
-  '048cf47ea991c26b98760a68625a40dc255ba451';
+  'b67b488a2584a2b71c41b7406a39c88adccf3bc5';
 
 /**
  * Aggregate sha256 over `BEFORE_PRODUCT_TREE_FILES`: paths sorted, each file

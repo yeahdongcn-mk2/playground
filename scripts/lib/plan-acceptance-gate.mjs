@@ -256,9 +256,6 @@ export const REMOTE_ONLY_GATE_IDS = Object.freeze(
  */
 export const VERIFY_PREPARATION_STEPS = Object.freeze([
   'Trust the git workspace in the container',
-  // YAML treats the unquoted `#632` in ci.yml as a comment; the step name
-  // GitHub actually displays is "Fetch frozen".
-  'Fetch frozen',
   'Install dependencies',
   'Install pre-commit',
   'Generate doc test counts',
