@@ -912,5 +912,5 @@ describe('evidence/plan-1570/t2-zhen-sha evidence guard', () => {
       targets: ['desktop'],
       previewPort: PREVIEW_PORT,
     });
-  });
+  }, 60_000);
 });

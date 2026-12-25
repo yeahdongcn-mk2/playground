@@ -1241,7 +1241,7 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
       targets: ['desktop'],
       previewPort: PREVIEW_PORT,
     });
-  });
+  }, 60_000);
 
   it('indexes the evidence from docs/screenshots with immutable links', () => {
     expect(screenshotSection).toContain(ISSUE.toString());

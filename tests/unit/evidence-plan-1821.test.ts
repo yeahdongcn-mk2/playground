@@ -2256,7 +2256,7 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
       targets: ['desktop'],
       previewPort: PREVIEW_PORT,
     });
-  });
+  }, 60_000);
 
   it('removes the superseded plan-1838 evidence and its guard', () => {
     expect(

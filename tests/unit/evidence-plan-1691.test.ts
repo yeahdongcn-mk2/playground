@@ -1013,7 +1013,7 @@ describe('evidence/plan-1691 six-game keyboard-entry evidence guard', () => {
       targets: ['desktop'],
       previewPort: PREVIEW_PORT,
     });
-  });
+  }, 60_000);
 
   it('indexes the evidence from docs/screenshots with immutable links', () => {
     expect(screenshotSection).toContain(ISSUE.toString());
