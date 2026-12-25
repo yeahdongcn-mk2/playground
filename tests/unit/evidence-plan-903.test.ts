@@ -34,6 +34,12 @@ import {
   digestProductTreeFiles,
 } from '../../evidence/plan-903/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  assertEvidenceReproPinsReachable,
+  checkEvidenceReproPin,
+  extractAllEvidenceReproPins,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 /**
  * Structure and provenance guards for the #903 Before / After evidence: the
@@ -49,6 +55,10 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  * The capture-provenance suite runs the real capture script as a child process,
  * but every case aborts before a Vite build or a browser launch: a non-pinned
  * After commit, drifted Before / After archives, and a missing After archive.
+ *
+ * The reproduction-pin suite uses the shared `origin/main` reachability contract
+ * for every README pin and, when both pinned commits are available locally,
+ * extracts the fixed archives to verify their product-tree manifests.
  */
 
 const MISSING_HISTORICAL_BUILD_ROOTS = new Set(
@@ -66,8 +76,15 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const BEFORE_COMMIT = 'da8ceedb74fde6efcf0b6468401b1b383ce2553b';
 const BEFORE_SHORT = 'da8ceedb';
 /** Product commit the After screenshots serve. */
-const AFTER_COMMIT = '5e1221fca82763fb351b15874ffbf3294bd04a79';
-const AFTER_SHORT = '5e1221fc';
+const AFTER_COMMIT = 'b805f57e130a2b80e31f837c6147058b728a3db1';
+const AFTER_SHORT = 'b805f57e';
+/**
+ * Historical PR branch commit; same product tree as `AFTER_COMMIT`, but not
+ * reachable from `origin/main` after the squash merge and never a repro pin.
+ */
+const HISTORICAL_AFTER_COMMIT =
+  '5e1221fca82763fb351b15874ffbf3294bd04a79';
+const HISTORICAL_AFTER_SHORT = '5e1221fc';
 const BEFORE_FILE_COUNT = 130;
 const AFTER_FILE_COUNT = 131;
 const CAPTURE_COMMAND =
@@ -76,6 +93,55 @@ const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
 const LEGACY_MARKER_COMMAND =
   /git\s+rev-parse\s+HEAD\s*>\s*\S*plan-903-after-commit/;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
+const PIN_GUARD_TEST_TIMEOUT_MS = 60_000;
+const ARCHIVE_PARITY_TEST_TIMEOUT_MS = 120_000;
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+function archiveIsLocal(commit: string): boolean {
+  if (!gitSucceeds(['cat-file', '-e', `${commit}^{commit}`])) {
+    return false;
+  }
+  return (
+    spawnSync('git', ['archive', '--format=tar', commit], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/**
+ * Archive parity needs both reproduction pins to be proven reachable from
+ * `origin/main` and available locally. A shallow clone skips this physical
+ * reconstruction instead of failing on history it cannot inspect.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every(
+    (commit) =>
+      checkEvidenceReproPin(commit, { root: ROOT }).status === 'reachable' &&
+      archiveIsLocal(commit),
+  );
+
+/**
+ * The historical PR branch commit is normally absent from a clean clone of
+ * `origin/main`; when its object is present locally, the suite can also prove
+ * the squash merge kept the same product tree.
+ */
+const HISTORICAL_ARCHIVE_AVAILABLE =
+  process.platform !== 'win32' && archiveIsLocal(HISTORICAL_AFTER_COMMIT);
 
 /**
  * Per-file timeout for the provenance guards that spawn the real capture script.
@@ -707,6 +773,167 @@ describe('evidence/plan-903', () => {
   });
 });
 
+describe('evidence/plan-903 reproduction pins', () => {
+  it('pins every reproduction commit to origin/main-reachable history', () => {
+    const pins = extractEvidenceReproPins(readme());
+    // The README archive recipes use the 8-character form; the extractor keeps
+    // pins exactly as written and the reachability check resolves them.
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BEFORE_SHORT,
+      AFTER_SHORT,
+    ]);
+    const allPins = extractAllEvidenceReproPins(readme());
+    expect(allPins.map((pin) => pin.commit)).toEqual([
+      BEFORE_SHORT,
+      AFTER_SHORT,
+      AFTER_COMMIT,
+    ]);
+    expect(allPins.map((pin) => pin.commit)).not.toContain(
+      HISTORICAL_AFTER_COMMIT,
+    );
+    expect(allPins.map((pin) => pin.commit)).not.toContain(
+      HISTORICAL_AFTER_SHORT,
+    );
+
+    // The historical PR branch commit stays only as a provenance note in the
+    // README; it must never return as a reproduction pin in any artifact.
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(readme()).not.toContain(`git archive ${historical}`);
+      expect(readme()).not.toContain(`--after-commit ${historical}`);
+      expect(readme()).not.toContain(`--after-commit=${historical}`);
+    }
+    expect(readme()).toContain(HISTORICAL_AFTER_COMMIT);
+    expect(script()).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(script()).not.toContain(HISTORICAL_AFTER_SHORT);
+    expect(JSON.stringify(report())).not.toContain(HISTORICAL_AFTER_COMMIT);
+    expect(report().afterCommit).toBe(AFTER_COMMIT);
+    expect(report().afterShort).toBe(AFTER_SHORT);
+
+    expect(
+      checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT }).status,
+      `After pin ${AFTER_COMMIT}`,
+    ).not.toBe('unreachable');
+    // `unknown` (shallow / missing history) is skipped; an unreachable pin
+    // throws inside the helper and fails this guard.
+    const summary = assertEvidenceReproPinsReachable(allPins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(allPins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  }, PIN_GUARD_TEST_TIMEOUT_MS);
+
+  it('skips unknown verdicts but rejects a provably unreachable pin', () => {
+    const unknown = assertEvidenceReproPinsReachable([AFTER_COMMIT], {
+      root: ROOT,
+      baseRef: 'refs/heads/does-not-exist',
+    });
+    expect(unknown.checked).toHaveLength(0);
+    expect(unknown.skipped).toHaveLength(1);
+    expect(unknown.skipped[0]?.status).toBe('unknown');
+
+    const historical = checkEvidenceReproPin(HISTORICAL_AFTER_COMMIT, {
+      root: ROOT,
+    });
+    if (historical.status === 'unreachable') {
+      expect(() =>
+        assertEvidenceReproPinsReachable([HISTORICAL_AFTER_COMMIT], {
+          root: ROOT,
+        }),
+      ).toThrow(/is not reachable from origin\/main/);
+    } else {
+      expect(historical.status).toBe('unknown');
+    }
+  });
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'rebuilds both pinned product trees from origin/main',
+    () => {
+      for (const [lane, commit, expectedSha, expectedCount, expectedFiles] of [
+        [
+          'before',
+          BEFORE_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          BEFORE_FILE_COUNT,
+          BEFORE_PRODUCT_TREE_FILES,
+        ],
+        [
+          'after',
+          AFTER_COMMIT,
+          AFTER_PRODUCT_TREE_SHA256,
+          AFTER_FILE_COUNT,
+          AFTER_PRODUCT_TREE_FILES,
+        ],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-903-${lane}-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            },
+          );
+          expect(
+            extracted.status,
+            `${lane} git archive ${commit} failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} product tree`).toBe(expectedSha);
+          expect(Object.keys(tree.files), `${lane} product file count`).toHaveLength(
+            expectedCount,
+          );
+          expect(tree.files, `${lane} product tree manifest`).toEqual(
+            expectedFiles,
+          );
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+
+      if (HISTORICAL_ARCHIVE_AVAILABLE) {
+        const root = mkdtempSync(join(tmpdir(), 'plan-903-historical-after-'));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            [
+              '-c',
+              `git archive ${HISTORICAL_AFTER_COMMIT} | tar -x -C ${JSON.stringify(root)}`,
+            ],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 120_000,
+              env: GIT_ENV,
+            },
+          );
+          expect(
+            extracted.status,
+            `historical git archive failed: ${extracted.stderr ?? ''}`,
+          ).toBe(0);
+          const tree = computeProductTreeDigest(root);
+          expect(
+            tree.sha256,
+            'historical After commit must keep the same product tree',
+          ).toBe(AFTER_PRODUCT_TREE_SHA256);
+          expect(
+            Object.keys(tree.files),
+            'historical After product file count',
+          ).toHaveLength(AFTER_FILE_COUNT);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+    ARCHIVE_PARITY_TEST_TIMEOUT_MS,
+  );
+});
+
 /**
  * Behavioural guards for the capture script's provenance wiring.
  *
@@ -949,7 +1176,7 @@ describe('evidence/plan-903/capture provenance', () => {
 
 /**
  * Contract guards for `evidence/plan-903/provenance.mjs`: the module pins the
- * `git archive da8ceedb` / `git archive 5e1221fc` product trees so the #903
+ * `git archive da8ceedb` / `git archive b805f57e` product trees so the #903
  * screenshots cannot be labelled with one commit while building another tree.
  *
  * The tests never shell out to git. The pinned manifests are fixture data; the
