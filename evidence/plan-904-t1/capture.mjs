@@ -48,6 +48,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
@@ -153,35 +154,9 @@ const IMPORT_FILE_TEXT = JSON.stringify({
 const IMPORT_MESSAGE = `将用存档里的 ${IMPORT_KEY_COUNT} 个键整份覆盖本机数据。`;
 const IMPORT_STATUS = `已导入 ${IMPORT_KEY_COUNT} 个键`;
 
-const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
-
-/**
- * Optional explicit After product commit for container runs without git.
- *
- * The shared parser accepts both `--after-commit <sha>` and
- * `--after-commit=<sha>`, so an equals-form value is no longer silently
- * ignored, and a missing, empty or malformed value throws a usage error before
- * any build starts. A null result keeps the existing `git rev-parse HEAD` /
- * prepared-marker fallback in {@link afterCommit}.
- */
-const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
-
-if (isPrintCaptureTargetsRequested(ARGS)) {
-  printCaptureTargets(
-    SCRIPT_NAME,
-    DECLARED_CAPTURE_TARGETS,
-    DEFAULT_PREVIEW_PORT,
-  );
-}
-
-const ENGINE = parseCaptureEngine(ARGS);
 const REPO_ROOT = CAPTURE_REPO_ROOT;
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = AFTER_PORT + 1;
-const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
-const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
 const RECORDS_HASH = '#/records';
 
 function pageUrl(origin) {
@@ -738,13 +713,13 @@ function assertRecord(record) {
   assertAfterState(record);
 }
 
-function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null && /^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
-    return AFTER_COMMIT_ARG;
+function afterCommit(afterCommitArg = null, repoRoot = REPO_ROOT) {
+  if (afterCommitArg !== null && /^[0-9a-f]{40}$/.test(afterCommitArg)) {
+    return afterCommitArg;
   }
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
+      cwd: repoRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
@@ -752,152 +727,313 @@ function afterCommit() {
     // Fall through to the prepared marker (container runs without git).
   }
   try {
-    return readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
+    return readFileSync(join(repoRoot, AFTER_COMMIT_FILE), 'utf8').trim();
   } catch {
     return 'unavailable';
   }
 }
 
-async function capturePhase(browser, origin, phase) {
+export async function capturePhase(browser, origin, phase, options = {}) {
+  const {
+    capture: captureOne = capture,
+    assertRecord: assertOne = assertRecord,
+    unlink = unlinkSync,
+    log = console,
+  } = options;
   const records = [];
-  for (const viewport of VIEWPORTS) {
-    for (const state of ['empty', 'list']) {
-      const record = await capture(browser, origin, phase, viewport, state);
-      assertRecord(record);
-      records.push(record);
-      console.log(
-        JSON.stringify({
-          name: record.name,
-          phase,
-          state,
-          viewport: viewport.label,
-          png: record.png,
-          sha256: record.sha256,
-          scrollWidth: record.state.scrollWidth,
-          clientWidth: record.state.clientWidth,
-          importButton: record.state.importButton?.box ?? null,
-        }),
-      );
+  const tempPaths = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      for (const state of ['empty', 'list']) {
+        const record = await captureOne(browser, origin, phase, viewport, state);
+        // Remember the temp path before assertion so a record that fails
+        // `assertRecord` is still cleaned up even though it never joins
+        // `records`.
+        tempPaths.push(record.tempPath);
+        assertOne(record);
+        records.push(record);
+        log.log(
+          JSON.stringify({
+            name: record.name,
+            phase,
+            state,
+            viewport: viewport.label,
+            png: record.png,
+            sha256: record.sha256,
+            scrollWidth: record.state.scrollWidth,
+            clientWidth: record.state.clientWidth,
+            importButton: record.state.importButton?.box ?? null,
+          }),
+        );
+      }
     }
+    return records;
+  } catch (error) {
+    // Nothing from this round is handed back on failure, so remove every
+    // `.png.tmp` it produced. The caller has no temp path for these records,
+    // including one whose assertion failed before it joined `records`.
+    for (const tempPath of tempPaths) {
+      try {
+        unlink(tempPath);
+      } catch {
+        // Best-effort: cleanup must never mask the capture or assertion error.
+      }
+    }
+    throw error;
   }
-  return records;
 }
 
 /** After-only confirmation and imported states, one per viewport. */
-async function captureAfterImportStates(browser, origin) {
+export async function captureAfterImportStates(browser, origin, options = {}) {
+  const {
+    capture: captureOne = capture,
+    assertRecord: assertOne = assertRecord,
+    unlink = unlinkSync,
+    log = console,
+  } = options;
   const records = [];
-  for (const viewport of VIEWPORTS) {
-    for (const state of ['confirm', 'imported']) {
-      const record = await capture(browser, origin, 'after', viewport, state);
-      assertRecord(record);
-      records.push(record);
-      console.log(
-        JSON.stringify({
-          name: record.name,
-          phase: 'after',
+  const tempPaths = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      for (const state of ['confirm', 'imported']) {
+        const record = await captureOne(
+          browser,
+          origin,
+          'after',
+          viewport,
           state,
-          viewport: viewport.label,
-          png: record.png,
-          sha256: record.sha256,
-          dialog: record.state.dialog?.box ?? null,
-          status: record.state.importStatus.text,
-        }),
-      );
+        );
+        tempPaths.push(record.tempPath);
+        assertOne(record);
+        records.push(record);
+        log.log(
+          JSON.stringify({
+            name: record.name,
+            phase: 'after',
+            state,
+            viewport: viewport.label,
+            png: record.png,
+            sha256: record.sha256,
+            dialog: record.state.dialog?.box ?? null,
+            status: record.state.importStatus.text,
+          }),
+        );
+      }
     }
+    return records;
+  } catch (error) {
+    for (const tempPath of tempPaths) {
+      try {
+        unlink(tempPath);
+      } catch {
+        // Best-effort: cleanup must never mask the capture or assertion error.
+      }
+    }
+    throw error;
   }
-  return records;
 }
 
-mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
+/**
+ * Run both phases against the baseline and current trees and publish the evidence.
+ *
+ * Dependencies are injectable so the guard suite can exercise the failure-path
+ * cleanup and teardown contract without launching Vite or Chromium. The CLI
+ * arguments are unchanged: the entry point validates an explicit
+ * `--after-commit` before any build starts and keeps the declaration-only
+ * `--print-capture-targets` branch.
+ */
+export async function runCapture(options = {}) {
+  const {
+    repoRoot = REPO_ROOT,
+    env = process.env,
+    engine = parseCaptureEngine([]),
+    afterCommitArg = null,
+    beforeRoot: beforeRootOption,
+    prepareBeforeRoot: prepareBefore = prepareBeforeRoot,
+    afterCommit: resolveAfterCommit = afterCommit,
+    buildTree: build = buildTree,
+    startPreview: start = startPreview,
+    stopServer: stop = stopServer,
+    assertPort = assertPortAvailable,
+    waitForPreview = waitForPreviewServer,
+    launchBrowser = launchCaptureBrowser,
+    closeBrowser = closeCaptureBrowser,
+    capturePhase: capturePhaseRuns = capturePhase,
+    captureAfterImportStates: captureAfterImportRuns = captureAfterImportStates,
+    assertTargets = assertAllDeclaredCaptureTargets,
+    mkdir = mkdirSync,
+    rename = renameSync,
+    unlink = unlinkSync,
+    writeFile = writeFileSync,
+    log = console,
+  } = options;
 
-const beforeRoot = resolve(
-  REPO_ROOT,
-  process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
-);
-prepareBeforeRoot(beforeRoot);
-buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(REPO_ROOT, `after (${afterCommit().slice(0, 8)})`);
+  const afterPort = parsePreviewPort(env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
+  const beforePort = afterPort + 1;
+  const afterOrigin = `http://127.0.0.1:${afterPort}`;
+  const beforeOrigin = `http://127.0.0.1:${beforePort}`;
 
-let beforeServer = null;
-let afterServer = null;
-let browser = null;
-const records = [];
-let published = false;
-try {
-  await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
-  await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
+  mkdir(join(repoRoot, EVIDENCE_DIR), { recursive: true });
 
-  beforeServer = startPreview(beforeRoot, BEFORE_PORT);
-  await waitForPreviewServer(beforeServer, {
-    origin: BEFORE_ORIGIN,
-    port: BEFORE_PORT,
-    timeoutMs: 60_000,
-  });
-  browser = await launchCaptureBrowser(ENGINE);
-  records.push(...(await capturePhase(browser, BEFORE_ORIGIN, 'before')));
-  await stopServer(beforeServer);
-  beforeServer = null;
+  const beforeRoot =
+    beforeRootOption ?? resolve(repoRoot, env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT);
+  prepareBefore(beforeRoot);
+  build(beforeRoot, `before (${BASELINE_SHORT})`);
+  const resolvedAfterCommit = resolveAfterCommit(afterCommitArg, repoRoot);
+  build(repoRoot, `after (${resolvedAfterCommit.slice(0, 8)})`);
 
-  afterServer = startPreview(REPO_ROOT, AFTER_PORT);
-  await waitForPreviewServer(afterServer, {
-    origin: AFTER_ORIGIN,
-    port: AFTER_PORT,
-    timeoutMs: 60_000,
-  });
-  records.push(...(await capturePhase(browser, AFTER_ORIGIN, 'after')));
-  records.push(...(await captureAfterImportStates(browser, AFTER_ORIGIN)));
-
-  assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
-    source: SCRIPT_NAME,
-  });
-
-  // Publish only after every assertion passed, so a failed run cannot replace
-  // the committed evidence.
-  for (const record of records) {
-    renameSync(record.tempPath, record.path);
-  }
-
-  const report = {
-    engine: engineLabel(ENGINE),
-    imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
-    previewPort: AFTER_PORT,
-    beforePort: BEFORE_PORT,
-    beforeCommit: BASELINE_COMMIT,
-    afterCommit: afterCommit(),
-    page: RECORDS_HASH,
-    viewports: VIEWPORTS,
-    scenarios: ['empty', 'list', 'confirm', 'imported'],
-    seededStorage: SEEDED_STORAGE.map(([key, value]) => ({ key, value })),
-    seededRecord: SEEDED_RECORD,
-    importedRecord: IMPORTED_RECORD,
-    importFile: JSON.parse(IMPORT_FILE_TEXT),
-    importMessage: IMPORT_MESSAGE,
-    importStatus: IMPORT_STATUS,
-    rows: records.map((record) => ({
-      file: record.name,
-      phase: record.phase,
-      scenario: record.scenario,
-      viewport: record.viewport,
-      url: record.url,
-      png: record.png,
-      sha256: record.sha256,
-      pageErrors: record.pageErrors,
-      state: record.state,
-    })),
+  let beforeServer = null;
+  let afterServer = null;
+  let browser = null;
+  const records = [];
+  const pendingTempPaths = new Set();
+  let published = false;
+  const remember = (captured) => {
+    for (const record of captured) {
+      records.push(record);
+      pendingTempPaths.add(record.tempPath);
+    }
   };
-  writeFileSync(
-    join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json'),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
-  published = true;
-  console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
-} finally {
-  if (!published) {
+  const teardownErrors = [];
+  let bodyFailed = false;
+  let bodyError = null;
+  try {
+    await assertPort(afterPort, '127.0.0.1', { serverName: 'preview' });
+    await assertPort(beforePort, '127.0.0.1', { serverName: 'preview' });
+
+    beforeServer = start(beforeRoot, beforePort);
+    await waitForPreview(beforeServer, {
+      origin: beforeOrigin,
+      port: beforePort,
+      timeoutMs: 60_000,
+    });
+    browser = await launchBrowser(engine);
+    remember(await capturePhaseRuns(browser, beforeOrigin, 'before'));
+    await stop(beforeServer);
+    beforeServer = null;
+
+    afterServer = start(repoRoot, afterPort);
+    await waitForPreview(afterServer, {
+      origin: afterOrigin,
+      port: afterPort,
+      timeoutMs: 60_000,
+    });
+    remember(await capturePhaseRuns(browser, afterOrigin, 'after'));
+    remember(await captureAfterImportRuns(browser, afterOrigin));
+
+    assertTargets(DECLARED_CAPTURE_TARGETS, {
+      source: SCRIPT_NAME,
+    });
+
+    // Publish only after every assertion passed, so a failed run cannot replace
+    // the committed evidence.
     for (const record of records) {
-      unlinkSync(record.tempPath);
+      rename(record.tempPath, record.path);
+      pendingTempPaths.delete(record.tempPath);
+    }
+
+    const report = {
+      engine: engineLabel(engine),
+      imageDigest: env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
+      previewPort: afterPort,
+      beforePort,
+      beforeCommit: BASELINE_COMMIT,
+      afterCommit: resolvedAfterCommit,
+      page: RECORDS_HASH,
+      viewports: VIEWPORTS,
+      scenarios: ['empty', 'list', 'confirm', 'imported'],
+      seededStorage: SEEDED_STORAGE.map(([key, value]) => ({ key, value })),
+      seededRecord: SEEDED_RECORD,
+      importedRecord: IMPORTED_RECORD,
+      importFile: JSON.parse(IMPORT_FILE_TEXT),
+      importMessage: IMPORT_MESSAGE,
+      importStatus: IMPORT_STATUS,
+      rows: records.map((record) => ({
+        file: record.name,
+        phase: record.phase,
+        scenario: record.scenario,
+        viewport: record.viewport,
+        url: record.url,
+        png: record.png,
+        sha256: record.sha256,
+        pageErrors: record.pageErrors,
+        state: record.state,
+      })),
+    };
+    writeFile(
+      join(repoRoot, EVIDENCE_DIR, 'capture-report.json'),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    published = true;
+    log.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
+  } catch (error) {
+    bodyFailed = true;
+    bodyError = error;
+  } finally {
+    if (!published) {
+      // Only temp files that were never renamed are still ours to remove; a
+      // partial publish must not unlink an already-published final path.
+      for (const tempPath of pendingTempPaths) {
+        try {
+          unlink(tempPath);
+        } catch {
+          // Best-effort: a cleanup error must not mask the original failure.
+        }
+      }
+    }
+    // Teardown still runs after a cleanup error, and when !published the
+    // original failure wins over any teardown error.
+    const teardown = [
+      () => closeBrowser(browser),
+      () => stop(beforeServer),
+      () => stop(afterServer),
+    ];
+    for (const step of teardown) {
+      try {
+        await step();
+      } catch (error) {
+        teardownErrors.push(error);
+      }
     }
   }
-  await closeCaptureBrowser(browser);
-  await stopServer(beforeServer);
-  await stopServer(afterServer);
+  if (bodyFailed) {
+    throw bodyError;
+  }
+  if (teardownErrors.length > 0) {
+    throw teardownErrors[0];
+  }
+}
+
+/**
+ * Optional explicit After product commit for container runs without git.
+ *
+ * The shared parser accepts both `--after-commit <sha>` and
+ * `--after-commit=<sha>`, so an equals-form value is no longer silently
+ * ignored, and a missing, empty or malformed value throws a usage error before
+ * any build starts. A null result keeps the existing `git rev-parse HEAD` /
+ * prepared-marker fallback in {@link afterCommit}.
+ */
+async function main(argv = process.argv.slice(2)) {
+  const ARGS = argv;
+  const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
+
+  if (isPrintCaptureTargetsRequested(ARGS)) {
+    printCaptureTargets(
+      SCRIPT_NAME,
+      DECLARED_CAPTURE_TARGETS,
+      DEFAULT_PREVIEW_PORT,
+    );
+    return;
+  }
+
+  const ENGINE = parseCaptureEngine(ARGS);
+  await runCapture({ engine: ENGINE, afterCommitArg: AFTER_COMMIT_ARG });
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  await main();
 }
