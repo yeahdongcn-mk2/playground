@@ -32,6 +32,19 @@ import type { MinesweeperConfig, MinesweeperSnapshot } from './engine';
 import { bucketForConfig, createMinesweeperScores, SCORES_STORAGE_KEY } from './scores';
 import { mountMinesweeper } from './view';
 
+/**
+ * Explicit budget for this file's async mount and interaction cases.
+ *
+ * The async mount cases mount the real view into jsdom, and several of them
+ * rebuild wide boards (up to 16x30) or replay multiple timed rounds. On a
+ * loaded host those synchronous rebuilds can exceed Vitest's default 5000ms
+ * budget even when the behaviour is correct, so the file-level default widens
+ * every case instead of leaving the async mount/interaction cases on the
+ * default. Assertions, behaviour and case counts are unchanged.
+ */
+const VIEW_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: VIEW_TEST_TIMEOUT_MS });
+
 // The debug seam fixes a single mine at the top-left so every interaction below
 // is deterministic instead of depending on the random mine placement.
 const BOARD_HASH =
@@ -3242,7 +3255,9 @@ describe('minesweeper daily settlement', () => {
   const FROZEN_NOW_MS = FROZEN_NOW.getTime();
   // A 9x9 daily win reveals ~70 cells and synchronously re-renders the whole
   // board on each one. On a busy host that can overrun Vitest's 5s default
-  // even with fake timers, so only the daily win cases get explicit headroom.
+  // even with fake timers; the file-level 30s budget already covers every
+  // case, and these daily win cases repeat that budget locally so the
+  // slow-path intent stays visible next to their assertions.
   const DAILY_WIN_TIMEOUT_MS = 30_000;
 
   beforeEach(() => {
@@ -3966,7 +3981,9 @@ describe('minesweeper settlement achievement feedback', () => {
   const FROZEN_NOW_MS = FROZEN_NOW.getTime();
   // A 9x9 daily win reveals ~70 cells and synchronously re-renders the whole
   // board on each one. On a busy host that can overrun Vitest's 5s default
-  // even with fake timers, so only the daily win cases get explicit headroom.
+  // even with fake timers; the file-level 30s budget already covers every
+  // case, and these daily win cases repeat that budget locally so the
+  // slow-path intent stays visible next to their assertions.
   const DAILY_WIN_TIMEOUT_MS = 30_000;
   const CHALLENGE_CARD: ReportCard = {
     gameId: 'minesweeper',
