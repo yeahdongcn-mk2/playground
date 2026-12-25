@@ -208,6 +208,51 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1822/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1822.test.ts` 只读校验 2 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、capture.mjs 的固定 commit、README 的 Before / After 分组与 `pr-evidence-links` 契约、复采命令与来源链接、以及本节来源索引的不可变链接；不启动浏览器或容器。
 
+## 贪食蛇手柄连接提示 Before/After 来源（Issue #1876 / 子任务 t1）
+
+- 目的：记录贪食蛇视图接入手柄输入与连接提示前后的真实 Before / After 证据：Before 基线注入标准手柄也不渲染 `gamepad-hint`，原有 `.snake-hint` 保持一条；After 在 `.snake-panel` 现有提示紧前方渲染唯一 `gamepad-hint`，文案取 `gamepadHintFor('snake')`，断开手柄后移除、重新连接后恢复。
+- 证据入口与逐图说明：[`evidence/plan-1876/snake/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1876/snake/README.md)（仓库内相对入口 [`evidence/plan-1876/snake/`](../../evidence/plan-1876/snake/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json`、`after-product.patch` 与 **4 张 PNG**（桌面 `1440×1000` 与手机 `320×640` 的 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`，main 可达）；源码固定链接：[Before `snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3d82e8f6f0cf3b87a7cc9902443e321a53b9b503/src/games/snake/snake-view.ts)。After：main 可达基线 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503` 加仓库内补丁 `after-product.patch`（重建历史产品提交 `b980c13a3826e794bdb686bae399647a0f2c2ef2` 的同一产品树，应用时带 `--unidiff-zero`）；应用后 `snake-view.ts` 与 main 可达提交 `15546480dc67b4ac93cc57ed9211a50b7f0e6027` 逐字节相同，源码固定链接：[After `snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/games/snake/snake-view.ts)。两阶段注入同一标准手柄（`index: 0`、`connected: true`、`mapping: 'standard'`）。
+- 场景与口径：固定页面 `#/games/snake?debug=1&food=11,10` 的 READY 状态；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；桌面 `1440×1000` 视口截图与手机 `320×640`（DPR 2、移动端 touch、整页截图，PNG 宽 640）。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树并给 After 树应用 `after-product.patch`，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1876/snake/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1876-snake.test.ts` 只读校验 4 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告与两阶段来源、补丁重建、README 复采命令与来源链接；不启动浏览器或容器。
+
+## 俄罗斯方块手柄连接提示 Before/After 来源（Issue #1876 / 子任务 t2）
+
+- 目的：记录俄罗斯方块 READY 页面接入手柄输入与连接提示前后的真实 Before / After 证据：Before 基线注入标准手柄后不渲染 `gamepad-hint`，原有 `.tetris-hint` 文案不变；After 在 `.tetris-panel` 内既有 `.tetris-hint` 之后渲染唯一 `gamepad-hint`，文案取 `gamepadHintFor('tetris')`。
+- 证据入口与逐图说明：[`evidence/plan-1876/tetris/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1876/tetris/README.md)（仓库内相对入口 [`evidence/plan-1876/tetris/`](../../evidence/plan-1876/tetris/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json` 与 **4 张 PNG**（桌面 `1440×1000` 与手机 `320×640` 的 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`，main 可达）；源码固定链接：[Before `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3d82e8f6f0cf3b87a7cc9902443e321a53b9b503/src/games/tetris/tetris-view.ts)。After：固定提交 `789053b3e11ef51fe2b3719616ce6b2990d1c08a`（`789053b3`，PR #1899 的 squash 合并提交，main 可达）；源码固定链接：[After `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/789053b3e11ef51fe2b3719616ce6b2990d1c08a/src/games/tetris/tetris-view.ts)。两阶段注入同一标准手柄（`index: 0`、`connected: true`、`mapping: 'standard'`）。
+- 场景与口径：固定页面 `#/games/tetris?debug=1&piece=T&seed=2` 的 READY 状态；`seed=2` 固定 debug 7-bag，使「下一块」预览保持为 `I`，四张截图逐字节可复现；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；桌面 `1440×1000` 与手机 `320×640` 视口截图（DPR 1）。
+- 复采命令（固定容器入口；两棵固定树先在宿主用 `git archive` 展开，Before `3d82e8f6`、After `789053b3`，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1876/tetris/capture.mjs --after-commit 789053b3e11ef51fe2b3719616ce6b2990d1c08a`。
+- 证据守卫：`tests/unit/evidence-plan-1876-tetris.test.ts` 只读校验 4 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告 provenance 与两阶段来源、`--after-commit` 契约、README 复采命令与来源链接；不启动浏览器或容器。
+
+## 2048 手柄输入与连接提示 Before/After 来源（Issue #1876 / 子任务 t3）
+
+- 目的：记录 2048 接入手柄前后 READY / 暂停场景的真实 Before / After 证据：Before 基线手柄动作被忽略且无连接提示；After 方向键左 / 左摇杆在 READY 开始并合并到 60 分、Start 进入暂停，操作面板内渲染唯一 `gamepad-hint`，文案取 `gamepadHintFor('2048')`。
+- 证据入口与逐图说明：[`evidence/plan-1876/2048/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1876/2048/README.md)（仓库内相对入口 [`evidence/plan-1876/2048/`](../../evidence/plan-1876/2048/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json`、`after-product.patch` 与 **8 张 PNG**（桌面 `1440×1000` 与手机 `320×640` 的 READY / 暂停 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503`（`3d82e8f6`，main 可达）；源码固定链接：[Before `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3d82e8f6f0cf3b87a7cc9902443e321a53b9b503/src/games/2048/view.ts)。After：main 可达基线 `3d82e8f6f0cf3b87a7cc9902443e321a53b9b503` 加仓库内补丁 `after-product.patch`（重建历史产品提交 `4fcaa682060e5c471da2db7e06a26e9e4e52baef` 的同一产品树，应用时带 `--unidiff-zero`）；应用后 `view.ts` 与 main 可达提交 `15546480dc67b4ac93cc57ed9211a50b7f0e6027` 逐字节相同，源码固定链接：[After `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/games/2048/view.ts)。两阶段注入同一标准手柄（`index: 0`、`connected: true`、`mapping: 'standard'`）。
+- 场景与口径：固定页面 `#/games/2048?debug=1&board=<board>&seed=135`，覆盖 `ready`（仅连接手柄）与 `paused`（使用真实轮询路径按下再松手手柄动作）两个场景；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC、固定时钟 `2026-12-22T12:00:00Z`；桌面 `1440×1000` 视口截图与手机 `320×640`（DPR 2、移动端 touch、整页截图，PNG 宽 640）。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树并给 After 树应用 `after-product.patch`，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1876/2048/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1876-2048.test.ts` 只读校验 8 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告与两阶段来源、补丁重建、README 复采命令与来源链接；不启动浏览器或容器。
+
+## 打砖块手柄输入与连接提示 Before/After 来源（Issue #1876 / 子任务 t4）
+
+- 目的：记录打砖块接入手柄前后 READY / 暂停场景的真实 Before / After 证据：Before 基线手柄动作被忽略且无连接提示；After A 在 READY 开始并发球、Start 进入暂停，操作面板内渲染唯一 `gamepad-hint`，文案取 `gamepadHintFor('breakout')`。
+- 证据入口与逐图说明：[`evidence/plan-1876/breakout/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1876/breakout/README.md)（仓库内相对入口 [`evidence/plan-1876/breakout/`](../../evidence/plan-1876/breakout/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json` 与 **8 张 PNG**（桌面 `1440×1000` 与手机 `320×640` 的 READY / 暂停 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `66247d67693a92673e99701f32f1ce1f3ed90a95`（`66247d67`，main 可达）；源码固定链接：[Before `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/66247d67693a92673e99701f32f1ce1f3ed90a95/src/games/breakout/view.ts)。After：固定提交 `8b03f8b052cdb38e944f19c94abe497be98a453b`（`8b03f8b0`，main 可达 squash 合并提交）；源码固定链接：[After `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/8b03f8b052cdb38e944f19c94abe497be98a453b/src/games/breakout/view.ts)。两阶段注入同一标准手柄（`index: 0`、`connected: true`、`mapping: 'standard'`）。
+- 场景与口径：固定页面 `#/games/breakout?debug=1&seed=99`，覆盖 `ready`（仅连接手柄）与 `paused`（使用真实轮询路径按下再松手手柄动作）两个场景；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC、固定时钟 `2026-12-22T12:00:00Z`；桌面 `1440×1000` 视口截图与手机 `320×640`（DPR 2、移动端 touch、整页截图，PNG 宽 640）。
+- 复采命令（固定容器入口；两棵固定树先在宿主用 `git archive` 展开，Before `66247d67`、After `8b03f8b0`，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1876/breakout/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1876-breakout.test.ts` 只读校验 8 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告与两阶段来源、README 复采命令与来源链接；不启动浏览器或容器。
+
+## 扫雷手柄连接提示 Before/After 来源（Issue #1877 / 子任务 t1）
+
+- 目的：记录扫雷连接标准手柄时在 `.minesweeper-panel` 第一张操作卡片追加唯一 `gamepad-hint` 的真实 Before / After 证据：Before 基线即使连接手柄也只有原有指针与键盘操作说明；After 显示 `gamepadHintFor('minesweeper')` 的唯一连接提示。
+- 证据入口与逐图说明：[`evidence/plan-1877/t1/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1877/t1/README.md)（仓库内相对入口 [`evidence/plan-1877/t1/`](../../evidence/plan-1877/t1/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json` 与 **4 张 PNG**（桌面 `1440×1000` 与手机 `320×640` 的 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `be7968ed38d26f5715206852d44a01e0a231d50a`（`be7968ed`，main 可达）；源码固定链接：[Before `minesweeper/view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/be7968ed38d26f5715206852d44a01e0a231d50a/src/games/minesweeper/view.ts)。After：固定提交 `4de690f6cd49b7cbaa542968aefea1399dab3417`（`4de690f6`，main 可达 squash 合并提交）；源码固定链接：[After `minesweeper/view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4de690f6cd49b7cbaa542968aefea1399dab3417/src/games/minesweeper/view.ts)。两阶段注入同一假标准手柄（`index: 0`、`connected: true`、`mapping: 'standard'`）。
+- 场景与口径：固定页面 `#/games/minesweeper?debug=1` 的 9×9 READY 默认画面（状态「待开始」、81 格）；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；桌面 `1440×1000`（DPR 1）与触屏手机 `320×640`（DPR 2.625）整页截图。
+- 复采命令（固定容器入口；两棵固定树先在宿主用 `git archive` 展开，Before `be7968ed`、After `4de690f6`，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1877/t1/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1877-t1.test.ts` 只读校验 4 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、README 复采命令与来源链接；不启动浏览器或容器。
+
 ## 镇煞手柄连接提示 Before/After 来源（Issue #1877 / 子任务 t2）
 
 - 目的：记录镇煞连接标准手柄时新增唯一 `gamepad-hint` 连接提示的真实 Before / After 证据：Before 基线即使连接手柄也只有原有三张键盘提示卡片；After 产品提交在第四张提示卡片显示「A 按下格挡并蓄势，松开蓄势后棍击，Y 重新开始」。完整六款游戏三端手柄 e2e 与 Before / After 证据由 #1878 承接。
@@ -223,6 +268,15 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - Before：固定基线 `3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a`（`3c2316d8`，本任务起点 `main`），产品树摘要 `df4937ed32c0ead965a0a84092677c0116c45685c81a68a2128dfb23960cd1b8`（176 个文件），源码固定链接：[Before `app.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a/src/app/app.ts)。After：产品提交 `15546480dc67b4ac93cc57ed9211a50b7f0e6027`（`15546480`，含六款游戏手柄接入；`src/` 与最终 PR head 逐字节相同），产品树摘要 `65bfcf2edf3b815fbb149076a3d3000194b7d9ddb4ddd2bc1883a5efc7423047`（178 个文件），源码固定链接：[After `gamepad-controls.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/share/gamepad-controls.ts)、[After `gamepad.ts`](https://github.com/yeahdongcn-mk2/playground/blob/15546480dc67b4ac93cc57ed9211a50b7f0e6027/src/core/gamepad.ts)。两阶段注入相同标准手柄（桌面就绪 1 把；双人入口 / 进行中 2 把；手机 0 把），深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；Before 六款就绪 / 初始场景断言 `gamepad-hint` 为 0，After 断言每款恰好 1 个且文案匹配共享契约，双人对局断言两位玩家均在运行且 HUD 显示「玩家 1」「玩家 2」。
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1878/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1878.test.ts` 只读校验 22 张 PNG 的清单 / 签名 / 尺寸 / sha256、报告逐项断言与两阶段来源（产品树与 `src/` 摘要、关键源码 sha256）、README 复采命令与来源链接、证据脚本的固定 commit / 树校验顺序、以及本节来源索引的不可变链接；不启动浏览器或容器。
+
+## 六款游戏卡手柄提示 Before/After 来源（Issue #1879 / 子任务 t1）
+
+- 目的：记录六款完整游戏的 `meta.controls` 末尾各追加一条 `手柄：...` 提示后，大厅六张游戏卡（`[data-testid="game-card-<id>"]` 的 `.game-card-genre`）的真实 Before / After 证据：Before 卡片只显示原有 controls 文案；After 保留原有文案并在末尾追加与 `GAMEPAD_HINTS` 一致的 `手柄：...` 提示。
+- 证据入口与逐图说明：[`evidence/plan-1879/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1879/README.md)（仓库内相对入口 [`evidence/plan-1879/`](../../evidence/plan-1879/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json`、`after-product.patch` 与 **12 张 PNG**（桌面 `1440×1000` 视口内六张游戏卡各一张 Before / After 裁切图）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `dac430ba0d6582d9d1f5a31579eb0f542fdca607`（`dac430ba`，main 可达）；源码固定链接：[Before `snake/index.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/games/snake/index.ts)、[Before `hub.ts`](https://github.com/yeahdongcn-mk2/playground/blob/dac430ba0d6582d9d1f5a31579eb0f542fdca607/src/app/hub.ts)。After：main 可达基线 `dac430ba0d6582d9d1f5a31579eb0f542fdca607` 加仓库内补丁 `after-product.patch`（重建历史产品提交 `b21ce77827baa6f12bf594f139aa4c7e561336fd` 的同一产品树，应用时带 `--unidiff-zero`）；两阶段均以桌面 Chromium 在同一大厅场景裁切六张卡片，Before 卡片不含 `手柄：`，After 卡片末尾追加与 `GAMEPAD_HINTS` 一致的 `手柄：...`。
+- 场景与口径：固定大厅 hash `#/`；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC；桌面 `1440×1000` 视口截图走固定容器 desktop 目标（DPR 1）；每张卡片单独新开页面，把目标卡片顶部滚动到视口顶部下方 96 CSS px 后裁切卡片。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树并给 After 树应用 `after-product.patch`，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1879/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1879.test.ts` 只读校验 12 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告与两阶段来源、补丁重建、README 复采命令与来源链接；不启动浏览器或容器。
 
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
