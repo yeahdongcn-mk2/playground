@@ -109,7 +109,12 @@ const REQUIRED_FACTS = [
   '挑战 `ghost.history`',
   '都不改 localStorage',
   '不发起 fetch / XHR / WebSocket',
-  '桌面键盘限定',
+  '仅限桌面',
+  '桌面支持键盘与手柄两种分座',
+  '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+  '单手柄时玩家 2 仍可用键盘',
+  '手机 / 窄屏不显示双人入口',
+  '不支持触屏、联机或观战',
   '入口 `snake-duel-start` 在桌面显示',
   '在手机 / 窄屏（`max-width: 560px`）与粗指针设备隐藏',
   '320×640 无横向溢出',
@@ -202,9 +207,34 @@ const WEAKENED_FACTS = [
     to: '可发起 fetch / XHR / WebSocket',
   },
   {
-    label: '平台限制',
-    from: '桌面键盘限定',
+    label: '仅限桌面',
+    from: '仅限桌面',
     to: '桌面与手机通用',
+  },
+  {
+    label: '桌面支持键盘与手柄两种分座',
+    from: '桌面支持键盘与手柄两种分座',
+    to: '桌面只支持键盘分座',
+  },
+  {
+    label: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    from: '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+    to: '手柄 0 = 玩家 2、手柄 1 = 玩家 1',
+  },
+  {
+    label: '单手柄时玩家 2 仍可用键盘',
+    from: '单手柄时玩家 2 仍可用键盘',
+    to: '单手柄时玩家 2 不能使用键盘',
+  },
+  {
+    label: '手机 / 窄屏不显示双人入口',
+    from: '手机 / 窄屏不显示双人入口',
+    to: '手机 / 窄屏显示双人入口',
+  },
+  {
+    label: '不支持触屏、联机或观战',
+    from: '不支持触屏、联机或观战',
+    to: '支持触屏、联机或观战',
   },
   {
     label: '手机入口隐藏',
@@ -469,6 +499,9 @@ function readmeDuelProblems(readme: string): string[] {
 describe('framework snake duel docs guard', () => {
   it('documents the complete shared duel contract in section 9', () => {
     expect(collectProblems(FRAMEWORK)).toEqual([]);
+    expect(sectionBody(FRAMEWORK, DUEL_HEADING)).not.toMatch(
+      /桌面键盘限定|仅支持桌面键盘|仅支持两人共用一套键盘|共用一套键盘/u,
+    );
   });
 
   it('keeps the documented keyboard table derived from DUEL_KEY_BINDINGS', () => {
