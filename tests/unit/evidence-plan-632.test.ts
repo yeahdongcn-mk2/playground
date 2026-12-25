@@ -462,9 +462,7 @@ describe('docs/screenshots README #633–#636 evidence index', () => {
     expect(indexSection, '索引节应声明证据不是 mockup').toContain('不是 mockup');
     expect(indexSection, '索引节应说明这些是历史证据').toContain('历史证据');
     expect(indexSection, '索引节应引用 #137 口径').toContain('#137');
-  });
 
-  it('pins the Minesweeper index to main-reachable b67b488a and never to the historical PR pin', () => {
     expect(indexSection, 'docs 索引应包含 main 可达的 After 完整提交').toContain(
       PLAN632_AFTER_COMMIT,
     );

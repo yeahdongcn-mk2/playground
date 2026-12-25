@@ -630,9 +630,7 @@ describe('docs/screenshots/README.md Issue #1822 source index', () => {
     expect(body).toContain('不复制 PNG 进 `docs/screenshots/`');
     expect(body).toContain(CAPTURE_COMMAND);
     expect(body).toContain('tests/unit/evidence-plan-1822.test.ts');
-  });
 
-  it('pins the index After commit and source links to main-reachable 9ab21db3', () => {
     expect(body, 'docs 索引应包含 main 可达的 After 完整提交').toContain(
       AFTER_COMMIT,
     );
