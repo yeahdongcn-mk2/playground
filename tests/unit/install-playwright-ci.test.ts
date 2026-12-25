@@ -11,9 +11,23 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * Each case spawns the real wrapper script and, in most cases, a fake `npx`
+ * child process. `runWrapper` aborts a hung wrapper after 15s by default and
+ * the tests configure the wrapper's own per-attempt timeout up to 60s, so on a
+ * host running several container CI jobs at once Node startup and child
+ * scheduling can exceed Vitest's 5000ms default. The file-level budget stays
+ * above every wrapper/polling wait; assertions, case counts, the wrapper's own
+ * timeouts and `runWrapper` behavior are unchanged.
+ */
+const INSTALL_PLAYWRIGHT_CI_TEST_TIMEOUT_MS = 90_000;
+vi.setConfig({ testTimeout: INSTALL_PLAYWRIGHT_CI_TEST_TIMEOUT_MS });
 const WRAPPER = join(ROOT, 'scripts', 'install-playwright-ci.mjs');
 const INSTALL_ARGS = 'playwright install --with-deps chromium webkit';
 const WEBKIT_ONLY_ARGS = 'playwright install --with-deps webkit';
