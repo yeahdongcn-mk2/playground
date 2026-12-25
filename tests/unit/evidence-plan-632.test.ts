@@ -40,6 +40,7 @@ import {
   assertEvidenceReproPinsReachable,
   checkEvidenceReproPin,
   extractAllEvidenceReproPins,
+  extractEvidenceReproPins,
 } from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 const MISSING_HISTORICAL_BUILD_ROOTS = new Set(
@@ -435,14 +436,10 @@ describe('docs/screenshots README #633–#636 evidence index', () => {
 
       const environment = spec.captureMarkers.includes('容器') ? '容器' : '宿主';
       const otherEnvironment = environment === '容器' ? '宿主' : '容器';
-      // The Minesweeper index bullet's After revision is synced by the
-      // separate docs task (#1908 t4); this test keeps only structure, link
-      // and environment assertions for it rather than pinning the stale docs
-      // value here.
       const markers = [
         spec.game,
         spec.baseline,
-        ...(spec.dir === 'plan-632-minesweeper' ? [] : [spec.after]),
+        spec.after,
         environment,
         '1440×1000',
         '320×640',
@@ -466,6 +463,61 @@ describe('docs/screenshots README #633–#636 evidence index', () => {
     expect(indexSection, '索引节应说明这些是历史证据').toContain('历史证据');
     expect(indexSection, '索引节应引用 #137 口径').toContain('#137');
   });
+
+  it('pins the Minesweeper index to main-reachable b67b488a and never to the historical PR pin', () => {
+    expect(indexSection, 'docs 索引应包含 main 可达的 After 完整提交').toContain(
+      PLAN632_AFTER_COMMIT,
+    );
+    expect(indexSection, 'docs 索引应包含 After 短提交').toContain('b67b488a');
+    expect(indexSection, 'docs 索引应保留历史提交作为 provenance 说明').toContain(
+      '048cf47e',
+    );
+    for (const historical of [
+      '048cf47e',
+      PLAN632_HISTORICAL_AFTER_COMMIT,
+    ]) {
+      expect(
+        indexSection,
+        `docs 索引不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        indexSection,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+      expect(
+        indexSection,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit=${historical}`);
+    }
+    const archivePins = extractEvidenceReproPins(indexSection);
+    expect(
+      archivePins.map((pin) => pin.commit),
+      'docs 索引不能把历史 pin 048cf47e 作为归档 pin',
+    ).not.toContain('048cf47e');
+    expect(
+      archivePins.map((pin) => pin.commit),
+      'docs 索引不能把历史 pin 048cf47e 作为归档 pin',
+    ).not.toContain(PLAN632_HISTORICAL_AFTER_COMMIT);
+    const reproPins = extractAllEvidenceReproPins(indexSection);
+    expect(
+      reproPins.map((pin) => pin.commit),
+      'docs 索引不能把历史 pin 048cf47e 作为复现 pin',
+    ).not.toContain('048cf47e');
+    const summary = assertEvidenceReproPinsReachable(reproPins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(
+      reproPins.length,
+    );
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const afterVerdict = checkEvidenceReproPin(PLAN632_AFTER_COMMIT, {
+      root: ROOT,
+    });
+    expect(
+      afterVerdict.status,
+      `docs 索引的 After pin ${PLAN632_AFTER_COMMIT}`,
+    ).not.toBe('unreachable');
+  }, 60_000);
 
   it('does not turn evidence PNGs into docs/screenshots rows or copies', () => {
     expect(

@@ -2,6 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  extractAllEvidenceReproPins,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 
 /**
@@ -128,14 +133,51 @@ describe('docs/screenshots evidence provenance index', () => {
       '不可逐字节重采',
       '历史字节',
       '不要覆盖',
-      '048cf47e',
+      'b67b488a2584a2b71c41b7406a39c88adccf3bc5',
+      'b67b488a',
       'd8a0e6c4',
+      // 048cf47e is historical provenance only, never a reproduction pin.
+      '048cf47e',
       'node evidence/plan-632-minesweeper/provenance.mjs',
       'before-product-tree.json',
       'after-product-tree.json',
       'e9228c667147b3dc7338662debc1afbd76938823813acc17d536895684df45de',
       '3567dc6e3f14446216a0d2acf4707c8b8c458e51a68e5b054a1fe26709949941',
     ]);
+    for (const historical of [
+      '048cf47e',
+      '048cf47ea991c26b98760a68625a40dc255ba451',
+    ]) {
+      expect(
+        text,
+        `#632 扫雷章节不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        text,
+        `#632 扫雷章节不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+      expect(
+        text,
+        `#632 扫雷章节不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit=${historical}`);
+    }
+    const archivePins = extractEvidenceReproPins(text);
+    expect(
+      archivePins.map((pin) => pin.commit),
+      '#632 扫雷章节不能把旧 pin 048cf47e 作为归档 pin',
+    ).not.toContain('048cf47e');
+    const reproPins = extractAllEvidenceReproPins(text);
+    expect(
+      reproPins.map((pin) => pin.commit),
+      '#632 扫雷章节不能把旧 pin 048cf47e 作为复现 pin',
+    ).not.toContain('048cf47e');
+    const summary = assertEvidenceReproPinsReachable(reproPins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(
+      reproPins.length,
+    );
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
     // #632 is an index-only section: the five evidence README links are pinned
     // by tests/unit/evidence-plan-632.test.ts, and no PNG may be named as a
     // local file here.
@@ -177,6 +219,8 @@ describe('docs/screenshots evidence provenance index', () => {
     const text = section(SECTIONS.export903);
     expectMarkers(text, '#903 章节', [
       'da8ceedb74fde6efcf0b6468401b1b383ce2553b',
+      'b805f57e130a2b80e31f837c6147058b728a3db1',
+      'b805f57e',
       '5e1221fca82763fb351b15874ffbf3294bd04a79',
       'ed69c009061a6b478543b1db1f36acd7f99bea3f69e15967edf153ed4e46438c',
       'd493c45a06291312ececbdcced489303fed85d02a61f5865285cb605d398d47b',
@@ -185,7 +229,7 @@ describe('docs/screenshots evidence provenance index', () => {
       'after-product-tree.json',
       'npm run deps:worktree',
       'npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs',
-      '--after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79',
+      '--after-commit b805f57e130a2b80e31f837c6147058b728a3db1',
       '不是冻结',
     ]);
     expect(text, '#903 章节必须链接证据 README').toContain(
@@ -198,6 +242,50 @@ describe('docs/screenshots evidence provenance index', () => {
       '../../evidence/plan-903/after-product-tree.json',
     );
     expectLinksResolve('#903 章节', text);
+
+    for (const historical of [
+      '5e1221fc',
+      '5e1221fca82763fb351b15874ffbf3294bd04a79',
+    ]) {
+      expect(
+        text,
+        `#903 章节不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        text,
+        `#903 章节不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+      expect(
+        text,
+        `#903 章节不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit=${historical}`);
+    }
+    const archivePins = extractEvidenceReproPins(text);
+    expect(
+      archivePins.map((pin) => pin.commit),
+      '#903 章节的 git archive pin',
+    ).toEqual(['da8ceedb', 'b805f57e']);
+    expect(
+      archivePins.map((pin) => pin.commit),
+      '#903 章节不能把旧 pin 5e1221fc 作为归档 pin',
+    ).not.toContain('5e1221fc');
+    const reproPins = extractAllEvidenceReproPins(text);
+    expect(reproPins, '#903 章节的复现 pin').toEqual([
+      { kind: 'git-archive', commit: 'da8ceedb', short: 'da8ceedb' },
+      { kind: 'git-archive', commit: 'b805f57e', short: 'b805f57e' },
+      {
+        kind: 'after-commit',
+        commit: 'b805f57e130a2b80e31f837c6147058b728a3db1',
+        short: 'b805f57e',
+      },
+    ]);
+    const summary = assertEvidenceReproPinsReachable(reproPins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(
+      reproPins.length,
+    );
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
   });
 
   it('documents the #938 import focus / route teardown lane provenance', () => {

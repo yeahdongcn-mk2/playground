@@ -632,6 +632,73 @@ describe('docs/screenshots/README.md Issue #1822 source index', () => {
     expect(body).toContain('tests/unit/evidence-plan-1822.test.ts');
   });
 
+  it('pins the index After commit and source links to main-reachable 9ab21db3', () => {
+    expect(body, 'docs 索引应包含 main 可达的 After 完整提交').toContain(
+      AFTER_COMMIT,
+    );
+    expect(body, 'docs 索引应包含 After 短提交').toContain(AFTER_SHORT);
+    expect(body, 'docs 索引应链接 Before tetris/index.ts').toContain(
+      `https://github.com/yeahdongcn-mk2/playground/blob/${BASELINE_COMMIT}/src/games/tetris/index.ts`,
+    );
+    expect(body, 'docs 索引应链接 After tetris/index.ts').toContain(
+      `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/games/tetris/index.ts`,
+    );
+    expect(body, 'docs 索引应链接 After src/app/hub.ts').toContain(
+      `https://github.com/yeahdongcn-mk2/playground/blob/${AFTER_COMMIT}/src/app/hub.ts`,
+    );
+    expect(body, 'docs 索引应保留历史提交作为 provenance 说明').toContain(
+      HISTORICAL_AFTER_COMMIT,
+    );
+    expect(body, 'docs 索引应保留历史短提交作为 provenance 说明').toContain(
+      HISTORICAL_AFTER_SHORT,
+    );
+    // The index section has no git archive / --after-commit recipe, so the new
+    // pins are prose + immutable links; the historical commit must never leak
+    // into a reproduction command or blob link.
+    for (const historical of [
+      HISTORICAL_AFTER_COMMIT,
+      HISTORICAL_AFTER_SHORT,
+    ]) {
+      expect(
+        body,
+        `docs 索引不能把历史提交 ${historical} 写成 git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(
+        body,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit ${historical}`);
+      expect(
+        body,
+        `docs 索引不能把历史提交 ${historical} 写成 --after-commit pin`,
+      ).not.toContain(`--after-commit=${historical}`);
+      expect(
+        body,
+        `docs 索引不能把历史提交 ${historical} 写成源码固定链接`,
+      ).not.toContain(`blob/${historical}/`);
+    }
+    const docsPins = extractEvidenceReproPins(body);
+    expect(
+      docsPins.map((pin) => pin.commit),
+      'docs 索引不能把历史 pin 820733e0 作为归档 pin',
+    ).not.toContain(HISTORICAL_AFTER_SHORT);
+    expect(
+      docsPins.map((pin) => pin.commit),
+      'docs 索引不能把历史 pin 820733e0 作为归档 pin',
+    ).not.toContain(HISTORICAL_AFTER_COMMIT);
+    const summary = assertEvidenceReproPinsReachable(docsPins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(
+      docsPins.length,
+    );
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+    const afterVerdict = checkEvidenceReproPin(AFTER_COMMIT, { root: ROOT });
+    expect(
+      afterVerdict.status,
+      `docs 索引的 After pin ${AFTER_COMMIT}`,
+    ).not.toBe('unreachable');
+  }, 60_000);
+
   it('uses only main or commit SHA GitHub links in its section', () => {
     const urls = [...body.matchAll(/\]\((https:\/\/[^)]+)\)/g)].map(
       (match) => match[1] ?? '',
