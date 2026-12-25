@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAPTURE_EGL_VARS,
   CAPTURE_TARGET_DPRS,
@@ -22,6 +22,22 @@ const BASE_MANIFEST = JSON.parse(
   readFileSync(join(ROOT, DEFAULT_MANIFEST_PATH), 'utf8'),
 ) as ScreenshotSha256Manifest;
 const TEMPLATE_CAPTURE = BASE_MANIFEST.captures[0] as ScreenshotSha256Capture;
+
+/**
+ * Explicit budget for the synchronous CLI contract cases in this file.
+ *
+ * `runCli` spawns the real Node verifier with its own 30s timeout. On a host
+ * running several container CI jobs at once those spawns can exceed Vitest's
+ * 5000ms default even when the CLI exits normally. The default case budget
+ * stays above the subprocess timeout, and the two-spawn case gets a budget
+ * covering both serial child timeouts plus headroom so a genuinely hung child
+ * reports its own failure instead of an opaque "Test timed out". Assertions,
+ * case counts and the child-process timeout are unchanged.
+ */
+const CLI_SPAWN_TIMEOUT_MS = 30_000;
+const CLI_TEST_TIMEOUT_MS = CLI_SPAWN_TIMEOUT_MS + 30_000;
+const TWO_CLI_CASE_TIMEOUT_MS = 2 * CLI_SPAWN_TIMEOUT_MS + 30_000;
+vi.setConfig({ testTimeout: CLI_TEST_TIMEOUT_MS });
 
 const DESKTOP_FILE = 'after-blank-desktop.png';
 const MOBILE_FILE = 'after-blank-mobile.png';
@@ -633,7 +649,7 @@ describe('verify-screenshot-sha256 multi-manifest default', () => {
       `FAIL: 1 screenshot sha256 problem(s) across 1 entries in ${shots}:`,
     );
     expect(drifted.stderr).not.toContain('(manifest:');
-  });
+  }, TWO_CLI_CASE_TIMEOUT_MS);
 
   it('rejects combining --manifest with --manifest-dir', () => {
     const result = runCli([

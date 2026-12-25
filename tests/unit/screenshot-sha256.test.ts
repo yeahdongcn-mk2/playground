@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAPTURE_EGL_ENV,
   CAPTURE_EGL_VARS,
@@ -40,6 +40,23 @@ const MANIFEST = join(ROOT, DEFAULT_MANIFEST_PATH);
 const SCREENSHOT_DIR = join(ROOT, DEFAULT_SCREENSHOT_DIR);
 const CLI = join(ROOT, 'scripts', 'verify-screenshot-sha256.mjs');
 const MANIFEST_TEXT = readFileSync(MANIFEST, 'utf8');
+
+/**
+ * Explicit budget for the synchronous CLI contract cases in this file.
+ *
+ * `runCli` spawns the real Node verifier with its own 30s timeout. On a host
+ * running several container CI jobs at once those spawns can exceed Vitest's
+ * 5000ms default even when the CLI exits normally. The default case budget
+ * stays above the subprocess timeout, and the long multi-spawn cases get a
+ * budget covering every serial child timeout plus headroom so a genuinely hung
+ * child reports its own failure instead of an opaque "Test timed out".
+ * Assertions, case counts and the child-process timeout are unchanged.
+ */
+const CLI_SPAWN_TIMEOUT_MS = 30_000;
+const CLI_TEST_TIMEOUT_MS = CLI_SPAWN_TIMEOUT_MS + 30_000;
+const FIVE_CLI_CASE_TIMEOUT_MS = 5 * CLI_SPAWN_TIMEOUT_MS + 30_000;
+const SEVEN_CLI_CASE_TIMEOUT_MS = 7 * CLI_SPAWN_TIMEOUT_MS + 30_000;
+vi.setConfig({ testTimeout: CLI_TEST_TIMEOUT_MS });
 
 const EXPECTED_FILES = [
   'after-blank-webkit.png',
@@ -1758,7 +1775,7 @@ describe('verifyScreenshotSha256', () => {
     expect(driftedResult.stderr).toContain(
       'hint: update docs/screenshots/README.md',
     );
-  });
+  }, FIVE_CLI_CASE_TIMEOUT_MS);
 
   it('returns the documented exit codes for help, usage errors and unreadable inputs', () => {
     const help = runCli(['--help']);
@@ -1807,7 +1824,7 @@ describe('verifyScreenshotSha256', () => {
     ]);
     expect(unreadableLog.status).toBe(2);
     expect(unreadableLog.stderr).toContain('cannot read capture log');
-  });
+  }, SEVEN_CLI_CASE_TIMEOUT_MS);
 });
 
 describe('capture log captured sha256 records', () => {
