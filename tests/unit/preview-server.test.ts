@@ -1,11 +1,25 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   waitForPreviewServer,
   waitForServer,
 } from '../../scripts/lib/preview-server.mjs';
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * Several cases spawn a real Node child process with `spawnPreview`/`spawn`
+ * and wait for its exit or its HTTP response. On a host running several
+ * container CI jobs at once, starting Node and completing the handshake can
+ * exceed Vitest's 5000ms default even though the case finishes normally. The
+ * file-level budget covers all real-spawn cases, while the silent-port case
+ * keeps its own 10_000ms budget; assertions, case counts, `spawnPreview`
+ * behavior and the internal `timeoutMs` options are unchanged.
+ */
+const PREVIEW_SERVER_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: PREVIEW_SERVER_TEST_TIMEOUT_MS });
 
 const children: ChildProcess[] = [];
 const servers: Server[] = [];
