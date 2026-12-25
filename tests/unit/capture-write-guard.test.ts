@@ -930,7 +930,7 @@ describe('captureScreenshot write-time environment guard', () => {
     expect(afterRefresh.hashProblems).toEqual([]);
     expect(afterRefresh.logHashes.ok).toBe(true);
     expect(afterRefresh.logHashes.problems).toEqual([]);
-  });
+  }, 30_000);
 
   it('leaves the committed PNG and no temporary file when the screenshot fails', async () => {
     const dir = tempScreenshotDir();

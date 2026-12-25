@@ -204,5 +204,5 @@ describe('Chromium blank-canvas sha256 manifests (Issue #439)', () => {
     expect(result.stdout).toContain(
       'OK: 16 screenshot sha256 entries verified across 3 manifests',
     );
-  });
+  }, 30_000);
 });

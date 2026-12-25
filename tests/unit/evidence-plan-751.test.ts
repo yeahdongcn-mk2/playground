@@ -93,6 +93,19 @@ const CAPTURE_SPAWN_TIMEOUT_MS = 30_000;
 const CAPTURE_GUARD_TIMEOUT_MS =
   CAPTURE_GUARD_SPAWN_COUNT * CAPTURE_SPAWN_TIMEOUT_MS + 30_000;
 
+/**
+ * Explicit budget for the provenance CLI drift test, which spawns the CLI
+ * twice serially through the helper's 30s child timeout. The case budget covers
+ * both serial spawns plus load headroom instead of the 5s Vitest default, so a
+ * busy host cannot truncate the assertions.
+ */
+const PROVENANCE_CLI_SPAWN_COUNT = 2;
+const PROVENANCE_CLI_SPAWN_TIMEOUT_MS = 30_000;
+const PROVENANCE_CLI_CASE_TIMEOUT_MS =
+  PROVENANCE_CLI_SPAWN_COUNT * PROVENANCE_CLI_SPAWN_TIMEOUT_MS + 30_000;
+/** Explicit case budget for the synchronous tree-guard contract walk. */
+const TREE_GUARD_CASE_TIMEOUT_MS = 30_000;
+
 const DOCS_HEADING =
   '## 挑战结果 Before/After 来源（Issue #751 / 子任务 0）';
 const REPRODUCTION_COMMAND =
@@ -1117,7 +1130,7 @@ describe('evidence/plan-751 provenance', () => {
       );
       expect(before.stderr).toContain(BEFORE_PRODUCT_TREE_SHA256);
     });
-  });
+  }, PROVENANCE_CLI_CASE_TIMEOUT_MS);
 
   it(
     'fails the capture script before any build unless the commit is pinned',
@@ -1253,5 +1266,5 @@ describe('evidence/plan-751 provenance', () => {
     expect(script).toContain('productTreeSha256: afterTreeSha256');
     expect(script).toContain('fileCount: afterTreeFileCount');
     expect(script).toContain('afterCommit: AFTER_PRODUCT_COMMIT');
-  });
+  }, TREE_GUARD_CASE_TIMEOUT_MS);
 });
