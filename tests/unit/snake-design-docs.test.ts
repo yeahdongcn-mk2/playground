@@ -95,13 +95,16 @@ function headingLevel(line: string): number {
   return /^(#{1,6})\s/.exec(line)?.[1]?.length ?? 0;
 }
 
-/** One section body, ending at the next heading of the same or higher level. */
-function section(text: string, heading: string): string {
+/** Start/end line indices of one heading-delimited section, or null. */
+function sectionBounds(
+  text: string,
+  heading: string,
+): { start: number; end: number } | null {
   const lines = text.split('\n');
   const level = headingLevel(heading);
   const start = lines.findIndex((line) => line.trim() === heading);
   if (start < 0) {
-    throw new Error(`missing heading: ${heading}`);
+    return null;
   }
   let end = lines.length;
   for (let index = start + 1; index < lines.length; index += 1) {
@@ -111,7 +114,47 @@ function section(text: string, heading: string): string {
       break;
     }
   }
-  return lines.slice(start + 1, end).join('\n');
+  return { start, end };
+}
+
+/** One section body, or null when the heading is missing. */
+function sectionOrNull(text: string, heading: string): string | null {
+  const bounds = sectionBounds(text, heading);
+  if (bounds === null) {
+    return null;
+  }
+  return text
+    .split('\n')
+    .slice(bounds.start + 1, bounds.end)
+    .join('\n');
+}
+
+/** One section body, ending at the next heading of the same or higher level. */
+function section(text: string, heading: string): string {
+  const body = sectionOrNull(text, heading);
+  if (body === null) {
+    throw new Error(`missing heading: ${heading}`);
+  }
+  return body;
+}
+
+/** Replace one section body while keeping the heading and surrounding text. */
+function replaceSection(
+  text: string,
+  heading: string,
+  replace: (body: string) => string,
+): string {
+  const bounds = sectionBounds(text, heading);
+  if (bounds === null) {
+    throw new Error(`missing heading: ${heading}`);
+  }
+  const lines = text.split('\n');
+  const body = lines.slice(bounds.start + 1, bounds.end).join('\n');
+  return [
+    ...lines.slice(0, bounds.start + 1),
+    ...replace(body).split('\n'),
+    ...lines.slice(bounds.end),
+  ].join('\n');
 }
 
 const SCOPE = section(SNAKE_DESIGN, '## 范围');
@@ -121,6 +164,115 @@ const STRUCTURE = section(SNAKE_DESIGN, '## 结构');
 const RENDERING = section(SNAKE_DESIGN, '## 渲染与输入');
 const TESTS = section(SNAKE_DESIGN, '## 测试');
 const SCREENSHOTS = section(SNAKE_DESIGN, '### 截图');
+
+/** Facts every two-player platform limitation must state. */
+const PLATFORM_FACTS = [
+  '仅限桌面',
+  '桌面支持键盘与手柄两种分座',
+  '键盘为玩家 1 方向键 / 玩家 2 WASD',
+  '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+  '单手柄时玩家 2 仍可用键盘',
+  '手机 / 窄屏不显示双人入口',
+  '不支持触屏、联机或观战',
+] as const;
+
+/** Desktop-keyboard-only wording that contradicts keyboard + gamepad seating. */
+const EXCLUSIVE_PLATFORM_SOURCE =
+  '桌面键盘限定|仅支持桌面键盘|两名玩家共用一套键盘|共用一套键盘|仅支持键盘';
+
+/** One of the four platform-limitation locations in docs/snake-design.md. */
+interface PlatformLocation {
+  readonly label: string;
+  readonly heading: string;
+  readonly matches: (line: string) => boolean;
+}
+
+const PLATFORM_LOCATIONS: readonly PlatformLocation[] = [
+  {
+    label: '范围里的双人同屏平台说明',
+    heading: '## 范围',
+    matches: (line) => line.includes('双人同屏模式'),
+  },
+  {
+    label: '双人同屏开头的平台说明',
+    heading: '## 双人同屏',
+    matches: (line) => line.trimStart().startsWith('双人模式'),
+  },
+  {
+    label: '双人规则表的平台行',
+    heading: '## 双人同屏',
+    matches: (line) => line.trimStart().startsWith('| 平台 |'),
+  },
+  {
+    label: '已知限制的双人同屏条目',
+    heading: '## 已知限制',
+    matches: (line) => line.trimStart().startsWith('- 双人同屏'),
+  },
+];
+
+function platformLocationText(
+  text: string,
+  location: PlatformLocation,
+): string | null {
+  const body = sectionOrNull(text, location.heading);
+  if (body === null) {
+    return null;
+  }
+  return body.split('\n').find((line) => location.matches(line)) ?? null;
+}
+
+function replacePlatformLocation(
+  text: string,
+  location: PlatformLocation,
+  from: string,
+  to: string,
+): string {
+  return replaceSection(text, location.heading, (body) => {
+    let replaced = false;
+    const lines = body.split('\n').map((line) => {
+      if (replaced || !location.matches(line) || !line.includes(from)) {
+        return line;
+      }
+      replaced = true;
+      return line.split(from).join(to);
+    });
+    if (!replaced) {
+      throw new Error(
+        `platform location missing text: ${location.label}: ${from}`,
+      );
+    }
+    return lines.join('\n');
+  });
+}
+
+function exclusivePlatformWording(text: string): string[] {
+  return [...text.matchAll(new RegExp(EXCLUSIVE_PLATFORM_SOURCE, 'gu'))].map(
+    (match) => match[0],
+  );
+}
+
+/** Collect platform-limit problems, shared by the mutation tests. */
+function collectPlatformProblems(text: string): string[] {
+  const problems: string[] = [];
+  for (const location of PLATFORM_LOCATIONS) {
+    const target = platformLocationText(text, location);
+    if (target === null) {
+      problems.push(`docs/snake-design.md 缺少${location.label}`);
+      continue;
+    }
+    for (const fact of PLATFORM_FACTS) {
+      if (!target.includes(fact)) {
+        problems.push(
+          `docs/snake-design.md ${location.label}缺少必需平台事实：${fact}`,
+        );
+      }
+    }
+  }
+  for (const wording of exclusivePlatformWording(text)) {
+    problems.push(`docs/snake-design.md 仍含独占桌面键盘表述：${wording}`);
+  }
+  return problems;
+}
 
 /** The `### 端到端（N）` section body, whatever its current total is. */
 function e2eSection(text: string): string {
@@ -450,7 +602,13 @@ describe('snake design doc follows the two-player duel implementation (#1695)', 
       '同一 tick 双方都死亡时平局',
       '初始每步 150 ms；每吃一个食物 -6 ms，最低 70 ms',
       '速度由双方共享',
-      '桌面键盘限定',
+      '仅限桌面',
+      '桌面支持键盘与手柄两种分座',
+      '键盘为玩家 1 方向键 / 玩家 2 WASD',
+      '手柄 0 = 玩家 1、手柄 1 = 玩家 2',
+      '单手柄时玩家 2 仍可用键盘',
+      '手机 / 窄屏不显示双人入口',
+      '不支持触屏、联机或观战',
       '双人模式本身不读写单人续玩 `snake.run`',
       '`snake.best.*` 与旧版 `snake.highscore`',
       '`report.history`',
@@ -764,4 +922,71 @@ describe('snake design doc follows the two-player duel implementation (#1695)', 
     expect(SNAKE_DUEL_CASES).toContain('readDuelState');
     expect(SNAKE_DUEL_CASES).toContain('toBeHidden');
   });
+});
+
+describe('snake design doc dual-player platform limit guard', () => {
+  it('states desktop-only keyboard and gamepad seating in all four platform locations', () => {
+    expect(collectPlatformProblems(SNAKE_DESIGN)).toEqual([]);
+    for (const location of PLATFORM_LOCATIONS) {
+      const target = platformLocationText(SNAKE_DESIGN, location);
+      expect(target, `${location.label} should exist`).not.toBeNull();
+      for (const fact of PLATFORM_FACTS) {
+        expect(target, `${location.label} should state ${fact}`).toContain(fact);
+      }
+    }
+  });
+
+  for (const location of PLATFORM_LOCATIONS) {
+    for (const fact of PLATFORM_FACTS) {
+      it(`fails when ${location.label} loses required fact ${fact}`, () => {
+        const target = platformLocationText(SNAKE_DESIGN, location);
+        expect(target, `${location.label} should exist`).not.toBeNull();
+        expect(target, `${location.label} should state ${fact}`).toContain(fact);
+        const mutated = replacePlatformLocation(
+          SNAKE_DESIGN,
+          location,
+          fact,
+          '',
+        );
+        expect(mutated).not.toBe(SNAKE_DESIGN);
+        expect(collectPlatformProblems(mutated)).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining(
+              `docs/snake-design.md ${location.label}缺少必需平台事实：${fact}`,
+            ),
+          ]),
+        );
+      });
+    }
+  }
+
+  const exclusiveWordingCases = [
+    { phrase: '桌面键盘限定', reported: '桌面键盘限定' },
+    { phrase: '仅支持桌面键盘', reported: '仅支持桌面键盘' },
+    { phrase: '两名玩家共用一套键盘', reported: '两名玩家共用一套键盘' },
+    {
+      phrase: '玩家 1 方向键 / 玩家 2 WASD 共用一套键盘',
+      reported: '共用一套键盘',
+    },
+  ] as const;
+
+  for (const location of PLATFORM_LOCATIONS) {
+    for (const { phrase, reported } of exclusiveWordingCases) {
+      it(`fails when ${location.label} reintroduces exclusive wording ${phrase}`, () => {
+        const mutated = replacePlatformLocation(
+          SNAKE_DESIGN,
+          location,
+          '桌面支持键盘与手柄两种分座',
+          phrase,
+        );
+        expect(mutated).not.toBe(SNAKE_DESIGN);
+        expect(collectPlatformProblems(mutated)).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining('仍含独占桌面键盘表述'),
+            expect.stringContaining(reported),
+          ]),
+        );
+      });
+    }
+  }
 });
