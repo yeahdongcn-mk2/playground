@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CAPTURE_LOCK_HASH_FILE } from '../../scripts/run-container-capture.mjs';
 import {
   WORKTREE_DEPS_GENERATOR,
@@ -32,6 +32,19 @@ const SCRIPT = join(ROOT, 'scripts', 'worktree-deps.mjs');
 const CACHE_DIRECTORY = '.node_modules-cache';
 const WORKTREE_A = 'plan-520-t2-aaaaaaaaaaaa';
 const WORKTREE_B = 'plan-520-t2-bbbbbbbbbbbb';
+
+/**
+ * Explicit budget for every case that launches the worktree-deps CLI.
+ *
+ * Each CLI run spawns a real Node process (and the fake npm spawns another),
+ * and the lock-change cases run several of them in sequence. On a host running
+ * multiple container CI jobs at once those spawns can exceed Vitest's 5000ms
+ * default even when the script exits normally. Cases with their own explicit
+ * timeout keep it; this file-level default covers the rest. Assertions, case
+ * counts and the child-process timeout are unchanged.
+ */
+const WORKTREE_DEPS_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: WORKTREE_DEPS_TEST_TIMEOUT_MS });
 
 const LOCK_BODY_A = JSON.stringify({
   name: 'fake-worktree',
