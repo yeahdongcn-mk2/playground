@@ -4,13 +4,26 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-budget-docs.mjs');
 const KB = 1024;
 const ENTRY_FILE = 'index-abc123.js';
 const ZHEN_SHA_FILE = 'zhen-sha-view-abc123.js';
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn `scripts/check-budget-docs.mjs` synchronously with a 30s
+ * child-process timeout. On a host running several container CI jobs at once,
+ * Node startup plus the budget-doc checks can exceed Vitest's 5000ms default
+ * even when the CLI exits normally. The file-level budget stays above the
+ * subprocess timeout; assertions, case counts and the spawnSync timeout are
+ * unchanged.
+ */
+const CHECK_BUDGET_DOCS_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: CHECK_BUDGET_DOCS_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatBudgetMetricsLine, parseBudgetMetrics } from '../../scripts/lib/budget-metrics.mjs';
 import {
   BudgetError,
@@ -23,6 +23,19 @@ const CLI = join(ROOT, 'scripts', 'check-budget.mjs');
 const ENTRY_FILE = 'index-abc123.js';
 const ENTRY_HTML = `<script type="module" crossorigin src="/assets/${ENTRY_FILE}"></script>`;
 const KB = 1024;
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn `scripts/check-budget.mjs` synchronously with a 30s
+ * child-process timeout, and one case dynamically imports the budget module.
+ * On a host running several container CI jobs at once, Node startup and module
+ * loading can exceed Vitest's 5000ms default even though they complete
+ * normally. The file-level budget stays above the subprocess timeout;
+ * assertions, case counts and the spawnSync timeout are unchanged.
+ */
+const CHECK_BUDGET_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: CHECK_BUDGET_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 

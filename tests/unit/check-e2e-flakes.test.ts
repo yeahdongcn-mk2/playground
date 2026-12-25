@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_E2E_REPORT_PATH,
   E2eFlakesError,
@@ -26,6 +26,19 @@ import type {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-e2e-flakes.mjs');
+
+/**
+ * Explicit budget for every case in this file.
+ *
+ * The CLI cases spawn `scripts/check-e2e-flakes.mjs` synchronously with a 30s
+ * child-process timeout. On a host running several container CI jobs at once,
+ * Node startup plus report parsing can exceed Vitest's 5000ms default even
+ * when the CLI exits normally. The file-level budget stays above the
+ * subprocess timeout; assertions, case counts and the spawnSync timeout are
+ * unchanged.
+ */
+const CHECK_E2E_FLAKES_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: CHECK_E2E_FLAKES_TEST_TIMEOUT_MS });
 
 const tempDirs: string[] = [];
 
