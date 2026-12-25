@@ -1,7 +1,15 @@
 import { spawnSync as nodeSpawnSync } from 'node:child_process';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -395,10 +403,16 @@ describe('evidence/plan-579-series-ui preview port pair guard', () => {
       const temp = mkdtempSync(join(tmpdir(), 'plan-579-port-guard-'));
       try {
         const missingBefore = join(temp, 'before');
+        const existingBefore = join(temp, 'existing-before');
+        mkdirSync(existingBefore);
+        writeFileSync(
+          join(existingBefore, 'package.json'),
+          '{"name":"plan-579-before-fixture"}\n',
+        );
 
         const overflow = runCaptureScript({
           PREVIEW_PORT: '65535',
-          BEFORE_ROOT: missingBefore,
+          BEFORE_ROOT: existingBefore,
         });
         expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
         expect(overflow.stderr).toContain('PREVIEW_PORT');
@@ -411,6 +425,17 @@ describe('evidence/plan-579-series-ui preview port pair guard', () => {
           overflow.stdout,
           '失败必须发生在预览启动前',
         ).not.toContain('Captured');
+        expect(
+          existsSync(
+            join(existingBefore, 'evidence', 'plan-579-series-ui', 'harness.html'),
+          ),
+          '端口校验失败时不能改动已存在的 Before 树',
+        ).toBe(false);
+        expect(existsSync(join(existingBefore, 'node_modules'))).toBe(false);
+        expect(
+          readFileSync(join(existingBefore, 'package.json'), 'utf8'),
+          '端口校验失败时不能改写 Before 树文件',
+        ).toBe('{"name":"plan-579-before-fixture"}\n');
 
         const highestAcceptable = runCaptureScript({
           PREVIEW_PORT: '65534',
