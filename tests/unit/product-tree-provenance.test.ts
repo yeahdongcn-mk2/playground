@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BUILD_SCRIPT_ROOTS,
   PRODUCT_TREE_COMMIT_PATTERN,
@@ -44,6 +44,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI_PATH = join(ROOT, 'scripts', 'lib', 'product-tree-provenance.mjs');
 const COMMIT = '1607a6b7359be575ca92d3f74ac52138bd096bbe';
 const OTHER_COMMIT = 'f'.repeat(40);
+
+/**
+ * Explicit timeout for the cases that run the provenance CLI synchronously.
+ *
+ * runCli spawns the real Node CLI with its own 30s timeout. On a host running
+ * several container CI jobs at once, Node startup can exceed Vitest's 5000ms
+ * default even though the CLI exits normally. The case budget stays above the
+ * child-process timeout so a genuinely hung child reports its own failure; the
+ * file-level default covers every case, including the two runCli cases.
+ * Assertions, case counts and the child-process timeout are unchanged.
+ */
+const PRODUCT_TREE_TEST_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: PRODUCT_TREE_TEST_TIMEOUT_MS });
 
 const FIXTURE_FILES = {
   'index.html': '<!doctype html><title>provenance fixture</title>\n',

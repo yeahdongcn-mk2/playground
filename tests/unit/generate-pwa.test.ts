@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'generate-pwa.mjs');
@@ -19,6 +19,18 @@ const SHIPPED_TEMPLATE = join(ROOT, 'scripts', 'pwa', 'sw-template.js');
 const CACHE_NAME_PLACEHOLDER = '__PWA_CACHE_NAME__';
 const PRECACHE_PLACEHOLDER = '__PWA_PRECACHE__';
 const SHELL_URL_PLACEHOLDER = '__PWA_SHELL_URL__';
+
+/**
+ * Explicit timeout for every case that runs generate-pwa.mjs synchronously.
+ *
+ * runGenerator spawns the real Node CLI without a child-process timeout. On a
+ * host running several container CI jobs at once, Node startup and the
+ * precache scan can exceed Vitest's 5000ms default even though the generator
+ * exits normally. The file-level default covers every case; assertions, case
+ * counts and the child-process invocation are unchanged.
+ */
+const GENERATE_PWA_TEST_TIMEOUT_MS = 30_000;
+vi.setConfig({ testTimeout: GENERATE_PWA_TEST_TIMEOUT_MS });
 
 /** Existing artifacts a failed run must leave byte-for-byte untouched. */
 const SENTINEL_SW = '/* sentinel service worker */\n';
