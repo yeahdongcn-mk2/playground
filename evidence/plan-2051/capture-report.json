@@ -7,8 +7,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-2051/capture.mjs",
   "baselineCommit": "0e006f4002e3e7e6ec5835c93c51b0a6a646a45f",
   "baselineShort": "0e006f40",
-  "afterProductCommit": "f346b3dfaa48941e2d448fc3ee8616fa365a2dfe",
-  "afterProductShort": "f346b3df",
+  "afterProductCommit": "aee4b9e655d8bb531f1052573a5d05ef568d98dc",
+  "afterProductShort": "aee4b9e6",
   "provenance": {
     "before": {
       "commit": "0e006f4002e3e7e6ec5835c93c51b0a6a646a45f",
@@ -20,8 +20,8 @@
       "zhenShaViewSha256": "48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed"
     },
     "after": {
-      "commit": "f346b3dfaa48941e2d448fc3ee8616fa365a2dfe",
-      "short": "f346b3df",
+      "commit": "aee4b9e655d8bb531f1052573a5d05ef568d98dc",
+      "short": "aee4b9e6",
       "root": ".plan/plan-2051-after",
       "productTreeSha256": "9dc19d442a80f618f61ce5ffedde89566ae9d46c62592254e325fc31e0d992f1",
       "fileCount": 180,

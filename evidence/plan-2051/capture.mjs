@@ -8,10 +8,11 @@
  *           attribute; `GameServices.reduceMotion` is the App-construction
  *           `matchMedia('(prefers-reduced-motion: reduce)')` value and ignores
  *           `settings.motion`.
- *   after:  product head f346b3df of PR #2050: `<html data-motion>` is
- *           `"reduce"` when reduced motion is effective and `"system"`
- *           otherwise; every game mount receives
- *           `resolveReduceMotion({ motion: settings.motion,
+ *   after:  main-reachable squash commit aee4b9e6 of PR #2050 (product tree
+ *           identical to historical PR branch head f346b3df, kept only as
+ *           provenance): `<html data-motion>` is `"reduce"` when reduced
+ *           motion is effective and `"system"` otherwise; every game mount
+ *           receives `resolveReduceMotion({ motion: settings.motion,
  *           systemPrefersReducedMotion: matchMedia(...).matches })`.
  *
  * This change has no visible visual difference. The evidence records the real
@@ -30,7 +31,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-2051-before .plan/plan-2051-after
  *   git archive 0e006f4002e3e7e6ec5835c93c51b0a6a646a45f | tar -x -C .plan/plan-2051-before
- *   git archive f346b3dfaa48941e2d448fc3ee8616fa365a2dfe | tar -x -C .plan/plan-2051-after
+ *   git archive aee4b9e655d8bb531f1052573a5d05ef568d98dc | tar -x -C .plan/plan-2051-after
  *
  * Then run through the container entry:
  *
@@ -94,8 +95,8 @@ const DEFAULT_PREVIEW_PORT = 4790;
 
 const BEFORE_COMMIT = '0e006f4002e3e7e6ec5835c93c51b0a6a646a45f';
 const BEFORE_SHORT = '0e006f40';
-const AFTER_PRODUCT_COMMIT = 'f346b3dfaa48941e2d448fc3ee8616fa365a2dfe';
-const AFTER_PRODUCT_SHORT = 'f346b3df';
+const AFTER_PRODUCT_COMMIT = 'aee4b9e655d8bb531f1052573a5d05ef568d98dc';
+const AFTER_PRODUCT_SHORT = 'aee4b9e6';
 const BEFORE_PRODUCT_TREE_SHA256 =
   'c2c0b93dd6a17b3533fe95856b95cbf54b8e29d645917ec2cbe3be957a3908a2';
 const AFTER_PRODUCT_TREE_SHA256 =
