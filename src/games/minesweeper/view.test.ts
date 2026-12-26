@@ -292,6 +292,39 @@ function winCalls(play: ReturnType<typeof vi.fn>): unknown[] {
   return play.mock.calls.filter(([event]) => event === 'win');
 }
 
+/**
+ * The only sound events the minesweeper view may emit. Each player action maps
+ * to its own semantic tone; generic shared tones are a regression.
+ */
+const MINESWEEPER_SOUND_EVENTS = ['reveal', 'flag', 'mine', 'win'] as const;
+/** Shared generic tones the view must never fall back to for an action. */
+const GENERIC_SOUND_EVENTS = ['blip', 'start', 'reset', 'gameOver'] as const;
+
+/** Every sound event the view asked the AudioService stub to play, in order. */
+function playedEvents(play: ReturnType<typeof vi.fn>): string[] {
+  return play.mock.calls.map(([event]) => String(event));
+}
+
+/** Assert the view used only its four semantic tones, never a generic one. */
+function expectOnlyMinesweeperTones(play: ReturnType<typeof vi.fn>): void {
+  for (const event of playedEvents(play)) {
+    expect(MINESWEEPER_SOUND_EVENTS).toContain(event);
+    expect(GENERIC_SOUND_EVENTS).not.toContain(event);
+  }
+}
+
+/**
+ * Pin the exact ordered sound events one interaction produced. Exact equality
+ * also rejects extra tones, duplicates and missing events.
+ */
+function expectPlayedEvents(
+  play: ReturnType<typeof vi.fn>,
+  expected: readonly string[],
+): void {
+  expect(playedEvents(play)).toEqual(expected);
+  expectOnlyMinesweeperTones(play);
+}
+
 /** Spy-backed services whose `enabled` getter throws if the view reads it. */
 function createServices(
   store = new MemoryStore(),
@@ -454,8 +487,7 @@ describe('minesweeper view sound feedback', () => {
 
     clickCell(root, 0, 1);
 
-    expect(play).toHaveBeenCalledTimes(1);
-    expect(play).toHaveBeenCalledWith('reveal');
+    expectPlayedEvents(play, ['reveal']);
     expect(unlock).toHaveBeenCalled();
     expect(statusOf(root)).toBe('playing');
   });
@@ -466,8 +498,7 @@ describe('minesweeper view sound feedback', () => {
 
     clickCell(root, MINE_ROW, MINE_COL);
 
-    expect(play).toHaveBeenCalledTimes(1);
-    expect(play).toHaveBeenCalledWith('mine');
+    expectPlayedEvents(play, ['mine']);
     expect(play).not.toHaveBeenCalledWith('reveal');
     expect(statusOf(root)).toBe('lost');
   });
@@ -479,8 +510,7 @@ describe('minesweeper view sound feedback', () => {
     flagCell(root, 2, 2);
     flagCell(root, 2, 2);
 
-    expect(play).toHaveBeenCalledTimes(2);
-    expect(play.mock.calls).toEqual([['flag'], ['flag']]);
+    expectPlayedEvents(play, ['flag', 'flag']);
     expect(unlock).toHaveBeenCalledTimes(2);
   });
 
@@ -512,7 +542,7 @@ describe('minesweeper view sound feedback', () => {
     clickCell(root, 2, 2);
 
     expect(statusOf(root)).toBe('won');
-    expect(play.mock.calls.map(([event]) => event)).toEqual(['reveal', 'win']);
+    expectPlayedEvents(play, ['reveal', 'win']);
   });
 
   it('plays win exactly once for the playing -> won transition and ignores input afterwards', async () => {
@@ -531,18 +561,19 @@ describe('minesweeper view sound feedback', () => {
     expect(statusOf(root)).toBe('won');
     expect(winCalls(play)).toHaveLength(1);
 
-    // The winning reveal plays its reveal tone immediately before the chime.
-    const events = play.mock.calls.map(([event]) => event);
-    expect(events.at(-2)).toBe('reveal');
-    expect(events.at(-1)).toBe('win');
+    // Every sound before the win is a reveal tone; the winning reveal plays
+    // its reveal tone immediately before the single win chime.
+    const events = playedEvents(play);
+    expect(events.slice(-2)).toEqual(['reveal', 'win']);
+    expect(events.slice(0, -2).every((event) => event === 'reveal')).toBe(true);
+    expectOnlyMinesweeperTones(play);
 
-    // Further input after the win is ignored: the status stays won, no mine or
-    // flag tone plays, and the chime never repeats.
+    // Further input after the win is ignored: the status stays won, no sound
+    // is appended, and the chime never repeats.
     clickCell(root, MINE_ROW, MINE_COL);
     flagCell(root, 2, 2);
     expect(statusOf(root)).toBe('won');
-    expect(play).not.toHaveBeenCalledWith('mine');
-    expect(play).not.toHaveBeenCalledWith('flag');
+    expect(playedEvents(play)).toEqual(events);
     expect(winCalls(play)).toHaveLength(1);
   });
 
@@ -552,20 +583,23 @@ describe('minesweeper view sound feedback', () => {
 
     clickCell(root, 2, 2);
     expect(statusOf(root)).toBe('won');
-    expect(winCalls(play)).toHaveLength(1);
+    expectPlayedEvents(play, ['reveal', 'win']);
 
-    // Restarting resets the board without replaying the previous game's chime.
+    // Restarting resets the board without replaying the previous game's chime
+    // or adding any other sound.
     clickRestart(root);
     expect(statusOf(root)).toBe('ready');
-    expect(winCalls(play)).toHaveLength(1);
+    expectPlayedEvents(play, ['reveal', 'win']);
 
     clickCell(root, 2, 2);
     expect(statusOf(root)).toBe('won');
+    expectPlayedEvents(play, ['reveal', 'win', 'reveal', 'win']);
     expect(winCalls(play)).toHaveLength(2);
 
     // Rebuilding the board resets the game without replaying the chime either.
     debugApi()?.setConfig({ rows: ROWS, cols: COLS, mines: 1, firstClickSafe: false });
     expect(statusOf(root)).toBe('ready');
+    expectPlayedEvents(play, ['reveal', 'win', 'reveal', 'win']);
     expect(winCalls(play)).toHaveLength(2);
   });
 
@@ -582,9 +616,7 @@ describe('minesweeper view sound feedback', () => {
     flagCell(root, 2, 2);
 
     // The view still calls play(); muting is entirely the service's job.
-    expect(play).toHaveBeenCalledTimes(2);
-    expect(play).toHaveBeenCalledWith('reveal');
-    expect(play).toHaveBeenCalledWith('flag');
+    expectPlayedEvents(play, ['reveal', 'flag']);
     expect(FakeAudioContext.created).toBe(0);
   });
 });
