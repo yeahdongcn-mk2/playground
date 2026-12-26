@@ -1,13 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
-  writeFileSync,
+  symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -44,10 +45,13 @@ import { parsePreviewPortPair } from '../../scripts/lib/preview-port.mjs';
  * dimensions. This suite never starts a browser, the container or a Vite
  * preview: it re-reads the committed bytes and text, spawns the capture
  * script in its `--print-capture-targets` declaration mode (which exits before
- * any tree preparation or build) and runs its preview-port guard against
- * missing or fixture trees so no build can start. It fails when a PNG, sha256,
- * dimension, pinned commit, product-tree digest, report contract field, README
- * row, docs source index link or capture script declaration drifts away.
+ * any tree preparation or build) and runs its preview-port guard in a
+ * temporary sandbox copy of the repository layout, where the missing
+ * `.plan/plan-1208-*` trees stop the run before any build can start. It never
+ * touches a developer's prepared trees or committed evidence. It fails when a
+ * PNG, sha256, dimension, pinned commit, product-tree digest, report contract
+ * field, README row, docs source index link or capture script declaration
+ * drifts away.
  *
  * The preview-port guard rejects `PREVIEW_PORT=65535`, whose paired `afterPort`
  * would overflow to 65536, before preparing a tree, linking dependencies,
@@ -510,16 +514,44 @@ describe('evidence/plan-1208 capture script declaration', () => {
   });
 });
 
-function runCaptureScript(env: NodeJS.ProcessEnv): {
+/**
+ * The capture script derives `CAPTURE_REPO_ROOT` from the imported
+ * `scripts/lib/capture-env.mjs` location and reads fixed relative
+ * `.plan/plan-1208-*` roots underneath it. Running the real script from a
+ * temporary copy of the repository layout keeps the port-guard tests away
+ * from any `.plan` product trees a developer may have prepared, so a
+ * port-guard regression stops at the missing-tree check instead of starting
+ * builds or touching the committed evidence.
+ */
+function createSandboxRepo(): {
+  readonly sandbox: string;
+  readonly script: string;
+} {
+  const sandbox = mkdtempSync(join(tmpdir(), 'plan-1208-port-guard-'));
+  const script = join(sandbox, EVIDENCE_RELATIVE, 'capture.mjs');
+  mkdirSync(dirname(script), { recursive: true });
+  cpSync(SCRIPT_PATH, script);
+  cpSync(join(ROOT, 'scripts', 'lib'), join(sandbox, 'scripts', 'lib'), {
+    recursive: true,
+  });
+  symlinkSync(join(ROOT, 'node_modules'), join(sandbox, 'node_modules'), 'dir');
+  return { sandbox, script };
+}
+
+function runCaptureScript(
+  scriptPath: string,
+  cwd: string,
+  envOverrides: NodeJS.ProcessEnv = {},
+): {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
 } {
-  const result = spawnSync(process.execPath, [SCRIPT_PATH], {
-    cwd: ROOT,
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd,
     encoding: 'utf8',
     timeout: PORT_GUARD_TIMEOUT_MS,
-    env: { ...process.env, PREVIEW_PORT: '', ...env },
+    env: { ...process.env, PREVIEW_PORT: '', ...envOverrides },
   });
   return {
     status: result.status,
@@ -534,16 +566,10 @@ describe('evidence/plan-1208 preview port pair guard', () => {
   it(
     'rejects an overflowing PREVIEW_PORT pair before any side effect and accepts 65534',
     () => {
-      const sandbox = mkdtempSync(join(tmpdir(), 'plan-1208-port-guard-'));
-      const existingBefore = join(sandbox, 'existing-before');
-      mkdirSync(existingBefore);
-      const packageJson = '{"name":"plan-1208-before-fixture","private":true}\n';
-      writeFileSync(join(existingBefore, 'package.json'), packageJson);
+      const { sandbox, script } = createSandboxRepo();
       try {
-        const overflow = runCaptureScript({
+        const overflow = runCaptureScript(script, sandbox, {
           PREVIEW_PORT: '65535',
-          BEFORE_ROOT: existingBefore,
-          AFTER_ROOT: join(sandbox, 'missing-after'),
         });
         expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
         expect(overflow.stderr).toContain('PREVIEW_PORT');
@@ -556,21 +582,16 @@ describe('evidence/plan-1208 preview port pair guard', () => {
         expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
           'building',
         );
+        expect(overflow.stdout).not.toContain('Captured');
         expect(
-          existsSync(join(existingBefore, 'node_modules')),
-          '端口校验失败时不能为已存在的 Before 树准备依赖',
+          existsSync(join(sandbox, '.plan')),
+          '端口校验失败时不能准备产品树',
         ).toBe(false);
-        expect(
-          readFileSync(join(existingBefore, 'package.json'), 'utf8'),
-          '端口校验失败时不能改写 Before 树文件',
-        ).toBe(packageJson);
 
         // 65534/65535 passes the guard and reaches tree preparation; the
         // deliberately missing Before tree stops it before any Vite build.
-        const highestAcceptable = runCaptureScript({
+        const highestAcceptable = runCaptureScript(script, sandbox, {
           PREVIEW_PORT: '65534',
-          BEFORE_ROOT: join(sandbox, 'missing-before'),
-          AFTER_ROOT: join(sandbox, 'missing-after'),
         });
         expect(highestAcceptable.status).toBe(1);
         expect(
@@ -581,10 +602,16 @@ describe('evidence/plan-1208 preview port pair guard', () => {
           highestAcceptable.stderr,
           '65534/65535 必须通过端口校验并到达树准备阶段',
         ).toContain('before: missing');
+        expect(highestAcceptable.stderr).toContain('.plan/plan-1208-before');
         expect(
           highestAcceptable.stdout,
           '失败必须发生在构建开始前',
         ).not.toContain('building');
+        expect(highestAcceptable.stdout).not.toContain('Captured');
+        expect(
+          existsSync(join(sandbox, '.plan')),
+          '65534 路径在树准备失败后仍不能产生构建目录',
+        ).toBe(false);
       } finally {
         rmSync(sandbox, { recursive: true, force: true });
       }
