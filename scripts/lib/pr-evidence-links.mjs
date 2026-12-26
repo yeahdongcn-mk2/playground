@@ -145,6 +145,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',
+  'src/core/settings.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
   'src/games/2048/difficulty.ts',
@@ -199,6 +200,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/share/report-summary.ts',
   'src/share/run-save.ts',
   'src/share/save-file.ts',
+  'src/share/settings.ts',
 ]);
 
 /** Colocated unit tests do not themselves change UI or evidence output. */
