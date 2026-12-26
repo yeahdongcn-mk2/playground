@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AudioService } from '../core/audio';
 import type { GameModule, GameServices, GameStart } from '../core/game';
 import {
   GamepadService,
@@ -1788,6 +1789,46 @@ describe('App settings route', () => {
     headerToggle?.click();
     expect(sound.checked).toBe(true);
     expect(headerToggle?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps the header toggle and page switch at the stored value when writes fail', async () => {
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
+    const playSpy = vi.spyOn(AudioService.prototype, 'play');
+    const { root } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+    const headerToggle = root.querySelector<HTMLButtonElement>(
+      '[data-testid="sound-toggle"]',
+    );
+    const sound = settingsInput(root, 'settings-sound');
+    expect(headerToggle).not.toBeNull();
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(headerToggle?.getAttribute('aria-label')).toBe('开启音效');
+    expect(sound.checked).toBe(false);
+
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota exceeded');
+      });
+
+    // Header -> page: the write fails, so the effective preference stays off
+    // and the header must not claim it enabled or play the enable blip.
+    headerToggle?.click();
+    expect(setItem).toHaveBeenCalled();
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(headerToggle?.getAttribute('aria-label')).toBe('开启音效');
+    expect(sound.checked).toBe(false);
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('off');
+    expect(playSpy).not.toHaveBeenCalled();
+
+    // Page -> header: the page switch also reverts to the stored value.
+    sound.checked = true;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(sound.checked).toBe(false);
+    expect(sound.getAttribute('aria-checked')).toBe('false');
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('off');
+    expect(playSpy).not.toHaveBeenCalled();
   });
 
   it('makes no network requests on the settings route or while changing controls', async () => {

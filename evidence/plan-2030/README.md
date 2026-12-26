@@ -108,8 +108,9 @@ npm run screenshots:container -- evidence/plan-2030/capture.mjs
 
 采集脚本默认使用 `4794` 预览端口（Before）与 `4795`（After）；可用
 `PREVIEW_PORT` 覆盖起始端口。脚本声明唯一固定采集目标 `desktop`，支持
-`--print-capture-targets` 输出声明；只有全部产物与断言成功后才原子写入 8 张
-PNG 与 `capture-report.json`，失败不会留下半套证据。
+`--print-capture-targets` 输出声明；全部采集与断言在写入前完成，每张 PNG 与
+`capture-report.json` 分别用同目录临时文件 + rename 原子替换，断言失败时不会
+写入任何证据；写入阶段若文件系统出错，仍可能留下部分文件。
 
 ## 已知边界
 

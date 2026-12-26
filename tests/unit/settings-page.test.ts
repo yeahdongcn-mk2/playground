@@ -22,6 +22,10 @@ const PAGE_CSS = readFileSync(
   join(REPO_ROOT, 'src', 'app', 'settings-page.css'),
   'utf8',
 );
+const APP_CSS = readFileSync(
+  join(REPO_ROOT, 'src', 'styles', 'app.css'),
+  'utf8',
+);
 
 const SOUND_KEY = 'playground:v1:settings.sound';
 const VOLUME_KEY = 'playground:v1:settings.volume';
@@ -301,6 +305,41 @@ describe('settings page immediate writes', () => {
     expect(settings.read()).toEqual({ sound: 'off', volume: 20, motion: 'reduce' });
   });
 
+  it('keeps stored values and audio state when storage writes fail', () => {
+    window.localStorage.setItem(SOUND_KEY, 'on');
+    window.localStorage.setItem(VOLUME_KEY, '50');
+    window.localStorage.setItem(MOTION_KEY, 'system');
+    const { page, audio } = mount();
+    const sound = inputByTestId('settings-sound');
+    const volume = inputByTestId('settings-volume');
+    const reduce = inputByTestId('settings-motion-reduce');
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota exceeded');
+      });
+
+    sound.checked = false;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(setItem).toHaveBeenCalled();
+    expect(sound.checked).toBe(true);
+    expect(sound.getAttribute('aria-checked')).toBe('true');
+    expect(audio.enabled).toBe(true);
+    expect(window.localStorage.getItem(SOUND_KEY)).toBe('on');
+
+    setRange(volume, '10');
+    expect(volume.value).toBe('50');
+    expect(byTestId(page.element, 'settings-volume-value').textContent).toBe('50');
+    expect(audio.volume).toBe(50);
+    expect(window.localStorage.getItem(VOLUME_KEY)).toBe('50');
+
+    reduce.checked = true;
+    reduce.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(inputByTestId('settings-motion-system').checked).toBe(true);
+    expect(reduce.checked).toBe(false);
+    expect(window.localStorage.getItem(MOTION_KEY)).toBe('system');
+  });
+
   it('lets keyboard focus reach every native control through its label', () => {
     const { page } = mount();
     for (const testId of [
@@ -365,6 +404,25 @@ describe('settings page boundaries', () => {
       );
     }
     expect(PAGE_SOURCE).toMatch(/^import '\.\/settings-page\.css';$/m);
+  });
+
+  it('guards the shell top-bar settings entry 44px target and narrow visibility', () => {
+    const shellRule = /\.nav-link--settings\s*\{([^}]*)\}/s.exec(APP_CSS);
+    expect(shellRule).not.toBeNull();
+    expect(shellRule?.[1]).toMatch(/display:\s*inline-flex;/);
+    expect(shellRule?.[1]).toMatch(/min-width:\s*44px;/);
+    expect(shellRule?.[1]).toMatch(/min-height:\s*44px;/);
+    expect(shellRule?.[1]).toMatch(/white-space:\s*nowrap;/);
+
+    const narrowStart = APP_CSS.indexOf('@media (max-width: 560px)');
+    expect(narrowStart).toBeGreaterThanOrEqual(0);
+    const narrow = APP_CSS.slice(narrowStart);
+    const hiddenTextNav = /\.nav-link\s*\{\s*display:\s*none;\s*\}/.exec(narrow);
+    const visibleSettings = /\.nav-link--settings\s*\{([^}]*)\}/s.exec(narrow);
+    expect(hiddenTextNav).not.toBeNull();
+    expect(visibleSettings).not.toBeNull();
+    expect(visibleSettings?.[1]).toMatch(/display:\s*inline-flex;/);
+    expect(visibleSettings?.index ?? -1).toBeGreaterThan(hiddenTextNav?.index ?? -1);
   });
 
   it('declares the 44px touch targets, narrow layout and root-motion-aware CSS contract', () => {

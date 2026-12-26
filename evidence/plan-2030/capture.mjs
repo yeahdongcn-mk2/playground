@@ -38,7 +38,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  readFileSync,
   readlinkSync,
   renameSync,
   symlinkSync,
@@ -128,8 +127,6 @@ if (AFTER_PORT > 65_535) {
       `use ${DEFAULT_PREVIEW_PORT} or below 65534.`,
   );
 }
-const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
-const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
 
 function check(condition, message) {
   if (!condition) {
