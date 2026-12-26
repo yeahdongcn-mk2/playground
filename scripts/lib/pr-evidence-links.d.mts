@@ -66,6 +66,9 @@ export function classifyPrEvidenceChangedFile(
 export function requiresPrEvidenceForChangedFiles(
   changedFiles: readonly string[],
 ): boolean;
+export function findMissingPrEvidencePlumbingTests(
+  changedFiles: readonly string[],
+): string[];
 export function validatePrEvidenceLinks(
   body: string,
   context: PrEvidenceValidationContext,
