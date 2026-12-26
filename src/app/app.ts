@@ -27,7 +27,7 @@ import { formatDailyDateKey } from '../share/daily';
 import { DailyRecords } from '../share/daily-record';
 import { createGhostLedger } from '../share/ghost-ledger';
 import { ReportHistory } from '../share/report-history';
-import { SETTINGS_STORAGE_KEYS, resolveReduceMotion } from '../share/settings';
+import { resolveReduceMotion } from '../share/settings';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -288,7 +288,10 @@ export class App {
   private syncSoundState(sound: 'on' | 'off'): void {
     const enabled = sound === 'on';
     if (this.audio.enabled !== enabled) {
-      this.audio.setEnabled(enabled);
+      // Persistence for user-initiated changes happens in SettingsService and
+      // read-only refreshes (such as after a save import) must not write a
+      // canonical `settings.sound` back; keep this path memory-only.
+      this.audio.syncEnabled(enabled);
     }
     this.renderSoundState();
   }
@@ -297,32 +300,15 @@ export class App {
    * Re-read effective settings after a successful save import while keeping
    * the imported namespace exact.
    *
-   * `SettingsService.refresh` is read-only, but the shell's subscriber brings
-   * the audio gate in line through `AudioService.setEnabled`, which persists a
-   * canonical `settings.sound`. The import may have omitted that key or stored
-   * an invalid value, so restore its raw imported state after the synchronous
-   * refresh: remove a written default when the key was absent, or write back
-   * the previous raw value. The post-refresh read only skips an unnecessary
-   * restore write; if it fails, the raw value is restored anyway, so a
-   * transient read failure cannot leave the canonical write behind. If the
-   * raw state could not be read before the refresh, it is unknown and no
-   * restore is attempted. Effective audio state, header toggle and root
-   * `data-motion` keep the refreshed values.
+   * `SettingsService.refresh` is read-only, and the shell's subscriber brings
+   * the audio gate in line through the non-persistent
+   * `AudioService.syncEnabled` entry. The imported `settings.sound` may be
+   * omitted or invalid, and storage reads may fail during the refresh; neither
+   * path writes a canonical value back. Effective audio state, header toggle
+   * and root `data-motion` keep the refreshed values.
    */
   private syncImportedSettings(): void {
-    const before = this.storage.readStringResult(SETTINGS_STORAGE_KEYS.sound);
     this.settings.refresh();
-    if (before.status === 'missing') {
-      this.storage.remove(SETTINGS_STORAGE_KEYS.sound);
-      return;
-    }
-    if (before.status !== 'ok') {
-      return;
-    }
-    const after = this.storage.readStringResult(SETTINGS_STORAGE_KEYS.sound);
-    if (after.status !== 'ok' || after.value !== before.value) {
-      this.storage.set(SETTINGS_STORAGE_KEYS.sound, before.value);
-    }
   }
 
   private async renderRoute(): Promise<void> {

@@ -3754,47 +3754,88 @@ describe('App records import settings sync', () => {
       [VOLUME_KEY, '40'],
     ]);
     expect(refresh).toHaveBeenCalledTimes(4);
+  });
 
-    // A raw imported invalid value comes back even when the post-refresh read
-    // transiently fails, so the canonical AudioService write is not left
-    // behind.
-    selectImportFile(root, saveFileText({ [SOUND_KEY]: 'off' }));
-    await confirmImport(root, 1);
-    expect(audio?.enabled).toBe(false);
+  it('keeps imported keys byte-for-byte when sound reads fail before refresh for omitted or invalid sound', async () => {
+    stubMotionMedia(false);
+    window.localStorage.setItem(SOUND_KEY, 'off');
+    window.localStorage.setItem(VOLUME_KEY, '20');
+    window.localStorage.setItem(MOTION_SETTING_KEY, 'reduce');
+    const { root, calls, app } = await startWithFakeGame('#/games/snake');
+    const audio = calls[0]?.services.audio;
+    expect(audio).toBeDefined();
+    navigate('#/records');
+    await waitForRecordsTitle(root);
+    const refresh = vi.spyOn(app.settings, 'refresh');
+
     const originalSetItem = Storage.prototype.setItem;
     const originalGetItem = Storage.prototype.getItem;
-    let failNextSoundRead = false;
+    let armSoundReadFailure = false;
+    let failedSoundReads = 0;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
       this: Storage,
       key: string,
       value: string,
     ) {
       originalSetItem.call(this, key, value);
-      if (key === SOUND_KEY && value === 'on') {
-        failNextSoundRead = true;
+      // The import writes settings keys in dictionary order, so volume is
+      // written last and arms the first sound read during the refresh.
+      if (key === VOLUME_KEY) {
+        armSoundReadFailure = true;
       }
     });
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
       this: Storage,
       key: string,
     ) {
-      if (failNextSoundRead && key === SOUND_KEY) {
-        failNextSoundRead = false;
+      if (armSoundReadFailure && key === SOUND_KEY) {
+        armSoundReadFailure = false;
+        failedSoundReads += 1;
         throw new Error('transient read failure');
       }
       return originalGetItem.call(this, key);
     });
+
+    expect(audio?.enabled).toBe(false);
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
+
+    // Omitted settings.sound: the refresh read fails before observing the key,
+    // so the effective default (on) updates the shell without a storage write.
+    selectImportFile(root, saveFileText({ [VOLUME_KEY]: '55' }));
+    await confirmImport(root, 1);
+
+    expect(failedSoundReads).toBe(1);
+    expect(document.documentElement.dataset.motion).toBe('system');
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
+    expect(audio?.enabled).toBe(true);
+    expect(audio?.volume).toBe(55);
+    expect(storageSnapshot()).toEqual([[VOLUME_KEY, '55']]);
+
+    // The real header toggle still persists the canonical value before the
+    // next import writes an invalid raw value and the refresh read fails.
+    soundToggle(root).click();
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
+    expect(window.localStorage.getItem(SOUND_KEY)).toBe('off');
+    expect(audio?.enabled).toBe(false);
+
     selectImportFile(
       root,
       saveFileText({ [SOUND_KEY]: 'maybe', [VOLUME_KEY]: '45' }),
     );
     await confirmImport(root, 2);
+
+    expect(failedSoundReads).toBe(2);
+    expect(document.documentElement.dataset.motion).toBe('system');
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
     expect(audio?.enabled).toBe(true);
+    expect(audio?.volume).toBe(45);
     expect(storageSnapshot()).toEqual([
       [SOUND_KEY, 'maybe'],
       [VOLUME_KEY, '45'],
     ]);
-    expect(refresh).toHaveBeenCalledTimes(6);
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('keeps storage, header toggle, data-motion and audio state unchanged when an import cancels, rejects or fails to write', async () => {
