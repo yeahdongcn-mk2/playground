@@ -302,7 +302,7 @@ const vector = directions.vector(); // 对角线已归一化
 - 根容器选定为 `<html>`（`document.documentElement`），可读属性约定为 `data-motion`：生效值为减弱时写 `"reduce"`，非减弱时写 `"system"`；不新增其它属性或存储键。
 - `src/app/app.ts` 持有共享 `SettingsService`（`App.settings`），在构造时写入根属性，并通过该实例的订阅与系统媒体查询变化即时更新；设置页修改动画偏好时应复用这个共享实例（调用 `setMotion`），直接另建 `SettingsService` 或只写 `settings.motion` 存储键不会触发 App 的即时订阅。系统偏好变化通过 `MediaQueryList.addEventListener('change')` 订阅（当前目标浏览器 es2022 / 现代 WebKit 均支持）；只有旧式 `addListener` 的宿主不订阅系统偏好变化，设置变化仍会即时更新。
 - `GameServices.reduceMotion` 在每次进入游戏挂载时从当前设置与 `matchMedia` 重新计算，不再使用构造时的缓存值；六款游戏规则、计分、存储形状与线格式不变。
-- CSS 侧保留系统 `@media (prefers-reduced-motion: reduce)` 作为基线，并在全部 7 个现有媒体块后追加等价的 `html[data-motion="reduce"]` 覆盖（`src/styles/app.css`、`src/app/about-page.css`、`src/app/achievements-page.css`、`src/app/ghosts-page.css`、`src/games/minesweeper/minesweeper.css`、`src/games/minesweeper/online/client/board.css`、`src/games/zhen-sha/zhen-sha.css`）：原媒体查询不删除，根属性镜像相同的选择器与声明，因此系统未开启减弱时选「始终减弱」也命中同一套动画 / 过渡关闭规则，非减弱状态的选择器覆盖与视觉不变；守卫为 `tests/unit/motion-css.test.ts` 与 `src/games/zhen-sha/motion.test.ts`。
+- CSS 侧保留系统 `@media (prefers-reduced-motion: reduce)` 作为基线，并在全部 7 个现有媒体块后追加等价的 `html[data-motion="reduce"]` 覆盖（`src/styles/app.css`、`src/app/about-page.css`、`src/app/achievements-page.css`、`src/app/ghosts-page.css`、`src/games/minesweeper/minesweeper.css`、`src/games/minesweeper/online/client/board.css`、`src/games/zhen-sha/zhen-sha.css`）：原媒体查询不删除，根属性镜像等价的选择器与声明（`src/styles/app.css` 的 `*` / `*::before` / `*::after` 展开为根与后代选择器），因此系统未开启减弱时选「始终减弱」也命中同一套动画 / 过渡关闭规则，非减弱状态的选择器覆盖与视觉不变；守卫为 `tests/unit/motion-css.test.ts`（独立钉住每个媒体块原有的选择器与声明）与 `src/games/zhen-sha/motion.test.ts`。
 
 ### 战报卡与深链（`src/share/` 与 `src/app/report-page.ts`）
 

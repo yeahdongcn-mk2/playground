@@ -16,11 +16,14 @@ Before / After 证据。PR #2060 的产品改动在 7 个现有
 | 阶段 | 提交 | 简短 | 产品树 digest | 文件数 |
 | --- | --- | --- | --- | --- |
 | Before | `6d626366e00b60a62e4c5dc9b9733e88d6c75aff` | `6d626366` | `688ac36da818808e58d824e52f9655c1139db2c699e268cb99554d992227f712` | 180 |
-| After 产品 head | `909e3285d6e6d3cf28b1430f29988bb1270011a7` | `909e3285` | `9eaf3c6999bb89c751ffba07e76e83fdac211f97dc11c128d666681ca6de3c82` | 180 |
+| After | `215d04e536776af67feeba41542d35a1c0f41196` | `215d04e5` | `9eaf3c6999bb89c751ffba07e76e83fdac211f97dc11c128d666681ca6de3c82` | 180 |
 
-Before 是 PR #2060 的基线 `main`；After 是 PR #2060 的产品 head。证据来自按
-上述固定 commit 展开并在固定 Playwright 容器内真实构建的产品树，不是当前
-工作树的近似值。
+Before 是 PR #2060 的基线 `main`；After 是 PR #2060 并入 `main` 的可达 squash
+提交 `215d04e536776af67feeba41542d35a1c0f41196`，其产品树与历史 PR 分支头
+`909e3285d6e6d3cf28b1430f29988bb1270011a7`（仅作 provenance 说明，不再用于
+复现命令）逐字节一致。证据来自按上述固定 commit 展开并在固定 Playwright 容器内
+真实构建的产品树，不是当前工作树的近似值。Before 基线与 After 合并提交都在
+`origin/main` 历史内，守卫同时校验两个复现 pin 均可从 `origin/main` 到达。
 
 ## 采集环境
 
@@ -74,8 +77,10 @@ Before 是 PR #2060 的基线 `main`；After 是 PR #2060 的产品 head。证�
 
 镇煞截图的 Before / After 差异只来自 `zhen-sha-stage::before` / `::after` 的装饰
 动画层与 `--fx-scan`；画布、HUD 与静态纸面保持一致。**没有使用 mockup，也没有
-伪造视觉差异。** 关于页与扫雷的静态截图逐字节一致，说明非减弱状态与静态视觉
-未发生设计改变；它们的行为差异由上面的计算样式矩阵证明。
+伪造视觉差异。** 关于页与扫雷的静态截图均在「始终减弱」下拍摄，逐字节一致
+说明该状态下静态视觉与布局未发生设计改变；非减弱状态（`settings.motion=system`
++ 系统 `no-preference`）在 Before/After 均为 `normal`，由上面的计算样式矩阵
+证明。
 
 ## 复核命令
 
@@ -85,7 +90,7 @@ Before 是 PR #2060 的基线 `main`；After 是 PR #2060 的产品 head。证�
 npm run deps:worktree
 mkdir -p .plan/plan-2029-before .plan/plan-2029-after
 git archive 6d626366e00b60a62e4c5dc9b9733e88d6c75aff | tar -x -C .plan/plan-2029-before
-git archive 909e3285d6e6d3cf28b1430f29988bb1270011a7 | tar -x -C .plan/plan-2029-after
+git archive 215d04e536776af67feeba41542d35a1c0f41196 | tar -x -C .plan/plan-2029-after
 npm run screenshots:container -- evidence/plan-2029/capture.mjs
 ```
 
