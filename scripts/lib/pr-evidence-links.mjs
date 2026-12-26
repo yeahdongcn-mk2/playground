@@ -22,7 +22,15 @@
  *   `.js`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx`, `.tsx`, `.md`) are
  *   classified as `other` because they produce no visual evidence. Only
  *   explicitly allow-listed pure-rule, contract or display-data paths under
- *   `src/` and colocated tests skip the requirement.
+ *   `src/` and colocated tests skip the requirement. Non-visual shell plumbing
+ *   sources are individually classified as `ui` (the conservative single-file
+ *   answer), and aggregate checks exempt them only when their paired colocated
+ *   unit test is also in the changed-file list. `PLUMBING_SRC_TEST_PAIRS` is
+ *   the exported source/test allow-list used by those checks and their tests.
+ * - `findMissingPrEvidencePlumbingTests(files)` reports the paired colocated
+ *   unit-test paths missing for any changed shell plumbing source, so callers
+ *   such as the CLI can explain why a plumbing-only change still requires
+ *   Before / After evidence.
  * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
  *   it reports every non-immutable evidence link and, for a UI/evidence PR,
  *   reports which of the Before / After evidence groups is missing. The caller
@@ -121,8 +129,7 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
- * input/focus helpers, display data, storage/validation utilities or the
- * synthesised audio service. A pure
+ * input/focus helpers, display data or storage/validation utilities. A pure
  * contract/display-data module may carry user-visible display copy (such as
  * keyboard action and keycap labels), and an input/focus helper may inspect
  * the event target or control focus/inert state through DOM APIs without
@@ -143,7 +150,6 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
-  'src/core/audio.ts',
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',
@@ -204,6 +210,35 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/share/save-file.ts',
   'src/share/settings.ts',
 ]);
+
+/**
+ * Explicit allow-list of non-visual shell plumbing `src/` modules and the
+ * colocated unit test that must accompany each one. These modules own shell
+ * wiring, services and DOM event/state plumbing without defining rendered
+ * markup, styles, palette/copy data or game views. A plumbing source and its
+ * paired test together skip Before / After evidence; the source alone stays
+ * `ui` in `classifyPrEvidenceChangedFile`, and a missing paired test keeps
+ * aggregate checks requiring evidence. Any other `src/` path, including a new
+ * shell file, a view, scene, CSS, palette, copy table or registry, is never
+ * exempted by this list. Add an entry only as a source/test pair that exists in
+ * the repository and whose test imports the source module. The exported list
+ * is the single source of truth for contract tests that inspect the pairs.
+ */
+export const PLUMBING_SRC_TEST_PAIRS = Object.freeze([
+  Object.freeze({
+    source: 'src/app/app.ts',
+    test: 'src/app/app.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/core/audio.ts',
+    test: 'src/core/audio.test.ts',
+  }),
+]);
+
+/** Lookup from normalized plumbing source path to its paired test path. */
+const PLUMBING_TEST_BY_SOURCE = new Map(
+  PLUMBING_SRC_TEST_PAIRS.map(({ source, test }) => [source, test]),
+);
 
 /** Colocated unit tests do not themselves change UI or evidence output. */
 const TEST_FILE_PATTERN = /(?:^|\/)(?:__tests__\/)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
@@ -386,7 +421,10 @@ function normalizeChangedFilePath(file) {
  * explicitly listed in the pure-rule allow-list (those skip Before / After
  * evidence; test-only importers are never inferred automatically); any other
  * path matching a test file pattern (`.test.`, `.spec.` or `__tests__/`) is
- * `test` and never requires evidence; everything else is `other`.
+ * `test` and never requires evidence; everything else is `other`. Shell
+ * plumbing sources stay `ui` here on purpose: pairing with their colocated
+ * unit test is an aggregate decision made by
+ * `requiresPrEvidenceForChangedFiles` and `validatePrEvidenceLinks`.
  *
  * @param {string} file Changed file path, using `/` or `\` separators.
  * @returns {'ui' | 'evidence' | 'pure-rule' | 'test' | 'other'}
@@ -418,22 +456,77 @@ export function classifyPrEvidenceChangedFile(file) {
   return 'other';
 }
 
-/**
- * Whether any changed path requires Before / After evidence.
- *
- * @param {readonly string[]} changedFiles Changed repository paths.
- * @returns {boolean}
- */
-export function requiresPrEvidenceForChangedFiles(changedFiles) {
+function validateChangedFiles(changedFiles) {
   if (
     !Array.isArray(changedFiles) ||
     changedFiles.some((file) => typeof file !== 'string')
   ) {
     throw new TypeError('changedFiles must be an array of file paths');
   }
+}
+
+function normalizedChangedFileSet(changedFiles) {
+  return new Set(changedFiles.map(normalizeChangedFilePath));
+}
+
+/**
+ * Return the paired colocated unit-test paths required by changed shell
+ * plumbing sources but missing from the changed-file list.
+ *
+ * Only paths in the explicit plumbing allow-list are considered. The result
+ * contains normalized test paths in first-seen order, without duplicates; a
+ * plumbing source whose paired test is also in `changedFiles` is not reported.
+ * Inputs are validated like `requiresPrEvidenceForChangedFiles`.
+ *
+ * @param {readonly string[]} changedFiles Changed repository paths.
+ * @returns {string[]} Missing paired unit-test paths.
+ */
+export function findMissingPrEvidencePlumbingTests(changedFiles) {
+  validateChangedFiles(changedFiles);
+  const normalized = normalizedChangedFileSet(changedFiles);
+  const missing = [];
+  for (const file of normalized) {
+    const pairedTest = PLUMBING_TEST_BY_SOURCE.get(file);
+    if (
+      pairedTest !== undefined &&
+      !normalized.has(pairedTest) &&
+      !missing.includes(pairedTest)
+    ) {
+      missing.push(pairedTest);
+    }
+  }
+  return missing;
+}
+
+/**
+ * Whether any changed path requires Before / After evidence.
+ *
+ * A non-visual shell plumbing source from the explicit allow-list does not
+ * require evidence when its paired colocated unit test is also changed; the
+ * source alone still requires evidence, and the same source mixed with any
+ * other visual `src/` path (or evidence path) still requires evidence. Every
+ * other non-test `src/` path is `ui` even when a test file changed alongside
+ * it.
+ *
+ * @param {readonly string[]} changedFiles Changed repository paths.
+ * @returns {boolean}
+ */
+export function requiresPrEvidenceForChangedFiles(changedFiles) {
+  validateChangedFiles(changedFiles);
+  const normalized = normalizedChangedFileSet(changedFiles);
   return changedFiles.some((file) => {
     const category = classifyPrEvidenceChangedFile(file);
-    return category === 'ui' || category === 'evidence';
+    if (category !== 'ui' && category !== 'evidence') {
+      return false;
+    }
+    if (category === 'ui') {
+      const normalizedFile = normalizeChangedFilePath(file);
+      const pairedTest = PLUMBING_TEST_BY_SOURCE.get(normalizedFile);
+      if (pairedTest !== undefined && normalized.has(pairedTest)) {
+        return false;
+      }
+    }
+    return true;
   });
 }
 
@@ -630,8 +723,8 @@ function missingEvidenceReason(group) {
  * non-test module under `src/` and visual evidence artifacts under `evidence/`
  * require evidence by default; non-test scripts, source/declarations and
  * Markdown notes under `evidence/` classify as `other`, and only explicitly
- * allow-listed pure-rule/contract paths under `src/` and colocated test files
- * skip it. When both are provided,
+ * allow-listed pure-rule/contract paths under `src/`, colocated test files and
+ * shell plumbing source/test pairs skip it. When both are provided,
  * `requiresEvidence` wins. At least one of the two must be present; an empty
  * context is rejected instead of silently skipping the check.
  *

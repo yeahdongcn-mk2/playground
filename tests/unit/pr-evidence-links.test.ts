@@ -7,7 +7,9 @@ import type {
 import {
   DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
   NON_IMMUTABLE_REF_REASON,
+  PLUMBING_SRC_TEST_PAIRS,
   classifyPrEvidenceChangedFile,
+  findMissingPrEvidencePlumbingTests,
   findPrEvidenceLinkIssues,
   isImmutablePrEvidenceRef,
   parsePrEvidenceLinks,
@@ -26,7 +28,6 @@ const EVIDENCE_PATH = 'evidence/plan-1480/README.md';
 
 const PURE_RULE_PATHS = [
   'src/app/router.ts',
-  'src/core/audio.ts',
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',
@@ -86,6 +87,19 @@ const PURE_RULE_PATHS = [
   'src/share/run-save.ts',
   'src/share/save-file.ts',
   'src/share/settings.ts',
+] as const;
+
+const PLUMBING_PAIRS = [
+  {
+    source: 'src/app/app.ts',
+    test: 'src/app/app.test.ts',
+    importPath: './app',
+  },
+  {
+    source: 'src/core/audio.ts',
+    test: 'src/core/audio.test.ts',
+    importPath: './audio',
+  },
 ] as const;
 
 function blobUrl(ref: string, path: string): string {
@@ -726,49 +740,6 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
-  it('classifies src/core/audio.ts as pure-rule while rendered views and CSS still require evidence', () => {
-    const audioService = 'src/core/audio.ts';
-    const audioTest = 'src/core/audio.test.ts';
-
-    expect(PURE_RULE_PATHS).toContain(audioService);
-    expect(classifyPrEvidenceChangedFile(audioService)).toBe('pure-rule');
-    expect(classifyPrEvidenceChangedFile(audioTest)).toBe('test');
-    expect(requiresPrEvidenceForChangedFiles([audioService])).toBe(false);
-    expect(
-      requiresPrEvidenceForChangedFiles([audioService, audioTest]),
-    ).toBe(false);
-    expect(
-      validatePrEvidenceLinks('No links.', {
-        changedFiles: [audioService, audioTest],
-      }),
-    ).toEqual({
-      ok: true,
-      requiresEvidence: false,
-      missing: [],
-      issues: [],
-    });
-
-    for (const uiPath of [
-      'src/games/snake/snake-view.ts',
-      'src/games/snake/snake.css',
-      'src/app/app.ts',
-    ]) {
-      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
-      const mixedFiles = [audioService, audioTest, uiPath];
-      const label = mixedFiles.join(', ');
-      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
-      const result = validatePrEvidenceLinks('No links.', {
-        changedFiles: mixedFiles,
-      });
-      expect(result.requiresEvidence, label).toBe(true);
-      expect(result.ok, label).toBe(false);
-      expect(result.missing.map(({ group }) => group), label).toEqual([
-        'before',
-        'after',
-      ]);
-    }
-  });
-
   it('classifies the settings pure modules as pure-rule while real UI still requires evidence', () => {
     const contract = 'src/share/settings.ts';
     const storageService = 'src/core/settings.ts';
@@ -922,6 +893,39 @@ describe('classifyPrEvidenceChangedFile', () => {
     ];
     for (const file of unlisted) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('ui');
+    }
+  });
+
+  it('keeps shell plumbing sources conservatively classified as ui at the single-file level', () => {
+    for (const { source, test } of PLUMBING_PAIRS) {
+      expect(classifyPrEvidenceChangedFile(source), source).toBe('ui');
+      expect(classifyPrEvidenceChangedFile(test), test).toBe('test');
+    }
+  });
+
+  it('keeps the plumbing allow-list backed by existing source/test pairs whose tests import the source', () => {
+    expect(PLUMBING_SRC_TEST_PAIRS).toEqual(
+      PLUMBING_PAIRS.map(({ source: sourcePath, test: testPath }) => ({
+        source: sourcePath,
+        test: testPath,
+      })),
+    );
+    for (const { source: sourcePath, test, importPath } of PLUMBING_PAIRS) {
+      expect(
+        existsSync(new URL(`../../${sourcePath}`, import.meta.url)),
+        `${sourcePath} must exist in the repository tree`,
+      ).toBe(true);
+      expect(
+        existsSync(new URL(`../../${test}`, import.meta.url)),
+        `${test} must exist in the repository tree`,
+      ).toBe(true);
+      const testSource = readFileSync(
+        new URL(`../../${test}`, import.meta.url),
+        'utf8',
+      );
+      expect(testSource, `${test} must import ${sourcePath}`).toContain(
+        `from '${importPath}'`,
+      );
     }
   });
 
@@ -1140,12 +1144,206 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     ).toBe(true);
   });
 
+  it('depends on the paired test only for listed shell plumbing sources', () => {
+    for (const { source, test } of PLUMBING_PAIRS) {
+      const label = source;
+      expect(requiresPrEvidenceForChangedFiles([source]), label).toBe(true);
+      expect(
+        requiresPrEvidenceForChangedFiles([source, test]),
+        label,
+      ).toBe(false);
+      expect(
+        requiresPrEvidenceForChangedFiles([test, source]),
+        label,
+      ).toBe(false);
+      expect(
+        findMissingPrEvidencePlumbingTests([source]),
+        label,
+      ).toEqual([test]);
+      expect(
+        findMissingPrEvidencePlumbingTests([source, test]),
+        label,
+      ).toEqual([]);
+
+      const missingTestPr = validatePrEvidenceLinks('No links.', {
+        changedFiles: [source],
+      });
+      expect(missingTestPr.requiresEvidence, label).toBe(true);
+      expect(missingTestPr.ok, label).toBe(false);
+      expect(missingTestPr.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+
+      const pairedPr = validatePrEvidenceLinks('No links.', {
+        changedFiles: [source, test],
+      });
+      expect(pairedPr, label).toEqual({
+        ok: true,
+        requiresEvidence: false,
+        missing: [],
+        issues: [],
+      });
+    }
+
+    const allPaired = PLUMBING_PAIRS.flatMap(({ source, test }) => [
+      source,
+      test,
+    ]);
+    expect(requiresPrEvidenceForChangedFiles(allPaired)).toBe(false);
+    expect(
+      validatePrEvidenceLinks('No links.', { changedFiles: allPaired }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+  });
+
+  it('still requires Before/After when a plumbing pair is mixed with any visual src path', () => {
+    const visualPaths = [
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/scene.ts',
+      'src/games/snake/snake.css',
+      'src/styles/app.css',
+      'src/games/2048/palette.ts',
+      'src/games/snake/duel-view-copy.ts',
+      'src/games/registry.ts',
+      'src/app/unlisted-shell.ts',
+    ];
+    for (const { source, test } of PLUMBING_PAIRS) {
+      for (const visualPath of visualPaths) {
+        const changedFiles = [source, test, visualPath];
+        const label = changedFiles.join(', ');
+        expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(
+          true,
+        );
+        const result = validatePrEvidenceLinks('No links.', { changedFiles });
+        expect(result.requiresEvidence, label).toBe(true);
+        expect(result.ok, label).toBe(false);
+        expect(result.missing.map(({ group }) => group), label).toEqual([
+          'before',
+          'after',
+        ]);
+      }
+    }
+
+    for (const { source } of PLUMBING_PAIRS) {
+      const mixed = [source, visualPaths[0] as string];
+      expect(requiresPrEvidenceForChangedFiles(mixed), mixed.join(', ')).toBe(
+        true,
+      );
+      expect(findMissingPrEvidencePlumbingTests(mixed)).toEqual([
+        PLUMBING_PAIRS.find((pair) => pair.source === source)?.test,
+      ]);
+    }
+  });
+
+  it('requires Before/After for unlisted src paths even when their tests changed', () => {
+    const unlistedVisualSources = [
+      'src/app/hub.ts',
+      'src/app/about-page.ts',
+      'src/app/save-import.ts',
+      'src/app/online-route.ts',
+      'src/games/registry.ts',
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/scene.ts',
+      'src/games/2048/palette.ts',
+      'src/games/snake/duel-view-copy.ts',
+      'src/styles/app.css',
+      'src/app/new-shell.ts',
+    ];
+    for (const source of unlistedVisualSources) {
+      const testPath = source.replace(/\.[^./]+$/, '.test.ts');
+      expect(classifyPrEvidenceChangedFile(source), source).toBe('ui');
+      expect(
+        requiresPrEvidenceForChangedFiles([source, testPath]),
+        `${source} + ${testPath}`,
+      ).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: [source, testPath],
+      });
+      expect(result.requiresEvidence, source).toBe(true);
+      expect(result.ok, source).toBe(false);
+      expect(result.missing.map(({ group }) => group), source).toEqual([
+        'before',
+        'after',
+      ]);
+      expect(findMissingPrEvidencePlumbingTests([source])).toEqual([]);
+    }
+  });
+
   it('validates changedFiles input', () => {
     expect(() =>
       requiresPrEvidenceForChangedFiles('src/a.ts' as unknown as string[]),
     ).toThrow(TypeError);
     expect(() =>
       requiresPrEvidenceForChangedFiles([1] as unknown as string[]),
+    ).toThrow(TypeError);
+  });
+});
+
+describe('findMissingPrEvidencePlumbingTests', () => {
+  it('returns only unpaired listed plumbing tests in first-seen order', () => {
+    expect(findMissingPrEvidencePlumbingTests([])).toEqual([]);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        'src/app/app.ts',
+        'src/app/app.test.ts',
+        'src/core/audio.ts',
+      ]),
+    ).toEqual(['src/core/audio.test.ts']);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        'src/core/audio.test.ts',
+        'src/core/audio.ts',
+        'src/app/app.ts',
+      ]),
+    ).toEqual(['src/app/app.test.ts']);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        'src/app/app.ts',
+        'src/app/app.test.ts',
+        'src/core/audio.ts',
+        'src/core/audio.test.ts',
+      ]),
+    ).toEqual([]);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        'src/games/snake/snake-view.ts',
+        'src/app/app.test.ts',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('normalizes paths and de-duplicates repeated changed paths', () => {
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        './src/app/app.ts',
+        'src\\core\\audio.ts',
+      ]),
+    ).toEqual(['src/app/app.test.ts', 'src/core/audio.test.ts']);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        'src/app/app.ts',
+        './src/app/app.ts',
+      ]),
+    ).toEqual(['src/app/app.test.ts']);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        './src/app/app.ts',
+        'src\\app\\app.test.ts',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('validates changedFiles input', () => {
+    expect(() =>
+      findMissingPrEvidencePlumbingTests('src/app/app.ts' as unknown as string[]),
+    ).toThrow(TypeError);
+    expect(() =>
+      findMissingPrEvidencePlumbingTests([1] as unknown as string[]),
     ).toThrow(TypeError);
   });
 });

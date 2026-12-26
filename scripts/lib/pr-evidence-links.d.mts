@@ -54,8 +54,14 @@ export interface PrEvidenceUrlProbeOptions {
   readonly timeoutMs?: number;
 }
 
+export interface PrEvidencePlumbingSrcTestPair {
+  readonly source: string;
+  readonly test: string;
+}
+
 export const NON_IMMUTABLE_REF_REASON: string;
 export const DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS: number;
+export const PLUMBING_SRC_TEST_PAIRS: readonly PrEvidencePlumbingSrcTestPair[];
 
 export function isImmutablePrEvidenceRef(ref: string): boolean;
 export function parsePrEvidenceLinks(body: string): PrEvidenceLink[];
@@ -66,6 +72,9 @@ export function classifyPrEvidenceChangedFile(
 export function requiresPrEvidenceForChangedFiles(
   changedFiles: readonly string[],
 ): boolean;
+export function findMissingPrEvidencePlumbingTests(
+  changedFiles: readonly string[],
+): string[];
 export function validatePrEvidenceLinks(
   body: string,
   context: PrEvidenceValidationContext,
