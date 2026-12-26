@@ -7,8 +7,9 @@
  *           `<html data-motion>` from `settings.motion` + `matchMedia`, but CSS
  *           only honors the system `@media (prefers-reduced-motion: reduce)`
  *           block, so choosing「始终减弱」does not stop CSS animations.
- *   after:  product head 909e3285 of PR #2060: every existing media block keeps
- *           its original rule and adds an equivalent
+ *   after:  origin/main commit 215d04e5, the squash merge of PR #2060 (product
+ *           tree identical to historical PR branch head 909e3285): every
+ *           existing media block keeps its original rule and adds an equivalent
  *           `html[data-motion="reduce"]` mirror, so the in-app preference also
  *           stops CSS transitions and the Zhen Sha decorative loops.
  *
@@ -30,7 +31,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-2029-before .plan/plan-2029-after
  *   git archive 6d626366e00b60a62e4c5dc9b9733e88d6c75aff | tar -x -C .plan/plan-2029-before
- *   git archive 909e3285d6e6d3cf28b1430f29988bb1270011a7 | tar -x -C .plan/plan-2029-after
+ *   git archive 215d04e536776af67feeba41542d35a1c0f41196 | tar -x -C .plan/plan-2029-after
  *
  * Then run through the container entry:
  *
@@ -88,8 +89,8 @@ const DEFAULT_PREVIEW_PORT = 4792;
 
 const BEFORE_COMMIT = '6d626366e00b60a62e4c5dc9b9733e88d6c75aff';
 const BEFORE_SHORT = '6d626366';
-const AFTER_PRODUCT_COMMIT = '909e3285d6e6d3cf28b1430f29988bb1270011a7';
-const AFTER_PRODUCT_SHORT = '909e3285';
+const AFTER_PRODUCT_COMMIT = '215d04e536776af67feeba41542d35a1c0f41196';
+const AFTER_PRODUCT_SHORT = '215d04e5';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '688ac36da818808e58d824e52f9655c1139db2c699e268cb99554d992227f712';
 const AFTER_PRODUCT_TREE_SHA256 =

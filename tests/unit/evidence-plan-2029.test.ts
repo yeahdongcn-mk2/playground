@@ -12,7 +12,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-2029');
 
 const BASELINE_COMMIT = '6d626366e00b60a62e4c5dc9b9733e88d6c75aff';
-const AFTER_PRODUCT_COMMIT = '909e3285d6e6d3cf28b1430f29988bb1270011a7';
+// PR #2060 merged as the origin/main squash commit 215d04e5; its product tree
+// digest equals the historical PR branch head 909e3285. Both reproduction pins
+// must stay reachable from origin/main.
+const AFTER_PRODUCT_COMMIT = '215d04e536776af67feeba41542d35a1c0f41196';
+const HISTORICAL_AFTER_PRODUCT_COMMIT =
+  '909e3285d6e6d3cf28b1430f29988bb1270011a7';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '688ac36da818808e58d824e52f9655c1139db2c699e268cb99554d992227f712';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -222,8 +227,17 @@ describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => 
 
   it('documents both fixed commits, the capture command and every scenario', () => {
     const readme = readFileSync(join(EVIDENCE_DIR, 'README.md'), 'utf8');
+    const captureSource = readFileSync(join(EVIDENCE_DIR, 'capture.mjs'), 'utf8');
     expect(readme).toContain(BASELINE_COMMIT);
     expect(readme).toContain(AFTER_PRODUCT_COMMIT);
+    expect(
+      readme,
+      'README keeps the historical PR branch head as provenance only',
+    ).toContain(HISTORICAL_AFTER_PRODUCT_COMMIT);
+    expect(
+      readme,
+      'historical PR branch head is not a git archive reproduction pin',
+    ).not.toContain(`git archive ${HISTORICAL_AFTER_PRODUCT_COMMIT}`);
     expect(readme).toContain(BEFORE_PRODUCT_TREE_SHA256);
     expect(readme).toContain(AFTER_PRODUCT_TREE_SHA256);
     expect(readme).toContain(
@@ -232,21 +246,26 @@ describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => 
     for (const file of PNG_FILES) {
       expect(readme).toContain(file);
     }
+    expect(
+      captureSource,
+      'capture script pins AFTER_PRODUCT_COMMIT to the main-reachable squash commit',
+    ).toContain(`const AFTER_PRODUCT_COMMIT = '${AFTER_PRODUCT_COMMIT}';`);
+    expect(captureSource).not.toContain(
+      `const AFTER_PRODUCT_COMMIT = '${HISTORICAL_AFTER_PRODUCT_COMMIT}';`,
+    );
     const pins = extractEvidenceReproPins(readme);
     expect(pins.map((pin) => pin.commit)).toEqual([
       BASELINE_COMMIT,
       AFTER_PRODUCT_COMMIT,
     ]);
-    // The After product head is a PR-branch commit until #2060 merges, so only
-    // the Before pin is required to be reachable from origin/main; the README
-    // documents the post-merge branch-cleanup caveat for the After pin.
-    const beforePin = pins[0];
-    expect(beforePin).toBeDefined();
-    if (beforePin !== undefined) {
-      const summary = assertEvidenceReproPinsReachable([beforePin], {
-        root: ROOT,
-      });
-      expect(summary.checked.length + summary.skipped.length).toBe(1);
+    // Both the Before baseline and the main-reachable #2060 squash commit are
+    // ancestors of origin/main, so a clean clone can expand either tree with
+    // the documented git archive recipe. `unknown` (shallow / missing history)
+    // is skipped; an unreachable pin throws inside the helper.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
     }
   }, 30_000);
 });
