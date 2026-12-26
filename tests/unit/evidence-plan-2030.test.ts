@@ -339,6 +339,50 @@ function gitCommitObjectAvailable(commit: string): boolean {
   return result.status === 0;
 }
 
+/**
+ * Whether the checkout has the complete origin/main history needed to prove a
+ * reproduction pin reachable instead of reporting it as an `unknown` skip.
+ */
+function hasCompleteOriginMainHistory(): boolean {
+  const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 20_000,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+  });
+  if (shallow.status !== 0 || shallow.stdout.trim() !== 'false') {
+    return false;
+  }
+  const main = spawnSync(
+    'git',
+    ['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    },
+  );
+  return main.status === 0;
+}
+
+/**
+ * With complete history the helper must actually verify every pin (no
+ * `unknown` skips); shallow/partial clones may skip history they cannot see.
+ */
+function expectPinsVerifiedWhenHistoryIsComplete(
+  summary: ReturnType<typeof assertEvidenceReproPinsReachable>,
+  pins: ReturnType<typeof extractEvidenceReproPins>,
+): void {
+  if (!hasCompleteOriginMainHistory()) {
+    return;
+  }
+  expect(summary.skipped).toEqual([]);
+  expect(summary.checked.map((verdict) => verdict.commit)).toEqual(
+    pins.map((pin) => pin.commit),
+  );
+}
+
 const README = readText(README_PATH);
 const REPORT = JSON.parse(readText(REPORT_PATH)) as Report;
 const CAPTURE_SOURCE = readText(SCRIPT_PATH);
@@ -472,10 +516,7 @@ describe('evidence/plan-2030 files and README contract', () => {
     // the documented git archive recipe. `unknown` (shallow / missing history)
     // is skipped; an unreachable pin throws inside the helper.
     const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
-    expect(summary.checked.length + summary.skipped.length).toBe(pins.length);
-    for (const verdict of summary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
+    expectPinsVerifiedWhenHistoryIsComplete(summary, pins);
   }, 30_000);
 
   it('reproduces both pinned product trees from their fixed commits when history is available', () => {
@@ -576,12 +617,7 @@ describe('evidence/plan-2030 files and README contract', () => {
     const docsSummary = assertEvidenceReproPinsReachable(docsPins, {
       root: ROOT,
     });
-    expect(docsSummary.checked.length + docsSummary.skipped.length).toBe(
-      docsPins.length,
-    );
-    for (const verdict of docsSummary.skipped) {
-      expect(verdict.status).toBe('unknown');
-    }
+    expectPinsVerifiedWhenHistoryIsComplete(docsSummary, docsPins);
   });
 });
 
