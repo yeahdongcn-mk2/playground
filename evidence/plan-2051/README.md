@@ -14,8 +14,10 @@ Before / After 证据。PR #2050 的产品改动在 `src/app/app.ts`：把
   `0e006f4002e3e7e6ec5835c93c51b0a6a646a45f`（`0e006f40`）。此时
   `document.documentElement` 没有 `data-motion` 属性；`GameServices.reduceMotion`
   只取 App 构造时的 `matchMedia` 结果，忽略 `settings.motion`。
-- **After 产品 head**：PR #2050 产品 commit
-  `f346b3dfaa48941e2d448fc3ee8616fa365a2dfe`（`f346b3df`）。此时
+- **After 产品提交**：PR #2050 并入 `main` 的可达 squash 提交
+  `aee4b9e655d8bb531f1052573a5d05ef568d98dc`（`aee4b9e6`），其产品树与历史 PR
+  分支头 `f346b3dfaa48941e2d448fc3ee8616fa365a2dfe`（`f346b3df`，仅作 provenance
+  说明，不再用于复现命令）逐字节一致。此时
   `document.documentElement.dataset.motion` 为 `system` 或 `reduce`；
   `GameServices.reduceMotion` 按
   `resolveReduceMotion({ motion: settings.motion, systemPrefersReducedMotion: matchMedia(...).matches })`
@@ -35,12 +37,13 @@ Before / After 证据。PR #2050 的产品改动在 `src/app/app.ts`：把
 | 阶段 | 提交 | 简短 | 产品树 digest | 文件数 | `src/app/app.ts` sha256 | `src/games/zhen-sha/zhen-sha-view.ts` sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before | `0e006f4002e3e7e6ec5835c93c51b0a6a646a45f` | `0e006f40` | `c2c0b93dd6a17b3533fe95856b95cbf54b8e29d645917ec2cbe3be957a3908a2` | 180 | `ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de` | `48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed` |
-| After | `f346b3dfaa48941e2d448fc3ee8616fa365a2dfe` | `f346b3df` | `9dc19d442a80f618f61ce5ffedde89566ae9d46c62592254e325fc31e0d992f1` | 180 | `64e9a571af108e2a98ddb81d4a0e8415d33d81bedf740b51fe6e33b6e1306bf2` | `48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed` |
+| After | `aee4b9e655d8bb531f1052573a5d05ef568d98dc` | `aee4b9e6` | `9dc19d442a80f618f61ce5ffedde89566ae9d46c62592254e325fc31e0d992f1` | 180 | `64e9a571af108e2a98ddb81d4a0e8415d33d81bedf740b51fe6e33b6e1306bf2` | `48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed` |
 
 证据来自按上述固定 commit 展开并在固定 Playwright 容器内真实构建的产品树，
-不是当前工作树的近似值。After commit 是 PR #2050 的产品 head；合并前它在
-PR 分支上，合并后如果 ticket 分支被清理，需要从该 PR 仍可访问的 commit 或包含
-同一产品树的合并提交展开归档树。
+不是当前工作树的近似值。After commit 是 PR #2050 并入 `main` 的 squash 提交，
+其产品树与历史 PR 分支头 `f346b3df` 逐字节一致；历史分支头只作 provenance
+说明，不再作为复现 pin。Before 基线与 After 合并提交都在 `origin/main` 历史内，
+守卫同时校验两个复现 pin 均可从 `origin/main` 到达。
 
 ## 采集环境与实测矩阵
 
@@ -104,7 +107,7 @@ Before / After 实际应用截图的 PNG 字节与 sha256 完全相同（逐字�
 npm run deps:worktree
 mkdir -p .plan/plan-2051-before .plan/plan-2051-after
 git archive 0e006f4002e3e7e6ec5835c93c51b0a6a646a45f | tar -x -C .plan/plan-2051-before
-git archive f346b3dfaa48941e2d448fc3ee8616fa365a2dfe | tar -x -C .plan/plan-2051-after
+git archive aee4b9e655d8bb531f1052573a5d05ef568d98dc | tar -x -C .plan/plan-2051-after
 npm run screenshots:container -- evidence/plan-2051/capture.mjs
 ```
 
@@ -121,9 +124,10 @@ npm run screenshots:container -- evidence/plan-2051/capture.mjs
   尺寸 / 字节数 / sha256 与报告、README 一致；校验报告的固定 commit、产品树
   provenance、采集环境、2×2 矩阵实测值、Before/After 断言与截图逐字节一致断言；
   校验 README 的相对链接、固定 commit 来源、矩阵与「无可见视觉差异」说明、
-  复采命令与 `capture.mjs --print-capture-targets` 声明；校验 README 的 Before
-  `git archive` pin 可从 `origin/main` 到达，且 After 固定到 PR #2050 产品 head
-  `f346b3df`。
+  复采命令与 `capture.mjs --print-capture-targets` 声明；校验 README 的全部
+  `git archive` 复现 pin（Before 与 After）均可从 `origin/main` 到达，且 After
+  固定到 PR #2050 并入 `main` 的 squash 提交 `aee4b9e6`，历史 PR 分支头
+  `f346b3df` 只作 provenance 说明且不出现在 `git archive` 命令中。
 - 守卫不启动浏览器或容器、不构建、不写仓库文件；只在不改变仓库的前提下按需展开
   临时归档以核对固定 commit 的产品树。
 - 本子任务不改 `src/`、不改 `README.md` / `docs/` / `docs/score-baseline.json`

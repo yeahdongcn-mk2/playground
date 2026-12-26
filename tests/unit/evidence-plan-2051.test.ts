@@ -26,9 +26,11 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
  * game mount. The evidence directory records the real Chromium runtime values
  * for the 2x2 matrix (`settings.motion` = system/reduce x
  * `prefers-reduced-motion` = false/true) on the fixed PR base 0e006f40 and the
- * fixed PR product head f346b3df, plus same-scenario screenshots that are
- * byte-identical because the change has no visible visual difference. This
- * suite never launches a browser, builds or writes repository files.
+ * fixed main-reachable PR #2050 squash commit aee4b9e6 (product tree identical
+ * to the historical PR branch head f346b3df, kept only as provenance), plus
+ * same-scenario screenshots that are byte-identical because the change has no
+ * visible visual difference. This suite never launches a browser, builds or
+ * writes repository files.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -43,8 +45,14 @@ const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-2051/capture.mjs';
 const BEFORE_COMMIT = '0e006f4002e3e7e6ec5835c93c51b0a6a646a45f';
 const BEFORE_SHORT = '0e006f40';
-const AFTER_PRODUCT_COMMIT = 'f346b3dfaa48941e2d448fc3ee8616fa365a2dfe';
-const AFTER_PRODUCT_SHORT = 'f346b3df';
+// PR #2050 merged as the origin/main squash commit aee4b9e6; its product tree
+// digest equals the historical PR branch head f346b3df. Both reproduction pins
+// must stay reachable from origin/main, while the historical head is provenance
+// only and must never appear in a git archive reproduction command.
+const AFTER_PRODUCT_COMMIT = 'aee4b9e655d8bb531f1052573a5d05ef568d98dc';
+const AFTER_PRODUCT_SHORT = 'aee4b9e6';
+const HISTORICAL_AFTER_PRODUCT_COMMIT =
+  'f346b3dfaa48941e2d448fc3ee8616fa365a2dfe';
 const BEFORE_PRODUCT_TREE_SHA256 =
   'c2c0b93dd6a17b3533fe95856b95cbf54b8e29d645917ec2cbe3be957a3908a2';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -308,6 +316,7 @@ describe('evidence/plan-2051 files and README contract', () => {
       BEFORE_SHORT,
       AFTER_PRODUCT_COMMIT,
       AFTER_PRODUCT_SHORT,
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       String(PRODUCT_FILE_COUNT),
@@ -377,22 +386,38 @@ describe('evidence/plan-2051 files and README contract', () => {
     }
   });
 
-  it('pins Before to the main-reachable PR base and After to the PR product head', () => {
+  it('pins both Before and After to main-reachable commits and keeps the historical head out of git archive', () => {
     const archivePins = extractEvidenceReproPins(README);
     expect(archivePins.map((pin) => pin.commit)).toEqual([
       BEFORE_COMMIT,
       AFTER_PRODUCT_COMMIT,
     ]);
-    // The After product head is a PR-branch commit until #2050 merges, so its
-    // provenance is verified by archive parity below instead of pretending it
-    // is already reachable from origin/main.
-    const beforePin = archivePins[0];
-    expect(beforePin).toBeDefined();
-    if (beforePin !== undefined) {
-      const summary = assertEvidenceReproPinsReachable([beforePin], {
-        root: ROOT,
-      });
-      expect(summary.checked.length + summary.skipped.length).toBe(1);
+    // The historical PR branch head is documented as provenance only; every
+    // reproduction recipe must expand the main-reachable commits instead.
+    expect(
+      README,
+      'README keeps the historical PR branch head as provenance',
+    ).toContain(HISTORICAL_AFTER_PRODUCT_COMMIT);
+    expect(
+      README,
+      'historical PR branch head is not a git archive reproduction pin',
+    ).not.toContain(`git archive ${HISTORICAL_AFTER_PRODUCT_COMMIT}`);
+    const archiveCommands = [
+      ...README.matchAll(/git[ \t]+archive[ \t]+(["']?)([0-9a-fA-F]{7,40})\1/g),
+    ].map((match) => match[2]?.toLowerCase());
+    expect(archiveCommands).not.toContain(HISTORICAL_AFTER_PRODUCT_COMMIT);
+    // Both the Before baseline and the main-reachable #2050 squash commit are
+    // ancestors of origin/main, so a clean clone can expand either tree with
+    // the documented git archive recipe. `unknown` (shallow / missing history)
+    // is skipped; an unreachable pin throws inside the helper.
+    const summary = assertEvidenceReproPinsReachable(archivePins, {
+      root: ROOT,
+    });
+    expect(summary.checked.length + summary.skipped.length).toBe(
+      archivePins.length,
+    );
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
     }
   }, 30_000);
 
@@ -411,8 +436,8 @@ describe('evidence/plan-2051 files and README contract', () => {
     ];
     for (const item of cases) {
       if (!gitCommitObjectAvailable(item.commit)) {
-        // Shallow / post-merge clones may not contain the PR branch commit;
-        // the structural pins above still guard the recorded constants.
+        // Shallow / partial clones may not contain the commit object; the
+        // structural pins above still guard the recorded constants.
         continue;
       }
       const temp = mkdtempSync(join(tmpdir(), 'plan-2051-'));
@@ -673,6 +698,13 @@ describe('evidence/plan-2051 capture script guards', () => {
   }, 90_000);
 
   it('pins both product trees, reads real app values and never mocks the page', () => {
+    expect(
+      CAPTURE_SOURCE,
+      'capture script pins AFTER_PRODUCT_COMMIT to the main-reachable squash commit',
+    ).toContain(`const AFTER_PRODUCT_COMMIT = '${AFTER_PRODUCT_COMMIT}';`);
+    expect(CAPTURE_SOURCE).not.toContain(
+      `const AFTER_PRODUCT_COMMIT = '${HISTORICAL_AFTER_PRODUCT_COMMIT}';`,
+    );
     for (const expected of [
       BEFORE_COMMIT,
       AFTER_PRODUCT_COMMIT,
@@ -707,6 +739,9 @@ describe('evidence/plan-2051 capture script guards', () => {
     }
     expect(CAPTURE_SOURCE).not.toContain('page.route(');
     expect(CAPTURE_SOURCE).not.toContain('setContent(');
+    expect(CAPTURE_SOURCE).not.toContain(
+      `git archive ${HISTORICAL_AFTER_PRODUCT_COMMIT}`,
+    );
     expect(README).toContain('mockup');
   });
 });
