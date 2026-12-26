@@ -24,14 +24,21 @@ const DECLARATION_CACHE = new Map<string, string[]>();
  * `--print-capture-targets` capture scripts.
  *
  * Each spawn imports Playwright from disk, so the case that resolves a
- * declaration gets an explicit 90 s budget while the spawned child gets a 60 s
+ * declaration gets an explicit budget while the spawned child gets a 60 s
  * timeout. The child timeout stays below the case budget, so a hung declaration
  * process is killed and reported with the command it ran instead of an opaque
  * "Test timed out". Identical (target, passthrough) lookups reuse the cached
  * declaration and do not spawn again.
+ *
+ * The minesweeper declaration case resolves three distinct script declarations
+ * serially, so its worst-case spawn time is 3 x 60 s. Its explicit budget keeps
+ * a full subprocess timeout of headroom above that worst case for concurrent
+ * load.
  */
 const PRINT_MODE_TIMEOUT_MS = 60_000;
-const SPAWN_CASE_TIMEOUT_MS = 90_000;
+/** Distinct script declarations resolved serially by the minesweeper case. */
+const MINESWEEPER_DECLARATION_SPAWNS = 3;
+const SPAWN_CASE_TIMEOUT_MS = 240_000;
 
 /** Real declaration spawns, so a cached lookup can assert it spawned nothing. */
 let declarationSpawns = 0;
@@ -177,11 +184,21 @@ describe('container capture declaration docs (Issue #293)', () => {
   it(
     'documents the declared targets for the minesweeper examples',
     () => {
+      // The explicit Vitest budget must cover three serial real spawns of up
+      // to 60 s each plus a full subprocess timeout of load headroom, and stay
+      // above the per-spawn timeout so a hung child reports its own command.
+      expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+        MINESWEEPER_DECLARATION_SPAWNS * PRINT_MODE_TIMEOUT_MS + PRINT_MODE_TIMEOUT_MS,
+      );
+      expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(PRINT_MODE_TIMEOUT_MS);
+
+      const spawnsAtStart = declarationSpawns;
       expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:minesweeper'));
       expect(CONTAINER_COMMAND).toContain(
         targetContract('screenshots:minesweeper:touch-before'),
       );
       expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:webkit'));
+      expect(declarationSpawns - spawnsAtStart).toBe(MINESWEEPER_DECLARATION_SPAWNS);
 
       // The identical (target, passthrough) lookup reuses the cached declaration.
       const spawnsBefore = declarationSpawns;
