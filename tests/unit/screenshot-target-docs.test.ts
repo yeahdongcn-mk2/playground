@@ -25,15 +25,39 @@ const DECLARATION_CACHE = new Map<string, string[]>();
  * Budgets for the declaration cases, in which the entry spawns the real
  * `--print-capture-targets` capture scripts.
  *
- * Every spawn imports Playwright from disk, so the cases that resolve a
- * declaration get an explicit 90 s budget while the spawned child gets a 60 s
- * timeout. The child timeout stays below the case budget, so a hung declaration
- * process is killed and reported with the command it ran instead of an opaque
- * "Test timed out". Identical (target, passthrough) lookups reuse the cached
- * declaration and do not spawn again.
+ * Every spawn imports Playwright from disk, so the spawned child gets a 60 s
+ * timeout. Each declaration case can run with a cold `DECLARATION_CACHE` (for
+ * example when it is selected on its own), so its explicit Vitest budget must
+ * cover the worst-case serial spawns in its body:
+ *
+ * - minesweeper container targets: 2 (minesweeper and touch-before)
+ * - declaration examples: 3 (minesweeper, touch-before and webkit)
+ * - documented evidence script example: 1 (direct resolve, bypasses the cache)
+ * - mobile-touch fingerprint commands: 2 (minesweeper and touch-before)
+ *
+ * The slowest case therefore needs 3 × 60 s = 180 s; the shared 270 s budget
+ * keeps 1.5× headroom for concurrent load and stays above the child timeout,
+ * so a hung declaration process is killed and reported with the command it ran
+ * instead of an opaque "Test timed out". Identical (target, passthrough)
+ * lookups reuse the cached declaration and do not spawn again.
  */
 const PRINT_MODE_TIMEOUT_MS = 60_000;
-const SPAWN_CASE_TIMEOUT_MS = 90_000;
+/** Worst-case serial declaration spawns per explicit-budget case, cold cache. */
+const DECLARATION_CASE_MAX_SPAWNS = {
+  minesweeperContainerTargets: 2,
+  declarationExamples: 3,
+  documentedEvidenceScriptExample: 1,
+  mobileTouchFingerprintCommands: 2,
+} as const;
+/** Headroom over the worst-case serial spawn time under concurrent load. */
+const SPAWN_CASE_HEADROOM = 1.5;
+/** 3 serial spawns × 60 s × 1.5 headroom = 270 s. */
+const SPAWN_CASE_TIMEOUT_MS = 270_000;
+
+/** Worst-case wall-clock time of `spawnCount` serial declaration spawns. */
+function declarationCaseMinimumTimeoutMs(spawnCount: number): number {
+  return spawnCount * PRINT_MODE_TIMEOUT_MS;
+}
 
 /** Real declaration spawns, so a cached lookup can assert it spawned nothing. */
 let declarationSpawns = 0;
@@ -186,6 +210,20 @@ describe('capture target docs (Issue #209)', () => {
   it(
     'documents the container targets of the minesweeper after run and touch-before',
     () => {
+      // Budget guard: every explicit-budget declaration case can start with a
+      // cold DECLARATION_CACHE, so the shared budget must cover its worst-case
+      // serial spawns with headroom over the child timeout.
+      for (const [label, serialSpawns] of Object.entries(
+        DECLARATION_CASE_MAX_SPAWNS,
+      )) {
+        const minimumMs = declarationCaseMinimumTimeoutMs(serialSpawns);
+        expect(SPAWN_CASE_TIMEOUT_MS, label).toBeGreaterThanOrEqual(minimumMs);
+        expect(SPAWN_CASE_TIMEOUT_MS, label).toBeGreaterThanOrEqual(
+          Math.ceil(minimumMs * SPAWN_CASE_HEADROOM),
+        );
+      }
+      expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(PRINT_MODE_TIMEOUT_MS);
+
       const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
       expect(declaredTargets('screenshots:minesweeper')).toEqual([
         'desktop',
