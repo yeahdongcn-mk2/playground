@@ -25,7 +25,8 @@
  *   `src/` and colocated tests skip the requirement. Non-visual shell plumbing
  *   sources are individually classified as `ui` (the conservative single-file
  *   answer), and aggregate checks exempt them only when their paired colocated
- *   unit test is also in the changed-file list.
+ *   unit test is also in the changed-file list. `PLUMBING_SRC_TEST_PAIRS` is
+ *   the exported source/test allow-list used by those checks and their tests.
  * - `findMissingPrEvidencePlumbingTests(files)` reports the paired colocated
  *   unit-test paths missing for any changed shell plumbing source, so callers
  *   such as the CLI can explain why a plumbing-only change still requires
@@ -128,8 +129,7 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
- * input/focus helpers, display data, storage/validation utilities or the
- * synthesised audio service. A pure
+ * input/focus helpers, display data or storage/validation utilities. A pure
  * contract/display-data module may carry user-visible display copy (such as
  * keyboard action and keycap labels), and an input/focus helper may inspect
  * the event target or control focus/inert state through DOM APIs without
@@ -150,7 +150,6 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
-  'src/core/audio.ts',
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',
@@ -222,9 +221,10 @@ const PURE_RULE_SRC_FILES = Object.freeze([
  * aggregate checks requiring evidence. Any other `src/` path, including a new
  * shell file, a view, scene, CSS, palette, copy table or registry, is never
  * exempted by this list. Add an entry only as a source/test pair that exists in
- * the repository and whose test imports the source module.
+ * the repository and whose test imports the source module. The exported list
+ * is the single source of truth for contract tests that inspect the pairs.
  */
-const PLUMBING_SRC_TEST_PAIRS = Object.freeze([
+export const PLUMBING_SRC_TEST_PAIRS = Object.freeze([
   Object.freeze({
     source: 'src/app/app.ts',
     test: 'src/app/app.test.ts',

@@ -7,6 +7,7 @@ import type {
 import {
   DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
   NON_IMMUTABLE_REF_REASON,
+  PLUMBING_SRC_TEST_PAIRS,
   classifyPrEvidenceChangedFile,
   findMissingPrEvidencePlumbingTests,
   findPrEvidenceLinkIssues,
@@ -27,7 +28,6 @@ const EVIDENCE_PATH = 'evidence/plan-1480/README.md';
 
 const PURE_RULE_PATHS = [
   'src/app/router.ts',
-  'src/core/audio.ts',
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',
@@ -740,49 +740,6 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
-  it('classifies src/core/audio.ts as pure-rule while rendered views and CSS still require evidence', () => {
-    const audioService = 'src/core/audio.ts';
-    const audioTest = 'src/core/audio.test.ts';
-
-    expect(PURE_RULE_PATHS).toContain(audioService);
-    expect(classifyPrEvidenceChangedFile(audioService)).toBe('pure-rule');
-    expect(classifyPrEvidenceChangedFile(audioTest)).toBe('test');
-    expect(requiresPrEvidenceForChangedFiles([audioService])).toBe(false);
-    expect(
-      requiresPrEvidenceForChangedFiles([audioService, audioTest]),
-    ).toBe(false);
-    expect(
-      validatePrEvidenceLinks('No links.', {
-        changedFiles: [audioService, audioTest],
-      }),
-    ).toEqual({
-      ok: true,
-      requiresEvidence: false,
-      missing: [],
-      issues: [],
-    });
-
-    for (const uiPath of [
-      'src/games/snake/snake-view.ts',
-      'src/games/snake/snake.css',
-      'src/app/app.ts',
-    ]) {
-      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
-      const mixedFiles = [audioService, audioTest, uiPath];
-      const label = mixedFiles.join(', ');
-      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
-      const result = validatePrEvidenceLinks('No links.', {
-        changedFiles: mixedFiles,
-      });
-      expect(result.requiresEvidence, label).toBe(true);
-      expect(result.ok, label).toBe(false);
-      expect(result.missing.map(({ group }) => group), label).toEqual([
-        'before',
-        'after',
-      ]);
-    }
-  });
-
   it('classifies the settings pure modules as pure-rule while real UI still requires evidence', () => {
     const contract = 'src/share/settings.ts';
     const storageService = 'src/core/settings.ts';
@@ -947,25 +904,7 @@ describe('classifyPrEvidenceChangedFile', () => {
   });
 
   it('keeps the plumbing allow-list backed by existing source/test pairs whose tests import the source', () => {
-    const moduleUrl = new URL(
-      '../../scripts/lib/pr-evidence-links.mjs',
-      import.meta.url,
-    );
-    const source = readFileSync(moduleUrl, 'utf8');
-    const match = source.match(
-      /const PLUMBING_SRC_TEST_PAIRS = Object\.freeze\(\[([\s\S]*?)\]\);/,
-    );
-    expect(match).not.toBeNull();
-    const implementationPairs = [
-      ...(match?.[1] ?? '').matchAll(
-        /source:\s*'([^']+)',\s*test:\s*'([^']+)'/g,
-      ),
-    ].map(([, sourcePath, testPath]) => ({
-      source: sourcePath,
-      test: testPath,
-    }));
-
-    expect(implementationPairs).toEqual(
+    expect(PLUMBING_SRC_TEST_PAIRS).toEqual(
       PLUMBING_PAIRS.map(({ source: sourcePath, test: testPath }) => ({
         source: sourcePath,
         test: testPath,
