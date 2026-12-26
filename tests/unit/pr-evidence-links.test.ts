@@ -29,6 +29,7 @@ const PURE_RULE_PATHS = [
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',
+  'src/core/settings.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
   'src/games/2048/difficulty.ts',
@@ -83,6 +84,7 @@ const PURE_RULE_PATHS = [
   'src/share/report-summary.ts',
   'src/share/run-save.ts',
   'src/share/save-file.ts',
+  'src/share/settings.ts',
 ] as const;
 
 function blobUrl(ref: string, path: string): string {
@@ -709,6 +711,60 @@ describe('classifyPrEvidenceChangedFile', () => {
     ]) {
       expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
       const mixedFiles = [inputRules, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
+  it('classifies the settings pure modules as pure-rule while real UI still requires evidence', () => {
+    const contract = 'src/share/settings.ts';
+    const storageService = 'src/core/settings.ts';
+    const contractTest = 'src/share/settings.test.ts';
+    const serviceTest = 'src/core/settings.test.ts';
+
+    for (const file of [contract, storageService]) {
+      expect(PURE_RULE_PATHS).toContain(file);
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('pure-rule');
+      expect(requiresPrEvidenceForChangedFiles([file]), file).toBe(false);
+    }
+    for (const file of [contractTest, serviceTest]) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
+    }
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        contract,
+        storageService,
+        contractTest,
+        serviceTest,
+      ]),
+    ).toBe(false);
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [contract, storageService, contractTest, serviceTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const uiPath of [
+      'src/app/app.ts',
+      'src/games/snake/snake-view.ts',
+      'src/share/challenge-compare-view.ts',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [contract, storageService, uiPath];
       const label = mixedFiles.join(', ');
       expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
       const result = validatePrEvidenceLinks('No links.', {
