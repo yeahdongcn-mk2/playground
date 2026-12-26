@@ -70,9 +70,27 @@ export class AudioService {
     return this.volume;
   }
 
+  /**
+   * Apply a user-initiated sound change: update the in-memory gate and persist
+   * the canonical `on` / `off` value. Used by the header toggle, the settings
+   * page and {@link toggle}.
+   */
   setEnabled(enabled: boolean): void {
     this.enabledState = enabled;
     this.storage.set(SETTINGS_STORAGE_KEYS.sound, enabled ? 'on' : 'off');
+    if (enabled) {
+      this.unlock();
+    }
+  }
+
+  /**
+   * Update only the in-memory enabled state without writing storage. Used to
+   * follow refreshed settings (for example after a save import), so an
+   * omitted or invalid imported `settings.sound` is never rewritten with a
+   * canonical value.
+   */
+  syncEnabled(enabled: boolean): void {
+    this.enabledState = enabled;
     if (enabled) {
       this.unlock();
     }

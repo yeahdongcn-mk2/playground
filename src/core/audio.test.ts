@@ -103,6 +103,7 @@ class FakeAudioContext {
 
 const originalAudioContext = window.AudioContext;
 const STORAGE_PREFIX = 'playground:v1:';
+const SOUND_KEY = `${STORAGE_PREFIX}settings.sound`;
 const VOLUME_KEY = `${STORAGE_PREFIX}settings.volume`;
 const network = {
   fetch: vi.fn(),
@@ -259,6 +260,57 @@ describe('AudioService mute gate', () => {
     expect(context.oscillators).toHaveLength(oscillators);
     expect(context.gains).toHaveLength(gains);
     expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+});
+
+describe('AudioService sound persistence contract', () => {
+  it('syncEnabled updates only the in-memory gate and never writes storage', () => {
+    const { store, audio } = createServiceWithStore();
+    store.setItem(SOUND_KEY, 'maybe');
+    const writesBefore = store.setCalls;
+    expect(audio.enabled).toBe(true);
+
+    audio.syncEnabled(false);
+    expect(audio.enabled).toBe(false);
+    expect(store.getItem(SOUND_KEY)).toBe('maybe');
+    expect(store.setCalls).toBe(writesBefore);
+
+    audio.syncEnabled(true);
+    expect(audio.enabled).toBe(true);
+    expect(store.getItem(SOUND_KEY)).toBe('maybe');
+    expect(store.setCalls).toBe(writesBefore);
+
+    const missing = createServiceWithStore();
+    const missingWrites = missing.store.setCalls;
+    missing.audio.syncEnabled(false);
+    expect(missing.audio.enabled).toBe(false);
+    expect(missing.store.getItem(SOUND_KEY)).toBeNull();
+    expect(missing.store.setCalls).toBe(missingWrites);
+
+    missing.audio.syncEnabled(true);
+    expect(missing.audio.enabled).toBe(true);
+    expect(missing.store.getItem(SOUND_KEY)).toBeNull();
+    expect(missing.store.setCalls).toBe(missingWrites);
+  });
+
+  it('setEnabled and toggle persist the canonical on/off value', () => {
+    const { store, audio } = createServiceWithStore();
+    const writesBefore = store.setCalls;
+
+    audio.setEnabled(false);
+    expect(audio.enabled).toBe(false);
+    expect(store.getItem(SOUND_KEY)).toBe('off');
+    expect(store.setCalls).toBe(writesBefore + 1);
+
+    audio.setEnabled(true);
+    expect(audio.enabled).toBe(true);
+    expect(store.getItem(SOUND_KEY)).toBe('on');
+    expect(store.setCalls).toBe(writesBefore + 2);
+
+    expect(audio.toggle()).toBe(false);
+    expect(audio.enabled).toBe(false);
+    expect(store.getItem(SOUND_KEY)).toBe('off');
+    expect(store.setCalls).toBe(writesBefore + 3);
   });
 });
 
