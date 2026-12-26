@@ -52,10 +52,19 @@ const IMMUTABLE_BRANCH = 'main';
 /** Commit SHAs may be shortened to 7 characters and are at most 40 long. */
 const COMMIT_SHA_PATTERN = /^[0-9a-fA-F]{7,40}$/;
 
-/** Find candidate URLs in prose and Markdown, stopping at whitespace/markup. */
-const URL_CANDIDATE_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
+/**
+ * Find candidate URLs in prose and Markdown, stopping at whitespace, markup,
+ * and non-URL characters (including full-width punctuation and CJK prose).
+ * Parentheses are matched here and balanced in `trimUrl` so a balanced pair
+ * inside a URL survives while a Markdown link's closing `)` ends the URL.
+ */
+const URL_CANDIDATE_PATTERN = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&()*+,;=%]+/gi;
 
-/** Punctuation that usually surrounds a URL rather than belonging to it. */
+/**
+ * Punctuation that usually surrounds a URL rather than belonging to it.
+ * Parentheses are balanced separately because a URL may contain a balanced
+ * pair such as `Foo_(bar)`.
+ */
 const TRAILING_PUNCTUATION = new Set([
   '.',
   ',',
@@ -64,7 +73,6 @@ const TRAILING_PUNCTUATION = new Set([
   '!',
   '?',
   '*',
-  ')',
   ']',
   '}',
   '>',
@@ -249,8 +257,24 @@ function assertBody(body) {
   }
 }
 
+function cutAtUnmatchedClosingParen(candidate) {
+  let depth = 0;
+  for (let index = 0; index < candidate.length; index += 1) {
+    const character = candidate[index];
+    if (character === '(') {
+      depth += 1;
+    } else if (character === ')') {
+      if (depth === 0) {
+        return candidate.slice(0, index);
+      }
+      depth -= 1;
+    }
+  }
+  return candidate;
+}
+
 function trimUrl(candidate) {
-  let url = candidate;
+  let url = cutAtUnmatchedClosingParen(candidate);
   while (url.length > 0 && TRAILING_PUNCTUATION.has(url.at(-1))) {
     url = url.slice(0, -1);
   }
