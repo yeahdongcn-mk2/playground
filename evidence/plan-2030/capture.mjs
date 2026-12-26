@@ -6,10 +6,11 @@
  * Before: main 108eebe8, the start of the plan work item. The shell has no
  *         settings entry in `.site-nav`, `#/settings` is an unknown route
  *         (the Chinese not-found page), and there is no settings page.
- * After:  the ticket's product commit recorded in `capture-report.json` (the
- *         branch commit whose product tree adds `src/app/settings-page.ts` and
- *         `.css`, wires the route in `router.ts` and `app.ts`, and adds the
- *         top-bar entry in `app.ts`/`app.css`).
+ * After:  origin/main commit 3c535791, the squash merge of PR #2066, whose
+ *         product tree adds `src/app/settings-page.ts` and `.css`, wires the
+ *         route in `router.ts` and `app.ts`, and adds the top-bar entry in
+ *         `app.ts`/`app.css`. The pin recorded in `capture-report.json` is an
+ *         ancestor of origin/main so a clean clone can expand both trees.
  *
  * Both fixed product trees are extracted from git archives on the host, then
  * built and served inside the fixed Playwright container. Real Chromium
@@ -28,7 +29,7 @@
  *
  *   mkdir -p .plan/plan-2030-before .plan/plan-2030-after
  *   git archive 108eebe897b36d823e141a878645865db4e58a70 | tar -x -C .plan/plan-2030-before
- *   git archive <after-commit> | tar -x -C .plan/plan-2030-after
+ *   git archive 3c5357916560433cdbe6e0fcf35879c2272c9fa4 | tar -x -C .plan/plan-2030-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-2030/capture.mjs
  */
@@ -83,8 +84,8 @@ const DEFAULT_PREVIEW_PORT = 4794;
 
 const BEFORE_COMMIT = '108eebe897b36d823e141a878645865db4e58a70';
 const BEFORE_SHORT = '108eebe8';
-const AFTER_PRODUCT_COMMIT = 'adae1fca8f3c6e9ec927def99d2e17873900ea56';
-const AFTER_PRODUCT_SHORT = 'adae1fca';
+const AFTER_PRODUCT_COMMIT = '3c5357916560433cdbe6e0fcf35879c2272c9fa4';
+const AFTER_PRODUCT_SHORT = '3c535791';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02';
 const AFTER_PRODUCT_TREE_SHA256 = '874e9005d776c1adff7f0ef9606da05a08f233283558f142da5aa17eb0dfc3e1';

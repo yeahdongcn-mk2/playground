@@ -8,7 +8,10 @@
 - **Before 基线**：`108eebe897b36d823e141a878645865db4e58a70`（`108eebe8`）。
   此时 `.site-nav` 没有设置入口，`#/settings` 落入通用未找到页面，设置页
   组件与样式均不存在。
-- **After 产品提交**：`adae1fca8f3c6e9ec927def99d2e17873900ea56`（`adae1fca`）。
+- **After 产品提交**：`3c5357916560433cdbe6e0fcf35879c2272c9fa4`（`3c535791`，
+  PR #2066 的 squash 合并提交，`origin/main` 可达；产品树与历史 PR 分支 head
+  `adae1fca8f3c6e9ec927def99d2e17873900ea56` 逐字节一致，历史 head 仅作 provenance
+  说明，不再作为复采 pin）。
   此时 `.site-nav` 增加 `data-testid="enter-settings"` 的「设置」链接，
   `#/settings` 懒加载设置页；页面提供音量、动画、音效控件，默认值来自共享
   契约，顶栏 `sound-toggle` 与页面 `settings-sound` 双向同步。
@@ -28,13 +31,15 @@
 | 阶段 | 提交 | 产品树 digest | 文件数 |
 | --- | --- | --- | --- |
 | Before | `108eebe897b36d823e141a878645865db4e58a70` | `2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02` | 178 |
-| After | `adae1fca8f3c6e9ec927def99d2e17873900ea56` | `874e9005d776c1adff7f0ef9606da05a08f233283558f142da5aa17eb0dfc3e1` | 182 |
+| After | `3c5357916560433cdbe6e0fcf35879c2272c9fa4` | `874e9005d776c1adff7f0ef9606da05a08f233283558f142da5aa17eb0dfc3e1` | 182 |
 
 After 产品提交包含本次设置页的产品实现（`src/app/settings-page.ts`、
 `src/app/settings-page.css`、路由与外壳接线、`src/styles/app.css` 顶栏样式），
-不包含后续 `evidence/plan-2030/` 证据与 `tests/unit/evidence-plan-2030.test.ts` 守卫提交。合并前 After commit 位于 ticket 分支上，
-如果分支被清理，需要从仍可访问的 commit 或包含同一产品树的合并提交展开
-归档树；Before 提交是 `origin/main` 可达的基线。
+不包含后续 `evidence/plan-2030/` 证据与 `tests/unit/evidence-plan-2030.test.ts` 守卫提交。
+After 复现 pin 使用 PR #2066 并入 `main` 的 squash 提交 `3c535791`；它与历史
+PR 分支 head `adae1fca` 的产品树逐字节一致，历史 head 仅保留作 provenance，不再
+出现在 `git archive` 复现命令中。Before 基线与 After 合并提交都在 `origin/main`
+历史内，守卫同时校验两个复现 pin 均可从 `origin/main` 到达。
 
 ## 采集环境与场景
 
@@ -101,7 +106,7 @@ After 产品提交包含本次设置页的产品实现（`src/app/settings-page.
 ```bash
 mkdir -p .plan/plan-2030-before .plan/plan-2030-after
 git archive 108eebe897b36d823e141a878645865db4e58a70 | tar -x -C .plan/plan-2030-before
-git archive adae1fca8f3c6e9ec927def99d2e17873900ea56 | tar -x -C .plan/plan-2030-after
+git archive 3c5357916560433cdbe6e0fcf35879c2272c9fa4 | tar -x -C .plan/plan-2030-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2030/capture.mjs
 ```

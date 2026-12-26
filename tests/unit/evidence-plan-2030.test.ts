@@ -22,9 +22,10 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
  * evidence for Issue #2030 task t0 (settings page + top-bar settings entry).
  *
  * The evidence directory records real Chromium captures of the two fixed
- * product trees (Before `108eebe8`, After `adae1fca`) at 1440x1000 and 320x640.
- * This suite never launches a browser, builds a tree in the repository or
- * writes repository files.
+ * product trees (Before `108eebe8`, After `3c535791`) at 1440x1000 and 320x640.
+ * The historical PR branch head `adae1fca` is kept only as provenance; both
+ * reproduction pins are origin/main-reachable. This suite never launches a
+ * browser, builds a tree in the repository or writes repository files.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -40,8 +41,14 @@ const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-2030/capture.mjs';
 const BEFORE_COMMIT = '108eebe897b36d823e141a878645865db4e58a70';
 const BEFORE_SHORT = '108eebe8';
-const AFTER_PRODUCT_COMMIT = 'adae1fca8f3c6e9ec927def99d2e17873900ea56';
-const AFTER_PRODUCT_SHORT = 'adae1fca';
+// PR #2066 merged as the origin/main squash commit 3c535791; its product tree
+// digest equals the historical PR branch head adae1fca. Both reproduction pins
+// must stay reachable from origin/main.
+const AFTER_PRODUCT_COMMIT = '3c5357916560433cdbe6e0fcf35879c2272c9fa4';
+const AFTER_PRODUCT_SHORT = '3c535791';
+const HISTORICAL_AFTER_PRODUCT_COMMIT =
+  'adae1fca8f3c6e9ec927def99d2e17873900ea56';
+const HISTORICAL_AFTER_PRODUCT_SHORT = 'adae1fca';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -332,6 +339,50 @@ function gitCommitObjectAvailable(commit: string): boolean {
   return result.status === 0;
 }
 
+/**
+ * Whether the checkout has the complete origin/main history needed to prove a
+ * reproduction pin reachable instead of reporting it as an `unknown` skip.
+ */
+function hasCompleteOriginMainHistory(): boolean {
+  const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 20_000,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+  });
+  if (shallow.status !== 0 || shallow.stdout.trim() !== 'false') {
+    return false;
+  }
+  const main = spawnSync(
+    'git',
+    ['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    },
+  );
+  return main.status === 0;
+}
+
+/**
+ * With complete history the helper must actually verify every pin (no
+ * `unknown` skips); shallow/partial clones may skip history they cannot see.
+ */
+function expectPinsVerifiedWhenHistoryIsComplete(
+  summary: ReturnType<typeof assertEvidenceReproPinsReachable>,
+  pins: ReturnType<typeof extractEvidenceReproPins>,
+): void {
+  if (!hasCompleteOriginMainHistory()) {
+    return;
+  }
+  expect(summary.skipped).toEqual([]);
+  expect(summary.checked.map((verdict) => verdict.commit)).toEqual(
+    pins.map((pin) => pin.commit),
+  );
+}
+
 const README = readText(README_PATH);
 const REPORT = JSON.parse(readText(REPORT_PATH)) as Report;
 const CAPTURE_SOURCE = readText(SCRIPT_PATH);
@@ -390,6 +441,31 @@ describe('evidence/plan-2030 files and README contract', () => {
     ]) {
       expect(README, `README missing ${expected}`).toContain(expected);
     }
+    expect(
+      README,
+      'README keeps the historical PR branch head as provenance only',
+    ).toContain(HISTORICAL_AFTER_PRODUCT_COMMIT);
+    expect(README).toContain(HISTORICAL_AFTER_PRODUCT_SHORT);
+    for (const historical of [
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_PRODUCT_SHORT,
+    ]) {
+      expect(
+        README,
+        `historical PR branch head ${historical} is provenance only, not a git archive pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(README).not.toContain(`--after-commit ${historical}`);
+      expect(README).not.toContain(`--after-commit=${historical}`);
+    }
+    expect(
+      CAPTURE_SOURCE,
+      'capture script pins AFTER_PRODUCT_COMMIT to the main-reachable squash commit',
+    ).toContain(`const AFTER_PRODUCT_COMMIT = '${AFTER_PRODUCT_COMMIT}';`);
+    expect(CAPTURE_SOURCE).toContain(
+      `const AFTER_PRODUCT_SHORT = '${AFTER_PRODUCT_SHORT}';`,
+    );
+    expect(CAPTURE_SOURCE).not.toContain(HISTORICAL_AFTER_PRODUCT_COMMIT);
+    expect(CAPTURE_SOURCE).not.toContain(HISTORICAL_AFTER_PRODUCT_SHORT);
   });
 
   it('links only existing relative paths and every committed PNG sha256 and byte count', () => {
@@ -417,23 +493,30 @@ describe('evidence/plan-2030 files and README contract', () => {
     }
   });
 
-  it('pins Before to the main-reachable baseline and After to the ticket product commit', () => {
-    const archivePins = extractEvidenceReproPins(README);
-    expect(archivePins.map((pin) => pin.commit)).toEqual([
+  it('pins Before and After to origin/main-reachable commits and keeps the historical branch head out of reproduction commands', () => {
+    const pins = extractEvidenceReproPins(README);
+    expect(pins.map((pin) => pin.commit)).toEqual([
       BEFORE_COMMIT,
       AFTER_PRODUCT_COMMIT,
     ]);
-    // The After product commit is on the ticket branch until it is merged, so
-    // its provenance is proven by archive parity below rather than pretending
-    // it is already reachable from origin/main.
-    const beforePin = archivePins[0];
-    expect(beforePin).toBeDefined();
-    if (beforePin !== undefined) {
-      const summary = assertEvidenceReproPinsReachable([beforePin], {
-        root: ROOT,
-      });
-      expect(summary.checked.length + summary.skipped.length).toBe(1);
+    expect(pins.map((pin) => pin.commit)).not.toContain(
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+    );
+    for (const historical of [
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_PRODUCT_SHORT,
+    ]) {
+      expect(
+        README,
+        `README reproduction commands must not use historical head ${historical}`,
+      ).not.toContain(`git archive ${historical}`);
     }
+    // Both the Before baseline and the main-reachable #2066 squash commit are
+    // ancestors of origin/main, so a clean clone can expand either tree with
+    // the documented git archive recipe. `unknown` (shallow / missing history)
+    // is skipped; an unreachable pin throws inside the helper.
+    const summary = assertEvidenceReproPinsReachable(pins, { root: ROOT });
+    expectPinsVerifiedWhenHistoryIsComplete(summary, pins);
   }, 30_000);
 
   it('reproduces both pinned product trees from their fixed commits when history is available', () => {
@@ -453,8 +536,8 @@ describe('evidence/plan-2030 files and README contract', () => {
     ];
     for (const item of cases) {
       if (!gitCommitObjectAvailable(item.commit)) {
-        // Shallow / post-merge clones may not contain the ticket branch
-        // commit; the structural pins above still guard the recorded values.
+        // Shallow / partial clones may not contain one of the pinned commit
+        // objects; the structural pins above still guard the recorded values.
         continue;
       }
       const temp = mkdtempSync(join(tmpdir(), 'plan-2030-'));
@@ -489,8 +572,11 @@ describe('evidence/plan-2030 files and README contract', () => {
     const heading =
       '## 设置页与顶栏设置入口 Before/After 来源（Issue #2030 / 子任务 t0）';
     expect(SCREENSHOTS_DOC_TEXT).toContain(heading);
+    const sectionStart = SCREENSHOTS_DOC_TEXT.indexOf(heading);
+    const nextHeading = SCREENSHOTS_DOC_TEXT.indexOf('\n## ', sectionStart + 1);
     const section = SCREENSHOTS_DOC_TEXT.slice(
-      SCREENSHOTS_DOC_TEXT.indexOf(heading),
+      sectionStart,
+      nextHeading === -1 ? undefined : nextHeading,
     );
     for (const expected of [
       '本节只索引',
@@ -499,6 +585,8 @@ describe('evidence/plan-2030 files and README contract', () => {
       'tests/unit/evidence-plan-2030.test.ts',
       BEFORE_COMMIT,
       AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_PRODUCT_SHORT,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       `git archive ${BEFORE_SHORT} | tar -x -C .plan/plan-2030-before`,
@@ -510,6 +598,26 @@ describe('evidence/plan-2030 files and README contract', () => {
         expected,
       );
     }
+    for (const historical of [
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+      HISTORICAL_AFTER_PRODUCT_SHORT,
+    ]) {
+      expect(
+        section,
+        `screenshot docs section must not use historical head ${historical} as a reproduction pin`,
+      ).not.toContain(`git archive ${historical}`);
+      expect(section).not.toContain(`--after-commit ${historical}`);
+      expect(section).not.toContain(`--after-commit=${historical}`);
+    }
+    const docsPins = extractEvidenceReproPins(section);
+    expect(docsPins.map((pin) => pin.commit)).toEqual([
+      BEFORE_SHORT,
+      AFTER_PRODUCT_SHORT,
+    ]);
+    const docsSummary = assertEvidenceReproPinsReachable(docsPins, {
+      root: ROOT,
+    });
+    expectPinsVerifiedWhenHistoryIsComplete(docsSummary, docsPins);
   });
 });
 
@@ -523,6 +631,12 @@ describe('evidence/plan-2030 capture report contract', () => {
     expect(REPORT.baselineShort).toBe(BEFORE_SHORT);
     expect(REPORT.afterProductCommit).toBe(AFTER_PRODUCT_COMMIT);
     expect(REPORT.afterProductShort).toBe(AFTER_PRODUCT_SHORT);
+    expect(JSON.stringify(REPORT)).not.toContain(
+      HISTORICAL_AFTER_PRODUCT_COMMIT,
+    );
+    expect(JSON.stringify(REPORT)).not.toContain(
+      HISTORICAL_AFTER_PRODUCT_SHORT,
+    );
     expect(REPORT).not.toHaveProperty('pullRequest');
     expect(REPORT.provenance).toEqual({
       before: {
