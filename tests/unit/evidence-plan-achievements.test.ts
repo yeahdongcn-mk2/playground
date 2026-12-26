@@ -64,10 +64,28 @@ const WALL_SUMMARY = '已解锁 3 / 18';
 const PARTIAL_LINE = '成就 1/2';
 
 /**
- * Explicit budget for the spawn cases: the children each import the capture
- * script (and Playwright) from disk, and the cases run serially.
+ * Per-spawn timeout for the declaration case, which serially runs real child
+ * processes. Every child imports the capture script (and Playwright) from
+ * disk, so a loaded host can hit this timeout.
  */
-const SPAWN_CASE_TIMEOUT_MS = 60_000;
+const CAPTURE_CHILD_TIMEOUT_MS = 30_000;
+
+/**
+ * Serial real spawns in the declaration case, counting the loop's two
+ * iterations: 1 + 1 + 1 + 2 (loop) + 1 + 1 + 1 + 1 + 1 = 10. Issue #2025's
+ * table conservatively counted 11 (330 s), so its floor stays a lower bound.
+ */
+const DECLARATION_CASE_SPAWNS = 10;
+/** Worst-case wall-clock time of the declaration case's serial spawns. */
+const SPAWN_CASE_MINIMUM_TIMEOUT_MS =
+  DECLARATION_CASE_SPAWNS * CAPTURE_CHILD_TIMEOUT_MS;
+/** Load headroom above the worst case under concurrent container load. */
+const SPAWN_CASE_HEADROOM_MS = 60_000;
+/** Explicit Vitest budget for the declaration case (10 × 30 s + 60 s = 360 s). */
+const SPAWN_CASE_TIMEOUT_MS =
+  SPAWN_CASE_MINIMUM_TIMEOUT_MS + SPAWN_CASE_HEADROOM_MS;
+/** Issue #2025's conservative 11-spawn floor (330 s), kept as a lower bound. */
+const ISSUE_2025_TIMEOUT_FLOOR_MS = 11 * CAPTURE_CHILD_TIMEOUT_MS;
 
 interface PngSize {
   readonly width: number;
@@ -213,11 +231,15 @@ interface ScriptResult {
   readonly stderr: string;
 }
 
+/** Real declaration spawns, so the case can pin its worst-case spawn count. */
+let declarationSpawns = 0;
+
 function runCaptureScript(args: readonly string[]): ScriptResult {
+  declarationSpawns += 1;
   const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: CAPTURE_CHILD_TIMEOUT_MS,
     // Every case must abort in argument parsing or the declaration branch.
     // Point both prepared-tree roots at a regular file so a parsing regression
     // fails immediately instead of preparing real trees, running two Vite
@@ -240,6 +262,19 @@ function runCaptureScript(args: readonly string[]): ScriptResult {
 
 describe('evidence/plan-achievements capture flag parsing', () => {
   it('accepts both --after-commit forms and rejects bad values before printing or building', () => {
+    // Budget guard: the explicit Vitest budget must cover every serial spawn
+    // in the worst case with headroom, stay above the child timeout, and not
+    // fall below Issue #2025's conservative 11-spawn floor, so a hung child
+    // reports its own command instead of an opaque "Test timed out".
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      SPAWN_CASE_MINIMUM_TIMEOUT_MS,
+    );
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(CAPTURE_CHILD_TIMEOUT_MS);
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      ISSUE_2025_TIMEOUT_FLOOR_MS,
+    );
+
+    const spawnsAtStart = declarationSpawns;
     const declaration = runCaptureScript(['--print-capture-targets']);
     expect(declaration.status, '--print-capture-targets 必须正常退出').toBe(0);
     expect(declaration.stderr).toBe('');
@@ -324,6 +359,12 @@ describe('evidence/plan-achievements capture flag parsing', () => {
       swallowedPrintFlag.stdout,
       '解析失败时不能打印目标声明',
     ).not.toContain('"script"');
+
+    // The budget above is derived from this exact serial spawn count.
+    expect(
+      declarationSpawns - spawnsAtStart,
+      '声明解析用例的串行启动次数',
+    ).toBe(DECLARATION_CASE_SPAWNS);
   }, SPAWN_CASE_TIMEOUT_MS);
 
   it('routes --after-commit through the shared parser and keeps the marker fallback', () => {
