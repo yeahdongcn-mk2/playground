@@ -104,7 +104,7 @@ export interface GameMeta {
 export interface GameServices {
   storage: StorageService; // 名字空间 playground:v1，安全读写
   audio: AudioService;     // 合成音效，尊重全局开关
-  reduceMotion: boolean;   // prefers-reduced-motion
+  reduceMotion: boolean;   // 本次挂载的生效减弱动画值（settings.motion + matchMedia）
 }
 
 export interface GameHandle {
@@ -295,6 +295,13 @@ const vector = directions.vector(); // 对角线已归一化
 - 浏览器自动播放策略：第一次真实输入时 `unlock()`。
 - 全局开关存在 `settings.sound`，页头按钮与所有游戏共享。
 - 没有 `AudioContext` 的环境静默降级。
+
+### 动画偏好与根属性（`settings.motion` / `src/app/app.ts`）
+
+- 生效动画值的唯一口径是 `resolveReduceMotion({ motion: settings.motion, systemPrefersReducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches })`：`settings.motion === 'reduce'`，或 `settings.motion === 'system'` 且系统媒体查询命中时为减弱；缺省与非法存储值按 `system` 回退，默认行为与改造前一致。
+- 根容器选定为 `<html>`（`document.documentElement`），可读属性约定为 `data-motion`：生效值为减弱时写 `"reduce"`，非减弱时写 `"system"`；不新增其它属性或存储键。
+- `src/app/app.ts` 持有共享 `SettingsService`（`App.settings`），在构造时写入根属性，并通过该实例的订阅与系统媒体查询变化即时更新；设置页修改动画偏好时应复用这个共享实例（调用 `setMotion`），直接另建 `SettingsService` 或只写 `settings.motion` 存储键不会触发 App 的即时订阅。系统偏好变化通过 `MediaQueryList.addEventListener('change')` 订阅（当前目标浏览器 es2022 / 现代 WebKit 均支持）；只有旧式 `addListener` 的宿主不订阅系统偏好变化，设置变化仍会即时更新。
+- `GameServices.reduceMotion` 在每次进入游戏挂载时从当前设置与 `matchMedia` 重新计算，不再使用构造时的缓存值；六款游戏规则、计分、存储形状与线格式不变。
 
 ### 战报卡与深链（`src/share/` 与 `src/app/report-page.ts`）
 
@@ -906,7 +913,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含任何 2D 引擎；当前所有 2D 游戏都使用自研 Canvas 2D 运行时，旧 Phaser 适配层与依赖已移除，本地构建不再产出 Phaser chunk；扫雷与镇煞等 DOM 游戏不加载任何 2D 引擎。
-- 入口 JS 约 24.00 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 173.90 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 16.74 KB gzip）；当前文件名 `zhen-sha-view-C-j_PPPI.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 24.51 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 174.41 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 16.74 KB gzip）；当前文件名 `zhen-sha-view-DyJ3z-m1.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Canvas 2D 运行时。

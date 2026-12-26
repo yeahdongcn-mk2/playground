@@ -1,0 +1,698 @@
+{
+  "script": "evidence/plan-2051/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2051",
+  "subtask": "t1",
+  "pullRequest": 2050,
+  "title": "App shell effective motion value (root data-motion and mount reduceMotion) Before / After evidence for #2051/t1 (PR #2050)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2051/capture.mjs",
+  "baselineCommit": "0e006f4002e3e7e6ec5835c93c51b0a6a646a45f",
+  "baselineShort": "0e006f40",
+  "afterProductCommit": "f346b3dfaa48941e2d448fc3ee8616fa365a2dfe",
+  "afterProductShort": "f346b3df",
+  "provenance": {
+    "before": {
+      "commit": "0e006f4002e3e7e6ec5835c93c51b0a6a646a45f",
+      "short": "0e006f40",
+      "root": ".plan/plan-2051-before",
+      "productTreeSha256": "c2c0b93dd6a17b3533fe95856b95cbf54b8e29d645917ec2cbe3be957a3908a2",
+      "fileCount": 180,
+      "appTsSha256": "ac251697d23e8e82ef988fd3bb0775458a52b38db8bff7716535f6f32e9090de",
+      "zhenShaViewSha256": "48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed"
+    },
+    "after": {
+      "commit": "f346b3dfaa48941e2d448fc3ee8616fa365a2dfe",
+      "short": "f346b3df",
+      "root": ".plan/plan-2051-after",
+      "productTreeSha256": "9dc19d442a80f618f61ce5ffedde89566ae9d46c62592254e325fc31e0d992f1",
+      "fileCount": 180,
+      "appTsSha256": "64e9a571af108e2a98ddb81d4a0e8415d33d81bedf740b51fe6e33b6e1306bf2",
+      "zhenShaViewSha256": "48d1a4b2d9531d5fa5ac235d3f3401b3e52bbaa9ac84fce9cf2f9c98353273ed"
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1
+  },
+  "scenario": {
+    "matrixRoute": "#/games/zhen-sha?debug=1",
+    "hubRoute": "#/",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "theme": "dark",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "motionSettingKey": "playground:v1:settings.motion",
+    "motionSettings": [
+      "system",
+      "reduce"
+    ],
+    "systemReducedValues": [
+      false,
+      true
+    ],
+    "mountReduceMotionObservation": "Zhen Sha sets tutorial-hint[data-motion] from services.reduceMotion at mount: \"static\" means reduceMotion=true, \"animated\" means reduceMotion=false (src/games/zhen-sha/zhen-sha-view.ts).",
+    "visibleVisualDifference": false,
+    "visibleVisualDifferenceNote": "The change writes a non-visual root attribute and recomputes the mount-time boolean; no CSS selector styles document.documentElement[data-motion]. The same-scenario Before / After screenshots are byte-identical, and no mockup is used."
+  },
+  "matrix": [
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "rootDataMotion": null,
+      "tutorialHintDataMotion": "animated",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "gameStatus": "playing",
+      "mountReduceMotion": false,
+      "expected": {
+        "rootDataMotion": null,
+        "tutorialHintDataMotion": "animated",
+        "mountReduceMotion": false
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected false, observed false (tutorial-hint data-motion=animated)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "rootDataMotion": null,
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "gameStatus": "playing",
+      "mountReduceMotion": true,
+      "expected": {
+        "rootDataMotion": null,
+        "tutorialHintDataMotion": "static",
+        "mountReduceMotion": true
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected true, observed true (tutorial-hint data-motion=static)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "rootDataMotion": null,
+      "tutorialHintDataMotion": "animated",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "gameStatus": "playing",
+      "mountReduceMotion": false,
+      "expected": {
+        "rootDataMotion": null,
+        "tutorialHintDataMotion": "animated",
+        "mountReduceMotion": false
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected false, observed false (tutorial-hint data-motion=animated)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "reduce",
+      "systemReduced": true,
+      "rootDataMotion": null,
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": true,
+      "storedMotion": "reduce",
+      "gameStatus": "playing",
+      "mountReduceMotion": true,
+      "expected": {
+        "rootDataMotion": null,
+        "tutorialHintDataMotion": "static",
+        "mountReduceMotion": true
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected true, observed true (tutorial-hint data-motion=static)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "rootDataMotion": "system",
+      "tutorialHintDataMotion": "animated",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "gameStatus": "playing",
+      "mountReduceMotion": false,
+      "expected": {
+        "rootDataMotion": "system",
+        "tutorialHintDataMotion": "animated",
+        "mountReduceMotion": false
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected false, observed false (tutorial-hint data-motion=animated)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "rootDataMotion": "reduce",
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "gameStatus": "playing",
+      "mountReduceMotion": true,
+      "expected": {
+        "rootDataMotion": "reduce",
+        "tutorialHintDataMotion": "static",
+        "mountReduceMotion": true
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected true, observed true (tutorial-hint data-motion=static)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "rootDataMotion": "reduce",
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "gameStatus": "playing",
+      "mountReduceMotion": true,
+      "expected": {
+        "rootDataMotion": "reduce",
+        "tutorialHintDataMotion": "static",
+        "mountReduceMotion": true
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected true, observed true (tutorial-hint data-motion=static)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "reduce",
+      "systemReduced": true,
+      "rootDataMotion": "reduce",
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": true,
+      "storedMotion": "reduce",
+      "gameStatus": "playing",
+      "mountReduceMotion": true,
+      "expected": {
+        "rootDataMotion": "reduce",
+        "tutorialHintDataMotion": "static",
+        "mountReduceMotion": true
+      },
+      "assertions": [
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected matchMedia=true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "document.documentElement.dataset.motion matches the phase contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "GameServices.reduceMotion at mount matches the phase contract",
+          "pass": true,
+          "detail": "expected true, observed true (tutorial-hint data-motion=static)"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-hub-1440x1000.png",
+      "phase": "before",
+      "scenario": "hub",
+      "route": "#/",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "rootDataMotion": null,
+      "tutorialHintDataMotion": null,
+      "matchMediaMatches": true,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 387580,
+      "sha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
+      "assertions": [
+        {
+          "name": "root data-motion matches the phase contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "reduced system preference is effective",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "file": "before-game-1440x1000.png",
+      "phase": "before",
+      "scenario": "game",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "rootDataMotion": null,
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": true,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 548522,
+      "sha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+      "assertions": [
+        {
+          "name": "root data-motion matches the phase contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "reduced system preference is effective",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "tutorial-hint data-motion mirrors reduceMotion=true",
+          "pass": true,
+          "detail": "expected static, observed static"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-1440x1000.png",
+      "phase": "after",
+      "scenario": "hub",
+      "route": "#/",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "tutorialHintDataMotion": null,
+      "matchMediaMatches": true,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 387580,
+      "sha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
+      "assertions": [
+        {
+          "name": "root data-motion matches the phase contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "reduced system preference is effective",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "file": "after-game-1440x1000.png",
+      "phase": "after",
+      "scenario": "game",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "tutorialHintDataMotion": "static",
+      "matchMediaMatches": true,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 548522,
+      "sha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+      "assertions": [
+        {
+          "name": "root data-motion matches the phase contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "reduced system preference is effective",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "tutorial-hint data-motion mirrors reduceMotion=true",
+          "pass": true,
+          "detail": "expected static, observed static"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "scenarios": [
+      {
+        "scenario": "hub",
+        "beforeFile": "before-hub-1440x1000.png",
+        "afterFile": "after-hub-1440x1000.png",
+        "beforeSha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
+        "afterSha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
+        "bytesIdentical": true,
+        "visibleVisualDifference": false
+      },
+      {
+        "scenario": "game",
+        "beforeFile": "before-game-1440x1000.png",
+        "afterFile": "after-game-1440x1000.png",
+        "beforeSha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+        "afterSha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+        "bytesIdentical": true,
+        "visibleVisualDifference": false
+      }
+    ],
+    "bytesIdentical": true,
+    "visibleVisualDifference": false,
+    "note": "Both screenshots use the same viewport, dark theme, locale, timezone, storage seed and system reduced-motion state (system + prefers-reduced-motion: reduce) on the fixed Before and After product trees. They are compared byte-for-byte."
+  },
+  "assertions": [
+    {
+      "name": "all eight Before / After motion matrix rows match the contract",
+      "pass": true,
+      "detail": "8 rows across 2 phases x 2 settings.motion x 2 prefers-reduced-motion values"
+    },
+    {
+      "name": "both same-scenario Before / After screenshot pairs are byte-identical",
+      "pass": true,
+      "detail": "hub: identical, game: identical"
+    },
+    {
+      "name": "no visible visual difference is reported",
+      "pass": true,
+      "detail": "static visual appearance is unchanged; only the non-visual root attribute and mount-time boolean differ"
+    }
+  ]
+}

@@ -37,11 +37,37 @@ const DEFAULT_PREVIEW_PORT = 4212;
 const AFTER_COMMIT = '0123456789abcdef0123456789abcdef01234567';
 
 /**
- * Explicit budget for the spawn cases: the children serially import the
- * capture script (and Playwright) from disk, which can exceed the Vitest
- * default on a loaded host.
+ * Per-spawn timeout for `runCaptureScript` children, each of which imports the
+ * capture script (and Playwright) from disk. It stays below every explicit
+ * Vitest budget so a hung child is killed and reported with its own error
+ * instead of an opaque "Test timed out".
  */
-const SPAWN_CASE_TIMEOUT_MS = 60_000;
+const SPAWN_CHILD_TIMEOUT_MS = 30_000;
+
+/** Concurrent-load headroom added on top of each case's worst-case spawn time. */
+const SPAWN_CASE_HEADROOM_MS = 60_000;
+
+/**
+ * Worst-case serial `runCaptureScript` starts per case (Issue #2025):
+ * - after-commit forms: 8 (declaration, both accepted spellings, both
+ *   malformed spellings, empty value, missing value and bare flag)
+ * - declaration/webkit options: 4 (declaration plus the three flag orders)
+ * - preview port pair: 2 (overflowing pair and 65534 pair)
+ */
+const AFTER_COMMIT_CASE_SERIAL_SPAWNS = 8;
+const AFTER_COMMIT_CASE_MINIMUM_TIMEOUT_MS =
+  AFTER_COMMIT_CASE_SERIAL_SPAWNS * SPAWN_CHILD_TIMEOUT_MS;
+const AFTER_COMMIT_CASE_TIMEOUT_MS = 300_000;
+
+const WEBKIT_OPTIONS_CASE_SERIAL_SPAWNS = 4;
+const WEBKIT_OPTIONS_CASE_MINIMUM_TIMEOUT_MS =
+  WEBKIT_OPTIONS_CASE_SERIAL_SPAWNS * SPAWN_CHILD_TIMEOUT_MS;
+const WEBKIT_OPTIONS_CASE_TIMEOUT_MS = 180_000;
+
+const PREVIEW_PORT_CASE_SERIAL_SPAWNS = 2;
+const PREVIEW_PORT_CASE_MINIMUM_TIMEOUT_MS =
+  PREVIEW_PORT_CASE_SERIAL_SPAWNS * SPAWN_CHILD_TIMEOUT_MS;
+const PREVIEW_PORT_CASE_TIMEOUT_MS = 120_000;
 
 interface ScriptResult {
   readonly status: number | null;
@@ -49,14 +75,30 @@ interface ScriptResult {
   readonly stderr: string;
 }
 
+/** Real `runCaptureScript` children started so far, across all cases. */
+let captureScriptSpawns = 0;
+
+/**
+ * Guard an explicit Vitest budget for a spawn case: it must cover every serial
+ * child spawn in the worst case plus concurrent-load headroom and stay above
+ * the per-spawn timeout.
+ */
+function expectSpawnCaseBudget(budgetMs: number, minimumMs: number): void {
+  expect(SPAWN_CASE_HEADROOM_MS).toBeGreaterThan(0);
+  expect(budgetMs).toBeGreaterThanOrEqual(minimumMs + SPAWN_CASE_HEADROOM_MS);
+  expect(budgetMs).toBeGreaterThan(minimumMs);
+  expect(budgetMs).toBeGreaterThan(SPAWN_CHILD_TIMEOUT_MS);
+}
+
 function runCaptureScript(
   args: readonly string[],
   envOverrides: NodeJS.ProcessEnv = {},
 ): ScriptResult {
+  captureScriptSpawns += 1;
   const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: SPAWN_CHILD_TIMEOUT_MS,
     // Every case must abort in argument parsing, the declaration branch or the
     // port guard before any build. Neutralise the documented repro environment
     // and let the port-boundary case override it with a controlled Before
@@ -81,6 +123,12 @@ function runCaptureScript(
 
 describe('evidence/plan-915-t1 capture flag parsing', () => {
   it('accepts both --after-commit forms and rejects bad values before any build', () => {
+    expectSpawnCaseBudget(
+      AFTER_COMMIT_CASE_TIMEOUT_MS,
+      AFTER_COMMIT_CASE_MINIMUM_TIMEOUT_MS,
+    );
+    const spawnsBefore = captureScriptSpawns;
+
     // The shared parser resolves both spellings to the same value.
     expect(parseCommitFlagValue(['--after-commit', AFTER_COMMIT])).toBe(
       AFTER_COMMIT,
@@ -164,9 +212,19 @@ describe('evidence/plan-915-t1 capture flag parsing', () => {
     expect(bareFlag.status, '裸 --after-commit 必须非零退出').toBe(1);
     expect(bareFlag.stderr).toContain('needs a value');
     expect(bareFlag.stdout).not.toContain('building');
-  }, SPAWN_CASE_TIMEOUT_MS);
+
+    // Pin the runtime start count the explicit budget above is derived from.
+    expect(captureScriptSpawns - spawnsBefore).toBe(
+      AFTER_COMMIT_CASE_SERIAL_SPAWNS,
+    );
+  }, AFTER_COMMIT_CASE_TIMEOUT_MS);
 
   it('keeps the existing --print-capture-targets and --webkit options working', () => {
+    expectSpawnCaseBudget(
+      WEBKIT_OPTIONS_CASE_TIMEOUT_MS,
+      WEBKIT_OPTIONS_CASE_MINIMUM_TIMEOUT_MS,
+    );
+    const spawnsBefore = captureScriptSpawns;
     const declaration = runCaptureScript(['--print-capture-targets']);
     expect(JSON.parse(declaration.stdout)).toEqual({
       script: SCRIPT_NAME,
@@ -197,7 +255,10 @@ describe('evidence/plan-915-t1 capture flag parsing', () => {
         previewPort: DEFAULT_PREVIEW_PORT,
       });
     }
-  }, SPAWN_CASE_TIMEOUT_MS);
+    expect(captureScriptSpawns - spawnsBefore).toBe(
+      WEBKIT_OPTIONS_CASE_SERIAL_SPAWNS,
+    );
+  }, WEBKIT_OPTIONS_CASE_TIMEOUT_MS);
 
   it('routes --after-commit through the shared parser and keeps the fallback', () => {
     const script = readFileSync(SCRIPT_PATH, 'utf8');
@@ -269,6 +330,11 @@ describe('evidence/plan-915-t1 preview port pair guard', () => {
   it(
     'rejects an overflowing PREVIEW_PORT pair before side effects and accepts 65534',
     () => {
+      expectSpawnCaseBudget(
+        PREVIEW_PORT_CASE_TIMEOUT_MS,
+        PREVIEW_PORT_CASE_MINIMUM_TIMEOUT_MS,
+      );
+      const spawnsBefore = captureScriptSpawns;
       const temp = mkdtempSync(join(tmpdir(), 'plan-915-t1-port-guard-'));
       const existingBefore = join(temp, 'existing-before');
       mkdirSync(existingBefore);
@@ -341,7 +407,12 @@ describe('evidence/plan-915-t1 preview port pair guard', () => {
       expect(prepareAt).toBeGreaterThan(parseAt);
       expect(firstBuildAt).toBeGreaterThan(parseAt);
       expect(firstStartAt).toBeGreaterThan(prepareAt);
+
+      // Pin the runtime start count the explicit budget above is derived from.
+      expect(captureScriptSpawns - spawnsBefore).toBe(
+        PREVIEW_PORT_CASE_SERIAL_SPAWNS,
+      );
     },
-    SPAWN_CASE_TIMEOUT_MS,
+    PREVIEW_PORT_CASE_TIMEOUT_MS,
   );
 });

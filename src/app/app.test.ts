@@ -260,6 +260,53 @@ async function startAt(
   return startWithApp(App, hash, options);
 }
 
+const MOTION_SETTING_KEY = 'playground:v1:settings.motion';
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+interface MotionMediaStub {
+  /** Change the system preference and notify the shell's change listener. */
+  setMatches(matches: boolean): void;
+}
+
+/**
+ * Install a controllable reduced-motion media query for the shell. The same
+ * MediaQueryList is returned on every call, so its `change` listeners behave
+ * like a real browser when the system preference flips.
+ */
+function stubMotionMedia(initial: boolean): MotionMediaStub {
+  let matches = initial;
+  const changeListeners = new Set<() => void>();
+  const media = {
+    get matches() {
+      return matches;
+    },
+    media: REDUCED_MOTION_QUERY,
+    onchange: null,
+    addEventListener: (type: string, listener: () => void) => {
+      if (type === 'change') {
+        changeListeners.add(listener);
+      }
+    },
+    removeEventListener: (type: string, listener: () => void) => {
+      if (type === 'change') {
+        changeListeners.delete(listener);
+      }
+    },
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  };
+  vi.stubGlobal('matchMedia', vi.fn(() => media));
+  return {
+    setMatches(next) {
+      matches = next;
+      for (const listener of changeListeners) {
+        listener();
+      }
+    },
+  };
+}
+
 /** One recorded `GameModule.mount` call, its services and optional start. */
 interface FakeMountCall {
   readonly services: GameServices;
@@ -630,8 +677,10 @@ afterEach(() => {
   }
   canvas.restore();
   document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-motion');
   window.history.replaceState({}, '', '/');
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('App online route', () => {
@@ -1567,6 +1616,101 @@ describe('App hub route', () => {
     expect(root.querySelector('#view [data-testid="hub-ghost"]')).toBeNull();
     expect(removeItem).toHaveBeenCalledWith(GHOST_LEDGER_KEY);
     expect(window.localStorage.getItem(GHOST_LEDGER_KEY)).toBeNull();
+  });
+});
+
+describe('App effective motion value', () => {
+  it.each([
+    ['system', false, false, 'system'],
+    ['system', true, true, 'reduce'],
+    ['reduce', false, true, 'reduce'],
+    ['reduce', true, true, 'reduce'],
+  ] as const)(
+    'derives root data-motion and the mount value for motion=%s, matchMedia=%s',
+    async (motion, systemReduced, expectedReduce, expectedAttribute) => {
+      window.localStorage.setItem(MOTION_SETTING_KEY, motion);
+      stubMotionMedia(systemReduced);
+
+      const { calls } = await startWithFakeGame('#/games/snake');
+
+      expect(document.documentElement.dataset.motion).toBe(expectedAttribute);
+      expect(calls[0]?.services.reduceMotion).toBe(expectedReduce);
+    },
+  );
+
+  it('defaults missing settings.motion to system without writing a key', async () => {
+    expect(window.localStorage.getItem(MOTION_SETTING_KEY)).toBeNull();
+    stubMotionMedia(false);
+
+    const { calls } = await startWithFakeGame('#/games/snake');
+
+    expect(calls[0]?.services.reduceMotion).toBe(false);
+    expect(document.documentElement.dataset.motion).toBe('system');
+    expect(window.localStorage.getItem(MOTION_SETTING_KEY)).toBeNull();
+  });
+
+  it('updates data-motion immediately on setting changes and recomputes at the next mount', async () => {
+    stubMotionMedia(false);
+    const { root, app, calls } = await startWithFakeGame('#/games/snake');
+    expect(calls[0]?.services.reduceMotion).toBe(false);
+    expect(document.documentElement.dataset.motion).toBe('system');
+
+    app.settings.setMotion('reduce');
+    expect(document.documentElement.dataset.motion).toBe('reduce');
+
+    navigate('#/');
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+    });
+    navigate('#/games/snake');
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(2);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
+    expect(calls[1]?.services.reduceMotion).toBe(true);
+  });
+
+  it('updates data-motion when the system preference changes', async () => {
+    const media = stubMotionMedia(false);
+    await startAt('#/');
+    expect(document.documentElement.dataset.motion).toBe('system');
+
+    media.setMatches(true);
+    expect(document.documentElement.dataset.motion).toBe('reduce');
+  });
+
+  it('detaches motion subscriptions on stop', async () => {
+    const media = stubMotionMedia(false);
+    const { app } = await startAt('#/');
+    expect(document.documentElement.dataset.motion).toBe('system');
+
+    app.stop();
+
+    // A system preference flip after stop must not reach the stopped shell.
+    media.setMatches(true);
+    expect(document.documentElement.dataset.motion).toBe('system');
+    // A shared-settings change after stop must not reach it either.
+    app.settings.setMotion('reduce');
+    expect(document.documentElement.dataset.motion).toBe('system');
+  });
+
+  it('writes only settings.motion when the preference changes', async () => {
+    stubMotionMedia(false);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const { app } = await startAt('#/');
+    expect(setItem).not.toHaveBeenCalled();
+
+    app.settings.setMotion('reduce');
+
+    expect(setItem.mock.calls.map(([key]) => String(key))).toEqual([
+      MOTION_SETTING_KEY,
+    ]);
+    const keys = Array.from({ length: window.localStorage.length }, (_, index) =>
+      window.localStorage.key(index),
+    );
+    expect(keys).toEqual([MOTION_SETTING_KEY]);
   });
 });
 

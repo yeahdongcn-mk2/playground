@@ -2,6 +2,7 @@ import { AudioService } from '../core/audio';
 import { escapeHtml, query } from '../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../core/game';
 import { GamepadService } from '../core/gamepad';
+import { SettingsService } from '../core/settings';
 import { createBrowserStorage } from '../core/storage';
 import {
   parseChallengeRoute,
@@ -26,6 +27,7 @@ import { formatDailyDateKey } from '../share/daily';
 import { DailyRecords } from '../share/daily-record';
 import { createGhostLedger } from '../share/ghost-ledger';
 import { ReportHistory } from '../share/report-history';
+import { resolveReduceMotion } from '../share/settings';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -39,6 +41,7 @@ import { gameHref, parseRoute } from './router';
 
 const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
 const FRAMEWORK_DOC_URL = `${REPO_URL}/blob/main/docs/framework.md`;
+const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** Optional shell seams; production uses the real lazy online client. */
 export interface AppOptions {
@@ -138,7 +141,9 @@ export class App {
   private readonly audio: AudioService;
   private readonly gamepad: GamepadService;
   private readonly playHistory: PlayHistory;
-  private readonly reduceMotion: boolean;
+  /** Shared settings store; writers call `setMotion` so the root attribute updates. */
+  readonly settings: SettingsService;
+  private readonly motionDisposers: Array<() => void> = [];
   private readonly reload: () => void;
   private readonly now: () => Date;
   private readonly view: HTMLElement;
@@ -159,7 +164,7 @@ export class App {
     this.audio = new AudioService(this.storage);
     this.gamepad = new GamepadService();
     this.playHistory = new PlayHistory(this.storage);
-    this.reduceMotion = prefersReducedMotion();
+    this.settings = new SettingsService(this.storage);
     this.loadOnlineRoom = options.loadOnlineRoom ?? loadOnlineRoomClient;
     this.root.innerHTML = SHELL_HTML;
 
@@ -167,6 +172,7 @@ export class App {
     this.soundButton = query<HTMLButtonElement>(this.root, '[data-action="sound"]');
     this.bindChrome();
     this.renderSoundState();
+    this.bindMotion();
   }
 
   start(): void {
@@ -182,6 +188,9 @@ export class App {
     this.renderToken += 1;
     window.removeEventListener('hashchange', this.handleHashChange);
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
+    for (const dispose of this.motionDisposers.splice(0)) {
+      dispose();
+    }
     this.destroyCurrentRoute();
     this.gamepad.destroy();
   }
@@ -207,6 +216,54 @@ export class App {
     skipLink.addEventListener('click', (event) => {
       event.preventDefault();
       this.view.focus({ preventScroll: false });
+    });
+  }
+
+  /**
+   * Mirror the effective motion value on the document root and keep it fresh
+   * when the stored preference or the system media query changes. `<html>`
+   * carries `data-motion="reduce"` while reduced motion is effective and
+   * `data-motion="system"` otherwise; every game mount reads the same value.
+   */
+  private bindMotion(): void {
+    this.applyMotionAttribute();
+    this.motionDisposers.push(
+      this.settings.subscribe(() => {
+        this.applyMotionAttribute();
+      }),
+    );
+    try {
+      const media = window.matchMedia(MOTION_QUERY);
+      if (typeof media.addEventListener === 'function') {
+        const onChange = (): void => {
+          this.applyMotionAttribute();
+        };
+        media.addEventListener('change', onChange);
+        this.motionDisposers.push(() => {
+          media.removeEventListener('change', onChange);
+        });
+      }
+      // Target browsers (es2022 / modern WebKit) expose addEventListener; a
+      // legacy addListener-only MediaQueryList is not subscribed, so system
+      // preference changes do not update the attribute there (setting changes
+      // still do).
+    } catch {
+      // When matchMedia is unavailable or throws, system preference changes
+      // cannot be subscribed to; keep the current effective value (setting
+      // changes still update it).
+    }
+  }
+
+  private applyMotionAttribute(): void {
+    document.documentElement.dataset.motion = this.effectiveReduceMotion()
+      ? 'reduce'
+      : 'system';
+  }
+
+  private effectiveReduceMotion(): boolean {
+    return resolveReduceMotion({
+      motion: this.settings.motion,
+      systemPrefersReducedMotion: prefersReducedMotion(),
     });
   }
 
@@ -764,7 +821,7 @@ export class App {
       storage: this.storage,
       audio: this.audio,
       gamepad: this.gamepad,
-      reduceMotion: this.reduceMotion,
+      reduceMotion: this.effectiveReduceMotion(),
     };
 
     const controller = new AbortController();
@@ -1109,7 +1166,7 @@ function isReportHash(hash: string): boolean {
 
 function prefersReducedMotion(): boolean {
   try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return window.matchMedia(MOTION_QUERY).matches;
   } catch {
     return false;
   }
