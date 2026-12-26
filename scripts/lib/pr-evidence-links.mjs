@@ -121,7 +121,8 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
- * input/focus helpers, display data or storage/validation utilities. A pure
+ * input/focus helpers, display data, storage/validation utilities or the
+ * synthesised audio service. A pure
  * contract/display-data module may carry user-visible display copy (such as
  * keyboard action and keycap labels), and an input/focus helper may inspect
  * the event target or control focus/inert state through DOM APIs without
@@ -142,6 +143,7 @@ const EVIDENCE_NON_VISUAL_EXTENSION_PATTERN =
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
+  'src/core/audio.ts',
   'src/core/game.ts',
   'src/core/gamepad.ts',
   'src/core/input.ts',

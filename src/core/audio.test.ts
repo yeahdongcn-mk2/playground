@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService, type SoundEvent } from './audio';
 import { StorageService, type KeyValueStore } from './storage';
 
@@ -8,12 +10,14 @@ import { StorageService, type KeyValueStore } from './storage';
 // play('reveal'), so these cases genuinely cover the new events.
 class MemoryStore implements KeyValueStore {
   private readonly values = new Map<string, string>();
+  setCalls = 0;
 
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
   }
 
   setItem(key: string, value: string): void {
+    this.setCalls += 1;
     this.values.set(key, value);
   }
 
@@ -94,9 +98,22 @@ class FakeAudioContext {
 }
 
 const originalAudioContext = window.AudioContext;
+const STORAGE_PREFIX = 'playground:v1:';
+const VOLUME_KEY = `${STORAGE_PREFIX}settings.volume`;
+const network = {
+  fetch: vi.fn(),
+  xhr: vi.fn(),
+  ws: vi.fn(),
+};
 
 beforeEach(() => {
   FakeAudioContext.instances.length = 0;
+  network.fetch.mockClear();
+  network.xhr.mockClear();
+  network.ws.mockClear();
+  vi.stubGlobal('fetch', network.fetch);
+  vi.stubGlobal('XMLHttpRequest', network.xhr);
+  vi.stubGlobal('WebSocket', network.ws);
   Object.defineProperty(window, 'AudioContext', {
     configurable: true,
     writable: true,
@@ -114,14 +131,28 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(window, 'AudioContext');
   }
+  expect(network.fetch).not.toHaveBeenCalled();
+  expect(network.xhr).not.toHaveBeenCalled();
+  expect(network.ws).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });
 
-function createService(sound: 'on' | 'off' = 'on'): AudioService {
+function createServiceWithStore(
+  sound: 'on' | 'off' = 'on',
+  volume: string | null = null,
+): { store: MemoryStore; audio: AudioService } {
   const store = new MemoryStore();
   if (sound === 'off') {
-    store.setItem('playground:v1:settings.sound', 'off');
+    store.setItem(`${STORAGE_PREFIX}settings.sound`, 'off');
   }
-  return new AudioService(new StorageService(store));
+  if (volume !== null) {
+    store.setItem(VOLUME_KEY, volume);
+  }
+  return { store, audio: new AudioService(new StorageService(store)) };
+}
+
+function createService(sound: 'on' | 'off' = 'on', volume: string | null = null): AudioService {
+  return createServiceWithStore(sound, volume).audio;
 }
 
 function requireFirst<T>(values: readonly T[]): T {
@@ -156,8 +187,8 @@ interface ToneSignature {
 }
 
 /** Play one event and read back the scheduled oscillators and envelopes. */
-function capture(event: SoundEvent): ToneSignature {
-  createService('on').play(event);
+function capture(event: SoundEvent, volume: string | null = null): ToneSignature {
+  createService('on', volume).play(event);
   const context = requireLast(FakeAudioContext.instances);
   return {
     frequencies: context.oscillators.map(
@@ -172,6 +203,12 @@ function capture(event: SoundEvent): ToneSignature {
       Math.max(...gain.gain.events.map((event) => event.value)),
     ),
   };
+}
+
+function peakGainsOf(context: FakeAudioContext): number[] {
+  return context.gains.map((gain) =>
+    Math.max(...gain.gain.events.map((event) => event.value)),
+  );
 }
 
 function durationOf(signature: ToneSignature): number {
@@ -278,5 +315,177 @@ describe('Existing sound events', () => {
       durations: [0.1, 0.1],
       peakGains: [0.05, 0.05],
     });
+  });
+});
+
+const BASE_GAINS: Readonly<Record<SoundEvent, readonly number[]>> = {
+  start: [0.06, 0.06],
+  blip: [0.04],
+  reset: [0.05, 0.05],
+  reveal: [0.03],
+  flag: [0.035],
+  win: [0.05, 0.05, 0.05],
+  mine: [0.06, 0.06, 0.06],
+};
+const SOUND_EVENTS = Object.keys(BASE_GAINS) as SoundEvent[];
+
+describe('AudioService volume contract', () => {
+  it('keeps every tone base gain exactly unchanged at volume 100', () => {
+    for (const event of SOUND_EVENTS) {
+      expect(capture(event, '100').peakGains, event).toEqual(BASE_GAINS[event]);
+      expect(capture(event).peakGains, event).toEqual(BASE_GAINS[event]);
+    }
+  });
+
+  it('scales every gain to half at volume 50', () => {
+    for (const event of SOUND_EVENTS) {
+      const base = capture(event, '100');
+      const half = capture(event, '50');
+      expect(half.frequencies, event).toEqual(base.frequencies);
+      expect(half.types, event).toEqual(base.types);
+      expect(half.durations, event).toEqual(base.durations);
+      expect(half.peakGains, event).toHaveLength(base.peakGains.length);
+      half.peakGains.forEach((gain, index) => {
+        expect(gain, event).toBeCloseTo(valueAt(base.peakGains, index) / 2, 10);
+      });
+    }
+  });
+
+  it('stays silent and creates no AudioContext at volume 0', () => {
+    const audio = createService('on', '0');
+
+    expect(() => {
+      audio.play('reveal');
+      audio.play('win');
+    }).not.toThrow();
+    expect(FakeAudioContext.instances).toHaveLength(0);
+  });
+
+  it('stops scheduling nodes after setVolume(0)', () => {
+    const audio = createService();
+    audio.play('blip');
+    const context = requireLast(FakeAudioContext.instances);
+    const oscillators = context.oscillators.length;
+    const gains = context.gains.length;
+    expect(oscillators).toBe(1);
+
+    audio.setVolume(0);
+
+    expect(() => {
+      audio.play('reveal');
+      audio.play('win');
+    }).not.toThrow();
+    expect(context.oscillators).toHaveLength(oscillators);
+    expect(context.gains).toHaveLength(gains);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+
+  it('stays silent when settings.sound is off even with a nonzero volume', () => {
+    const audio = createService('off', '50');
+
+    expect(() => audio.play('blip')).not.toThrow();
+    expect(FakeAudioContext.instances).toHaveLength(0);
+  });
+
+  it('falls back to 100 for missing, invalid or out-of-range stored volume without writing back', () => {
+    const missing = createServiceWithStore();
+    expect(missing.audio.volume).toBe(100);
+    expect(missing.store.getItem(VOLUME_KEY)).toBeNull();
+    expect(missing.store.setCalls).toBe(0);
+
+    const invalidValues = ['', 'abc', '-1', '101', '12.5', '1e2', '050', ' 50 ', 'NaN'];
+    for (const raw of invalidValues) {
+      const { store, audio } = createServiceWithStore('on', raw);
+      const writesAfterSetup = store.setCalls;
+
+      expect(audio.volume, raw).toBe(100);
+      audio.play('blip');
+      const context = requireLast(FakeAudioContext.instances);
+      expect(peakGainsOf(context), raw).toEqual(BASE_GAINS.blip);
+      expect(store.getItem(VOLUME_KEY), raw).toBe(raw);
+      expect(store.setCalls, raw).toBe(writesAfterSetup);
+    }
+  });
+
+  it('writes valid setVolume values to settings.volume and applies them to later sounds', () => {
+    const { store, audio } = createServiceWithStore();
+    const base = capture('win', '100').peakGains;
+
+    audio.setVolume(50);
+    expect(store.getItem(VOLUME_KEY)).toBe('50');
+    expect(audio.volume).toBe(50);
+    audio.play('win');
+    const context = requireLast(FakeAudioContext.instances);
+    expect(peakGainsOf(context)).toHaveLength(base.length);
+    peakGainsOf(context).forEach((gain, index) => {
+      expect(gain).toBeCloseTo(valueAt(base, index) * 0.5, 10);
+    });
+
+    audio.setVolume('25');
+    expect(store.getItem(VOLUME_KEY)).toBe('25');
+    expect(audio.volume).toBe(25);
+    audio.setVolume(0);
+    expect(store.getItem(VOLUME_KEY)).toBe('0');
+    expect(audio.volume).toBe(0);
+    audio.setVolume(100);
+    expect(store.getItem(VOLUME_KEY)).toBe('100');
+    expect(audio.volume).toBe(100);
+  });
+
+  it('normalizes invalid setVolume input to 100 without persisting a dirty value', () => {
+    const invalidValues: unknown[] = [
+      -1,
+      101,
+      12.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      'abc',
+      '',
+      '101',
+      '12.5',
+      '050',
+      '1e2',
+      null,
+      undefined,
+      true,
+    ];
+
+    for (const value of invalidValues) {
+      const { store, audio } = createServiceWithStore();
+      const label = String(value);
+      expect(audio.setVolume(value), label).toBe(100);
+      expect(store.getItem(VOLUME_KEY), label).toBe('100');
+      expect(audio.volume, label).toBe(100);
+    }
+  });
+
+  it('does not create an AudioContext when setting volume', () => {
+    const { audio } = createServiceWithStore();
+
+    audio.setVolume(35);
+    audio.setVolume('abc');
+    expect(FakeAudioContext.instances).toHaveLength(0);
+
+    audio.play('blip');
+    expect(FakeAudioContext.instances).toHaveLength(1);
+    audio.setVolume(0);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+});
+
+const SOURCE = readFileSync(
+  join(process.cwd(), 'src', 'core', 'audio.ts'),
+  'utf8',
+);
+
+describe('AudioService module boundary', () => {
+  it('only imports the storage service and the shared settings contract', () => {
+    const specifiers = Array.from(
+      SOURCE.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g),
+      (match) => match[1],
+    ).sort();
+    expect(specifiers).toEqual(['../share/settings', './storage']);
+    expect(SOURCE).not.toMatch(/\bimport\s*\(/);
+    expect(SOURCE).not.toMatch(/\bgames\//);
   });
 });

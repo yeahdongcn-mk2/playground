@@ -1,3 +1,8 @@
+import {
+  SETTINGS_STORAGE_KEYS,
+  parseVolumeSetting,
+  type VolumeSetting,
+} from '../share/settings';
 import type { StorageService } from './storage';
 
 export type SoundEvent = 'start' | 'blip' | 'reset' | 'reveal' | 'flag' | 'win' | 'mine';
@@ -21,8 +26,6 @@ const TONES: Readonly<Record<SoundEvent, Tone>> = {
   mine: { frequencies: [220, 165, 110], duration: 0.12, type: 'sawtooth', gain: 0.06 },
 };
 
-const SOUND_KEY = 'settings.sound';
-
 /**
  * Tiny synthesised sound bus. No audio assets are downloaded: short WebAudio
  * blips keep the package small and the game playable offline.
@@ -35,16 +38,37 @@ export class AudioService {
   constructor(storage: StorageService) {
     this.storage = storage;
     // `settings.sound=off` is stored as the string "off" by older clients.
-    this.enabledState = storage.getString(SOUND_KEY, 'on') !== 'off';
+    this.enabledState = storage.getString(SETTINGS_STORAGE_KEYS.sound, 'on') !== 'off';
   }
 
   get enabled(): boolean {
     return this.enabledState;
   }
 
+  /**
+   * Current effective volume percentage, read fresh from storage so missing,
+   * malformed or out-of-range values resolve to the shared default (100)
+   * without writing anything back.
+   */
+  get volume(): VolumeSetting {
+    return parseVolumeSetting(this.storage.getString(SETTINGS_STORAGE_KEYS.volume, ''));
+  }
+
+  /**
+   * Normalize and persist the volume preference. Only the canonical value is
+   * written, so invalid input falls back to 100 and never persists a dirty
+   * value. It changes later sounds immediately and never creates an
+   * AudioContext on its own.
+   */
+  setVolume(value: unknown): VolumeSetting {
+    const next = parseVolumeSetting(value);
+    this.storage.set(SETTINGS_STORAGE_KEYS.volume, String(next));
+    return this.volume;
+  }
+
   setEnabled(enabled: boolean): void {
     this.enabledState = enabled;
-    this.storage.set(SOUND_KEY, enabled ? 'on' : 'off');
+    this.storage.set(SETTINGS_STORAGE_KEYS.sound, enabled ? 'on' : 'off');
     if (enabled) {
       this.unlock();
     }
@@ -70,6 +94,10 @@ export class AudioService {
     if (!this.enabledState) {
       return;
     }
+    const volume = this.volume;
+    if (volume === 0) {
+      return;
+    }
     const context = this.ensureContext();
     if (!context || context.state === 'closed') {
       return;
@@ -79,6 +107,7 @@ export class AudioService {
     }
 
     const tone = TONES[event];
+    const gain = tone.gain * (volume / 100);
     const start = context.currentTime;
     tone.frequencies.forEach((frequency, index) => {
       const at = start + index * tone.duration;
@@ -87,7 +116,7 @@ export class AudioService {
       oscillator.type = tone.type;
       oscillator.frequency.setValueAtTime(frequency, at);
       envelope.gain.setValueAtTime(0.0001, at);
-      envelope.gain.exponentialRampToValueAtTime(tone.gain, at + 0.01);
+      envelope.gain.exponentialRampToValueAtTime(gain, at + 0.01);
       envelope.gain.exponentialRampToValueAtTime(0.0001, at + tone.duration);
       oscillator.connect(envelope);
       envelope.connect(context.destination);
