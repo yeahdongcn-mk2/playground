@@ -97,9 +97,14 @@ export async function assertPortAvailable(
       : reason.code === 'EACCES'
         ? 'permission to bind the port was denied'
         : reason.message;
+  const nextPort = port + 1;
+  const example =
+    Number.isInteger(nextPort) && nextPort >= 1 && nextPort <= 65535
+      ? ` (for example PREVIEW_PORT=${nextPort})`
+      : ' in the valid range 1..65535';
   throw new Error(
     `Cannot start the ${serverName} server on ${host}:${port}: ${detail}. ` +
-      `Set PREVIEW_PORT to a free port (for example PREVIEW_PORT=${port + 1}) ` +
+      `Set PREVIEW_PORT to a free port${example} ` +
       `or stop the server that owns ${port}.`,
     { cause: reason },
   );
