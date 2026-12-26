@@ -268,13 +268,11 @@ function runCaptureScript(args: readonly string[]): ScriptResult {
 describe('evidence/plan-968-wire-0 capture flag parsing', () => {
   it('accepts both --after-commit forms and rejects bad values before printing or building', () => {
     // The explicit Vitest budget must cover this case's serial real spawns in
-    // the worst case, keep headroom under load, stay above the per-spawn
-    // timeout and never drop below the Issue #2025 floor.
+    // the worst case plus the concurrent-load headroom, stay above the
+    // per-spawn timeout and never drop below the Issue #2025 floor.
+    expect(SPAWN_CASE_HEADROOM_MS).toBeGreaterThan(0);
     expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
-      SPAWN_CASE_MINIMUM_TIMEOUT_MS,
-    );
-    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(
-      SPAWN_CASE_MINIMUM_TIMEOUT_MS,
+      SPAWN_CASE_MINIMUM_TIMEOUT_MS + SPAWN_CASE_HEADROOM_MS,
     );
     expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
       ISSUE_2025_BUDGET_FLOOR_MS,
@@ -282,7 +280,6 @@ describe('evidence/plan-968-wire-0 capture flag parsing', () => {
     expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(
       CAPTURE_SCRIPT_TIMEOUT_MS,
     );
-    expect(SPAWN_CASE_HEADROOM_MS).toBeGreaterThan(0);
     const spawnsBefore = captureScriptSpawns;
 
     // The shared parser resolves both spellings to the same value.
