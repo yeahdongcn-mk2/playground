@@ -203,11 +203,32 @@ function extractArchive(commit: string): string {
 }
 
 /**
- * Explicit budget for the spawn cases: eight children serially import the
- * capture script (and Playwright) from disk, which can exceed the Vitest
- * default on a loaded host.
+ * Per-spawn timeout for `runCaptureScript` children, each of which imports the
+ * capture script (and Playwright) from disk. It stays below the explicit
+ * Vitest budget so a hung child is killed and reported with its own error
+ * instead of an opaque "Test timed out".
  */
-const SPAWN_CASE_TIMEOUT_MS = 60_000;
+const CAPTURE_SCRIPT_TIMEOUT_MS = 30_000;
+
+/**
+ * Budget for the declaration case, which starts eight real Node children
+ * serially through `runCaptureScript`: the declaration, both accepted
+ * `--after-commit` spellings, both malformed spellings, the empty value, the
+ * bare flag and the swallowed declaration flag. The `for` loop over
+ * `[space, equals]` only reuses results and starts no child, so the real worst
+ * case is 8 × 30 s = 240 s (Issue #2025's table counted 9 × 30 s = 270 s).
+ * The explicit Vitest budget adds 60 s of concurrent-load headroom and stays
+ * above both the 270 s issue floor and the per-spawn timeout.
+ */
+const SPAWN_CASE_SERIAL_SPAWNS = 8;
+const SPAWN_CASE_MINIMUM_TIMEOUT_MS =
+  SPAWN_CASE_SERIAL_SPAWNS * CAPTURE_SCRIPT_TIMEOUT_MS;
+const SPAWN_CASE_HEADROOM_MS = 60_000;
+const ISSUE_2025_BUDGET_FLOOR_MS = 270_000;
+const SPAWN_CASE_TIMEOUT_MS = Math.max(
+  SPAWN_CASE_MINIMUM_TIMEOUT_MS + SPAWN_CASE_HEADROOM_MS,
+  ISSUE_2025_BUDGET_FLOOR_MS,
+);
 
 interface ScriptResult {
   readonly status: number | null;
@@ -215,11 +236,15 @@ interface ScriptResult {
   readonly stderr: string;
 }
 
+/** Real `runCaptureScript` children started so far, across all cases. */
+let captureScriptSpawns = 0;
+
 function runCaptureScript(args: readonly string[]): ScriptResult {
+  captureScriptSpawns += 1;
   const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: CAPTURE_SCRIPT_TIMEOUT_MS,
     // Every case must abort in argument parsing or the declaration branch.
     // Point both prepared-tree roots at a regular file so a parsing regression
     // fails immediately instead of preparing real trees, running two Vite
@@ -242,6 +267,24 @@ function runCaptureScript(args: readonly string[]): ScriptResult {
 
 describe('evidence/plan-968-wire-0 capture flag parsing', () => {
   it('accepts both --after-commit forms and rejects bad values before printing or building', () => {
+    // The explicit Vitest budget must cover this case's serial real spawns in
+    // the worst case, keep headroom under load, stay above the per-spawn
+    // timeout and never drop below the Issue #2025 floor.
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      SPAWN_CASE_MINIMUM_TIMEOUT_MS,
+    );
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(
+      SPAWN_CASE_MINIMUM_TIMEOUT_MS,
+    );
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      ISSUE_2025_BUDGET_FLOOR_MS,
+    );
+    expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(
+      CAPTURE_SCRIPT_TIMEOUT_MS,
+    );
+    expect(SPAWN_CASE_HEADROOM_MS).toBeGreaterThan(0);
+    const spawnsBefore = captureScriptSpawns;
+
     // The shared parser resolves both spellings to the same value.
     expect(parseCommitFlagValue(['--after-commit', AFTER_COMMIT])).toBe(
       AFTER_COMMIT,
@@ -342,6 +385,10 @@ describe('evidence/plan-968-wire-0 capture flag parsing', () => {
       swallowedPrintFlag.stdout,
       '失败必须发生在构建开始前',
     ).not.toContain('building');
+
+    // Pin the runtime start count the budget above is derived from, including
+    // the loop that reuses results without spawning.
+    expect(captureScriptSpawns - spawnsBefore).toBe(SPAWN_CASE_SERIAL_SPAWNS);
   }, SPAWN_CASE_TIMEOUT_MS);
 
   it('routes --after-commit through the shared parser and keeps the marker fallback', () => {
