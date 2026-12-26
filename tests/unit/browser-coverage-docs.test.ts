@@ -58,6 +58,18 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineAboutCases',
   },
   {
+    name: 'settings closed loop',
+    chromium: 'tests/e2e/settings.mobile.spec.ts',
+    webkit: 'tests/e2e/settings.mobile.webkit.spec.ts',
+    // The desktop project runs the same default/edit/reload/motion/volume cases,
+    // so every one of the three settings entries is a pure wiring point around
+    // `defineSettingsCases()`.
+    desktop: 'tests/e2e/settings.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/settings-cases.ts',
+    define: 'defineSettingsCases',
+  },
+  {
     name: 'daily page closed loop',
     chromium: 'tests/e2e/daily.mobile.spec.ts',
     webkit: 'tests/e2e/daily.mobile.webkit.spec.ts',
@@ -744,6 +756,7 @@ describe('browser coverage documentation', () => {
       'records.mobile.webkit.spec.ts',
       'report-card.mobile.webkit.spec.ts',
       'save-transfer.mobile.webkit.spec.ts',
+      'settings.mobile.webkit.spec.ts',
       'snake-pixels.mobile.webkit.spec.ts',
       'snake.mobile.webkit.spec.ts',
       'tetris.mobile.webkit.spec.ts',
@@ -928,6 +941,45 @@ describe('browser coverage documentation', () => {
         `${sharedClosedLoops} must not add skips`,
       ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
     }
+    // The settings closed loop keeps every case in the shared module and the
+    // save-transfer case keeps proving the three settings keys travel through
+    // the real settings page and the byte-preserving save round trip.
+    const settingsShared = read('tests/e2e/settings-cases.ts');
+    expect(
+      settingsShared,
+      'tests/e2e/settings-cases.ts must not add skips',
+    ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
+    for (const token of [
+      'enter-settings',
+      'settings-home',
+      'settings-sound',
+      'settings-volume',
+      'settings-motion-system',
+      'settings-motion-reduce',
+      'sound-toggle',
+      'data-motion',
+      'AudioContext',
+      'settings.volume',
+      'settings.motion',
+      'settings.sound',
+    ]) {
+      expect(
+        settingsShared,
+        `tests/e2e/settings-cases.ts should cover ${token}`,
+      ).toContain(token);
+    }
+    const saveTransferShared = read('tests/e2e/save-transfer-cases.ts');
+    for (const token of [
+      'SETTINGS_STORAGE_KEYS',
+      'settings readback',
+      'changeTransferSettings',
+    ]) {
+      expect(
+        saveTransferShared,
+        `tests/e2e/save-transfer-cases.ts should cover ${token}`,
+      ).toContain(token);
+    }
+
     // Every classic game keyboard loop is wired through the one shared module
     // on the desktop, Pixel 7 and WebKit entries, with no project-local copy.
     const classicKeyboardShared = read(CLASSIC_KEYBOARD_MODULE);
@@ -1385,8 +1437,9 @@ describe('browser coverage documentation', () => {
     // loop, the report-card settlements (including both 2048 new-record and
     // no-moves variants) / deep links / 320x640 layout, the records page /
     // record-settlement cases, the achievements wall cases, the save-transfer
-    // export / import cases, the PWA offline shell cases, the 2048 READY
-    // two-run byte guard, the ghost wall / lobby ghost entry cases, the six
+    // export / import cases, the settings default/edit/reload/motion/volume
+    // closed loop, the PWA offline shell cases, the 2048 READY two-run byte
+    // guard, the ghost wall / lobby ghost entry cases, the six
     // shared settlement achievement cases, the shared minesweeper / zhen-sha /
     // snake / tetris / 2048 / breakout resume cases (including the shared
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
@@ -1396,7 +1449,7 @@ describe('browser coverage documentation', () => {
     // case (entry hidden, 320x640 no overflow), the tetris duel phone case
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
     // first-screen / seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(177);
+    expect(webkit).toBe(180);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
