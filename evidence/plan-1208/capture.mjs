@@ -70,7 +70,7 @@ import {
 } from '../../scripts/lib/capture-targets.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
@@ -91,8 +91,8 @@ const SCRIPT_NAME = PLAN_1208_CAPTURE_SCRIPT;
 const EVIDENCE_DIR = PLAN_1208_EVIDENCE_DIR;
 const REPORT_NAME = 'capture-report.json';
 const DEFAULT_PREVIEW_PORT = 4496;
-const BEFORE_ROOT = '.plan/plan-1208-before';
-const AFTER_ROOT = '.plan/plan-1208-after';
+const BEFORE_ROOT = process.env.BEFORE_ROOT ?? '.plan/plan-1208-before';
+const AFTER_ROOT = process.env.AFTER_ROOT ?? '.plan/plan-1208-after';
 const BEFORE_COMMIT = BEFORE_BASELINE_COMMIT;
 const AFTER_COMMIT = 'e40920fc0c9f4861fe4c9479eca0218ce712679c';
 const BEFORE_TREE_SHA256 =
@@ -729,18 +729,20 @@ function reportEnvironment() {
   };
 }
 
+// Resolve and validate the paired preview ports before any tree preparation,
+// dependency linking, build or preview side effect: an overflowing pair
+// (PREVIEW_PORT=65535 -> 65536) must fail before touching `.plan` trees.
+const { port: beforePort, pairedPort: afterPort } = parsePreviewPortPair(
+  process.env.PREVIEW_PORT,
+  DEFAULT_PREVIEW_PORT,
+);
+
 const beforeRoot = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
 const afterRoot = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
 const beforePin = prepareRoot(beforeRoot, 'before');
 const afterPin = prepareRoot(afterRoot, 'after');
 prepareDependencies(beforeRoot, 'before');
 prepareDependencies(afterRoot, 'after');
-
-const beforePort = parsePreviewPort(
-  process.env.PREVIEW_PORT,
-  DEFAULT_PREVIEW_PORT,
-);
-const afterPort = beforePort + 1;
 
 buildTree(beforeRoot, `before (${BEFORE_COMMIT.slice(0, 8)} Phaser)`);
 buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} Canvas 2D)`);

@@ -1,6 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,6 +33,7 @@ import {
   parseCaptureReport,
 } from '../../scripts/lib/plan-1208-evidence.mjs';
 import type { Plan1208CaptureReport } from '../../scripts/lib/plan-1208-evidence.mjs';
+import { parsePreviewPortPair } from '../../scripts/lib/preview-port.mjs';
 
 /**
  * Structure and provenance guard for the Issue #1208 closure evidence.
@@ -32,11 +42,17 @@ import type { Plan1208CaptureReport } from '../../scripts/lib/plan-1208-evidence
  * the fixed Before baseline and the closing branch's final product tree;
  * `capture-report.json` records every matrix capture with its sha256 and
  * dimensions. This suite never starts a browser, the container or a Vite
- * preview: it re-reads the committed bytes and text, and spawns the capture
- * script only in its `--print-capture-targets` declaration mode, which exits
- * before any tree preparation or build. It fails when a PNG, sha256, dimension,
- * pinned commit, product-tree digest, report contract field, README row, docs
- * source index link or capture script declaration drifts away.
+ * preview: it re-reads the committed bytes and text, spawns the capture
+ * script in its `--print-capture-targets` declaration mode (which exits before
+ * any tree preparation or build) and runs its preview-port guard against
+ * missing or fixture trees so no build can start. It fails when a PNG, sha256,
+ * dimension, pinned commit, product-tree digest, report contract field, README
+ * row, docs source index link or capture script declaration drifts away.
+ *
+ * The preview-port guard rejects `PREVIEW_PORT=65535`, whose paired `afterPort`
+ * would overflow to 65536, before preparing a tree, linking dependencies,
+ * creating the evidence directory, building or starting a preview, while
+ * `65534` passes and resolves to the 65534/65535 pair.
  */
 
 // The guard spawns the capture script's declaration mode; bound the child and
@@ -68,6 +84,7 @@ const AFTER_FILE_COUNT = 151;
 const PREVIEW_PORT = 4496;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
+const PORT_GUARD_TIMEOUT_MS = 30_000;
 
 /** Expected sha256 for every PNG in the contract matrix, keyed by basename. */
 const EXPECTED_SHA256: Readonly<Record<string, string>> = Object.freeze({
@@ -491,4 +508,163 @@ describe('evidence/plan-1208 capture script declaration', () => {
       previewPort: PREVIEW_PORT,
     });
   });
+});
+
+function runCaptureScript(env: NodeJS.ProcessEnv): {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+} {
+  const result = spawnSync(process.execPath, [SCRIPT_PATH], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: PORT_GUARD_TIMEOUT_MS,
+    env: { ...process.env, PREVIEW_PORT: '', ...env },
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+describe('evidence/plan-1208 preview port pair guard', () => {
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before any side effect and accepts 65534',
+    () => {
+      const sandbox = mkdtempSync(join(tmpdir(), 'plan-1208-port-guard-'));
+      const existingBefore = join(sandbox, 'existing-before');
+      mkdirSync(existingBefore);
+      const packageJson = '{"name":"plan-1208-before-fixture","private":true}\n';
+      writeFileSync(join(existingBefore, 'package.json'), packageJson);
+      try {
+        const overflow = runCaptureScript({
+          PREVIEW_PORT: '65535',
+          BEFORE_ROOT: existingBefore,
+          AFTER_ROOT: join(sandbox, 'missing-after'),
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('paired port 65536');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(
+          overflow.stderr,
+          '配对端口校验必须先于产品树准备',
+        ).not.toContain('before: missing');
+        expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
+          'building',
+        );
+        expect(
+          existsSync(join(existingBefore, 'node_modules')),
+          '端口校验失败时不能为已存在的 Before 树准备依赖',
+        ).toBe(false);
+        expect(
+          readFileSync(join(existingBefore, 'package.json'), 'utf8'),
+          '端口校验失败时不能改写 Before 树文件',
+        ).toBe(packageJson);
+
+        // 65534/65535 passes the guard and reaches tree preparation; the
+        // deliberately missing Before tree stops it before any Vite build.
+        const highestAcceptable = runCaptureScript({
+          PREVIEW_PORT: '65534',
+          BEFORE_ROOT: join(sandbox, 'missing-before'),
+          AFTER_ROOT: join(sandbox, 'missing-after'),
+        });
+        expect(highestAcceptable.status).toBe(1);
+        expect(
+          highestAcceptable.stderr,
+          '65534/65535 必须通过端口校验',
+        ).not.toContain('Invalid PREVIEW_PORT');
+        expect(
+          highestAcceptable.stderr,
+          '65534/65535 必须通过端口校验并到达树准备阶段',
+        ).toContain('before: missing');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+      } finally {
+        rmSync(sandbox, { recursive: true, force: true });
+      }
+
+      expect(
+        parsePreviewPortPair('65534', PREVIEW_PORT),
+        '共享解析必须把 65534 配对为 65535',
+      ).toEqual({ port: 65534, pairedPort: 65535 });
+
+      const source = readFileSync(SCRIPT_PATH, 'utf8');
+      expect(source, '必须复用共享配对端口解析').toMatch(
+        /const \{\s*port: beforePort,\s*pairedPort: afterPort\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(source, '不能再用单端口解析后手动 +1').not.toContain(
+        'parsePreviewPort(',
+      );
+      expect(source).not.toContain('beforePort + 1');
+
+      // Both ports must keep flowing into the existing port probes and preview
+      // runs, with Before on the base port and After on the paired port.
+      expect(source).toContain(
+        "assertPortAvailable(beforePort, '127.0.0.1', { serverName: 'preview' })",
+      );
+      expect(source).toContain(
+        "assertPortAvailable(afterPort, '127.0.0.1', { serverName: 'preview' })",
+      );
+      expect(source).toContain(
+        "captureTree(browser, beforeRoot, beforePort, 'before')",
+      );
+      expect(source).toContain(
+        "captureTree(browser, afterRoot, afterPort, 'after')",
+      );
+
+      // The pair guard must run before tree preparation, dependency linking,
+      // builds, port probes, evidence directory creation and browser launch.
+      const parseAt = source.indexOf('parsePreviewPortPair(');
+      const prepareBeforeAt = source.indexOf('prepareRoot(beforeRoot, ');
+      const prepareAfterAt = source.indexOf('prepareRoot(afterRoot, ');
+      const prepareDepsBeforeAt = source.indexOf(
+        "prepareDependencies(beforeRoot, 'before')",
+      );
+      const prepareDepsAfterAt = source.indexOf(
+        "prepareDependencies(afterRoot, 'after')",
+      );
+      const firstBuildAt = source.indexOf('buildTree(beforeRoot');
+      const firstPortProbeAt = source.indexOf('assertPortAvailable(beforePort');
+      const firstMkdirAt = source.indexOf('mkdirSync(');
+      const browserLaunchAt = source.indexOf(
+        "launchCaptureBrowser('chromium')",
+      );
+      const firstCaptureTreeAt = source.indexOf(
+        'captureTree(browser, beforeRoot, beforePort',
+      );
+      expect(parseAt, '必须调用配对端口解析器').toBeGreaterThanOrEqual(0);
+      expect(parseAt, '端口校验必须先于 Before 树准备').toBeLessThan(
+        prepareBeforeAt,
+      );
+      expect(parseAt, '端口校验必须先于 After 树准备').toBeLessThan(
+        prepareAfterAt,
+      );
+      expect(parseAt, '端口校验必须先于 Before 依赖准备').toBeLessThan(
+        prepareDepsBeforeAt,
+      );
+      expect(parseAt, '端口校验必须先于 After 依赖准备').toBeLessThan(
+        prepareDepsAfterAt,
+      );
+      expect(parseAt, '端口校验必须先于构建').toBeLessThan(firstBuildAt);
+      expect(parseAt, '端口校验必须先于端口探测').toBeLessThan(
+        firstPortProbeAt,
+      );
+      expect(parseAt, '端口校验必须先于证据目录创建').toBeLessThan(
+        firstMkdirAt,
+      );
+      expect(parseAt, '端口校验必须先于浏览器启动').toBeLessThan(
+        browserLaunchAt,
+      );
+      expect(parseAt, '端口校验必须先于预览采集').toBeLessThan(
+        firstCaptureTreeAt,
+      );
+    },
+    PORT_GUARD_TIMEOUT_MS,
+  );
 });
