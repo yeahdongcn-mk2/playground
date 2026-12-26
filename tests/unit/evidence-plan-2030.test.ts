@@ -22,7 +22,7 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
  * evidence for Issue #2030 task t0 (settings page + top-bar settings entry).
  *
  * The evidence directory records real Chromium captures of the two fixed
- * product trees (Before `108eebe8`, After `567839be`) at 1440x1000 and 320x640.
+ * product trees (Before `108eebe8`, After `adae1fca`) at 1440x1000 and 320x640.
  * This suite never launches a browser, builds a tree in the repository or
  * writes repository files.
  */
@@ -40,12 +40,12 @@ const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-2030/capture.mjs';
 const BEFORE_COMMIT = '108eebe897b36d823e141a878645865db4e58a70';
 const BEFORE_SHORT = '108eebe8';
-const AFTER_PRODUCT_COMMIT = '567839be0478c004f3ce2ed6be0798441ab70627';
-const AFTER_PRODUCT_SHORT = '567839be';
+const AFTER_PRODUCT_COMMIT = 'adae1fca8f3c6e9ec927def99d2e17873900ea56';
+const AFTER_PRODUCT_SHORT = 'adae1fca';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02';
 const AFTER_PRODUCT_TREE_SHA256 =
-  '3eeebe6b11305517ef3ee72c42868f76312f4eacbffa3ee50c7aa13eb2bc7ed5';
+  '874e9005d776c1adff7f0ef9606da05a08f233283558f142da5aa17eb0dfc3e1';
 const BEFORE_PRODUCT_FILE_COUNT = 178;
 const AFTER_PRODUCT_FILE_COUNT = 182;
 const PREVIEW_PORT = 4794;
@@ -266,8 +266,8 @@ const SHOTS: readonly ExpectedShot[] = [
     viewportId: '1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 381054,
-    sha256: '7d0e7e0427140ed47e51ba3825047c76dcb94a546ede609e57d3095e15eda9e7',
+    bytes: 381100,
+    sha256: 'ef9e7d73659976972a4b3cff877026fc0f31781f650f3e2d341ab68f9ec0d5b9',
   },
   {
     file: 'after-settings-1440x1000.png',
@@ -277,8 +277,8 @@ const SHOTS: readonly ExpectedShot[] = [
     viewportId: '1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 216502,
-    sha256: '009d6142c77ecf2e72090c830d1f6d607221049677f3d01ce837974e9a11e3ec',
+    bytes: 216593,
+    sha256: 'dd0d6ac098fec3e593d01e3bea8d8e00392f7aeb943cb8a9f64ad49719426044',
   },
   {
     file: 'after-hub-320x640.png',
@@ -288,8 +288,8 @@ const SHOTS: readonly ExpectedShot[] = [
     viewportId: '320x640',
     width: 320,
     height: 640,
-    bytes: 133748,
-    sha256: 'a4c47c98aa1a6493de01140dda095faa9cdb05a52c452f88bce45748a5ea4d56',
+    bytes: 135874,
+    sha256: 'db7d899cc0a4b7e9f50745c5e01b257d8eec43e278be8b3e91c6e132f3728934',
   },
   {
     file: 'after-settings-320x640.png',
@@ -299,8 +299,8 @@ const SHOTS: readonly ExpectedShot[] = [
     viewportId: '320x640',
     width: 320,
     height: 640,
-    bytes: 95013,
-    sha256: 'e40983e8aca2567b6368fe8d04798a49b2840c3fdb8852c7a7b4dd016ed613ad',
+    bytes: 94964,
+    sha256: 'abc5faf3db0ece2c3d330fcf984d1bcc7d4f27adb7bb6da3f2d8cf722c01df84',
   },
 ];
 

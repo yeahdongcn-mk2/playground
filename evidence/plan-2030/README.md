@@ -8,7 +8,7 @@
 - **Before 基线**：`108eebe897b36d823e141a878645865db4e58a70`（`108eebe8`）。
   此时 `.site-nav` 没有设置入口，`#/settings` 落入通用未找到页面，设置页
   组件与样式均不存在。
-- **After 产品提交**：`567839be0478c004f3ce2ed6be0798441ab70627`（`567839be`）。
+- **After 产品提交**：`adae1fca8f3c6e9ec927def99d2e17873900ea56`（`adae1fca`）。
   此时 `.site-nav` 增加 `data-testid="enter-settings"` 的「设置」链接，
   `#/settings` 懒加载设置页；页面提供音量、动画、音效控件，默认值来自共享
   契约，顶栏 `sound-toggle` 与页面 `settings-sound` 双向同步。
@@ -28,11 +28,11 @@
 | 阶段 | 提交 | 产品树 digest | 文件数 |
 | --- | --- | --- | --- |
 | Before | `108eebe897b36d823e141a878645865db4e58a70` | `2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02` | 178 |
-| After | `567839be0478c004f3ce2ed6be0798441ab70627` | `3eeebe6b11305517ef3ee72c42868f76312f4eacbffa3ee50c7aa13eb2bc7ed5` | 182 |
+| After | `adae1fca8f3c6e9ec927def99d2e17873900ea56` | `874e9005d776c1adff7f0ef9606da05a08f233283558f142da5aa17eb0dfc3e1` | 182 |
 
 After 产品提交包含本次设置页的产品实现（`src/app/settings-page.ts`、
 `src/app/settings-page.css`、路由与外壳接线、`src/styles/app.css` 顶栏样式），
-不包含后续证据文档与守卫测试提交。合并前 After commit 位于 ticket 分支上，
+不包含后续 `evidence/plan-2030/` 证据与 `tests/unit/evidence-plan-2030.test.ts` 守卫提交。合并前 After commit 位于 ticket 分支上，
 如果分支被清理，需要从仍可访问的 commit 或包含同一产品树的合并提交展开
 归档树；Before 提交是 `origin/main` 可达的基线。
 
@@ -61,10 +61,10 @@ After 产品提交包含本次设置页的产品实现（`src/app/settings-page.
 | `before-settings-1440x1000.png` | Before | 设置路由 | 1440×1000 | 286355 | `a242683bbb6bd3870659239cbaa922da326af48e890b7325e404a5de40e38e75` |
 | `before-hub-320x640.png` | Before | 大厅 | 320×640 | 134818 | `4449c4ca32b25f2d764f3a667d4f4e0bc72f3746053833933df46cd230bb8265` |
 | `before-settings-320x640.png` | Before | 设置路由 | 320×640 | 136379 | `c7359138b7639698d76f50473c35e1381da4af5769a8c7d25b9ff2415756ceec` |
-| `after-hub-1440x1000.png` | After | 大厅 | 1440×1000 | 381054 | `7d0e7e0427140ed47e51ba3825047c76dcb94a546ede609e57d3095e15eda9e7` |
-| `after-settings-1440x1000.png` | After | 设置页 | 1440×1000 | 216502 | `009d6142c77ecf2e72090c830d1f6d607221049677f3d01ce837974e9a11e3ec` |
-| `after-hub-320x640.png` | After | 大厅 | 320×640 | 133748 | `a4c47c98aa1a6493de01140dda095faa9cdb05a52c452f88bce45748a5ea4d56` |
-| `after-settings-320x640.png` | After | 设置页 | 320×640 | 95013 | `e40983e8aca2567b6368fe8d04798a49b2840c3fdb8852c7a7b4dd016ed613ad` |
+| `after-hub-1440x1000.png` | After | 大厅 | 1440×1000 | 381100 | `ef9e7d73659976972a4b3cff877026fc0f31781f650f3e2d341ab68f9ec0d5b9` |
+| `after-settings-1440x1000.png` | After | 设置页 | 1440×1000 | 216593 | `dd0d6ac098fec3e593d01e3bea8d8e00392f7aeb943cb8a9f64ad49719426044` |
+| `after-hub-320x640.png` | After | 大厅 | 320×640 | 135874 | `db7d899cc0a4b7e9f50745c5e01b257d8eec43e278be8b3e91c6e132f3728934` |
+| `after-settings-320x640.png` | After | 设置页 | 320×640 | 94964 | `abc5faf3db0ece2c3d330fcf984d1bcc7d4f27adb7bb6da3f2d8cf722c01df84` |
 
 四组同场景 Before / After 对照（大厅与设置路由 × 两个视口）都可见差异：
 大厅顶栏新增「设置」入口，设置路由从通用未找到页变成完整设置页。所有
@@ -101,7 +101,7 @@ After 产品提交包含本次设置页的产品实现（`src/app/settings-page.
 ```bash
 mkdir -p .plan/plan-2030-before .plan/plan-2030-after
 git archive 108eebe897b36d823e141a878645865db4e58a70 | tar -x -C .plan/plan-2030-before
-git archive 567839be0478c004f3ce2ed6be0798441ab70627 | tar -x -C .plan/plan-2030-after
+git archive adae1fca8f3c6e9ec927def99d2e17873900ea56 | tar -x -C .plan/plan-2030-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2030/capture.mjs
 ```
