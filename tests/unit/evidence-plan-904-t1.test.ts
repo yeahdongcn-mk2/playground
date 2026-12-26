@@ -35,6 +35,11 @@ import type {
  * tests run the real script as a child process and require both forms to reach
  * the shared parser, while malformed, empty and bare invocations exit non-zero
  * before any build starts.
+ *
+ * The preview-port guard (Issue #1962) rejects `PREVIEW_PORT=65535`, whose
+ * paired `BEFORE_PORT` would overflow to 65536, before preparing the Before
+ * tree or starting any build, while `65534` passes and resolves to the
+ * 65534/65535 pair.
  */
 
 /** Repository root. */
@@ -48,6 +53,16 @@ const CAPTURE_TYPES_PATH = join(
   'capture.d.mts',
 );
 const SCRIPT_SOURCE = readFileSync(SCRIPT_PATH, 'utf8');
+/**
+ * A Before root that never exists: parser-regression cases must abort before
+ * preparing a tree, so they can never run real Vite builds or overwrite the
+ * committed evidence on a host that has prepared the documented Before tree.
+ */
+const MISSING_BEFORE_ROOT = join(
+  ROOT,
+  '.plan',
+  'plan-904-t1-before-missing',
+);
 
 /**
  * Arbitrary full shas: this capture script pins no After commit, so any
@@ -77,7 +92,17 @@ function runScript(
     cwd: ROOT,
     encoding: 'utf8',
     timeout: SPAWN_TIMEOUT_MS,
-    env: { ...process.env, ...env },
+    // Ambient PREVIEW_PORT values (for example 65535) would make the script's
+    // port guard fire before the behaviours these cases assert; callers opt in
+    // to a value through `env`. Neutralise the documented Before tree so a
+    // parsing regression cannot fall through to real builds and committed
+    // evidence; boundary cases override BEFORE_ROOT explicitly.
+    env: {
+      ...process.env,
+      PREVIEW_PORT: '',
+      BEFORE_ROOT: MISSING_BEFORE_ROOT,
+      ...env,
+    },
   });
   return {
     status: result.status,
@@ -176,6 +201,22 @@ describe('evidence/plan-904-t1 capture flags', () => {
     expect(declaration.targets).toEqual(['desktop']);
     expect(typeof declaration.previewPort).toBe('number');
     expect(result.stdout).not.toContain('building');
+
+    // Print mode exits before the runtime port guard, so an overflowing pair
+    // must still print the declaration without starting any side effect.
+    const overflowing = runScript(['--print-capture-targets'], {
+      PREVIEW_PORT: '65535',
+    });
+    expect(overflowing.status).toBe(0);
+    const overflowingDeclaration = JSON.parse(overflowing.stdout) as {
+      script?: unknown;
+      targets?: unknown;
+      previewPort?: unknown;
+    };
+    expect(overflowingDeclaration.script).toBe(SCRIPT_NAME);
+    expect(overflowingDeclaration.targets).toEqual(['desktop']);
+    expect(overflowingDeclaration.previewPort).toBe(4312);
+    expect(overflowing.stdout).not.toContain('building');
   }, SPAWN_TIMEOUT_MS);
 
   it('rejects malformed, empty and bare --after-commit before any build', () => {
@@ -705,4 +746,237 @@ describe('evidence/plan-904-t1 capture failure cleanup', () => {
       rmSync(temp, { recursive: true, force: true });
     }
   });
+});
+
+describe('evidence/plan-904-t1 preview port pair guard', () => {
+  it('rejects an overflowing PREVIEW_PORT pair before any side effect and accepts 65534', async () => {
+    const temp = mkdtempSync(join(tmpdir(), 'plan-904-t1-port-guard-'));
+    try {
+      const beforeRoot = join(temp, 'before');
+      const mkdirCalls: string[] = [];
+      const prepared: string[] = [];
+      const built: string[] = [];
+      const started: Array<{ readonly root: string; readonly port: number }> = [];
+      const assertPorts: number[] = [];
+      const captured: Array<{
+        readonly phase: string;
+        readonly origin: string;
+      }> = [];
+
+      let overflowError: unknown = null;
+      try {
+        await runCapture({
+          repoRoot: temp,
+          env: { PREVIEW_PORT: '65535' },
+          beforeRoot,
+          prepareBeforeRoot: (root: string) => {
+            prepared.push(root);
+          },
+          afterCommit: () => VALID_SHA,
+          buildTree: (_root: string, label: string) => {
+            built.push(label);
+          },
+          startPreview: (root: string, port: number) => {
+            started.push({ root, port });
+            return { root };
+          },
+          stopServer: async () => {},
+          assertPort: async (port: number) => {
+            assertPorts.push(port);
+          },
+          waitForPreview: async () => {},
+          launchBrowser: async () => ({ fake: true }),
+          closeBrowser: async () => {},
+          capturePhase: async (
+            _browser: unknown,
+            origin: string,
+            phase: string,
+          ) => {
+            captured.push({ phase, origin });
+            return [];
+          },
+          captureAfterImportStates: async (
+            _browser: unknown,
+            origin: string,
+          ) => {
+            captured.push({ phase: 'after-import', origin });
+            return [];
+          },
+          assertTargets: () => {},
+          mkdir: (path: string) => {
+            mkdirCalls.push(path);
+          },
+          rename: () => {},
+          unlink: () => {},
+          writeFile: () => {},
+          log: { log: () => {} },
+        });
+      } catch (error) {
+        overflowError = error;
+      }
+
+      expect(
+        overflowError,
+        'PREVIEW_PORT=65535 必须在任何副作用前抛出',
+      ).toBeInstanceOf(Error);
+      const message = (overflowError as Error).message;
+      expect(message).toContain('PREVIEW_PORT');
+      expect(message).toContain('1..65535');
+      expect(message).toContain('paired port 65536');
+      expect(mkdirCalls, '端口校验必须先于证据目录创建').toEqual([]);
+      expect(prepared, '端口校验必须先于 Before 树准备').toEqual([]);
+      expect(built, '端口校验必须先于构建').toEqual([]);
+      expect(started, '端口校验必须先于预览').toEqual([]);
+      expect(assertPorts, '端口校验必须先于端口探测').toEqual([]);
+      expect(captured, '端口校验必须先于截图').toEqual([]);
+
+      await runCapture({
+        repoRoot: temp,
+        env: { PREVIEW_PORT: '65534' },
+        beforeRoot,
+        prepareBeforeRoot: () => {},
+        afterCommit: () => VALID_SHA,
+        buildTree: () => {},
+        startPreview: (root: string, port: number) => {
+          started.push({ root, port });
+          return { root };
+        },
+        stopServer: async () => {},
+        assertPort: async (port: number) => {
+          assertPorts.push(port);
+        },
+        waitForPreview: async () => {},
+        launchBrowser: async () => ({ fake: true }),
+        closeBrowser: async () => {},
+        capturePhase: async (
+          _browser: unknown,
+          origin: string,
+          phase: string,
+        ) => {
+          captured.push({ phase, origin });
+          return [];
+        },
+        captureAfterImportStates: async (
+          _browser: unknown,
+          origin: string,
+        ) => {
+          captured.push({ phase: 'after-import', origin });
+          return [];
+        },
+        assertTargets: () => {},
+        mkdir: () => {},
+        rename: () => {},
+        unlink: () => {},
+        writeFile: () => {},
+        log: { log: () => {} },
+      });
+
+      expect(
+        assertPorts,
+        '65534 必须解析为 65534/65535 配对端口',
+      ).toEqual([65534, 65535]);
+      expect(started).toEqual([
+        { root: beforeRoot, port: 65535 },
+        { root: temp, port: 65534 },
+      ]);
+      expect(captured).toEqual([
+        { phase: 'before', origin: 'http://127.0.0.1:65535' },
+        { phase: 'after', origin: 'http://127.0.0.1:65534' },
+        { phase: 'after-import', origin: 'http://127.0.0.1:65534' },
+      ]);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }, SPAWN_TIMEOUT_MS);
+
+  it('rejects PREVIEW_PORT=65535 in the real CLI before preparing the Before tree', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-904-t1-port-cli-'));
+    try {
+      const beforeRoot = join(sandbox, 'before');
+      mkdirSync(beforeRoot, { recursive: true });
+      const packageJson = '{"name":"plan-904-t1-before","private":true}\n';
+      writeFileSync(join(beforeRoot, 'package.json'), packageJson);
+      const preloadPath = join(sandbox, 'skip-vite-build.cjs');
+      writeFileSync(preloadPath, VITE_BUILD_PRELOAD);
+      const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloadPath}`]
+        .filter((value) => typeof value === 'string' && value !== '')
+        .join(' ');
+      const baseEnv: NodeJS.ProcessEnv = {
+        BEFORE_ROOT: beforeRoot,
+        NODE_OPTIONS: nodeOptions,
+        // The child compares the real path it reports as its cwd.
+        PLAN_904_T1_REPO_ROOT: realpathSync(ROOT),
+      };
+
+      const overflow = runScript([], { ...baseEnv, PREVIEW_PORT: '65535' });
+      expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+      expect(overflow.stderr).toContain('PREVIEW_PORT');
+      expect(overflow.stderr).toContain('1..65535');
+      expect(overflow.stderr).toContain('paired port 65536');
+      expect(overflow.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+      expect(
+        existsSync(join(beforeRoot, 'node_modules')),
+        '端口校验失败时不能准备 Before 树',
+      ).toBe(false);
+      expect(
+        readFileSync(join(beforeRoot, 'package.json'), 'utf8'),
+        '端口校验失败时不能改写 Before 树文件',
+      ).toBe(packageJson);
+
+      const highestAcceptable = runScript([], {
+        ...baseEnv,
+        BEFORE_ROOT: join(sandbox, 'missing-before'),
+        PREVIEW_PORT: '65534',
+      });
+      expect(highestAcceptable.status).toBe(1);
+      expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+      // Reaching tree preparation proves the 65534/65535 pair passed the port
+      // guard; the deliberately missing Before tree stops before any Vite
+      // build starts.
+      expect(highestAcceptable.stderr).toContain('Before worktree');
+      expect(
+        highestAcceptable.stdout,
+        '失败必须发生在构建开始前',
+      ).not.toContain('building');
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  }, SPAWN_TIMEOUT_MS);
+
+  it('derives both ports from parsePreviewPortPair instead of incrementing by hand', () => {
+    expect(SCRIPT_SOURCE, '必须 import 配对端口解析器').toContain(
+      'parsePreviewPortPair',
+    );
+    expect(SCRIPT_SOURCE, '不能再只解析单个端口').not.toContain(
+      'parsePreviewPort(',
+    );
+    expect(SCRIPT_SOURCE, '不能再手工 +1 得到 BEFORE_PORT').not.toMatch(
+      /afterPort\s*\+\s*1/,
+    );
+    expect(SCRIPT_SOURCE).toMatch(
+      /const \{\s*port: afterPort,\s*pairedPort: beforePort\s*\} =\s*parsePreviewPortPair\(\s*env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+    );
+
+    const parseAt = SCRIPT_SOURCE.indexOf('parsePreviewPortPair(');
+    const mkdirAt = SCRIPT_SOURCE.indexOf('mkdir(join(repoRoot, EVIDENCE_DIR)');
+    const prepareAt = SCRIPT_SOURCE.indexOf('prepareBefore(beforeRoot);');
+    const buildAt = SCRIPT_SOURCE.indexOf('build(beforeRoot,');
+    expect(parseAt, '必须调用配对端口解析器').toBeGreaterThanOrEqual(0);
+    expect(parseAt, '端口校验必须先于证据目录创建').toBeLessThan(mkdirAt);
+    expect(parseAt, '端口校验必须先于 Before 树准备').toBeLessThan(prepareAt);
+    expect(parseAt, '端口校验必须先于构建').toBeLessThan(buildAt);
+
+    expect(SCRIPT_SOURCE).toContain('start(beforeRoot, beforePort)');
+    expect(SCRIPT_SOURCE).toContain('start(repoRoot, afterPort)');
+    expect(SCRIPT_SOURCE).toContain('previewPort: afterPort,');
+    expect(SCRIPT_SOURCE).toContain('beforePort,');
+    const beforeStart = SCRIPT_SOURCE.indexOf('start(beforeRoot, beforePort)');
+    const afterStart = SCRIPT_SOURCE.indexOf('start(repoRoot, afterPort)');
+    expect(
+      beforeStart,
+      '必须先启动 Before 预览再启动 After 预览',
+    ).toBeLessThan(afterStart);
+  }, SPAWN_TIMEOUT_MS);
 });
