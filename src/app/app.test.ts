@@ -1681,6 +1681,21 @@ describe('App effective motion value', () => {
     expect(document.documentElement.dataset.motion).toBe('reduce');
   });
 
+  it('detaches motion subscriptions on stop', async () => {
+    const media = stubMotionMedia(false);
+    const { app } = await startAt('#/');
+    expect(document.documentElement.dataset.motion).toBe('system');
+
+    app.stop();
+
+    // A system preference flip after stop must not reach the stopped shell.
+    media.setMatches(true);
+    expect(document.documentElement.dataset.motion).toBe('system');
+    // A shared-settings change after stop must not reach it either.
+    app.settings.setMotion('reduce');
+    expect(document.documentElement.dataset.motion).toBe('system');
+  });
+
   it('writes only settings.motion when the preference changes', async () => {
     stubMotionMedia(false);
     const setItem = vi.spyOn(Storage.prototype, 'setItem');

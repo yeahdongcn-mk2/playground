@@ -243,8 +243,14 @@ export class App {
           media.removeEventListener('change', onChange);
         });
       }
+      // Target browsers (es2022 / modern WebKit) expose addEventListener; a
+      // legacy addListener-only MediaQueryList is not subscribed, so system
+      // preference changes do not update the attribute there (setting changes
+      // still do).
     } catch {
-      // Environments without matchMedia keep the non-reduced state.
+      // When matchMedia is unavailable or throws, system preference changes
+      // cannot be subscribed to; keep the current effective value (setting
+      // changes still update it).
     }
   }
 

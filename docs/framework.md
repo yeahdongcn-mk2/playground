@@ -300,7 +300,7 @@ const vector = directions.vector(); // 对角线已归一化
 
 - 生效动画值的唯一口径是 `resolveReduceMotion({ motion: settings.motion, systemPrefersReducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches })`：`settings.motion === 'reduce'`，或 `settings.motion === 'system'` 且系统媒体查询命中时为减弱；缺省与非法存储值按 `system` 回退，默认行为与改造前一致。
 - 根容器选定为 `<html>`（`document.documentElement`），可读属性约定为 `data-motion`：生效值为减弱时写 `"reduce"`，非减弱时写 `"system"`；不新增其它属性或存储键。
-- `src/app/app.ts` 持有共享 `SettingsService`（`App.settings`），在构造时写入根属性，并通过该实例的订阅与系统媒体查询变化即时更新；设置页修改动画偏好时应复用这个共享实例（调用 `setMotion`），直接另建 `SettingsService` 或只写 `settings.motion` 存储键不会触发 App 的即时订阅。
+- `src/app/app.ts` 持有共享 `SettingsService`（`App.settings`），在构造时写入根属性，并通过该实例的订阅与系统媒体查询变化即时更新；设置页修改动画偏好时应复用这个共享实例（调用 `setMotion`），直接另建 `SettingsService` 或只写 `settings.motion` 存储键不会触发 App 的即时订阅。系统偏好变化通过 `MediaQueryList.addEventListener('change')` 订阅（当前目标浏览器 es2022 / 现代 WebKit 均支持）；只有旧式 `addListener` 的宿主不订阅系统偏好变化，设置变化仍会即时更新。
 - `GameServices.reduceMotion` 在每次进入游戏挂载时从当前设置与 `matchMedia` 重新计算，不再使用构造时的缓存值；六款游戏规则、计分、存储形状与线格式不变。
 
 ### 战报卡与深链（`src/share/` 与 `src/app/report-page.ts`）
