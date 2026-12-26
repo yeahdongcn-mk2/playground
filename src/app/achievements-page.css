@@ -250,3 +250,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Root-attribute mirror of the media block above for the in-app "reduce" preference. */
+html[data-motion="reduce"] .achievements-page,
+html[data-motion="reduce"] .achievements-page *,
+html[data-motion="reduce"] .achievements-page *::before,
+html[data-motion="reduce"] .achievements-page *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

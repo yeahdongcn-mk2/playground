@@ -1666,3 +1666,20 @@ kbd {
     transition-duration: 0.001ms !important;
   }
 }
+
+/*
+ * Equivalent root-attribute mirror for the in-app "reduce" preference written
+ * to <html data-motion="reduce">. Keep both blocks in sync; the media query
+ * above still covers the system preference even when the attribute is absent.
+ */
+html[data-motion="reduce"],
+html[data-motion="reduce"] *,
+html[data-motion="reduce"]::before,
+html[data-motion="reduce"]::after,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
