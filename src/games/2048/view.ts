@@ -1241,11 +1241,12 @@ export async function mount2048(
       // change refreshes the saved snapshot.
       runSaveActive = true;
     }
-    if (result.moved && result.mergedTiles.length > 0) {
-      services.audio.play('blip');
-    }
+    // One semantic sound per move: a finished run wins over the merge/slide
+    // feedback, and a no-op direction stays silent.
     if (result.gameOver) {
-      services.audio.play('reset');
+      services.audio.play('gameOver');
+    } else if (result.moved) {
+      services.audio.play(result.mergedTiles.length > 0 ? 'merge' : 'slide');
     }
     sync();
   }
