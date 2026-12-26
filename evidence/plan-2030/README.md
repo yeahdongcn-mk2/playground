@@ -2,8 +2,8 @@
 
 本目录是 Issue #2030（`yeahdongcn-mk2/playground#2030`）子任务 t0 的真实、可复核 Before / After 证据：新增
 `#/settings` 设置页、顶栏「设置」入口，以及音量、动画、音效三个偏好的即时
-生效与顶栏 `sound-toggle` 双向同步。按任务要求，本次交付只在
-`agent/plan-2030-t0` 分支完成并推送，不开 PR、不合并。
+生效与顶栏 `sound-toggle` 双向同步。本次交付在
+`agent/plan-2030-t0` 分支完成并推送，并已创建 PR #2066 提交评审。
 
 - **Before 基线**：`108eebe897b36d823e141a878645865db4e58a70`（`108eebe8`）。
   此时 `.site-nav` 没有设置入口，`#/settings` 落入通用未找到页面，设置页

@@ -383,7 +383,7 @@ describe('evidence/plan-2030 files and README contract', () => {
       'reducedMotion=reduce',
       '不是 mockup',
       '真实 Chromium',
-      '不开 PR',
+      'PR #2066',
       'data-testid="enter-settings"',
       'data-testid="settings-page"',
       'html[data-motion]',
@@ -504,6 +504,7 @@ describe('evidence/plan-2030 files and README contract', () => {
       `git archive ${BEFORE_SHORT} | tar -x -C .plan/plan-2030-before`,
       `git archive ${AFTER_PRODUCT_SHORT} | tar -x -C .plan/plan-2030-after`,
       CAPTURE_COMMAND,
+      'PR #2066',
     ]) {
       expect(section, `screenshot docs section missing ${expected}`).toContain(
         expected,
