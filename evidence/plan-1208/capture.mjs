@@ -70,7 +70,7 @@ import {
 } from '../../scripts/lib/capture-targets.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
@@ -729,18 +729,20 @@ function reportEnvironment() {
   };
 }
 
+// Resolve and validate the paired preview ports before any tree preparation,
+// dependency linking, build or preview side effect: an overflowing pair
+// (PREVIEW_PORT=65535 -> 65536) must fail before touching `.plan` trees.
+const { port: beforePort, pairedPort: afterPort } = parsePreviewPortPair(
+  process.env.PREVIEW_PORT,
+  DEFAULT_PREVIEW_PORT,
+);
+
 const beforeRoot = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
 const afterRoot = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
 const beforePin = prepareRoot(beforeRoot, 'before');
 const afterPin = prepareRoot(afterRoot, 'after');
 prepareDependencies(beforeRoot, 'before');
 prepareDependencies(afterRoot, 'after');
-
-const beforePort = parsePreviewPort(
-  process.env.PREVIEW_PORT,
-  DEFAULT_PREVIEW_PORT,
-);
-const afterPort = beforePort + 1;
 
 buildTree(beforeRoot, `before (${BEFORE_COMMIT.slice(0, 8)} Phaser)`);
 buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} Canvas 2D)`);
