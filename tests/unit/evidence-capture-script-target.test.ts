@@ -9,16 +9,15 @@ import { resolveCaptureTargets } from '../../scripts/run-container-capture.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /**
- * Budgets for the declaration case, which serially spawns one real
+ * Per-spawn timeout for the declaration case, which serially spawns one real
  * `--print-capture-targets` child per evidence directory.
  *
  * Every spawn imports Playwright from disk, so four serial spawns can exceed
  * the Vitest default on a loaded host. The 60 s child timeout stays below the
- * 90 s case budget, so a hung declaration process is killed and reported with
- * the command it ran instead of an opaque "Test timed out".
+ * case budget, so a hung declaration process is killed and reported with the
+ * command it ran instead of an opaque "Test timed out".
  */
 const PRINT_MODE_TIMEOUT_MS = 60_000;
-const SPAWN_CASE_TIMEOUT_MS = 90_000;
 
 /** Real declaration spawns, so the case can pin one spawn per directory. */
 let declarationSpawns = 0;
@@ -95,6 +94,16 @@ const CASES: readonly EvidenceCaptureCase[] = [
     ],
   },
 ];
+
+/**
+ * Worst-case serial spawn time for the declaration case: one 60 s child per
+ * evidence directory. The explicit Vitest budget adds headroom above it for a
+ * loaded host and stays above the per-spawn timeout.
+ */
+const SPAWN_CASE_MINIMUM_TIMEOUT_MS = CASES.length * PRINT_MODE_TIMEOUT_MS;
+const SPAWN_CASE_HEADROOM_MS = 60_000;
+const SPAWN_CASE_TIMEOUT_MS =
+  SPAWN_CASE_MINIMUM_TIMEOUT_MS + SPAWN_CASE_HEADROOM_MS;
 
 function captureScript(directory: string): string {
   return `${directory}/capture.mjs`;
@@ -186,6 +195,17 @@ describe('evidence capture script declarations', () => {
   it(
     'resolve through the container entry to desktop + mobile and their default ports',
     () => {
+      // The explicit Vitest budget must cover every serial spawn in the worst
+      // case with headroom, while staying above the per-spawn timeout, so a
+      // hung declaration reports its own command instead of "Test timed out".
+      expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThanOrEqual(
+        SPAWN_CASE_MINIMUM_TIMEOUT_MS,
+      );
+      expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(
+        SPAWN_CASE_MINIMUM_TIMEOUT_MS,
+      );
+      expect(SPAWN_CASE_HEADROOM_MS).toBeGreaterThan(0);
+      expect(SPAWN_CASE_TIMEOUT_MS).toBeGreaterThan(PRINT_MODE_TIMEOUT_MS);
       const spawnsBefore = declarationSpawns;
       for (const { directory, previewPort } of CASES) {
         const script = captureScript(directory);
