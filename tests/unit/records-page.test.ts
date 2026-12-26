@@ -1307,6 +1307,122 @@ describe('renderRecordsPage save import', () => {
     ).toBe('已导入 2 个键');
   });
 
+  it('notifies the shell once after a confirmed successful import', async () => {
+    const store = new SaveStore();
+    const onImportSuccess = vi.fn();
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+        onImportSuccess,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const layer = await waitForOverlay();
+    expect(onImportSuccess).not.toHaveBeenCalled();
+
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 1 个键');
+    });
+
+    expect(onImportSuccess).toHaveBeenCalledTimes(1);
+    expect(store.getItem(`${PLAYGROUND}snake.highscore`)).toBe('42');
+  });
+
+  it('keeps the success outcome when the import-success callback throws', async () => {
+    const onImportSuccess = vi.fn(() => {
+      throw new Error('shell sync failed');
+    });
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+        onImportSuccess,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const layer = await waitForOverlay();
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 1 个键');
+    });
+    expect(onImportSuccess).toHaveBeenCalledTimes(1);
+    expect(
+      page.querySelector('[data-testid="save-import-alert"]')?.textContent,
+    ).toBe('');
+  });
+
+  it('never notifies the shell on cancel, rejection or a malformed outcome', async () => {
+    const onImportSuccess = vi.fn();
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    const before = store.snapshot();
+    store.writes.length = 0;
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+        onImportSuccess,
+      }),
+    );
+
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const layer = await waitForOverlay();
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-cancel"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
+    });
+
+    selectFile(importInput(page), testFile('{'));
+    await waitForImportAlert('存档文件不是有效的 JSON，无法解析，请重新选择。');
+    page.remove();
+
+    const malformed = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+        importSave: async () => ({ ok: true }) as unknown as SaveImportResult,
+        onImportSuccess,
+      }),
+    );
+    selectFile(
+      importInput(malformed),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    await waitForImportAlert('导入存档失败，请重试。');
+
+    expect(onImportSuccess).not.toHaveBeenCalled();
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+  });
+
   it('replaces the whole save and shows the imported records after confirm', async () => {
     const store = new SaveStore();
     store.setItem(`${PLAYGROUND}snake.highscore`, '1');

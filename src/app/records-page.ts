@@ -192,6 +192,16 @@ export interface RecordsPageOptions {
   /** Import clock; defaults to `Date.now`. */
   readonly importNow?: () => number;
   /**
+   * Notified after a confirmed import succeeds (`ok: true`) and storage has
+   * been replaced.
+   *
+   * The shell uses it to re-read settings that the save file changed directly.
+   * Cancel, rejection, a throwing seam and a malformed or failed outcome never
+   * call it. A callback failure is isolated so the completed import still
+   * paints its success status and repaint.
+   */
+  readonly onImportSuccess?: () => void;
+  /**
    * Cancels an in-flight import, typically when the route is left.
    *
    * Passed through to {@link SaveImportOptions.signal}: an abort before the
@@ -590,6 +600,8 @@ interface PaintContext {
   readonly revokeObjectURL: ((url: string) => void) | null | undefined;
   readonly importSave: RecordsSaveImporter;
   readonly importNow: () => number;
+  /** Published after a successful import replaces storage. */
+  readonly onImportSuccess?: () => void;
   /** Passed through to the confirmation layer; never created by the page. */
   readonly importSignal?: AbortSignal;
 }
@@ -703,6 +715,17 @@ async function runImport(
         result.reason === '' ? '导入存档失败，请重试。' : result.reason,
       );
       return;
+    }
+
+    // The import has already replaced storage; notify the shell now so the
+    // refreshed settings state matches what was just written. A callback
+    // failure must not turn the completed import into a failure alert.
+    if (context.onImportSuccess !== undefined) {
+      try {
+        context.onImportSuccess();
+      } catch {
+        // The save is already written; keep the success outcome below.
+      }
     }
 
     // Repaint first so the imported history is the list the player sees, then
@@ -942,6 +965,7 @@ export function renderRecordsPage(
     revokeObjectURL: options.revokeObjectURL,
     importSave: options.importSave ?? importSaveFile,
     importNow: options.importNow ?? Date.now,
+    onImportSuccess: options.onImportSuccess,
     importSignal: options.signal,
   };
 

@@ -1791,6 +1791,22 @@ describe('App settings route', () => {
     expect(headerToggle?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('unlocks audio when the settings page turns sound back on', async () => {
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
+    const unlock = vi.spyOn(AudioService.prototype, 'unlock');
+    const { root } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+    const sound = settingsInput(root, 'settings-sound');
+    expect(sound.checked).toBe(false);
+
+    sound.checked = true;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('on');
+    expect(sound.checked).toBe(true);
+    expect(unlock).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the header toggle and page switch at the stored value when writes fail', async () => {
     window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
     const playSpy = vi.spyOn(AudioService.prototype, 'play');
@@ -3597,6 +3613,237 @@ describe('App records route', () => {
       vi.doUnmock('./records-page');
       vi.resetModules();
     }
+  });
+});
+
+describe('App records import settings sync', () => {
+  const SOUND_KEY = 'playground:v1:settings.sound';
+  const VOLUME_KEY = 'playground:v1:settings.volume';
+  const IMPORT_FORMAT = 'playground-arcade-save';
+
+  function saveFileText(keys: Readonly<Record<string, string>>): string {
+    return JSON.stringify({
+      format: IMPORT_FORMAT,
+      version: 1,
+      app: 'playground-arcade',
+      exportedAt: 1_700_000_000_000,
+      keys,
+    });
+  }
+
+  function storageSnapshot(): Array<readonly [string, string | null]> {
+    return Array.from({ length: window.localStorage.length }, (_, index) => {
+      const key = window.localStorage.key(index) ?? '';
+      return [key, window.localStorage.getItem(key)] as const;
+    }).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  }
+
+  function selectImportFile(root: HTMLElement, text: string): void {
+    const input = root.querySelector<HTMLInputElement>(
+      '#view [data-testid="save-import-input"]',
+    );
+    if (input === null) {
+      throw new Error('missing save-import-input');
+    }
+    const file = {
+      size: new TextEncoder().encode(text).length,
+      text: () => Promise.resolve(text),
+    };
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  async function waitForImportDialog(): Promise<HTMLElement> {
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector('[data-testid="save-import-overlay"]'),
+      ).not.toBeNull();
+    });
+    const overlay = document.querySelector<HTMLElement>(
+      '[data-testid="save-import-overlay"]',
+    );
+    if (overlay === null) {
+      throw new Error('missing save-import-overlay');
+    }
+    return overlay;
+  }
+
+  async function confirmImport(
+    root: HTMLElement,
+    keyCount: number,
+  ): Promise<void> {
+    const overlay = await waitForImportDialog();
+    overlay
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="save-import-status"]')
+          ?.textContent,
+      ).toBe(`已导入 ${keyCount} 个键`);
+    });
+  }
+
+  function soundToggle(root: HTMLElement): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      '[data-testid="sound-toggle"]',
+    );
+    if (button === null) {
+      throw new Error('missing sound-toggle');
+    }
+    return button;
+  }
+
+  it('syncs root data-motion, header sound state and audio bus immediately after a successful import', async () => {
+    stubMotionMedia(false);
+    window.localStorage.setItem(SOUND_KEY, 'on');
+    window.localStorage.setItem(VOLUME_KEY, '80');
+    window.localStorage.setItem(MOTION_SETTING_KEY, 'system');
+    const { root, calls } = await startWithFakeGame('#/games/snake');
+    const audio = calls[0]?.services.audio;
+    expect(audio).toBeDefined();
+    navigate('#/records');
+    await waitForRecordsTitle(root);
+
+    expect(document.documentElement.dataset.motion).toBe('system');
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
+    expect(soundToggle(root).title).toBe('关闭音效');
+    expect(audio?.enabled).toBe(true);
+    expect(audio?.volume).toBe(80);
+
+    selectImportFile(
+      root,
+      saveFileText({
+        [SOUND_KEY]: 'off',
+        [VOLUME_KEY]: '37',
+        [MOTION_SETTING_KEY]: 'reduce',
+      }),
+    );
+    await confirmImport(root, 3);
+
+    // No reload or route change: the shell re-read the effective settings.
+    expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('开启音效');
+    expect(soundToggle(root).title).toBe('开启音效');
+    expect(audio?.enabled).toBe(false);
+    expect(audio?.volume).toBe(37);
+    // The import's exact namespace survives the sync: no extra settings key is
+    // written back by the shell.
+    expect(storageSnapshot()).toEqual([
+      [MOTION_SETTING_KEY, 'reduce'],
+      [SOUND_KEY, 'off'],
+      [VOLUME_KEY, '37'],
+    ]);
+
+    // A second import omitting the settings keys resolves to shared defaults,
+    // and syncing those defaults must not add keys the file did not contain.
+    selectImportFile(root, saveFileText({ [VOLUME_KEY]: '55' }));
+    await confirmImport(root, 1);
+
+    expect(document.documentElement.dataset.motion).toBe('system');
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
+    expect(audio?.enabled).toBe(true);
+    expect(audio?.volume).toBe(55);
+    expect(storageSnapshot()).toEqual([[VOLUME_KEY, '55']]);
+  });
+
+  it('keeps storage, header toggle, data-motion and audio state unchanged when an import cancels, rejects or fails to write', async () => {
+    stubMotionMedia(false);
+    window.localStorage.setItem(SOUND_KEY, 'off');
+    window.localStorage.setItem(VOLUME_KEY, '20');
+    window.localStorage.setItem(MOTION_SETTING_KEY, 'reduce');
+    const { root, calls } = await startWithFakeGame('#/games/snake');
+    const audio = calls[0]?.services.audio;
+    expect(audio).toBeDefined();
+    navigate('#/records');
+    await waitForRecordsTitle(root);
+
+    const before = storageSnapshot();
+    const expectUnchanged = (): void => {
+      expect(storageSnapshot()).toEqual(before);
+      expect(document.documentElement.dataset.motion).toBe('reduce');
+      expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
+      expect(soundToggle(root).getAttribute('aria-label')).toBe('开启音效');
+      expect(soundToggle(root).title).toBe('开启音效');
+      expect(audio?.enabled).toBe(false);
+      expect(audio?.volume).toBe(20);
+    };
+
+    // Cancel: no refresh and no storage write.
+    selectImportFile(
+      root,
+      saveFileText({
+        [SOUND_KEY]: 'on',
+        [VOLUME_KEY]: '99',
+        [MOTION_SETTING_KEY]: 'system',
+      }),
+    );
+    const dialog = await waitForImportDialog();
+    dialog
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-cancel"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="save-import-status"]')
+          ?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
+    });
+    expectUnchanged();
+
+    // Corrupt JSON.
+    selectImportFile(root, '{"format":');
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="save-import-alert"]')
+          ?.textContent,
+      ).toContain('不是有效的 JSON');
+    });
+    expectUnchanged();
+
+    // Structurally valid but an out-of-namespace key rejects the whole file.
+    selectImportFile(
+      root,
+      saveFileText({ [SOUND_KEY]: 'on', 'other:key': 'value' }),
+    );
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="save-import-alert"]')
+          ?.textContent,
+      ).toContain('本应用之外的键');
+    });
+    expectUnchanged();
+
+    // Write failure: fail the imported sound write once, then let the shared
+    // save-file rollback restore the previous namespace.
+    const originalSetItem = Storage.prototype.setItem;
+    let failedOnce = false;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (!failedOnce && key === SOUND_KEY && value === 'on') {
+        failedOnce = true;
+        throw new Error('quota exceeded');
+      }
+      originalSetItem.call(this, key, value);
+    });
+    selectImportFile(root, saveFileText({ [SOUND_KEY]: 'on' }));
+    const failedDialog = await waitForImportDialog();
+    failedDialog
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="save-import-alert"]')
+          ?.textContent,
+      ).toBe('浏览器本地存储不可用，无法导入存档。');
+    });
+    expect(failedOnce).toBe(true);
+    expectUnchanged();
   });
 });
 

@@ -409,7 +409,7 @@ npm run demo
 1. 旧设备打开 `#/records`，点「导出存档」得到 JSON 文件，用你信任的方式（例如本机文件或加密云盘）带到新设备。
 2. 新设备（或清空站点数据后的同一浏览器）打开 `#/records`，点「导入存档」，选择该文件。
 3. 在确认框中核对键数后点「确认导入」；「取消」、Esc 或离开页面都会放弃导入并保持本机数据不变。
-4. 导入完成后刷新或重新进入 `#/records` / `#/daily`，即可看到还原的战绩、最高分与连续天数。
+4. 导入成功后设置页的动画偏好、音效开关与音量立即生效，无需刷新；打开或切到 `#/records` / `#/daily` 即可看到还原的战绩、最高分与连续天数。
 
 限制：只还原 `playground:v1:` 命名空间内的键；不会合并两台设备的记录，也不能只挑一款游戏或某一天导入，后一次导入会覆盖前一次；格式、版本或应用标记不匹配、含越界键、损坏 JSON、超过 512 KiB 或 200 个键的文件会被拒绝；浏览器禁用本地存储时导出 / 导入按钮会禁用并说明原因；没有云端同步、账号或跨设备自动迁移，清除站点数据前没有导出就无法找回。
 
@@ -674,10 +674,10 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 9184 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 88.29 KB (24.78 KB gzip)
-# All JS chunks: 176.26 KB gzip (2D game budget 180 KB)
+# Entry JS: 88.60 KB (24.90 KB gzip)
+# All JS chunks: 176.39 KB gzip (2D game budget 180 KB)
 # CSS: 29.53 KB gzip
-# Zhen Sha view JS: zhen-sha-view-B9JK94Xh.js 16.73 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-VnHTNQLV.js 16.74 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）

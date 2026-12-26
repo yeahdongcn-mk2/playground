@@ -260,6 +260,22 @@ describe('AudioService mute gate', () => {
     expect(context.gains).toHaveLength(gains);
     expect(FakeAudioContext.instances).toHaveLength(1);
   });
+
+  it('syncs the mute gate without writing storage or creating an AudioContext', () => {
+    const { store, audio } = createServiceWithStore();
+    const writesBefore = store.setCalls;
+
+    audio.syncEnabled(false);
+    expect(audio.enabled).toBe(false);
+    expect(store.setCalls).toBe(writesBefore);
+    expect(() => audio.play('blip')).not.toThrow();
+    expect(FakeAudioContext.instances).toHaveLength(0);
+
+    audio.syncEnabled(true);
+    expect(audio.enabled).toBe(true);
+    expect(store.setCalls).toBe(writesBefore);
+    expect(FakeAudioContext.instances).toHaveLength(0);
+  });
 });
 
 describe('Minesweeper sound events', () => {

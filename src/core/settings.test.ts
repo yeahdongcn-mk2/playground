@@ -373,3 +373,56 @@ describe('SettingsService subscriptions', () => {
     });
   });
 });
+
+describe('SettingsService refresh', () => {
+  it('re-reads externally written values and publishes the fresh snapshot', () => {
+    const store = new MemoryStore();
+    const { service } = createService(store);
+    const listener = vi.fn();
+    service.subscribe(listener);
+
+    store.values.set(storageKey('sound'), 'off');
+    store.values.set(storageKey('volume'), '37');
+    store.values.set(storageKey('motion'), 'reduce');
+
+    expect(service.refresh()).toEqual({ sound: 'off', volume: 37, motion: 'reduce' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith({
+      sound: 'off',
+      volume: 37,
+      motion: 'reduce',
+    });
+    // Refresh is read-only: it never writes or removes a stored key.
+    expect(store.setCalls).toBe(0);
+    expect(store.removeCalls).toBe(0);
+    expect(store.values.get(storageKey('sound'))).toBe('off');
+    expect(store.values.get(storageKey('volume'))).toBe('37');
+    expect(store.values.get(storageKey('motion'))).toBe('reduce');
+  });
+
+  it('publishes the unchanged snapshot so subscribers can re-sync after an external write', () => {
+    const { service } = createService();
+    const listener = vi.fn();
+    service.subscribe(listener);
+
+    expect(service.refresh()).toEqual(SETTINGS_DEFAULTS);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(SETTINGS_DEFAULTS);
+  });
+
+  it('keeps read failures silent and isolates listener failures during refresh', () => {
+    const store = new MemoryStore({ failReads: true });
+    const { service } = createService(store);
+    const healthy = vi.fn();
+    service.subscribe(() => {
+      throw new Error('listener failed');
+    });
+    service.subscribe(healthy);
+
+    expect(() => service.refresh()).not.toThrow();
+    expect(service.refresh()).toEqual(SETTINGS_DEFAULTS);
+    expect(healthy).toHaveBeenCalledWith(SETTINGS_DEFAULTS);
+    expect(store.setCalls).toBe(0);
+    expect(store.removeCalls).toBe(0);
+  });
+});
