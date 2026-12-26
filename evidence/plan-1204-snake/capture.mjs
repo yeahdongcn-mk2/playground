@@ -64,7 +64,7 @@ import {
 } from '../../scripts/lib/capture-targets.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
@@ -140,6 +140,14 @@ if (AFTER_COMMIT !== AFTER_BASELINE_COMMIT) {
 
 const NODE_MODULES = join(CAPTURE_REPO_ROOT, 'node_modules');
 const VITE_ENTRY = join(NODE_MODULES, 'vite', 'bin', 'vite.js');
+
+// Resolve the Before/After port pair before any tree check, build, port probe,
+// evidence directory write, or preview/browser launch. PREVIEW_PORT=65535 would
+// otherwise yield an invalid paired port 65536 after those side effects.
+const { port: beforePort, pairedPort: afterPort } = parsePreviewPortPair(
+  process.env.PREVIEW_PORT,
+  DEFAULT_PREVIEW_PORT,
+);
 
 function ensureNodeModules(root) {
   const link = join(root, 'node_modules');
@@ -469,11 +477,6 @@ const beforeTree = getBaselineTree();
 const afterTree = getAfterTree();
 const beforeRoot = beforeTree.root;
 const afterRoot = afterTree.root;
-const beforePort = parsePreviewPort(
-  process.env.PREVIEW_PORT,
-  DEFAULT_PREVIEW_PORT,
-);
-const afterPort = beforePort + 1;
 
 buildTree(beforeRoot, 'before (main baseline Phaser)');
 buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} + patch Canvas 2D)`);

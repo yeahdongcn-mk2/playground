@@ -488,3 +488,142 @@ describe('Canvas 2D migration evidence provenance (#1204)', () => {
     );
   }
 });
+
+const SNAKE_CAPTURE_SCRIPT = join(ROOT, 'evidence/plan-1204-snake/capture.mjs');
+const SNAKE_AFTER_COMMIT = EVIDENCE_PINS['evidence/plan-1204-snake'].afterCommit;
+
+function runSnakeCaptureScript(
+  env: NodeJS.ProcessEnv,
+) {
+  const result = spawnSync(
+    process.execPath,
+    [SNAKE_CAPTURE_SCRIPT, '--after-commit', SNAKE_AFTER_COMMIT],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: EVIDENCE_CASE_TIMEOUT_MS,
+      env: { ...process.env, PREVIEW_PORT: '', ...env },
+    },
+  );
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+describe('Canvas 2D snake capture preview-port pair guard (#1204)', () => {
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before tree checks and accepts 65534',
+    { timeout: EVIDENCE_CASE_TIMEOUT_MS },
+    () => {
+      const temp = mkdtempSync(join(tmpdir(), 'plan-1204-snake-port-guard-'));
+      try {
+        const missingBefore = join(temp, 'missing-before');
+        const missingAfter = join(temp, 'missing-after');
+        const treeRoots = {
+          BEFORE_ROOT: missingBefore,
+          AFTER_ROOT: missingAfter,
+        };
+
+        const overflow = runSnakeCaptureScript({
+          ...treeRoots,
+          PREVIEW_PORT: '65535',
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('paired port 65536');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(
+          overflow.stderr,
+          '配对端口校验必须先于树检查',
+        ).not.toContain('Missing baseline tree');
+        expect(overflow.stderr).not.toContain('Missing After tree');
+        expect(
+          overflow.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+        expect(overflow.stdout).not.toContain('Captured');
+
+        const highestAcceptable = runSnakeCaptureScript({
+          ...treeRoots,
+          PREVIEW_PORT: '65534',
+        });
+        expect(highestAcceptable.status).toBe(1);
+        expect(highestAcceptable.stderr).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching the tree check proves the 65534/65535 pair passed the port
+        // guard; the deliberately missing tree stops before any build/preview.
+        expect(
+          highestAcceptable.stderr,
+          '65534/65535 必须是可接受的最高配对',
+        ).toContain('Missing baseline tree');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+
+      const script = readFileSync(SNAKE_CAPTURE_SCRIPT, 'utf8');
+      expect(script, '必须复用共享配对端口解析').toMatch(
+        /const \{\s*port: beforePort,\s*pairedPort: afterPort\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(script, '必须移除单端口解析的导入').not.toMatch(
+        /\bparsePreviewPort\b(?!Pair)/,
+      );
+      expect(script, '不能再用手工 +1 得到配对端口').not.toMatch(
+        /beforePort\s*\+\s*1/,
+      );
+      // Both ports must keep flowing into the existing port probes and preview
+      // starts.
+      expect(script, 'Before 端口必须传入端口探测').toContain(
+        'assertPortAvailable(beforePort',
+      );
+      expect(script, 'After 端口必须传入端口探测').toContain(
+        'assertPortAvailable(afterPort',
+      );
+      expect(script, 'Before 端口必须传入预览启动').toContain(
+        'captureTree(browser, beforeRoot, beforePort',
+      );
+      expect(script, 'After 端口必须传入预览启动').toContain(
+        'captureTree(browser, afterRoot, afterPort',
+      );
+
+      const parseAt = script.indexOf('parsePreviewPortPair(');
+      const beforeTreeAt = script.indexOf('const beforeTree = getBaselineTree();');
+      const afterTreeAt = script.indexOf('const afterTree = getAfterTree();');
+      const beforeBuildAt = script.indexOf('buildTree(beforeRoot');
+      const afterBuildAt = script.indexOf('buildTree(afterRoot');
+      const beforeProbeAt = script.indexOf('assertPortAvailable(beforePort');
+      const afterProbeAt = script.indexOf('assertPortAvailable(afterPort');
+      const mkdirAt = script.indexOf('mkdirSync(');
+      const launchAt = script.indexOf("launchCaptureBrowser('chromium')");
+      const beforePreviewAt = script.indexOf(
+        'captureTree(browser, beforeRoot',
+      );
+      const afterPreviewAt = script.indexOf('captureTree(browser, afterRoot');
+      const ordered = [
+        beforeTreeAt,
+        afterTreeAt,
+        beforeBuildAt,
+        afterBuildAt,
+        beforeProbeAt,
+        afterProbeAt,
+        mkdirAt,
+        launchAt,
+        beforePreviewAt,
+        afterPreviewAt,
+      ];
+      expect(parseAt, '必须调用配对端口解析器').toBeGreaterThanOrEqual(0);
+      for (const position of ordered) {
+        expect(position, '后续阶段调用必须存在').toBeGreaterThanOrEqual(0);
+        expect(parseAt, '端口校验必须先于全部后续副作用').toBeLessThan(
+          position,
+        );
+      }
+    },
+  );
+});
