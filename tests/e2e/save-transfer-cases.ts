@@ -22,6 +22,7 @@ import {
   expectDifficultyTier,
   type DifficultyTier,
 } from './difficulty-e2e';
+import { SETTINGS_STORAGE_KEYS } from '../../src/share/settings';
 
 /**
  * Browser-level save transfer, shared by every Playwright project that wires
@@ -30,11 +31,14 @@ import {
  * The first case is the whole product story: context A starts with a real
  * `report.history`, a three-day `daily.history`, a `snake.highscore`, the four
  * games' `difficulty` preferences and all four games × three tiers of
- * `playground:v1:<gameId>.best.<difficulty>` keys, exports them from
- * `#/records` through the real download path, and a brand-new context B with
- * the same origin and empty storage imports that exact file. B's `#/records`
+ * `playground:v1:<gameId>.best.<difficulty>` keys, changes the three
+ * `settings.volume` / `settings.motion` / `settings.sound` keys through the
+ * real settings page, exports everything from `#/records` through the real
+ * download path, and a brand-new context B with the same origin and empty
+ * storage imports that exact file. B's `#/records`
  * then shows the imported record, the twelve `records-best-<gameId>-<difficulty>`
- * values match the imported per-tier keys item by item, `#/daily` shows the
+ * values match the imported per-tier keys item by item, `#/settings` shows the
+ * imported volume / motion / sound preferences restored, `#/daily` shows the
  * imported three-day streak, all four game pages read the imported difficulty
  * preference back, the Snake page reads the imported tier selected by its
  * difficulty key back while the legacy key stays stored, and all stored keys
@@ -161,7 +165,20 @@ const SEEDED_KEYS: Readonly<Record<string, string>> = {
   ...BEST_SCORE_KEYS,
 };
 
-const SEEDED_KEY_COUNT = Object.keys(SEEDED_KEYS).length;
+/** The three settings keys changed through the settings page before export. */
+const SETTINGS_KEYS: Readonly<Record<string, string>> = {
+  [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.volume}`]: '37',
+  [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.motion}`]: 'reduce',
+  [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.sound}`]: 'off',
+};
+
+/** Everything context A exports: the seeded catalogue plus the settings keys. */
+const TRANSFERRED_KEYS: Readonly<Record<string, string>> = {
+  ...SEEDED_KEYS,
+  ...SETTINGS_KEYS,
+};
+
+const TRANSFERRED_KEY_COUNT = Object.keys(TRANSFERRED_KEYS).length;
 
 /** A legacy save carries only the two old single best-score keys. */
 const LEGACY_SNAKE_SCORE = 4321;
@@ -444,6 +461,35 @@ async function openSeededTransferPage(page: Page): Promise<void> {
   await verifyNetworkProbe(page);
 }
 
+/**
+ * Change volume, motion and sound through the real settings page so the app
+ * writes the three `settings.*` keys itself before the export.
+ */
+async function changeTransferSettings(page: Page): Promise<void> {
+  await page.goto('/#/settings');
+  await expect(page.getByTestId('settings-page')).toBeVisible();
+  const volume = page.getByTestId('settings-volume');
+  await volume.focus();
+  await volume.press('Home');
+  for (let step = 0; step < 37; step += 1) {
+    await volume.press('ArrowRight');
+  }
+  await page
+    .locator('label', { has: page.getByTestId('settings-motion-reduce') })
+    .click();
+  await page.locator('label.settings-switch').click();
+  await expect(page.getByTestId('settings-volume-value')).toHaveText('37');
+  await expect(page.getByTestId('settings-motion-reduce')).toBeChecked();
+  await expect(page.getByTestId('settings-sound')).not.toBeChecked();
+  for (const [key, value] of expectedSnapshot(SETTINGS_KEYS)) {
+    expect(
+      await page.evaluate((storageKey) => localStorage.getItem(storageKey), key),
+      `${key} after the settings edit`,
+    ).toBe(value);
+  }
+  await expectNoNetworkCalls(page, 'context A settings edit');
+}
+
 interface CapturedSave {
   readonly filename: string;
   readonly text: string;
@@ -576,7 +622,13 @@ export function defineSaveTransferCases(): void {
     await openSeededTransferPage(page);
     await expect(page.getByTestId('records-entry')).toContainText('贪食蛇');
     await expectBestScoreBoard(page, BEST_SCORE_VALUES);
+    await changeTransferSettings(page);
+    await openRecords(page);
+    await expect(page.getByTestId('records-entry')).toContainText('贪食蛇');
     const before = await readStorageSnapshot(page);
+    expect(before, 'context A transfers the seeded keys plus settings').toEqual(
+      expectedSnapshot(TRANSFERRED_KEYS),
+    );
 
     const saved = await captureExportDownload(page);
     expect(saved.filename).toMatch(
@@ -588,12 +640,15 @@ export function defineSaveTransferCases(): void {
     expect(save.app).toBe(SAVE_FILE_APP);
     expect(Number.isInteger(save.exportedAt)).toBe(true);
     expect(Object.keys(save.keys).sort()).toEqual(
-      Object.keys(SEEDED_KEYS).sort(),
+      Object.keys(TRANSFERRED_KEYS).sort(),
     );
     expect(Object.keys(save.keys)).toEqual(
-      expect.arrayContaining(Object.keys(BEST_SCORE_KEYS)),
+      expect.arrayContaining([
+        ...Object.keys(BEST_SCORE_KEYS),
+        ...Object.keys(SETTINGS_KEYS),
+      ]),
     );
-    for (const [key, value] of expectedSnapshot(SEEDED_KEYS)) {
+    for (const [key, value] of expectedSnapshot(TRANSFERRED_KEYS)) {
       expect(save.keys[key], `exported value for ${key}`).toBe(value);
     }
 
@@ -601,7 +656,7 @@ export function defineSaveTransferCases(): void {
     expect(await readStorageSnapshot(page)).toEqual(before);
     await expect(page.getByTestId('records-entry')).toHaveCount(1);
     await expect(page.getByTestId('save-export-status')).toHaveText(
-      `已导出 ${SEEDED_KEY_COUNT} 个键`,
+      `已导出 ${TRANSFERRED_KEY_COUNT} 个键`,
     );
     await expectNoNetworkCalls(page, 'context A export');
 
@@ -620,7 +675,7 @@ export function defineSaveTransferCases(): void {
         await readStorageSnapshot(pageB),
         'context B must start with empty storage',
       ).toEqual([]);
-      for (const key of Object.keys(SEEDED_KEYS)) {
+      for (const key of Object.keys(TRANSFERRED_KEYS)) {
         expect(
           await pageB.evaluate((storageKey) => localStorage.getItem(storageKey), key),
           `${key} must be empty before the import`,
@@ -637,11 +692,11 @@ export function defineSaveTransferCases(): void {
       const dialog = pageB.getByRole('alertdialog');
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText(
-        `将用存档里的 ${SEEDED_KEY_COUNT} 个键整份覆盖本机数据`,
+        `将用存档里的 ${TRANSFERRED_KEY_COUNT} 个键整份覆盖本机数据`,
       );
       await pageB.getByTestId('save-import-confirm').click();
       await expect(pageB.getByTestId('save-import-status')).toHaveText(
-        `已导入 ${SEEDED_KEY_COUNT} 个键`,
+        `已导入 ${TRANSFERRED_KEY_COUNT} 个键`,
       );
       await expect(pageB.getByTestId('save-import-overlay')).toHaveCount(0);
 
@@ -650,7 +705,7 @@ export function defineSaveTransferCases(): void {
       await expect(pageB.getByTestId('records-entry')).toHaveCount(1);
       await expect(pageB.getByTestId('records-entry')).toContainText('贪食蛇');
       expect(await readStorageSnapshot(pageB, NAMESPACE)).toEqual(
-        expectedSnapshot(SEEDED_KEYS),
+        expectedSnapshot(TRANSFERRED_KEYS),
       );
       for (const [key, value] of expectedSnapshot(BEST_SCORE_KEYS)) {
         expect(
@@ -658,8 +713,29 @@ export function defineSaveTransferCases(): void {
           `${key} must match the exported bytes`,
         ).toBe(value);
       }
+      for (const [key, value] of expectedSnapshot(SETTINGS_KEYS)) {
+        expect(
+          await pageB.evaluate((storageKey) => localStorage.getItem(storageKey), key),
+          `${key} must match the exported bytes`,
+        ).toBe(value);
+      }
       await expectBestScoreBoard(pageB, BEST_SCORE_VALUES);
       await expectNoNetworkCalls(pageB, 'context B import');
+
+      // The imported settings are visible on the real settings page.
+      await pageB.goto('/#/settings');
+      await expect(pageB.getByTestId('settings-page')).toBeVisible();
+      await expect(pageB.getByTestId('settings-volume')).toHaveValue('37');
+      await expect(pageB.getByTestId('settings-volume-value')).toHaveText('37');
+      await expect(pageB.getByTestId('settings-motion-reduce')).toBeChecked();
+      await expect(pageB.getByTestId('settings-motion-system')).not.toBeChecked();
+      const restoredSound = pageB.getByTestId('settings-sound');
+      await expect(restoredSound).not.toBeChecked();
+      await expect(restoredSound).toHaveAttribute('aria-checked', 'false');
+      expect(await readStorageSnapshot(pageB, NAMESPACE)).toEqual(
+        expectedSnapshot(TRANSFERRED_KEYS),
+      );
+      await expectNoNetworkCalls(pageB, 'context B settings readback');
 
       // The imported daily history drives the real streak on `#/daily`.
       await pageB.goto('/#/daily');
