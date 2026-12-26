@@ -423,6 +423,10 @@ describe('settings page boundaries', () => {
     expect(visibleSettings).not.toBeNull();
     expect(visibleSettings?.[1]).toMatch(/display:\s*inline-flex;/);
     expect(visibleSettings?.index ?? -1).toBeGreaterThan(hiddenTextNav?.index ?? -1);
+    const narrowHeader = /\.site-header\s*\{([^}]*)\}/s.exec(narrow);
+    expect(narrowHeader).not.toBeNull();
+    expect(narrowHeader?.[1]).toMatch(/padding:\s*11px 0;/);
+    expect(narrowHeader?.[1]).toMatch(/gap:\s*6px;/);
   });
 
   it('declares the 44px touch targets, narrow layout and root-motion-aware CSS contract', () => {

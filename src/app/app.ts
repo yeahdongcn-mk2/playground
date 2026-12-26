@@ -90,7 +90,6 @@ const SHELL_HTML = `
       <a class="nav-link nav-link--docs" href="${FRAMEWORK_DOC_URL}" target="_blank" rel="noreferrer">
         框架说明
       </a>
-      <a class="nav-link nav-link--settings" href="${settingsHref()}" data-testid="enter-settings">设置</a>
       <button class="icon-button" type="button" data-action="sound" data-testid="sound-toggle"
         aria-pressed="true" aria-label="关闭音效" title="关闭音效">
         ${SOUND_ICON}
@@ -99,6 +98,7 @@ const SHELL_HTML = `
         aria-label="GitHub 仓库" title="GitHub 仓库">
         ${GITHUB_ICON}
       </a>
+      <a class="nav-link nav-link--settings" href="${settingsHref()}" data-testid="enter-settings">设置</a>
     </nav>
   </header>
   <main id="view" class="view" tabindex="-1"></main>
