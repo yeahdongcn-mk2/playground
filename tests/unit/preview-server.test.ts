@@ -3,6 +3,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  previewStartupError,
   waitForPreviewServer,
   waitForServer,
 } from '../../scripts/lib/preview-server.mjs';
@@ -238,5 +239,34 @@ describe('preview server startup', () => {
     expect((error as Error).message).toContain('Port 4186');
     expect((error as Error).message).toContain('PREVIEW_PORT=4187');
     expect((error as Error).message).toContain('boom');
+  });
+
+  it('does not suggest an out-of-range PREVIEW_PORT when the port is 65535', () => {
+    const error = previewStartupError(
+      'http://127.0.0.1:65535',
+      65535,
+      'vite preview stopped (exit code 1, signal none).',
+    );
+    const { message } = error;
+
+    expect(message).toContain('Port 65535');
+    expect(message).not.toContain('PREVIEW_PORT=65536');
+    const examples = [...message.matchAll(/PREVIEW_PORT=(\d+)/g)].map(
+      (match) => Number(match[1]),
+    );
+    expect(examples.every((port) => port >= 1 && port <= 65535)).toBe(true);
+    expect(message).toContain('within 1..65535');
+  });
+
+  it('suggests the highest valid PREVIEW_PORT for 65534', () => {
+    const error = previewStartupError('http://127.0.0.1:65534', 65534, '');
+
+    expect(error.message).toContain('PREVIEW_PORT=65535');
+  });
+
+  it('still suggests a usable PREVIEW_PORT for a regular port', () => {
+    const error = previewStartupError('http://127.0.0.1:4186', 4186, '');
+
+    expect(error.message).toContain('PREVIEW_PORT=4187');
   });
 });

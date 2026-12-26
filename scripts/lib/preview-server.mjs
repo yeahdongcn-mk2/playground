@@ -41,10 +41,17 @@ export function previewStartupError(
 ) {
   const suffix = detail.trim() === '' ? '' : `\n${detail.trim()}`;
   const { exited } = serverWording(serverName);
+  const examplePort = port + 1;
+  const portHint =
+    Number.isInteger(examplePort) &&
+    examplePort >= 1 &&
+    examplePort <= 65535
+      ? ` (for example PREVIEW_PORT=${examplePort})`
+      : ' within 1..65535';
   return new Error(
     `${exited} exited before ${origin} became ready. ` +
       `Port ${port} may be taken by another process; set PREVIEW_PORT to a ` +
-      `free port (for example PREVIEW_PORT=${port + 1}).${suffix}`,
+      `free port${portHint}.${suffix}`,
   );
 }
 
