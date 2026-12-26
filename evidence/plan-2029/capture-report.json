@@ -1,0 +1,2573 @@
+{
+  "script": "evidence/plan-2029/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2029",
+  "subtask": "t1",
+  "pullRequest": 2060,
+  "title": "Reduced-motion CSS root-attribute mirror Before / After evidence for #2029/t1 (PR #2060)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2029/capture.mjs",
+  "baselineCommit": "6d626366e00b60a62e4c5dc9b9733e88d6c75aff",
+  "baselineShort": "6d626366",
+  "afterProductCommit": "909e3285d6e6d3cf28b1430f29988bb1270011a7",
+  "afterProductShort": "909e3285",
+  "provenance": {
+    "before": {
+      "commit": "6d626366e00b60a62e4c5dc9b9733e88d6c75aff",
+      "short": "6d626366",
+      "root": ".plan/plan-2029-before",
+      "productTreeSha256": "688ac36da818808e58d824e52f9655c1139db2c699e268cb99554d992227f712",
+      "fileCount": 180
+    },
+    "after": {
+      "commit": "909e3285d6e6d3cf28b1430f29988bb1270011a7",
+      "short": "909e3285",
+      "root": ".plan/plan-2029-after",
+      "productTreeSha256": "9eaf3c6999bb89c751ffba07e76e83fdac211f97dc11c128d666681ca6de3c82",
+      "fileCount": 180
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1
+  },
+  "scenario": {
+    "pages": [
+      {
+        "id": "about",
+        "route": "#/about",
+        "probes": [
+          {
+            "key": "app.css .nav-link",
+            "selector": ".nav-link",
+            "pseudo": null,
+            "reduction": "transition"
+          },
+          {
+            "key": "about-page.css .about-page .game-card",
+            "selector": ".about-page .game-card",
+            "pseudo": null,
+            "reduction": "transition"
+          }
+        ]
+      },
+      {
+        "id": "achievements",
+        "route": "#/achievements",
+        "probes": [
+          {
+            "key": "achievements-page.css .achievements-page .button",
+            "selector": ".achievements-page .button",
+            "pseudo": null,
+            "reduction": "transition"
+          }
+        ]
+      },
+      {
+        "id": "ghosts",
+        "route": "#/ghosts",
+        "probes": [
+          {
+            "key": "ghosts-page.css .ghosts-page .button",
+            "selector": ".ghosts-page .button",
+            "pseudo": null,
+            "reduction": "transition"
+          }
+        ]
+      },
+      {
+        "id": "minesweeper",
+        "route": "#/games/minesweeper",
+        "probes": [
+          {
+            "key": "minesweeper.css .minesweeper-cell",
+            "selector": ".minesweeper-cell",
+            "pseudo": null,
+            "reduction": "transition"
+          }
+        ]
+      },
+      {
+        "id": "zhen-sha",
+        "route": "#/games/zhen-sha?debug=1",
+        "probes": [
+          {
+            "key": "zhen-sha.css .zhen-sha-stage::before animation",
+            "selector": ".zhen-sha-stage",
+            "pseudo": "::before",
+            "reduction": "animation"
+          },
+          {
+            "key": "zhen-sha.css .zhen-sha-stage::after animation",
+            "selector": ".zhen-sha-stage",
+            "pseudo": "::after",
+            "reduction": "animation"
+          },
+          {
+            "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+            "selector": ".zhen-sha-stage",
+            "pseudo": null,
+            "reduction": "custom-property"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "in-app-reduce-system-no-preference",
+        "settingsMotion": "reduce",
+        "systemReduced": false,
+        "expectedBefore": "normal",
+        "expectedAfter": "reduced",
+        "expectedRootDataMotion": "reduce"
+      },
+      {
+        "id": "in-app-system-system-no-preference",
+        "settingsMotion": "system",
+        "systemReduced": false,
+        "expectedBefore": "normal",
+        "expectedAfter": "normal",
+        "expectedRootDataMotion": "system"
+      },
+      {
+        "id": "in-app-system-system-reduce",
+        "settingsMotion": "system",
+        "systemReduced": true,
+        "expectedBefore": "reduced",
+        "expectedAfter": "reduced",
+        "expectedRootDataMotion": "reduce"
+      }
+    ],
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "theme": "dark",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "motionSettingKey": "playground:v1:settings.motion",
+    "reducedDurationSeconds": 0.000001,
+    "onlineBoardNote": "src/games/minesweeper/online/client/board.css keeps its original media block and adds the equivalent html[data-motion=\"reduce\"] .online-board__cell transition: none mirror; it is asserted by tests/unit/motion-css.test.ts rather than this runtime capture because the cell board only exists inside an online room."
+  },
+  "matrix": [
+    {
+      "phase": "before",
+      "route": "#/about",
+      "page": "about",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "app.css .nav-link",
+          "selector": ".nav-link",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s",
+            "transitionProperty": "color, background",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        },
+        {
+          "key": "about-page.css .about-page .game-card",
+          "selector": ".about-page .game-card",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.18s, 0.18s, 0.18s",
+            "transitionProperty": "border-color, transform, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "app.css .nav-link: expected normal, observed normal; about-page.css .about-page .game-card: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/about",
+      "page": "about",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "app.css .nav-link",
+          "selector": ".nav-link",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s",
+            "transitionProperty": "color, background",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        },
+        {
+          "key": "about-page.css .about-page .game-card",
+          "selector": ".about-page .game-card",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.18s, 0.18s, 0.18s",
+            "transitionProperty": "border-color, transform, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "app.css .nav-link: expected normal, observed normal; about-page.css .about-page .game-card: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/about",
+      "page": "about",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "app.css .nav-link",
+          "selector": ".nav-link",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "color, background",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "about-page.css .about-page .game-card",
+          "selector": ".about-page .game-card",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "app.css .nav-link: expected reduced, observed reduced; about-page.css .about-page .game-card: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/achievements",
+      "page": "achievements",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "achievements-page.css .achievements-page .button",
+          "selector": ".achievements-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s, 0.14s, 0.14s",
+            "transitionProperty": "transform, background, border-color, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "achievements-page.css .achievements-page .button: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/achievements",
+      "page": "achievements",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "achievements-page.css .achievements-page .button",
+          "selector": ".achievements-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s, 0.14s, 0.14s",
+            "transitionProperty": "transform, background, border-color, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "achievements-page.css .achievements-page .button: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/achievements",
+      "page": "achievements",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "achievements-page.css .achievements-page .button",
+          "selector": ".achievements-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "achievements-page.css .achievements-page .button: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/ghosts",
+      "page": "ghosts",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "ghosts-page.css .ghosts-page .button",
+          "selector": ".ghosts-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s, 0.14s, 0.14s",
+            "transitionProperty": "transform, background, border-color, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "ghosts-page.css .ghosts-page .button: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/ghosts",
+      "page": "ghosts",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "ghosts-page.css .ghosts-page .button",
+          "selector": ".ghosts-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s, 0.14s, 0.14s",
+            "transitionProperty": "transform, background, border-color, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "ghosts-page.css .ghosts-page .button: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/ghosts",
+      "page": "ghosts",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "ghosts-page.css .ghosts-page .button",
+          "selector": ".ghosts-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "ghosts-page.css .ghosts-page .button: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/minesweeper",
+      "page": "minesweeper",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "minesweeper.css .minesweeper-cell",
+          "selector": ".minesweeper-cell",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.12s, 0.12s, 0.12s",
+            "transitionProperty": "background, border-color, transform",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "minesweeper.css .minesweeper-cell: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/minesweeper",
+      "page": "minesweeper",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "minesweeper.css .minesweeper-cell",
+          "selector": ".minesweeper-cell",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.12s, 0.12s, 0.12s",
+            "transitionProperty": "background, border-color, transform",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "minesweeper.css .minesweeper-cell: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/minesweeper",
+      "page": "minesweeper",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "minesweeper.css .minesweeper-cell",
+          "selector": ".minesweeper-cell",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "minesweeper.css .minesweeper-cell: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "page": "zhen-sha",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::before animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::before",
+          "reduction": "animation",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "zhen-sha-ink-mist, zhen-sha-scanlines",
+            "animationDuration": "38s, 9s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::after animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::after",
+          "reduction": "animation",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "zhen-sha-jitter",
+            "animationDuration": "7s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+          "selector": ".zhen-sha-stage",
+          "pseudo": null,
+          "reduction": "custom-property",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "0s",
+            "customPropertyName": "--fx-scan",
+            "customPropertyValue": "color-mix(in srgb, #e9dfcc 8%, transparent)"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage::after animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage --fx-scan: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "page": "zhen-sha",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::before animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::before",
+          "reduction": "animation",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "zhen-sha-ink-mist, zhen-sha-scanlines",
+            "animationDuration": "38s, 9s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::after animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::after",
+          "reduction": "animation",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "zhen-sha-jitter",
+            "animationDuration": "7s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+          "selector": ".zhen-sha-stage",
+          "pseudo": null,
+          "reduction": "custom-property",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "0s",
+            "customPropertyName": "--fx-scan",
+            "customPropertyValue": "color-mix(in srgb, #e9dfcc 8%, transparent)"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage::after animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage --fx-scan: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "route": "#/games/zhen-sha?debug=1",
+      "page": "zhen-sha",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::before animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::before",
+          "reduction": "animation",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::after animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::after",
+          "reduction": "animation",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+          "selector": ".zhen-sha-stage",
+          "pseudo": null,
+          "reduction": "custom-property",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s",
+            "customPropertyName": "--fx-scan",
+            "customPropertyValue": "transparent"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage::after animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage --fx-scan: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/about",
+      "page": "about",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "app.css .nav-link",
+          "selector": ".nav-link",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "color, background",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "about-page.css .about-page .game-card",
+          "selector": ".about-page .game-card",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "app.css .nav-link: expected reduced, observed reduced; about-page.css .about-page .game-card: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/about",
+      "page": "about",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "app.css .nav-link",
+          "selector": ".nav-link",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s",
+            "transitionProperty": "color, background",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        },
+        {
+          "key": "about-page.css .about-page .game-card",
+          "selector": ".about-page .game-card",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.18s, 0.18s, 0.18s",
+            "transitionProperty": "border-color, transform, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "app.css .nav-link: expected normal, observed normal; about-page.css .about-page .game-card: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/about",
+      "page": "about",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "app.css .nav-link",
+          "selector": ".nav-link",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "color, background",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "about-page.css .about-page .game-card",
+          "selector": ".about-page .game-card",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "app.css .nav-link: expected reduced, observed reduced; about-page.css .about-page .game-card: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/achievements",
+      "page": "achievements",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "achievements-page.css .achievements-page .button",
+          "selector": ".achievements-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "achievements-page.css .achievements-page .button: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/achievements",
+      "page": "achievements",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "achievements-page.css .achievements-page .button",
+          "selector": ".achievements-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s, 0.14s, 0.14s",
+            "transitionProperty": "transform, background, border-color, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "achievements-page.css .achievements-page .button: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/achievements",
+      "page": "achievements",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "achievements-page.css .achievements-page .button",
+          "selector": ".achievements-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "achievements-page.css .achievements-page .button: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/ghosts",
+      "page": "ghosts",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "ghosts-page.css .ghosts-page .button",
+          "selector": ".ghosts-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "ghosts-page.css .ghosts-page .button: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/ghosts",
+      "page": "ghosts",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "ghosts-page.css .ghosts-page .button",
+          "selector": ".ghosts-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.14s, 0.14s, 0.14s, 0.14s",
+            "transitionProperty": "transform, background, border-color, box-shadow",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "ghosts-page.css .ghosts-page .button: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/ghosts",
+      "page": "ghosts",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "ghosts-page.css .ghosts-page .button",
+          "selector": ".ghosts-page .button",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "ghosts-page.css .ghosts-page .button: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/minesweeper",
+      "page": "minesweeper",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "minesweeper.css .minesweeper-cell",
+          "selector": ".minesweeper-cell",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "minesweeper.css .minesweeper-cell: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/minesweeper",
+      "page": "minesweeper",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "minesweeper.css .minesweeper-cell",
+          "selector": ".minesweeper-cell",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0.12s, 0.12s, 0.12s",
+            "transitionProperty": "background, border-color, transform",
+            "animationName": "none",
+            "animationDuration": "0s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "minesweeper.css .minesweeper-cell: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/minesweeper",
+      "page": "minesweeper",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "minesweeper.css .minesweeper-cell",
+          "selector": ".minesweeper-cell",
+          "pseudo": null,
+          "reduction": "transition",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "none",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "minesweeper.css .minesweeper-cell: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "page": "zhen-sha",
+      "condition": "in-app-reduce-system-no-preference",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "storedMotion": "reduce",
+      "probes": [
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::before animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::before",
+          "reduction": "animation",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::after animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::after",
+          "reduction": "animation",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+          "selector": ".zhen-sha-stage",
+          "pseudo": null,
+          "reduction": "custom-property",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s",
+            "customPropertyName": "--fx-scan",
+            "customPropertyValue": "transparent"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage::after animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage --fx-scan: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "page": "zhen-sha",
+      "condition": "in-app-system-system-no-preference",
+      "settingsMotion": "system",
+      "systemReduced": false,
+      "expectedRootDataMotion": "system",
+      "rootDataMotion": "system",
+      "matchMediaMatches": false,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::before animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::before",
+          "reduction": "animation",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "zhen-sha-ink-mist, zhen-sha-scanlines",
+            "animationDuration": "38s, 9s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::after animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::after",
+          "reduction": "animation",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "zhen-sha-jitter",
+            "animationDuration": "7s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+          "selector": ".zhen-sha-stage",
+          "pseudo": null,
+          "reduction": "custom-property",
+          "expectedState": "normal",
+          "actualState": "normal",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "0s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "0s",
+            "customPropertyName": "--fx-scan",
+            "customPropertyValue": "color-mix(in srgb, #e9dfcc 8%, transparent)"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected false, observed false"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage::after animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage --fx-scan: expected normal, observed normal"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "route": "#/games/zhen-sha?debug=1",
+      "page": "zhen-sha",
+      "condition": "in-app-system-system-reduce",
+      "settingsMotion": "system",
+      "systemReduced": true,
+      "expectedRootDataMotion": "reduce",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": true,
+      "storedMotion": "system",
+      "probes": [
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::before animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::before",
+          "reduction": "animation",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage::after animation",
+          "selector": ".zhen-sha-stage",
+          "pseudo": "::after",
+          "reduction": "animation",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s"
+          }
+        },
+        {
+          "key": "zhen-sha.css .zhen-sha-stage --fx-scan",
+          "selector": ".zhen-sha-stage",
+          "pseudo": null,
+          "reduction": "custom-property",
+          "expectedState": "reduced",
+          "actualState": "reduced",
+          "pass": true,
+          "observed": {
+            "transitionDuration": "1e-06s",
+            "transitionProperty": "all",
+            "animationName": "none",
+            "animationDuration": "1e-06s",
+            "customPropertyName": "--fx-scan",
+            "customPropertyValue": "transparent"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "browser context provides the requested prefers-reduced-motion value",
+          "pass": true,
+          "detail": "expected true, observed true"
+        },
+        {
+          "name": "stored settings.motion equals the seeded preference",
+          "pass": true,
+          "detail": "expected system, observed system"
+        },
+        {
+          "name": "every computed-style probe matches the phase / condition contract",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage::after animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage --fx-scan: expected reduced, observed reduced"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-about-1440x1000.png",
+      "phase": "before",
+      "scenario": "about",
+      "route": "#/about",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 298208,
+      "sha256": "40bc62dd94e1167cea25ff066c233f83a0d7a0faa508907168e5ccead23b6ccc",
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "file": "before-minesweeper-1440x1000.png",
+      "phase": "before",
+      "scenario": "minesweeper",
+      "route": "#/games/minesweeper",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 270478,
+      "sha256": "f83b9bb9745f16a0a40a127c0218f108e0788f7696a55db5a8e79f46a02854a3",
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "file": "before-zhen-sha-1440x1000.png",
+      "phase": "before",
+      "scenario": "zhen-sha",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 569439,
+      "sha256": "a7015540293661b2f157d4c789b6196abdad7126f3b1add870f9646590966cd1",
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "decorative motion probes match the phase contract under the in-app reduce preference",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage::after animation: expected normal, observed normal; zhen-sha.css .zhen-sha-stage --fx-scan: expected normal, observed normal"
+        }
+      ]
+    },
+    {
+      "file": "after-about-1440x1000.png",
+      "phase": "after",
+      "scenario": "about",
+      "route": "#/about",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 298208,
+      "sha256": "40bc62dd94e1167cea25ff066c233f83a0d7a0faa508907168e5ccead23b6ccc",
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "file": "after-minesweeper-1440x1000.png",
+      "phase": "after",
+      "scenario": "minesweeper",
+      "route": "#/games/minesweeper",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 270478,
+      "sha256": "f83b9bb9745f16a0a40a127c0218f108e0788f7696a55db5a8e79f46a02854a3",
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        }
+      ]
+    },
+    {
+      "file": "after-zhen-sha-1440x1000.png",
+      "phase": "after",
+      "scenario": "zhen-sha",
+      "route": "#/games/zhen-sha?debug=1",
+      "settingsMotion": "reduce",
+      "systemReduced": false,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "rootDataMotion": "reduce",
+      "matchMediaMatches": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 548522,
+      "sha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+      "assertions": [
+        {
+          "name": "document.documentElement data-motion matches the condition contract",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "page has no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page has no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "decorative motion probes match the phase contract under the in-app reduce preference",
+          "pass": true,
+          "detail": "zhen-sha.css .zhen-sha-stage::before animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage::after animation: expected reduced, observed reduced; zhen-sha.css .zhen-sha-stage --fx-scan: expected reduced, observed reduced"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "scenarios": [
+      {
+        "scenario": "about",
+        "beforeFile": "before-about-1440x1000.png",
+        "afterFile": "after-about-1440x1000.png",
+        "beforeSha256": "40bc62dd94e1167cea25ff066c233f83a0d7a0faa508907168e5ccead23b6ccc",
+        "afterSha256": "40bc62dd94e1167cea25ff066c233f83a0d7a0faa508907168e5ccead23b6ccc",
+        "bytesIdentical": true,
+        "visibleVisualDifference": false,
+        "note": "Static appearance is unchanged; the in-app reduce preference only changes transition timing, which the computed-style matrix records."
+      },
+      {
+        "scenario": "minesweeper",
+        "beforeFile": "before-minesweeper-1440x1000.png",
+        "afterFile": "after-minesweeper-1440x1000.png",
+        "beforeSha256": "f83b9bb9745f16a0a40a127c0218f108e0788f7696a55db5a8e79f46a02854a3",
+        "afterSha256": "f83b9bb9745f16a0a40a127c0218f108e0788f7696a55db5a8e79f46a02854a3",
+        "bytesIdentical": true,
+        "visibleVisualDifference": false,
+        "note": "Static appearance is unchanged; the in-app reduce preference only changes transition timing, which the computed-style matrix records."
+      },
+      {
+        "scenario": "zhen-sha",
+        "beforeFile": "before-zhen-sha-1440x1000.png",
+        "afterFile": "after-zhen-sha-1440x1000.png",
+        "beforeSha256": "a7015540293661b2f157d4c789b6196abdad7126f3b1add870f9646590966cd1",
+        "afterSha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+        "bytesIdentical": false,
+        "visibleVisualDifference": true,
+        "note": "The decorative CSS loops are paused at the same phase on both trees; the in-app reduce preference intentionally stops them under the new root-attribute mirror, so the motion layer differs while the static design stays the same."
+      }
+    ],
+    "note": "All screenshots use the same viewport, dark theme, locale, timezone and storage seed (settings.motion=reduce, system prefers-reduced-motion: no-preference) on fixed Before and After product trees. About and Minesweeper static pixels are byte-identical; Zhen Sha pauses its decorative loops at the same phase so the intended reduced-motion difference is visible."
+  },
+  "assertions": [
+    {
+      "name": "every Before / After page / condition computed-style probe matches the contract",
+      "pass": true,
+      "detail": "30 rows across 2 phases x 5 pages x 3 motion conditions"
+    },
+    {
+      "name": "static-scene Before / After screenshot pairs are byte-identical",
+      "pass": true,
+      "detail": "about: identical, minesweeper: identical"
+    },
+    {
+      "name": "the Zhen Sha decorative motion layer differs only because the reduce preference now stops it",
+      "pass": true,
+      "detail": "same scenario, viewport, theme, storage seed and paused animation phase"
+    }
+  ]
+}
