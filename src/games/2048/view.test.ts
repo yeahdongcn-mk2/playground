@@ -1224,13 +1224,19 @@ describe('2048 semantic move sounds', () => {
     expect(playedEvents()).toEqual(['start']);
 
     clearPlayedEvents();
+    const openingBoard = debugState().board;
     press('ArrowLeft');
     expect(playedEvents()).toEqual(['merge']);
+    const mergedBoard = debugState().board;
+    expect(mergedBoard).not.toEqual(openingBoard);
     closeMounted();
 
     const resumed = await mount(MERGE_BOARD, store);
     overlays(resumed).primary.click();
     expect(textOf(resumed, 'status')).toBe('进行中');
+    // Continuing must restore the saved merged run, not reopen the debug
+    // board; the start sound alone cannot tell the two paths apart.
+    expect(debugState().board).toEqual(mergedBoard);
     expect(playedEvents()).toEqual(['start']);
 
     clearPlayedEvents();
