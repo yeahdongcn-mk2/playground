@@ -708,6 +708,28 @@ describe('fixed-step updates', () => {
     expect(quietFrame.paddleHit).toBe(false);
   });
 
+  it('keeps paddleHit true when an early step hits and a later step does not', () => {
+    const options: BreakoutEngineOptions = {
+      initialBall: {
+        x: WIDTH / 2,
+        y: PADDLE_TOP - RADIUS - 0.5,
+        vx: 0,
+        vy: 120,
+      },
+    };
+
+    // Confirm the fixture shape: step 1 hits the top face, step 2 moves away.
+    const twoSingleSteps = makeEngine(options);
+    expect(twoSingleSteps.update(FIXED_STEP_MS).paddleHit).toBe(true);
+    expect(twoSingleSteps.update(FIXED_STEP_MS).paddleHit).toBe(false);
+
+    // A single frame aggregates both steps with logical OR; overwriting with the
+    // last step's value would drop the first hit and return false here.
+    const frame = makeEngine(options).update(2 * FIXED_STEP_MS);
+    expect(frame.steps).toBe(2);
+    expect(frame.paddleHit).toBe(true);
+  });
+
   it('does not depend on how a total frame time is partitioned', () => {
     const options: BreakoutEngineOptions = {
       initialBall: { x: 200, y: 300, vx: 37, vy: -53 },
