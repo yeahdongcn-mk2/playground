@@ -10,6 +10,7 @@ export type Route =
   | { readonly kind: 'daily' }
   | { readonly kind: 'achievements' }
   | { readonly kind: 'about' }
+  | { readonly kind: 'settings' }
   | { readonly kind: 'game'; readonly id: string }
   | { readonly kind: 'online'; readonly roomId: string | null }
   | { readonly kind: 'unknown'; readonly path: string };
@@ -41,6 +42,9 @@ const ACHIEVEMENTS_HREF = '#/achievements';
 
 /** Canonical about-page entry; the hub and the shell share this spelling. */
 const ABOUT_HREF = '#/about';
+
+/** Canonical settings-page entry; the shell entry and route share this spelling. */
+const SETTINGS_HREF = '#/settings';
 
 /** Canonical online Minesweeper entry; mirrors the online client contract. */
 const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
@@ -91,6 +95,10 @@ function splitHash(hash: string): { path: string; query: string } {
  * page. Only that exact segment is recognized; lookalikes such as `#/abouts`
  * or `#/about/extra` stay unknown.
  *
+ * `#/settings` (also `#settings`, with a trailing slash or a query) is the
+ * settings page. Only that exact segment is recognized; lookalikes such as
+ * `#/setting` or `#/settings/extra` stay unknown.
+ *
  * `#/online/minesweeper` is the online room entry. Its optional `room` query
  * is decoded into `roomId` (an empty value means the create/join screen);
  * every other `#/online/*` path stays unknown so the online client keeps
@@ -121,6 +129,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === 'about') {
     return { kind: 'about' };
+  }
+  if (path === 'settings') {
+    return { kind: 'settings' };
   }
   const match = /^games\/([^/]+)$/.exec(path);
   if (match?.[1] && GAME_ID_SEGMENT.test(match[1])) {
@@ -222,4 +233,14 @@ export function achievementsHref(): string {
  */
 export function aboutHref(): string {
   return ABOUT_HREF;
+}
+
+/**
+ * Build the settings-page href for shell links.
+ *
+ * The shell navigation entry and the shell route share this one spelling so a
+ * rename cannot leave one side pointing at an unknown route.
+ */
+export function settingsHref(): string {
+  return SETTINGS_HREF;
 }

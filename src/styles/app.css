@@ -238,6 +238,17 @@ ol {
   color: var(--text);
 }
 
+/* Settings stays readable and tappable at every width, including the narrow
+   shell where the other text nav links collapse. */
+.nav-link--settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
 .icon-button {
   display: grid;
   width: 38px;
@@ -1546,6 +1557,25 @@ kbd {
 
   .nav-link {
     display: none;
+  }
+
+  /* Keep the settings entry visible at 320px and recover horizontal room by
+     tightening the header gaps instead of letting the nav push the shell. */
+  .nav-link--settings {
+    display: inline-flex;
+    padding-inline: 8px;
+  }
+
+  .site-header {
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .site-nav {
+    gap: 4px;
   }
 
   .hero {

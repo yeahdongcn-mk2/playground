@@ -37,7 +37,7 @@ import {
   type OnlineRouteHandle,
 } from './online-route';
 import { PlayHistory } from './play-history';
-import { gameHref, parseRoute } from './router';
+import { gameHref, parseRoute, settingsHref } from './router';
 
 const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
 const FRAMEWORK_DOC_URL = `${REPO_URL}/blob/main/docs/framework.md`;
@@ -90,6 +90,7 @@ const SHELL_HTML = `
       <a class="nav-link nav-link--docs" href="${FRAMEWORK_DOC_URL}" target="_blank" rel="noreferrer">
         框架说明
       </a>
+      <a class="nav-link nav-link--settings" href="${settingsHref()}" data-testid="enter-settings">设置</a>
       <button class="icon-button" type="button" data-action="sound" data-testid="sound-toggle"
         aria-pressed="true" aria-label="关闭音效" title="关闭音效">
         ${SOUND_ICON}
@@ -118,7 +119,8 @@ const SHELL_HTML = `
 export interface AppOptions {
   /**
    * Reload the whole document after a lazy chunk fails (report, records,
-   * ghost wall, daily page, achievements page, about page or online room).
+   * ghost wall, daily page, achievements page, about page, settings page or
+   * online room).
    *
    * A failed dynamic `import()` stays cached in the module map, so re-running
    * the route cannot recover from a transient chunk failure. The default
@@ -155,6 +157,7 @@ export class App {
   private currentOnlineController: AbortController | null = null;
   private currentRecordsController: AbortController | null = null;
   private currentGhostsController: AbortController | null = null;
+  private currentSettingsPage: { dispose: () => void } | null = null;
   private renderToken = 0;
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
@@ -172,7 +175,7 @@ export class App {
     this.soundButton = query<HTMLButtonElement>(this.root, '[data-action="sound"]');
     this.bindChrome();
     this.renderSoundState();
-    this.bindMotion();
+    this.bindSettings();
   }
 
   start(): void {
@@ -205,9 +208,12 @@ export class App {
 
   private bindChrome(): void {
     this.soundButton.addEventListener('click', () => {
-      const enabled = this.audio.toggle();
-      this.renderSoundState();
-      if (enabled) {
+      // Route the header toggle through the shared settings contract so the
+      // settings page receives the same change event as every other writer.
+      const requested = this.audio.enabled ? 'off' : 'on';
+      const effective = this.settings.setSound(requested);
+      this.syncSoundState(effective);
+      if (requested === 'on' && effective === 'on') {
         this.audio.play('blip');
       }
     });
@@ -224,12 +230,16 @@ export class App {
    * when the stored preference or the system media query changes. `<html>`
    * carries `data-motion="reduce"` while reduced motion is effective and
    * `data-motion="system"` otherwise; every game mount reads the same value.
+   *
+   * The same subscription keeps the header sound toggle and the shared audio
+   * service in sync with every settings writer, including the settings page.
    */
-  private bindMotion(): void {
+  private bindSettings(): void {
     this.applyMotionAttribute();
     this.motionDisposers.push(
-      this.settings.subscribe(() => {
+      this.settings.subscribe((settings) => {
         this.applyMotionAttribute();
+        this.syncSoundState(settings.sound);
       }),
     );
     try {
@@ -272,6 +282,15 @@ export class App {
     const label = this.audio.enabled ? '关闭音效' : '开启音效';
     this.soundButton.setAttribute('aria-label', label);
     this.soundButton.title = label;
+  }
+
+  /** Apply one effective sound setting to the audio bus and header button. */
+  private syncSoundState(sound: 'on' | 'off'): void {
+    const enabled = sound === 'on';
+    if (this.audio.enabled !== enabled) {
+      this.audio.setEnabled(enabled);
+    }
+    this.renderSoundState();
   }
 
   private async renderRoute(): Promise<void> {
@@ -548,6 +567,62 @@ export class App {
           this.root.dataset.route = 'about';
           this.renderRouteError(
             '关于页加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+      }
+      return;
+    }
+
+    if (route.kind === 'settings') {
+      // Mirror the other lazy pages: paint a Chinese loading status before the
+      // chunk resolves, reload on a chunk failure (the failed import stays
+      // cached), retry a render failure in place, and guard every continuation
+      // with the render token so a late import cannot overwrite a newer route.
+      this.view.className = 'view view--settings';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderSettingsLoading();
+
+      let settingsModule: typeof import('./settings-page') | null = null;
+      try {
+        settingsModule = await import('./settings-page');
+      } catch (error) {
+        if (token === this.renderToken) {
+          console.error('Failed to load the settings page', error);
+          this.root.dataset.route = 'settings';
+          this.renderRouteError(
+            '设置页加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        }
+        return;
+      }
+
+      if (settingsModule === null || token !== this.renderToken) {
+        return;
+      }
+
+      try {
+        const page = settingsModule.renderSettingsPage({
+          settings: this.settings,
+          audio: this.audio,
+        });
+        this.currentSettingsPage = page;
+        this.view.className = 'view view--settings';
+        this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
+        document.title = `${page.title} · Playground Arcade`;
+      } catch (error) {
+        this.destroyCurrentSettingsRoute();
+        // A render-time failure is not a cached chunk failure: retry in place.
+        if (token === this.renderToken) {
+          console.error('Failed to render the settings page', error);
+          this.root.dataset.route = 'settings';
+          this.renderRouteError(
+            '设置页加载失败',
             '请检查网络后重试，或先返回大厅。',
             true,
           );
@@ -912,6 +987,7 @@ export class App {
     this.destroyCurrentOnlineRoute();
     this.destroyCurrentRecordsRoute();
     this.destroyCurrentGhostsRoute();
+    this.destroyCurrentSettingsRoute();
   }
 
   private destroyCurrentOnlineRoute(): void {
@@ -954,6 +1030,23 @@ export class App {
   private destroyCurrentGhostsRoute(): void {
     this.currentGhostsController?.abort();
     this.currentGhostsController = null;
+  }
+
+  /**
+   * Dispose the mounted settings page so its shared-settings subscription
+   * cannot keep the detached controls alive or touch them after a route leave.
+   */
+  private destroyCurrentSettingsRoute(): void {
+    const page = this.currentSettingsPage;
+    this.currentSettingsPage = null;
+    if (page === null) {
+      return;
+    }
+    try {
+      page.dispose();
+    } catch (error) {
+      console.error('Failed to dispose the settings page', error);
+    }
   }
 }
 
@@ -1135,7 +1228,17 @@ function renderAboutLoading(): string {
   return renderLoadingStatus('正在加载关于页…');
 }
 
-/** One Chinese status region shared by the game, report, records, ghost wall, daily, achievements and about loading states. */
+/**
+ * Loading placeholder for the lazily imported settings page.
+ *
+ * The copy is static, so the status region never echoes the hash before the
+ * page reads the shared settings contract.
+ */
+function renderSettingsLoading(): string {
+  return renderLoadingStatus('正在加载设置页…');
+}
+
+/** One Chinese status region shared by the game, report, records, ghost wall, daily, achievements, about and settings loading states. */
 function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">

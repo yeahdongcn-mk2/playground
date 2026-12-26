@@ -1,0 +1,284 @@
+/*
+ * Lazily loaded settings page. All motion-sensitive transitions are covered
+ * by the global reduced-motion rules in src/styles/app.css (including the
+ * `<html data-motion="reduce">` mirror owned by the shell), so this page keeps
+ * a single layout block and does not add a second media query.
+ */
+
+.view--settings {
+  min-width: 0;
+}
+
+.settings-page {
+  display: grid;
+  gap: clamp(20px, 4vw, 32px);
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 48px) 0 0;
+  min-width: 0;
+}
+
+.settings-page__header {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-page__header h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.settings-page__lede {
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.settings-page__groups {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.settings-card {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(18px, 4vw, 26px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: rgba(11, 18, 32, 0.72);
+}
+
+.settings-card__head {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-card__head h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.settings-card__hint {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Custom switch: the real checkbox covers the whole 44px-tall label so the
+   touch target and keyboard focus target match the visible row. */
+.settings-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.settings-switch__input,
+.settings-choice__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* `.settings-choice` has a 1px border, so its padding box is 2px smaller than
+   the 44px label. Stretch the real radio over the full border box so its own
+   hit target stays >=44px at every width. */
+.settings-choice__input {
+  inset: -1px;
+  width: auto;
+  height: auto;
+}
+
+.settings-switch__track {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 52px;
+  height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.settings-switch__track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  content: "";
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.settings-switch__input:checked ~ .settings-switch__track {
+  border-color: rgba(34, 211, 238, 0.6);
+  background: rgba(34, 211, 238, 0.26);
+}
+
+.settings-switch__input:checked ~ .settings-switch__track::after {
+  background: var(--cyan-bright);
+  transform: translateX(22px);
+}
+
+.settings-switch__input:focus-visible ~ .settings-switch__track,
+.settings-choice__input:focus-visible ~ .settings-choice__dot {
+  outline: 2px solid var(--cyan-bright);
+  outline-offset: 3px;
+}
+
+.settings-switch__label {
+  font-weight: 700;
+}
+
+.settings-volume__label {
+  display: inline-block;
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.settings-volume__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-volume__input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.settings-volume__value {
+  min-width: 3ch;
+  color: var(--cyan-bright);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.settings-volume__unit {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.settings-motion {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-motion legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.settings-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(15, 26, 44, 0.55);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.settings-choice:hover {
+  border-color: var(--border-strong);
+  background: rgba(15, 26, 44, 0.85);
+}
+
+.settings-choice__dot {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.8);
+}
+
+.settings-choice__dot::after {
+  position: absolute;
+  inset: 4px;
+  border-radius: 999px;
+  background: var(--cyan-bright);
+  content: "";
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.settings-choice__input:checked ~ .settings-choice__dot {
+  border-color: rgba(34, 211, 238, 0.7);
+}
+
+.settings-choice__input:checked ~ .settings-choice__dot::after {
+  opacity: 1;
+}
+
+.settings-choice__input:checked ~ .settings-choice__text {
+  color: var(--text);
+}
+
+.settings-choice__text {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.settings-page__footer {
+  display: flex;
+  min-width: 0;
+}
+
+.settings-page__home {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 560px) {
+  .settings-page {
+    padding-top: 20px;
+  }
+
+  .settings-card {
+    border-radius: 20px;
+  }
+}

@@ -16,6 +16,7 @@ import {
   parseRoute,
   recordsHref,
   reportHref,
+  settingsHref,
 } from './router';
 
 describe('parseRoute', () => {
@@ -221,6 +222,44 @@ describe('parseRoute', () => {
   it('exposes one canonical about href', () => {
     expect(aboutHref()).toBe('#/about');
     expect(parseRoute(aboutHref())).toEqual({ kind: 'about' });
+  });
+
+  it('parses the settings page entry', () => {
+    for (const hash of [
+      '#/settings',
+      '#settings',
+      '#/settings/',
+      '#settings/',
+      '#//settings',
+      '#/settings//',
+      '#/settings?from=hub',
+      '#/settings/?from=hub',
+      '#settings?from=hub',
+      '#/settings?from=hub&utm=share',
+    ]) {
+      expect(parseRoute(hash)).toEqual({ kind: 'settings' });
+    }
+  });
+
+  it('keeps settings lookalikes and other casing unknown', () => {
+    for (const [hash, path] of [
+      ['#/Settings', 'Settings'],
+      ['#/SETTINGS', 'SETTINGS'],
+      ['#/setting', 'setting'],
+      ['#/settingsx', 'settingsx'],
+      ['#/settingss', 'settingss'],
+      ['#/xsettings', 'xsettings'],
+      ['#/settings/extra', 'settings/extra'],
+      ['#/settings/extra/', 'settings/extra'],
+      ['#/settings//extra', 'settings//extra'],
+    ] as const) {
+      expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
+    }
+  });
+
+  it('exposes one canonical settings href', () => {
+    expect(settingsHref()).toBe('#/settings');
+    expect(parseRoute(settingsHref())).toEqual({ kind: 'settings' });
   });
 
   it('rejects malformed and unknown game routes', () => {

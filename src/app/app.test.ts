@@ -65,6 +65,13 @@ const aboutModuleGate = vi.hoisted(() => ({
   resolved: 0,
 }));
 
+// The settings page is the sixth lazy page; its loading, failure and
+// route-race cases gate the dynamic module the same way.
+const settingsModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+  resolved: 0,
+}));
+
 // The ghost wall reuses the same gated lazy import for its loading, failure
 // and route-race cases.
 const ghostsModuleGate = vi.hoisted(() => ({
@@ -498,6 +505,28 @@ async function waitForAboutFailure(
   await vi.waitFor(
     () => {
       expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
+}
+
+/** Let the lazily imported settings page mount its content. */
+async function waitForSettingsPage(root: HTMLElement): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(
+        root.querySelector('#view [data-testid="settings-page"]'),
+      ).not.toBeNull();
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
+}
+
+/** Let the settings route finish rendering its failure page. */
+async function waitForSettingsFailure(root: HTMLElement): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe('设置页加载失败');
     },
     { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
   );
@@ -1382,6 +1411,429 @@ describe('App about page lazy loading contract', () => {
     expect(APP_SOURCE).not.toMatch(
       /(?:^|\n)\s*(?:import|export)\s[^;\n]*['"][^'"]*about-page/,
     );
+  });
+});
+
+describe('App settings route', () => {
+  const SETTINGS_SOUND_KEY = 'playground:v1:settings.sound';
+  const SETTINGS_VOLUME_KEY = 'playground:v1:settings.volume';
+  const SETTINGS_MOTION_KEY = 'playground:v1:settings.motion';
+
+  function settingsInput(
+    root: ParentNode,
+    testId: string,
+  ): HTMLInputElement {
+    const input = root.querySelector<HTMLInputElement>(
+      `#view [data-testid="${testId}"]`,
+    );
+    expect(input, `missing settings input ${testId}`).not.toBeNull();
+    return input as HTMLInputElement;
+  }
+
+  it('adds a top-bar settings entry with the expected href and accessible name', async () => {
+    const { root } = await startAt('#/');
+    const nav = root.querySelector('.site-nav');
+    expect(nav).not.toBeNull();
+    const entry = nav?.querySelector<HTMLAnchorElement>(
+      '[data-testid="enter-settings"]',
+    );
+    expect(entry).not.toBeNull();
+    expect(entry?.tagName).toBe('A');
+    expect(entry?.getAttribute('href')).toBe('#/settings');
+    expect(entry?.textContent?.trim()).toBe('设置');
+    const accessibleName =
+      entry?.getAttribute('aria-label') ?? entry?.textContent?.trim();
+    expect(accessibleName).toBe('设置');
+
+    // The existing nav entries and the sound toggle stay in the same nav.
+    expect(
+      nav?.querySelector<HTMLAnchorElement>('a[href="#/"]')?.textContent?.trim(),
+    ).toBe('大厅');
+    expect(
+      nav?.querySelector(
+        'a[href="https://github.com/yeahdongcn-mk2/playground/blob/main/docs/framework.md"]',
+      ),
+    ).not.toBeNull();
+    expect(nav?.querySelector('[data-testid="sound-toggle"]')).not.toBeNull();
+    expect(
+      nav?.querySelector(
+        'a[href="https://github.com/yeahdongcn-mk2/playground"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('lazily dispatches #/settings through the loading state into the settings page', async () => {
+    let release!: () => void;
+    settingsModuleGate.resolved = 0;
+    settingsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./settings-page', async (importOriginal) => {
+      await settingsModuleGate.pending;
+      const actual = await importOriginal();
+      settingsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/settings');
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载设置页');
+      expect(root.dataset.route).toBe('settings');
+      expect(root.querySelector('#view')?.className).toBe('view view--settings');
+      expect(root.querySelector('#view')?.getAttribute('aria-busy')).toBe('true');
+      expect(
+        root.querySelector('#view [data-testid="settings-page"]'),
+      ).toBeNull();
+
+      release();
+      await waitForSettingsPage(root);
+
+      expect(root.dataset.route).toBe('settings');
+      expect(document.title).toBe('设置 · Playground Arcade');
+      expect(root.querySelector('#view')?.className).toBe('view view--settings');
+      expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+
+      const page = root.querySelector<HTMLElement>(
+        '#view [data-testid="settings-page"]',
+      );
+      expect(page).not.toBeNull();
+      expect(page?.querySelector('h1')?.textContent).toBe('设置');
+      const home = page?.querySelector<HTMLAnchorElement>(
+        '[data-testid="settings-home"]',
+      );
+      expect(home?.getAttribute('href')).toBe('#/');
+      expect(home?.textContent).toBe('返回大厅');
+
+      expect(settingsInput(root, 'settings-sound').checked).toBe(true);
+      expect(settingsInput(root, 'settings-volume').value).toBe('100');
+      expect(
+        page?.querySelector('[data-testid="settings-volume-value"]')?.textContent,
+      ).toBe('100');
+      expect(settingsInput(root, 'settings-motion-system').checked).toBe(true);
+      expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(false);
+    } finally {
+      settingsModuleGate.pending = null;
+      vi.doUnmock('./settings-page');
+      vi.resetModules();
+    }
+  });
+
+  it('reloads the page on a settings chunk failure and recovers once the chunk is available', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./settings-page', () => {
+      throw new Error('settings page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/settings', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForSettingsFailure(root);
+
+      expect(root.dataset.route).toBe('settings');
+      expect(root.querySelector('#view .route-error h1')?.textContent).toBe(
+        '设置页加载失败',
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(
+        root.querySelector('#view [data-testid="settings-page"]'),
+      ).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the settings page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      expect(reloads).toBe(1);
+      root.remove();
+    } finally {
+      vi.doUnmock('./settings-page');
+      vi.resetModules();
+    }
+
+    const recovered = await startAt('#/settings');
+    await waitForSettingsPage(recovered.root);
+    expect(recovered.root.dataset.route).toBe('settings');
+    expect(
+      recovered.root.querySelector('#view [data-testid="settings-page"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for a settings render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./settings-page', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./settings-page')>();
+      return {
+        ...actual,
+        renderSettingsPage: (options: Parameters<typeof actual.renderSettingsPage>[0]) => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error('settings render failed');
+          }
+          return actual.renderSettingsPage(options);
+        },
+      };
+    });
+
+    try {
+      const { root } = await startAt('#/settings', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForSettingsFailure(root);
+      expect(attempts).toBe(1);
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the settings page',
+        expect.any(Error),
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      await waitForSettingsPage(root);
+      expect(attempts).toBe(2);
+      expect(reloads).toBe(0);
+      expect(
+        root.querySelector('#view [data-testid="settings-page"]'),
+      ).not.toBeNull();
+    } finally {
+      vi.doUnmock('./settings-page');
+      vi.resetModules();
+    }
+  });
+
+  it('clears the mounted settings page and its subscription when switching routes', async () => {
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'on');
+    const { root, app } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+    const sound = settingsInput(root, 'settings-sound');
+    expect(sound.checked).toBe(true);
+
+    navigate('#/');
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(root.querySelector('#view [data-testid="settings-page"]')).toBeNull();
+    expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+
+    // A later settings write must not touch the detached page's controls or
+    // throw through the shell's own subscription.
+    app.settings.setSound('off');
+    expect(sound.checked).toBe(true);
+    expect(
+      root.querySelector('[data-testid="sound-toggle"]')?.getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('does not let a late settings import overwrite a newer route', async () => {
+    let release!: () => void;
+    settingsModuleGate.resolved = 0;
+    settingsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./settings-page', async (importOriginal) => {
+      await settingsModuleGate.pending;
+      const actual = await importOriginal();
+      settingsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/settings');
+
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      await vi.waitFor(
+        () => {
+          expect(settingsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('街机厅开场');
+      expect(root.querySelector('#view [data-testid="settings-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      settingsModuleGate.pending = null;
+      vi.doUnmock('./settings-page');
+      vi.resetModules();
+    }
+  });
+
+  it('shows the contract defaults when stored settings are invalid', async () => {
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'maybe');
+    window.localStorage.setItem(SETTINGS_VOLUME_KEY, 'abc');
+    window.localStorage.setItem(SETTINGS_MOTION_KEY, 'sideways');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { root } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+
+    expect(settingsInput(root, 'settings-sound').checked).toBe(true);
+    expect(settingsInput(root, 'settings-volume').value).toBe('100');
+    expect(
+      root.querySelector('#view [data-testid="settings-volume-value"]')
+        ?.textContent,
+    ).toBe('100');
+    expect(settingsInput(root, 'settings-motion-system').checked).toBe(true);
+    expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(false);
+    expect(document.documentElement.dataset.motion).toBe('system');
+
+    // Rendering the page never writes or deletes the invalid keys.
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('maybe');
+    expect(window.localStorage.getItem(SETTINGS_VOLUME_KEY)).toBe('abc');
+    expect(window.localStorage.getItem(SETTINGS_MOTION_KEY)).toBe('sideways');
+  });
+
+  it('writes volume, motion and sound immediately and updates the root motion attribute', async () => {
+    stubMotionMedia(false);
+    const { root } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+
+    // Volume: write settings.volume and update the visible current value.
+    const volume = settingsInput(root, 'settings-volume');
+    volume.value = '42';
+    volume.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(window.localStorage.getItem(SETTINGS_VOLUME_KEY)).toBe('42');
+    expect(volume.value).toBe('42');
+    expect(
+      root.querySelector('#view [data-testid="settings-volume-value"]')
+        ?.textContent,
+    ).toBe('42');
+
+    // Motion: write settings.motion and mirror the effective value on <html>.
+    const reduce = settingsInput(root, 'settings-motion-reduce');
+    reduce.checked = true;
+    reduce.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(SETTINGS_MOTION_KEY)).toBe('reduce');
+    expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(reduce.getAttribute('aria-checked')).toBe('true');
+    const system = settingsInput(root, 'settings-motion-system');
+    expect(system.checked).toBe(false);
+
+    system.checked = true;
+    system.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(SETTINGS_MOTION_KEY)).toBe('system');
+    expect(document.documentElement.dataset.motion).toBe('system');
+
+    // Sound: write settings.sound and immediately sync the header toggle.
+    const sound = settingsInput(root, 'settings-sound');
+    const headerToggle = root.querySelector<HTMLButtonElement>(
+      '[data-testid="sound-toggle"]',
+    );
+    expect(headerToggle).not.toBeNull();
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('true');
+    sound.checked = false;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('off');
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(headerToggle?.getAttribute('aria-label')).toBe('开启音效');
+  });
+
+  it('keeps the header sound-toggle and the page settings-sound in sync both ways', async () => {
+    const { root } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+    const sound = settingsInput(root, 'settings-sound');
+    const headerToggle = root.querySelector<HTMLButtonElement>(
+      '[data-testid="sound-toggle"]',
+    );
+    expect(headerToggle).not.toBeNull();
+
+    // Page -> header.
+    sound.checked = false;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('off');
+
+    // Header -> page.
+    headerToggle?.click();
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('true');
+    expect(headerToggle?.getAttribute('aria-label')).toBe('关闭音效');
+    expect(sound.checked).toBe(true);
+    expect(sound.getAttribute('aria-checked')).toBe('true');
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('on');
+
+    // Page -> header again (disable), and header -> page when re-enabling.
+    sound.checked = false;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(sound.checked).toBe(false);
+    headerToggle?.click();
+    expect(sound.checked).toBe(true);
+    expect(headerToggle?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('makes no network requests on the settings route or while changing controls', async () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('no network')));
+    const openSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const sendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const WebSocketSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubGlobal('WebSocket', WebSocketSpy);
+
+    const { root } = await startAt('#/settings');
+    await waitForSettingsPage(root);
+
+    const volume = settingsInput(root, 'settings-volume');
+    volume.value = '55';
+    volume.dispatchEvent(new Event('input', { bubbles: true }));
+    const reduce = settingsInput(root, 'settings-motion-reduce');
+    reduce.checked = true;
+    reduce.dispatchEvent(new Event('change', { bubbles: true }));
+    const sound = settingsInput(root, 'settings-sound');
+    sound.checked = false;
+    sound.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(WebSocketSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('App settings page lazy loading contract', () => {
+  const APP_SOURCE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'app.ts'),
+    'utf8',
+  );
+
+  it('reaches the settings page only through a dynamic import', () => {
+    expect(APP_SOURCE).toMatch(/import\('\.\/settings-page'\)/);
+    expect(APP_SOURCE).not.toMatch(
+      /(?:^|\n)\s*(?:import|export)\s[^;\n]*['"][^'"]*settings-page/,
+    );
+  });
+
+  it('links the shell entry to the canonical settings route', () => {
+    expect(APP_SOURCE).toContain('data-testid="enter-settings"');
+    expect(APP_SOURCE).toContain('href="${settingsHref()}"');
   });
 });
 
