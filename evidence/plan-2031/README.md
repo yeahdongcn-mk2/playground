@@ -76,8 +76,11 @@ After 复现 pin 使用 `origin/main` 上的产品提交 `934bba3e`；本子任�
 | `after-settings-adjusted-320x640.png` | After | 设置页调整后状态 | 320×640 | 47451 | `f27f52dfd02dbee4d3d756ae925dbcff49b42cb76383b567927c4dd67467837f` |
 
 两组 Before / After 同场景对照（大厅、`#/settings` 默认路由）与两组 After 默认态 →
-调整后状态对照（音量 / 动画 / 音效）在两个视口都有可见差异。所有 10 张截图都通过了
-逐张 DOM、布局、存储、交互、触控目标与零网络断言，全部断言汇总在
+调整后状态对照（音量 / 动画 / 音效）在两个视口的截图字节均不同（sha256 不同，报告
+`comparisons[].bytesDiffer` 仅断言字节差异；用户可见状态变化由逐张截图及 DOM / 状态
+断言验证）。所有 10 张截图都通过了各自的逐张 DOM、布局、存储与零网络断言；
+After 的设置入口与设置页控件另通过 44px 触控目标断言，调整后状态另逐项断言交互后的
+存储与 DOM 变化。全部断言汇总在
 `capture-report.json` 的 `screenshots[].assertions`、`screenshots[].transitions` 与顶层
 `assertions`。
 

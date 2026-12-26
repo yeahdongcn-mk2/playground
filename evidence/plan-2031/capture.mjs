@@ -1022,7 +1022,7 @@ function stripBytes(shot) {
 }
 
 function comparison(kind, scenario, viewport, left, right) {
-  const bytesIdentical = left.sha256 === right.sha256;
+  const bytesDiffer = left.sha256 !== right.sha256;
   return {
     kind,
     scenario,
@@ -1032,8 +1032,7 @@ function comparison(kind, scenario, viewport, left, right) {
     afterFile: right.file,
     beforeSha256: left.sha256,
     afterSha256: right.sha256,
-    bytesIdentical,
-    visibleVisualDifference: !bytesIdentical,
+    bytesDiffer,
   };
 }
 
@@ -1130,28 +1129,28 @@ try {
       detail: `${String(screenshots.length)} shots across 2 phases x 2 scenes x 2 viewports (settings has default + adjusted states)`,
     },
     {
-      name: 'every Before / After pair shows the settings entry or settings page',
+      name: 'every Before / After pair has different screenshot bytes',
       pass: comparisons
         .filter((item) => item.kind === 'before-after')
-        .every((item) => item.visibleVisualDifference && !item.bytesIdentical),
+        .every((item) => item.bytesDiffer),
       detail: comparisons
         .filter((item) => item.kind === 'before-after')
         .map(
           (item) =>
-            `${item.scenario}@${item.viewportId}: ${item.beforeSha256 === item.afterSha256 ? 'identical' : 'different'}`,
+            `${item.scenario}@${item.viewportId}: ${item.bytesDiffer ? 'bytes differ' : 'bytes identical'}`,
         )
         .join(', '),
     },
     {
-      name: 'the adjusted settings state differs visibly from the default state at both viewports',
+      name: 'the adjusted settings state has different screenshot bytes from the default state at both viewports',
       pass: comparisons
         .filter((item) => item.kind === 'state-change')
-        .every((item) => item.visibleVisualDifference && !item.bytesIdentical),
+        .every((item) => item.bytesDiffer),
       detail: comparisons
         .filter((item) => item.kind === 'state-change')
         .map(
           (item) =>
-            `${item.scenario}@${item.viewportId}: ${item.beforeSha256 === item.afterSha256 ? 'identical' : 'different'}`,
+            `${item.scenario}@${item.viewportId}: ${item.bytesDiffer ? 'bytes differ' : 'bytes identical'}`,
         )
         .join(', '),
     },

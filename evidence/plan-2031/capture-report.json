@@ -2178,8 +2178,7 @@
       "afterFile": "after-hub-1440x1000.png",
       "beforeSha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
       "afterSha256": "ef9e7d73659976972a4b3cff877026fc0f31781f650f3e2d341ab68f9ec0d5b9",
-      "bytesIdentical": false,
-      "visibleVisualDifference": true
+      "bytesDiffer": true
     },
     {
       "kind": "before-after",
@@ -2193,8 +2192,7 @@
       "afterFile": "after-settings-default-1440x1000.png",
       "beforeSha256": "a242683bbb6bd3870659239cbaa922da326af48e890b7325e404a5de40e38e75",
       "afterSha256": "dd0d6ac098fec3e593d01e3bea8d8e00392f7aeb943cb8a9f64ad49719426044",
-      "bytesIdentical": false,
-      "visibleVisualDifference": true
+      "bytesDiffer": true
     },
     {
       "kind": "state-change",
@@ -2208,8 +2206,7 @@
       "afterFile": "after-settings-adjusted-1440x1000.png",
       "beforeSha256": "dd0d6ac098fec3e593d01e3bea8d8e00392f7aeb943cb8a9f64ad49719426044",
       "afterSha256": "9b8ef827ba8f8bea5b1ce8ca31d2eeff08c045787b0fdd3817a487b6086a7401",
-      "bytesIdentical": false,
-      "visibleVisualDifference": true
+      "bytesDiffer": true
     },
     {
       "kind": "before-after",
@@ -2223,8 +2220,7 @@
       "afterFile": "after-hub-320x640.png",
       "beforeSha256": "4449c4ca32b25f2d764f3a667d4f4e0bc72f3746053833933df46cd230bb8265",
       "afterSha256": "db7d899cc0a4b7e9f50745c5e01b257d8eec43e278be8b3e91c6e132f3728934",
-      "bytesIdentical": false,
-      "visibleVisualDifference": true
+      "bytesDiffer": true
     },
     {
       "kind": "before-after",
@@ -2238,8 +2234,7 @@
       "afterFile": "after-settings-default-320x640.png",
       "beforeSha256": "c7359138b7639698d76f50473c35e1381da4af5769a8c7d25b9ff2415756ceec",
       "afterSha256": "f859f18c6bb1d0fe41f8ea5d6fb86b0e08f7292e578933d87123ef4ffc55eeba",
-      "bytesIdentical": false,
-      "visibleVisualDifference": true
+      "bytesDiffer": true
     },
     {
       "kind": "state-change",
@@ -2253,8 +2248,7 @@
       "afterFile": "after-settings-adjusted-320x640.png",
       "beforeSha256": "f859f18c6bb1d0fe41f8ea5d6fb86b0e08f7292e578933d87123ef4ffc55eeba",
       "afterSha256": "f27f52dfd02dbee4d3d756ae925dbcff49b42cb76383b567927c4dd67467837f",
-      "bytesIdentical": false,
-      "visibleVisualDifference": true
+      "bytesDiffer": true
     }
   ],
   "assertions": [
@@ -2264,14 +2258,14 @@
       "detail": "10 shots across 2 phases x 2 scenes x 2 viewports (settings has default + adjusted states)"
     },
     {
-      "name": "every Before / After pair shows the settings entry or settings page",
+      "name": "every Before / After pair has different screenshot bytes",
       "pass": true,
-      "detail": "hub@1440x1000: different, settings-default@1440x1000: different, hub@320x640: different, settings-default@320x640: different"
+      "detail": "hub@1440x1000: bytes differ, settings-default@1440x1000: bytes differ, hub@320x640: bytes differ, settings-default@320x640: bytes differ"
     },
     {
-      "name": "the adjusted settings state differs visibly from the default state at both viewports",
+      "name": "the adjusted settings state has different screenshot bytes from the default state at both viewports",
       "pass": true,
-      "detail": "settings-adjustment@1440x1000: different, settings-adjustment@320x640: different"
+      "detail": "settings-adjustment@1440x1000: bytes differ, settings-adjustment@320x640: bytes differ"
     }
   ]
 }

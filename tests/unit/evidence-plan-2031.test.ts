@@ -210,8 +210,7 @@ interface Comparison {
   readonly afterFile: string;
   readonly beforeSha256: string;
   readonly afterSha256: string;
-  readonly bytesIdentical: boolean;
-  readonly visibleVisualDifference: boolean;
+  readonly bytesDiffer: boolean;
 }
 
 interface Report {
@@ -634,10 +633,41 @@ describe('evidence/plan-2031 files and README contract', () => {
         `README relative link is missing: ${target}`,
       ).toBe(true);
     }
+    const tableRows = README.split(/\r?\n/)
+      .filter((line) => line.trimStart().startsWith('|'))
+      .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
+      .filter(
+        (cells) =>
+          cells.length === 6 &&
+          cells[0]?.startsWith('`') === true &&
+          cells[0].endsWith('.png`'),
+      );
+    expect(tableRows.map((cells) => cells[0]).sort()).toEqual(
+      SHOTS.map((shot) => `\`${shot.file}\``).sort(),
+    );
     for (const shot of SHOTS) {
-      expect(README, `${shot.file} in README`).toContain(shot.file);
-      expect(README, `${shot.file} sha256 in README`).toContain(shot.sha256);
-      expect(README, `${shot.file} bytes in README`).toContain(String(shot.bytes));
+      const rows = tableRows.filter((cells) => cells[0] === `\`${shot.file}\``);
+      expect(rows, `${shot.file} README table row`).toHaveLength(1);
+      const cells = rows[0] ?? [];
+      expect(cells, `${shot.file} README table columns`).toHaveLength(6);
+      expect(cells[0]).toBe(`\`${shot.file}\``);
+      expect(cells[1]).toBe(shot.phase === 'before' ? 'Before' : 'After');
+      expect(cells[2], `${shot.file} scene in README row`).toBe(
+        shot.scene === 'hub'
+          ? '大厅'
+          : shot.phase === 'before'
+            ? '设置路由（未找到页）'
+            : shot.stateId === 'default'
+              ? '设置页默认态'
+              : '设置页调整后状态',
+      );
+      expect(cells[3]).toBe(`${String(shot.width)}×${String(shot.height)}`);
+      expect(cells[4], `${shot.file} bytes in README row`).toBe(
+        String(shot.bytes),
+      );
+      expect(cells[5], `${shot.file} sha256 in README row`).toBe(
+        `\`${shot.sha256}\``,
+      );
     }
   });
 
@@ -1118,7 +1148,7 @@ describe('evidence/plan-2031 capture report contract', () => {
     }
   });
 
-  it('proves every same-scenario Before/After pair and default-to-adjusted pair differs visibly', () => {
+  it('proves every same-scenario Before/After pair and default-to-adjusted pair has different screenshot bytes', () => {
     expect(REPORT.comparisons).toHaveLength(EXPECTED_COMPARISONS.length);
     const byFile = new Map(SHOTS.map((shot) => [shot.file, shot]));
     for (const [index, expected] of EXPECTED_COMPARISONS.entries()) {
@@ -1138,8 +1168,22 @@ describe('evidence/plan-2031 capture report contract', () => {
       expect(afterShot, `comparison after ${expected.afterFile}`).toBeDefined();
       expect(item.beforeSha256).toBe(beforeShot?.sha256);
       expect(item.afterSha256).toBe(afterShot?.sha256);
-      expect(item.bytesIdentical).toBe(false);
-      expect(item.visibleVisualDifference).toBe(true);
+      expect(item.viewport).toEqual({
+        width: beforeShot?.width,
+        height: beforeShot?.height,
+      });
+      expect(Object.keys(item).sort()).toEqual([
+        'afterFile',
+        'afterSha256',
+        'beforeFile',
+        'beforeSha256',
+        'bytesDiffer',
+        'kind',
+        'scenario',
+        'viewport',
+        'viewportId',
+      ]);
+      expect(item.bytesDiffer).toBe(true);
       expect(item.beforeSha256).not.toBe(item.afterSha256);
       expect(item.beforeFile).not.toBe(item.afterFile);
     }
@@ -1148,8 +1192,8 @@ describe('evidence/plan-2031 capture report contract', () => {
   it('requires every report-level assertion to pass', () => {
     expect(REPORT.assertions.map((assertion) => assertion.name)).toEqual([
       'all ten screenshots pass their per-shot DOM, layout, state and touch-target assertions',
-      'every Before / After pair shows the settings entry or settings page',
-      'the adjusted settings state differs visibly from the default state at both viewports',
+      'every Before / After pair has different screenshot bytes',
+      'the adjusted settings state has different screenshot bytes from the default state at both viewports',
     ]);
     expect(REPORT.assertions.every((assertion) => assertion.pass)).toBe(true);
   });
