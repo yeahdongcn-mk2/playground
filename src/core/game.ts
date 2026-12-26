@@ -31,6 +31,9 @@ export interface GameServices {
    * that mount a game without a controller keep the existing behavior.
    */
   readonly gamepad?: GamepadRuntime;
+  /**
+   * 每次挂载按当前 settings.motion 与 matchMedia('(prefers-reduced-motion: reduce)') 重新计算的生效减弱动画值。
+   */
   readonly reduceMotion: boolean;
 }
 

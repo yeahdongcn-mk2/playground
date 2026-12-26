@@ -1,0 +1,499 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Structural guard for the settings documentation contract (Issue #2032 t1).
+ *
+ * The three-source contract is intentionally split by location: README.md
+ * must keep the user-facing settings entry, keys, defaults, invalid-value
+ * fallback, network/account limits, save round trip and Before/After evidence
+ * index; docs/framework.md must keep the GameServices/audio/motion/route
+ * details; src/core/game.ts must keep the mount-time reduceMotion comment.
+ *
+ * `collectProblems()` is the single checker. The mutation cases at the bottom
+ * delete or alter each required fact and prove the checker fails, so a
+ * rewritten document cannot silently drop one of the guarantees.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+function read(path: string): string {
+  return readFileSync(join(ROOT, path), 'utf8');
+}
+
+const README = read('README.md');
+const FRAMEWORK = read('docs/framework.md');
+const GAME_SOURCE = read('src/core/game.ts');
+
+type TargetId =
+  | 'readmeOverview'
+  | 'readmeSave'
+  | 'readmeVerification'
+  | 'readmeLimits'
+  | 'frameworkContract'
+  | 'frameworkRoutes'
+  | 'frameworkSettings'
+  | 'frameworkAudio'
+  | 'frameworkMotion'
+  | 'gameServices';
+
+type DocKey = 'readme' | 'framework' | 'gameSource';
+
+interface Docs {
+  readonly readme: string;
+  readonly framework: string;
+  readonly gameSource: string;
+}
+
+interface TargetSpec {
+  readonly id: TargetId;
+  readonly label: string;
+  readonly doc: DocKey;
+  readonly start: string;
+  readonly end: string;
+}
+
+const TARGET_SPECS: readonly TargetSpec[] = [
+  {
+    id: 'readmeOverview',
+    label: 'README「游戏与框架总览」',
+    doc: 'readme',
+    start: '## 游戏与框架总览',
+    end: '\n## ',
+  },
+  {
+    id: 'readmeSave',
+    label: 'README「存档导出与导入」',
+    doc: 'readme',
+    start: '## 存档导出与导入',
+    end: '\n## ',
+  },
+  {
+    id: 'readmeVerification',
+    label: 'README「验证」',
+    doc: 'readme',
+    start: '## 验证',
+    end: '\n## ',
+  },
+  {
+    id: 'readmeLimits',
+    label: 'README「已知限制」',
+    doc: 'readme',
+    start: '## 已知限制',
+    end: '\n## ',
+  },
+  {
+    id: 'frameworkContract',
+    label: 'docs/framework.md 第 4 节',
+    doc: 'framework',
+    start: '## 4. 游戏契约',
+    end: '\n## ',
+  },
+  {
+    id: 'frameworkRoutes',
+    label: 'docs/framework.md 第 5 节',
+    doc: 'framework',
+    start: '## 5. 生命周期与路由',
+    end: '\n## ',
+  },
+  {
+    id: 'frameworkSettings',
+    label: 'docs/framework.md 5.2 设置页',
+    doc: 'framework',
+    start: '### 5.2 设置页（`#/settings`）',
+    end: '\n## ',
+  },
+  {
+    id: 'frameworkAudio',
+    label: 'docs/framework.md「音效（core/audio.ts）」',
+    doc: 'framework',
+    start: '### 音效（`core/audio.ts`）',
+    end: '\n### ',
+  },
+  {
+    id: 'frameworkMotion',
+    label: 'docs/framework.md「动画偏好与根属性」',
+    doc: 'framework',
+    start: '### 动画偏好与根属性（`settings.motion` / `src/app/app.ts`）',
+    end: '\n### ',
+  },
+  {
+    id: 'gameServices',
+    label: 'src/core/game.ts GameServices',
+    doc: 'gameSource',
+    start: 'export interface GameServices {',
+    end: '\n}',
+  },
+];
+
+const TARGET_SPEC_BY_ID = new Map(
+  TARGET_SPECS.map((spec) => [spec.id, spec] as const),
+);
+
+const README_OVERVIEW_FACTS = [
+  '顶栏「设置」入口',
+  '`data-testid="enter-settings"`',
+  '进入 `#/settings` 设置页',
+  '音量 0–100',
+  '动画「跟随系统」/「始终减弱」',
+  '（默认跟随系统，既有行为不变）',
+  '与音效开关',
+  '`playground:v1:settings.volume`（默认 `100`）',
+  '`playground:v1:settings.motion`（默认 `system`）',
+  '`playground:v1:settings.sound`（默认 `on`）',
+  '缺失或非法值回退默认且不写回脏值',
+  '改动即时生效并在刷新后保持',
+  '全程无网络、无账号',
+  '存档导出 / 导入往返后设置同样立即生效',
+] as const;
+
+const README_SAVE_FACTS = [
+  '导入成功后设置页的动画偏好、音效开关与音量',
+  '`playground:v1:settings.motion` / `settings.sound` / `settings.volume`',
+  '立即生效，无需刷新',
+] as const;
+
+const README_VERIFICATION_FACTS = [
+  '`#/settings` 闭环',
+  '默认音效 on / 音量 100 / 动画 system',
+  '`playground:v1:settings.volume` / `settings.motion` / `settings.sound`',
+  '顶栏 `sound-toggle` 的 `aria-pressed` 与 `settings-sound` 双向同步',
+  'Before/After 真实截图证据索引',
+  '[docs/screenshots/README.md](docs/screenshots/README.md)',
+  '「设置页与顶栏设置入口 Before/After 来源（Issue #2030 / 子任务 t0）」',
+  '「设置页默认态与调整后状态 Before/After 来源（Issue #2031 / 子任务 t2）」',
+  '[evidence/plan-2029/README.md](evidence/plan-2029/README.md)',
+  '[evidence/plan-2030/README.md](evidence/plan-2030/README.md)',
+  '[evidence/plan-2031/README.md](evidence/plan-2031/README.md)',
+  '[evidence/plan-2051/README.md](evidence/plan-2051/README.md)',
+  '`tests/unit/settings-docs.test.ts`',
+  '`GameServices.reduceMotion` 注释',
+] as const;
+
+const README_LIMITS_FACTS = [
+  '设置（音量 0–100、动画跟随系统 / 始终减弱、音效开关）',
+  '`playground:v1:settings.volume` / `settings.motion` / `settings.sound`',
+  '默认值依次为 `100` / `system` / `on`',
+  '缺失或非法值回退默认且不写回',
+  '默认跟随系统的既有行为不变',
+  '系统 `prefers-reduced-motion: reduce` 命中时才减弱动画',
+  '没有账号、云同步或跨设备自动同步',
+  '「导出存档 / 导入存档」往返并在导入后立即生效',
+  '全程无网络请求',
+] as const;
+
+const FRAMEWORK_CONTRACT_FACTS = [
+  '`playground:v1:settings.volume`：音量 0–100 的十进制整数',
+  '默认 `100`；缺失、空串、前导零、空白、正负号、小数、指数、越界或非整数等非法值回退 `100`，只读回退、不写回。',
+  '`playground:v1:settings.motion`：`system` 或 `reduce`，默认 `system`（跟随系统）；缺失或其它非法值回退 `system`。',
+  '`playground:v1:settings.sound`：`on` 或 `off`，默认 `on`；缺失或其它非法值回退 `on`。',
+  '`GameServices.reduceMotion` 是每次进入游戏挂载时按当前 `settings.motion` 与 `matchMedia(\'(prefers-reduced-motion: reduce)\')` 重新计算的生效减弱动画值',
+  '`settings.motion === \'reduce\'`，或 `settings.motion === \'system\'` 且媒体查询命中时为 `true`，否则为 `false`',
+  "每次挂载按当前 settings.motion 与 matchMedia('(prefers-reduced-motion: reduce)') 重新计算的生效减弱动画值",
+  '`GameServices.audio` 的发声增益按当前有效音量缩放到 `gain × volume / 100`',
+  '`volume` 为 `0` 时 0 静音',
+] as const;
+
+const FRAMEWORK_ROUTE_FACTS = [
+  '- `#/settings`：设置页；顶栏「设置」入口进入，也接受 `#settings`、尾部斜杠或查询串，入口与契约见 5.2。',
+  '### 5.2 设置页（`#/settings`）',
+] as const;
+
+const FRAMEWORK_SETTINGS_FACTS = [
+  '顶栏 `.site-nav` 的 `data-testid="enter-settings"`「设置」链接经 `settingsHref()` 指向 `#/settings`',
+  '`#/setting`、`#/settings/extra` 等相似路径仍显示可恢复的未知路由错误页',
+  '设置页由外壳懒加载 `src/app/settings-page.ts`（配套 `settings-page.css`），不进入首屏入口块',
+  '**默认值与即时生效**',
+  '三项设置默认值依次为音量 `100`（`playground:v1:settings.volume`，0–100）、动画 `system`「跟随系统」（`settings.motion`，`system` / `reduce`）与音效 `on`（`settings.sound`，`on` / `off`）',
+  '缺失或非法值按第 4 节设置契约回退默认且不写回脏值',
+  '设置页只经共享 `SettingsService` 与 `AudioService` 读写',
+  '音量滑杆（`settings-volume`）在 `input` / `change` 时调用 `SettingsService.setVolume` 与 `AudioService.setVolume`',
+  '下一次发声即按 `gain × volume / 100` 生效，`0` 静音',
+  '音效开关（`settings-sound`）写入 `settings.sound` 并同步 `AudioService`',
+  '动画单选（`settings-motion-system` / `settings-motion-reduce`）调用 `SettingsService.setMotion`',
+  'App 订阅后立即刷新 `html[data-motion]` 与 7 处 `html[data-motion="reduce"]` CSS 覆盖',
+  '三项改动当场生效并在刷新后保持',
+  '**顶栏与设置页双向同步**',
+  '顶栏 `sound-toggle` 与设置页 `settings-sound` 共用同一个 `SettingsService`',
+  '点顶栏切换会调用 `SettingsService.setSound`',
+  '订阅同时更新顶栏 `aria-pressed` / `aria-label` / `title`、`AudioService` 启用状态与设置页开关',
+  '在设置页切换也会经同一订阅回写顶栏按钮',
+  '**存档导入后即时同步**',
+  'App 调用 `SettingsService.refresh()` 只读重读当前有效设置并通知订阅者',
+  '立即更新 `html[data-motion]`、顶栏 `sound-toggle` 与 `AudioService.syncEnabled`',
+  '音量在下一次发声按新值生效',
+  '刷新路径不写回省略或非法的 `settings.sound` / `settings.motion` / `settings.volume`',
+  '**无网络 / 无账号**',
+  '全程零 `fetch` / XHR / WebSocket，不需要账号',
+  '只读写本机 `localStorage` 的 `playground:v1:settings.*` 键',
+  '`tests/unit/settings-page.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts`',
+  '`tests/unit/settings-docs.test.ts` 守卫本小节、第 4 / 9 节与 `README.md` 的设置文档事实',
+] as const;
+
+const FRAMEWORK_AUDIO_FACTS = [
+  '三个用户设置键的完整名称是 `playground:v1:settings.sound`（默认 `on`，只接受 `on` / `off`，缺失或其它非法值回退 `on`）、`playground:v1:settings.volume`（默认 `100`，0–100 整数，缺失或非法值回退 `100`）与 `playground:v1:settings.motion`（默认 `system`，只接受 `system` / `reduce`，缺失或其它非法值回退 `system`）',
+  '解析器只读、不写回脏值，写入经 `SettingsService` 规范化为 `on` / `off` 或 0–100 整数',
+  '音量每次 `play()` 都从存储读取当前有效值',
+  '实际增益按 `gain × volume / 100` 缩放（`gain` 为 tone 的基准增益）',
+  '`volume = 50` 时增益减半',
+  '`volume = 0` 时 0 静音：直接静音且不创建振荡器',
+  '`setVolume(value)` 规范化并写入 `settings.volume`，下一次发声立即生效',
+] as const;
+
+const FRAMEWORK_MOTION_FACTS = [
+  '生效动画值的唯一口径是 `resolveReduceMotion({ motion: settings.motion, systemPrefersReducedMotion: matchMedia(\'(prefers-reduced-motion: reduce)\').matches })`',
+  '`settings.motion === \'reduce\'`，或 `settings.motion === \'system\'` 且系统媒体查询命中时为减弱',
+  '缺省与非法存储值按 `system` 回退，默认行为与改造前一致',
+  '根容器选定为 `<html>`（`document.documentElement`），根属性 `html[data-motion]` 在生效值为减弱时写 `"reduce"`（`html[data-motion="reduce"]`）、非减弱时写 `"system"`（`html[data-motion="system"]`）',
+  '设置页与 `#/settings` 的路由契约（默认值、即时生效、顶栏 `sound-toggle` 与 `settings-sound` 双向同步、存档导入后即时同步）见 5.2',
+  "设置页调用共享 `SettingsService.setMotion('system' | 'reduce')` 经 App 订阅即时刷新根属性，选择「始终减弱」时即使系统未开启减弱也命中 `html[data-motion=\"reduce\"]` 的 7 处 CSS 覆盖",
+  '`GameServices.reduceMotion` 在每次进入游戏挂载时从当前设置与 `matchMedia` 重新计算',
+  'CSS 侧保留系统 `@media (prefers-reduced-motion: reduce)` 作为基线，并在全部 7 个现有媒体块后追加等价的 `html[data-motion="reduce"]` 覆盖',
+  '`src/styles/app.css`',
+  '`src/app/about-page.css`',
+  '`src/app/achievements-page.css`',
+  '`src/app/ghosts-page.css`',
+  '`src/games/minesweeper/minesweeper.css`',
+  '`src/games/minesweeper/online/client/board.css`',
+  '`src/games/zhen-sha/zhen-sha.css`',
+] as const;
+
+const GAME_SERVICES_FACTS = [
+  '每次挂载按当前 settings.motion 与 matchMedia(\'(prefers-reduced-motion: reduce)\') 重新计算的生效减弱动画值。',
+  'readonly reduceMotion: boolean;',
+] as const;
+
+interface RequiredFact {
+  readonly target: TargetId;
+  readonly text: string;
+}
+
+function factsFor(target: TargetId, facts: readonly string[]): RequiredFact[] {
+  return facts.map((text) => ({ target, text }));
+}
+
+const REQUIRED_FACTS: readonly RequiredFact[] = [
+  ...factsFor('readmeOverview', README_OVERVIEW_FACTS),
+  ...factsFor('readmeSave', README_SAVE_FACTS),
+  ...factsFor('readmeVerification', README_VERIFICATION_FACTS),
+  ...factsFor('readmeLimits', README_LIMITS_FACTS),
+  ...factsFor('frameworkContract', FRAMEWORK_CONTRACT_FACTS),
+  ...factsFor('frameworkRoutes', FRAMEWORK_ROUTE_FACTS),
+  ...factsFor('frameworkSettings', FRAMEWORK_SETTINGS_FACTS),
+  ...factsFor('frameworkAudio', FRAMEWORK_AUDIO_FACTS),
+  ...factsFor('frameworkMotion', FRAMEWORK_MOTION_FACTS),
+  ...factsFor('gameServices', GAME_SERVICES_FACTS),
+];
+
+const ORIGINAL_DOCS: Docs = {
+  readme: README,
+  framework: FRAMEWORK,
+  gameSource: GAME_SOURCE,
+};
+
+function docText(docs: Docs, doc: DocKey): string {
+  if (doc === 'readme') return docs.readme;
+  if (doc === 'framework') return docs.framework;
+  return docs.gameSource;
+}
+
+function withDocText(docs: Docs, doc: DocKey, text: string): Docs {
+  return {
+    readme: doc === 'readme' ? text : docs.readme,
+    framework: doc === 'framework' ? text : docs.framework,
+    gameSource: doc === 'gameSource' ? text : docs.gameSource,
+  };
+}
+
+/** `target` body, or `null` when its start or end marker is missing. */
+function targetBody(docs: Docs, spec: TargetSpec): string | null {
+  const source = docText(docs, spec.doc);
+  const start = source.indexOf(spec.start);
+  if (start < 0) return null;
+  const end = source.indexOf(spec.end, start + spec.start.length);
+  if (end < 0) return null;
+  return source.slice(start, end);
+}
+
+/**
+ * Every documented settings fact that is missing, plus missing/moved section
+ * markers. Returns an empty list only for a complete, consistent document set.
+ */
+function collectProblems(docs: Docs): string[] {
+  const problems: string[] = [];
+  const bodies = new Map<TargetId, string>();
+  for (const spec of TARGET_SPECS) {
+    const body = targetBody(docs, spec);
+    if (body === null) {
+      problems.push(
+        `${spec.label} 缺少小节标记「${spec.start}」或结束标记「${spec.end}」`,
+      );
+      bodies.set(spec.id, '');
+      continue;
+    }
+    bodies.set(spec.id, body);
+  }
+  for (const fact of REQUIRED_FACTS) {
+    const spec = TARGET_SPEC_BY_ID.get(fact.target);
+    const label = spec?.label ?? fact.target;
+    const body = bodies.get(fact.target) ?? '';
+    if (!body.includes(fact.text)) {
+      problems.push(`${label} 缺少必需事实：${fact.text}`);
+    }
+  }
+  return problems;
+}
+
+/** Remove every occurrence of one fact from the document that owns it. */
+function removeFact(docs: Docs, fact: RequiredFact): Docs {
+  const spec = TARGET_SPEC_BY_ID.get(fact.target);
+  if (spec === undefined) {
+    throw new Error(`unknown target: ${fact.target}`);
+  }
+  const source = docText(docs, spec.doc);
+  const next = source.replaceAll(fact.text, '');
+  if (next === source) {
+    throw new Error(`${spec.label} 没有找到要删除的事实：${fact.text}`);
+  }
+  return withDocText(docs, spec.doc, next);
+}
+
+/** Replace one documented string in the document that owns the target. */
+function replaceFact(
+  docs: Docs,
+  target: TargetId,
+  search: string,
+  replacement: string,
+): Docs {
+  const spec = TARGET_SPEC_BY_ID.get(target);
+  if (spec === undefined) {
+    throw new Error(`unknown target: ${target}`);
+  }
+  const source = docText(docs, spec.doc);
+  const next = source.replaceAll(search, replacement);
+  if (next === source) {
+    throw new Error(`${spec.label} 没有找到要修改的文字：${search}`);
+  }
+  return withDocText(docs, spec.doc, next);
+}
+
+describe('设置文档守卫：当前文档', () => {
+  it('keeps every required README, framework and GameServices fact', () => {
+    expect(collectProblems(ORIGINAL_DOCS)).toEqual([]);
+  });
+
+  it('keeps exactly one 5.2 settings-page subsection in framework section 5', () => {
+    const lines = FRAMEWORK.split(/\r?\n/u);
+    const count = lines.filter(
+      (line) => line.trim() === '### 5.2 设置页（`#/settings`）',
+    ).length;
+    expect(count).toBe(1);
+  });
+
+  it('keeps all seven CSS override paths inside the motion subsection', () => {
+    const spec = TARGET_SPEC_BY_ID.get('frameworkMotion');
+    if (spec === undefined) {
+      throw new Error('missing frameworkMotion spec');
+    }
+    const body = targetBody(ORIGINAL_DOCS, spec);
+    expect(body).not.toBeNull();
+    for (const path of [
+      'src/styles/app.css',
+      'src/app/about-page.css',
+      'src/app/achievements-page.css',
+      'src/app/ghosts-page.css',
+      'src/games/minesweeper/minesweeper.css',
+      'src/games/minesweeper/online/client/board.css',
+      'src/games/zhen-sha/zhen-sha.css',
+    ]) {
+      expect(body, `motion 小节应列出 ${path}`).toContain(`\`${path}\``);
+    }
+  });
+});
+
+describe('设置文档守卫：逐项删除必需事实时失败', () => {
+  for (const fact of REQUIRED_FACTS) {
+    it(`删除 ${fact.target} 必需事实「${fact.text.slice(0, 28)}」时守卫失败`, () => {
+      const mutated = removeFact(ORIGINAL_DOCS, fact);
+      const problems = collectProblems(mutated);
+      expect(
+        problems.some((problem) => problem.includes(fact.text)),
+        `删除「${fact.text}」后守卫不应通过`,
+      ).toBe(true);
+    });
+  }
+});
+
+describe('设置文档守卫：改值或改路径时失败', () => {
+  it('改动 README 默认音量时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeOverview',
+      '（默认 `100`）',
+      '（默认 `99`）',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动 framework 音量非法值回退时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkContract',
+      '非法值回退 `100`',
+      '非法值回退 `0`',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动音量缩放公式时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkAudio',
+      'gain × volume / 100',
+      'gain × volume / 50',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动 #/settings 路由条目时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkRoutes',
+      '- `#/settings`：设置页',
+      '- `#/setting`：设置页',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动存档导入后的设置刷新入口时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      '`SettingsService.refresh()`',
+      '`SettingsService.reload()`',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动 README 证据索引链接时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeVerification',
+      '[evidence/plan-2030/README.md](evidence/plan-2030/README.md)',
+      '[evidence/plan-2030/README.md](evidence/plan-2030/other.md)',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动 GameServices.reduceMotion 注释的挂载口径时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'gameServices',
+      '每次挂载',
+      '仅首次挂载',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+});
