@@ -78,19 +78,6 @@ export class AudioService {
     }
   }
 
-  /**
-   * Update the in-memory mute gate without writing storage.
-   *
-   * Used when the effective sound preference changed through another writer
-   * (for example a save-file import replacing storage directly): the new value
-   * is already in storage, so persisting it again could add keys the import
-   * deliberately omitted. Volume is read fresh from storage and needs no
-   * cached sync.
-   */
-  syncEnabled(enabled: boolean): void {
-    this.enabledState = enabled;
-  }
-
   toggle(): boolean {
     this.setEnabled(!this.enabledState);
     return this.enabledState;

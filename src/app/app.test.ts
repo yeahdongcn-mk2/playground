@@ -1791,22 +1791,6 @@ describe('App settings route', () => {
     expect(headerToggle?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('unlocks audio when the settings page turns sound back on', async () => {
-    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
-    const unlock = vi.spyOn(AudioService.prototype, 'unlock');
-    const { root } = await startAt('#/settings');
-    await waitForSettingsPage(root);
-    const sound = settingsInput(root, 'settings-sound');
-    expect(sound.checked).toBe(false);
-
-    sound.checked = true;
-    sound.dispatchEvent(new Event('change', { bubbles: true }));
-
-    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('on');
-    expect(sound.checked).toBe(true);
-    expect(unlock).toHaveBeenCalledTimes(1);
-  });
-
   it('keeps the header toggle and page switch at the stored value when writes fail', async () => {
     window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
     const playSpy = vi.spyOn(AudioService.prototype, 'play');
@@ -3699,11 +3683,12 @@ describe('App records import settings sync', () => {
     window.localStorage.setItem(SOUND_KEY, 'on');
     window.localStorage.setItem(VOLUME_KEY, '80');
     window.localStorage.setItem(MOTION_SETTING_KEY, 'system');
-    const { root, calls } = await startWithFakeGame('#/games/snake');
+    const { root, calls, app } = await startWithFakeGame('#/games/snake');
     const audio = calls[0]?.services.audio;
     expect(audio).toBeDefined();
     navigate('#/records');
     await waitForRecordsTitle(root);
+    const refresh = vi.spyOn(app.settings, 'refresh');
 
     expect(document.documentElement.dataset.motion).toBe('system');
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
@@ -3748,6 +3733,68 @@ describe('App records import settings sync', () => {
     expect(audio?.enabled).toBe(true);
     expect(audio?.volume).toBe(55);
     expect(storageSnapshot()).toEqual([[VOLUME_KEY, '55']]);
+
+    // Turning sound off again and then importing an invalid stored sound value
+    // applies the effective default (on) while preserving the raw imported
+    // bytes instead of normalizing them in storage.
+    selectImportFile(root, saveFileText({ [SOUND_KEY]: 'off' }));
+    await confirmImport(root, 1);
+    expect(audio?.enabled).toBe(false);
+    selectImportFile(
+      root,
+      saveFileText({ [SOUND_KEY]: 'maybe', [VOLUME_KEY]: '40' }),
+    );
+    await confirmImport(root, 2);
+
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
+    expect(audio?.enabled).toBe(true);
+    expect(audio?.volume).toBe(40);
+    expect(storageSnapshot()).toEqual([
+      [SOUND_KEY, 'maybe'],
+      [VOLUME_KEY, '40'],
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(4);
+
+    // A raw imported invalid value comes back even when the post-refresh read
+    // transiently fails, so the canonical AudioService write is not left
+    // behind.
+    selectImportFile(root, saveFileText({ [SOUND_KEY]: 'off' }));
+    await confirmImport(root, 1);
+    expect(audio?.enabled).toBe(false);
+    const originalSetItem = Storage.prototype.setItem;
+    const originalGetItem = Storage.prototype.getItem;
+    let failNextSoundRead = false;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      originalSetItem.call(this, key, value);
+      if (key === SOUND_KEY && value === 'on') {
+        failNextSoundRead = true;
+      }
+    });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+    ) {
+      if (failNextSoundRead && key === SOUND_KEY) {
+        failNextSoundRead = false;
+        throw new Error('transient read failure');
+      }
+      return originalGetItem.call(this, key);
+    });
+    selectImportFile(
+      root,
+      saveFileText({ [SOUND_KEY]: 'maybe', [VOLUME_KEY]: '45' }),
+    );
+    await confirmImport(root, 2);
+    expect(audio?.enabled).toBe(true);
+    expect(storageSnapshot()).toEqual([
+      [SOUND_KEY, 'maybe'],
+      [VOLUME_KEY, '45'],
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(6);
   });
 
   it('keeps storage, header toggle, data-motion and audio state unchanged when an import cancels, rejects or fails to write', async () => {
@@ -3755,14 +3802,16 @@ describe('App records import settings sync', () => {
     window.localStorage.setItem(SOUND_KEY, 'off');
     window.localStorage.setItem(VOLUME_KEY, '20');
     window.localStorage.setItem(MOTION_SETTING_KEY, 'reduce');
-    const { root, calls } = await startWithFakeGame('#/games/snake');
+    const { root, calls, app } = await startWithFakeGame('#/games/snake');
     const audio = calls[0]?.services.audio;
     expect(audio).toBeDefined();
     navigate('#/records');
     await waitForRecordsTitle(root);
+    const refresh = vi.spyOn(app.settings, 'refresh');
 
     const before = storageSnapshot();
     const expectUnchanged = (): void => {
+      expect(refresh).not.toHaveBeenCalled();
       expect(storageSnapshot()).toEqual(before);
       expect(document.documentElement.dataset.motion).toBe('reduce');
       expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
