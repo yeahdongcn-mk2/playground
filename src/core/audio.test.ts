@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioService, type SoundEvent } from './audio';
+import { AudioService, SOUND_TONES, type SoundEvent } from './audio';
 import { StorageService, type KeyValueStore } from './storage';
 
 // The service is driven through its public API with a fake WebAudio graph. An
@@ -51,12 +51,26 @@ class FakeParam {
 class FakeOscillator {
   type: OscillatorType = 'sine';
   readonly frequency = new FakeParam();
+  disconnectCalls = 0;
+  private readonly listeners = new Map<string, Array<() => void>>();
 
   connect(): void {}
 
-  disconnect(): void {}
+  disconnect(): void {
+    this.disconnectCalls += 1;
+  }
 
-  addEventListener(): void {}
+  addEventListener(type: string, listener: () => void): void {
+    const listeners = this.listeners.get(type) ?? [];
+    listeners.push(listener);
+    this.listeners.set(type, listeners);
+  }
+
+  emit(type: string): void {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener();
+    }
+  }
 
   start(): void {}
 
@@ -65,10 +79,13 @@ class FakeOscillator {
 
 class FakeGain {
   readonly gain = new FakeParam();
+  disconnectCalls = 0;
 
   connect(): void {}
 
-  disconnect(): void {}
+  disconnect(): void {
+    this.disconnectCalls += 1;
+  }
 }
 
 class FakeAudioContext {
@@ -98,6 +115,13 @@ class FakeAudioContext {
 
   resume(): Promise<void> {
     return Promise.resolve();
+  }
+}
+
+class ClosedAudioContext extends FakeAudioContext {
+  constructor() {
+    super();
+    this.state = 'closed';
   }
 }
 
@@ -184,6 +208,45 @@ function valueAt<T>(values: readonly T[], index: number): T {
   return value;
 }
 
+// Only event names live here: every tone parameter is read from the exported
+// SOUND_TONES table, so the test never duplicates the parameter table.
+const REQUIRED_SOUND_EVENTS: readonly SoundEvent[] = [
+  'start',
+  'blip',
+  'reset',
+  'win',
+  'gameOver',
+  'eat',
+  'die',
+  'rotate',
+  'lock',
+  'lineClear',
+  'levelUp',
+  'slide',
+  'merge',
+  'paddleHit',
+  'brickHit',
+  'lifeLost',
+  'levelClear',
+  'reveal',
+  'flag',
+  'mine',
+  'perfect',
+  'normal',
+  'miss',
+  'hit',
+  'strike',
+  'break',
+  'finisher',
+  'lose',
+];
+const SOUND_EVENT_NAMES = Object.keys(SOUND_TONES) as SoundEvent[];
+
+function basePeakGains(event: SoundEvent): number[] {
+  const tone = SOUND_TONES[event];
+  return tone.frequencies.map(() => tone.gain);
+}
+
 interface ToneSignature {
   readonly frequencies: readonly number[];
   readonly types: readonly OscillatorType[];
@@ -225,13 +288,12 @@ function peakGainOf(signature: ToneSignature): number {
 }
 
 describe('AudioService mute gate', () => {
-  it('does not create an AudioContext when sound is persisted off', () => {
+  it('does not create an AudioContext or oscillator when sound is persisted off', () => {
     const audio = createService('off');
 
-    expect(() => {
-      audio.play('reveal');
-      audio.play('mine');
-    }).not.toThrow();
+    for (const event of SOUND_EVENT_NAMES) {
+      expect(() => audio.play(event), event).not.toThrow();
+    }
     expect(FakeAudioContext.instances).toHaveLength(0);
   });
 
@@ -351,50 +413,67 @@ describe('Minesweeper sound events', () => {
   });
 });
 
-describe('Existing sound events', () => {
-  it('keeps start, blip and reset unchanged', () => {
-    expect(capture('start')).toEqual({
-      frequencies: [392, 523],
-      types: ['triangle', 'triangle'],
-      durations: [0.12, 0.12],
-      peakGains: [0.06, 0.06],
-    });
-    expect(capture('blip')).toEqual({
-      frequencies: [660],
-      types: ['sine'],
-      durations: [0.06],
-      peakGains: [0.04],
-    });
-    expect(capture('reset')).toEqual({
-      frequencies: [523, 392],
-      types: ['triangle', 'triangle'],
-      durations: [0.1, 0.1],
-      peakGains: [0.05, 0.05],
-    });
+describe('SoundEvent contract', () => {
+  it('provides every required semantic event in the exported table', () => {
+    for (const event of REQUIRED_SOUND_EVENTS) {
+      expect(SOUND_TONES[event], event).toBeDefined();
+    }
+  });
+
+  it('gives every event a frequency sequence, duration, waveform and base gain', () => {
+    for (const event of SOUND_EVENT_NAMES) {
+      const tone = SOUND_TONES[event];
+      expect(tone.frequencies.length, event).toBeGreaterThan(0);
+      for (const frequency of tone.frequencies) {
+        expect(Number.isFinite(frequency) && frequency > 0, event).toBe(true);
+      }
+      expect(tone.duration, event).toBeGreaterThan(0);
+      expect(
+        ['sine', 'square', 'sawtooth', 'triangle'],
+        event,
+      ).toContain(tone.type);
+      expect(tone.gain, event).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps every pair of events distinct across all tone parameters', () => {
+    const signatures = SOUND_EVENT_NAMES.map((event) =>
+      JSON.stringify(SOUND_TONES[event]),
+    );
+
+    expect(new Set(signatures).size).toBe(SOUND_EVENT_NAMES.length);
+  });
+
+  it('schedules every exported tone exactly as declared', () => {
+    for (const event of SOUND_EVENT_NAMES) {
+      const tone = SOUND_TONES[event];
+      const signature = capture(event);
+      expect(signature.frequencies, event).toEqual([...tone.frequencies]);
+      expect(signature.types, event).toEqual(
+        tone.frequencies.map(() => tone.type),
+      );
+      expect(signature.durations, event).toHaveLength(tone.frequencies.length);
+      for (const duration of signature.durations) {
+        expect(duration, event).toBeCloseTo(tone.duration, 10);
+      }
+      expect(signature.peakGains, event).toHaveLength(tone.frequencies.length);
+      for (const gain of signature.peakGains) {
+        expect(gain, event).toBeCloseTo(tone.gain, 10);
+      }
+    }
   });
 });
 
-const BASE_GAINS: Readonly<Record<SoundEvent, readonly number[]>> = {
-  start: [0.06, 0.06],
-  blip: [0.04],
-  reset: [0.05, 0.05],
-  reveal: [0.03],
-  flag: [0.035],
-  win: [0.05, 0.05, 0.05],
-  mine: [0.06, 0.06, 0.06],
-};
-const SOUND_EVENTS = Object.keys(BASE_GAINS) as SoundEvent[];
-
 describe('AudioService volume contract', () => {
-  it('keeps every tone base gain exactly unchanged at volume 100', () => {
-    for (const event of SOUND_EVENTS) {
-      expect(capture(event, '100').peakGains, event).toEqual(BASE_GAINS[event]);
-      expect(capture(event).peakGains, event).toEqual(BASE_GAINS[event]);
+  it('uses the exported base gain for every tone at volume 100', () => {
+    for (const event of SOUND_EVENT_NAMES) {
+      expect(capture(event, '100').peakGains, event).toEqual(basePeakGains(event));
+      expect(capture(event).peakGains, event).toEqual(basePeakGains(event));
     }
   });
 
   it('scales every gain to half at volume 50', () => {
-    for (const event of SOUND_EVENTS) {
+    for (const event of SOUND_EVENT_NAMES) {
       const base = capture(event, '100');
       const half = capture(event, '50');
       expect(half.frequencies, event).toEqual(base.frequencies);
@@ -407,13 +486,12 @@ describe('AudioService volume contract', () => {
     }
   });
 
-  it('stays silent and creates no AudioContext at volume 0', () => {
+  it('stays silent and creates no AudioContext or oscillator at volume 0', () => {
     const audio = createService('on', '0');
 
-    expect(() => {
-      audio.play('reveal');
-      audio.play('win');
-    }).not.toThrow();
+    for (const event of SOUND_EVENT_NAMES) {
+      expect(() => audio.play(event), event).not.toThrow();
+    }
     expect(FakeAudioContext.instances).toHaveLength(0);
   });
 
@@ -457,7 +535,7 @@ describe('AudioService volume contract', () => {
       expect(audio.volume, raw).toBe(100);
       audio.play('blip');
       const context = requireLast(FakeAudioContext.instances);
-      expect(peakGainsOf(context), raw).toEqual(BASE_GAINS.blip);
+      expect(peakGainsOf(context), raw).toEqual(basePeakGains('blip'));
       expect(store.getItem(VOLUME_KEY), raw).toBe(raw);
       expect(store.setCalls, raw).toBe(writesAfterSetup);
     }
@@ -544,6 +622,71 @@ describe('AudioService volume contract', () => {
     expect(FakeAudioContext.instances).toHaveLength(1);
     audio.setVolume(0);
     expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+});
+
+describe('AudioService context degradation', () => {
+  it('stays silent without throwing when AudioContext is missing', () => {
+    Reflect.deleteProperty(window, 'AudioContext');
+    const audio = createService();
+
+    for (const event of SOUND_EVENT_NAMES) {
+      expect(() => audio.play(event), event).not.toThrow();
+    }
+    expect(FakeAudioContext.instances).toHaveLength(0);
+  });
+
+  it('stays silent without throwing when the AudioContext constructor throws', () => {
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      writable: true,
+      value: function ThrowingAudioContext(): never {
+        throw new Error('audio blocked');
+      },
+    });
+    const audio = createService();
+
+    for (const event of SOUND_EVENT_NAMES) {
+      expect(() => audio.play(event), event).not.toThrow();
+    }
+    expect(FakeAudioContext.instances).toHaveLength(0);
+  });
+
+  it('stays silent without throwing when the context is closed', () => {
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      writable: true,
+      value: ClosedAudioContext,
+    });
+    const audio = createService();
+
+    for (const event of SOUND_EVENT_NAMES) {
+      expect(() => audio.play(event), event).not.toThrow();
+    }
+    expect(FakeAudioContext.instances.length).toBeGreaterThan(0);
+    for (const context of FakeAudioContext.instances) {
+      expect(context.oscillators).toHaveLength(0);
+      expect(context.gains).toHaveLength(0);
+    }
+  });
+});
+
+describe('AudioService node cleanup', () => {
+  it('disconnects each oscillator and its gain when the oscillator ends', () => {
+    const audio = createService();
+    audio.play('win');
+    const context = requireLast(FakeAudioContext.instances);
+
+    expect(context.oscillators.length).toBeGreaterThan(1);
+    expect(context.gains).toHaveLength(context.oscillators.length);
+    for (const oscillator of context.oscillators) {
+      expect(oscillator.disconnectCalls).toBe(0);
+      oscillator.emit('ended');
+      expect(oscillator.disconnectCalls).toBe(1);
+    }
+    for (const gain of context.gains) {
+      expect(gain.disconnectCalls).toBe(1);
+    }
   });
 });
 

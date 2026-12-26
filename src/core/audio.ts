@@ -5,25 +5,78 @@ import {
 } from '../share/settings';
 import type { StorageService } from './storage';
 
-export type SoundEvent = 'start' | 'blip' | 'reset' | 'reveal' | 'flag' | 'win' | 'mine';
+export type SoundEvent =
+  | 'start'
+  | 'blip'
+  | 'reset'
+  | 'win'
+  | 'gameOver'
+  | 'eat'
+  | 'die'
+  | 'rotate'
+  | 'lock'
+  | 'lineClear'
+  | 'levelUp'
+  | 'slide'
+  | 'merge'
+  | 'paddleHit'
+  | 'brickHit'
+  | 'lifeLost'
+  | 'levelClear'
+  | 'reveal'
+  | 'flag'
+  | 'mine'
+  | 'perfect'
+  | 'normal'
+  | 'miss'
+  | 'hit'
+  | 'strike'
+  | 'break'
+  | 'finisher'
+  | 'lose';
 
-interface Tone {
+export interface SoundTone {
   readonly frequencies: readonly number[];
   readonly duration: number;
   readonly type: OscillatorType;
   readonly gain: number;
 }
 
-const TONES: Readonly<Record<SoundEvent, Tone>> = {
+/**
+ * Single source of truth for every synthesised sound: tests and documentation
+ * guards read this exported table instead of copying its parameters. Every
+ * event has a fixed, pairwise distinct frequency sequence, duration, waveform
+ * and base gain. All tones are synthesised, so no audio assets are added.
+ */
+export const SOUND_TONES: Readonly<Record<SoundEvent, SoundTone>> = {
   start: { frequencies: [392, 523], duration: 0.12, type: 'triangle', gain: 0.06 },
   blip: { frequencies: [660], duration: 0.06, type: 'sine', gain: 0.04 },
   reset: { frequencies: [523, 392], duration: 0.1, type: 'triangle', gain: 0.05 },
-  // Minesweeper feedback: a light reveal, a short flag tick, an ascending win
-  // and a buzzing descending mine. All synthesised, so no assets are added.
+  win: { frequencies: [523, 659, 784], duration: 0.09, type: 'triangle', gain: 0.05 },
+  gameOver: { frequencies: [440, 330, 220], duration: 0.16, type: 'sawtooth', gain: 0.055 },
+  eat: { frequencies: [740, 988], duration: 0.07, type: 'sine', gain: 0.045 },
+  die: { frequencies: [277, 185], duration: 0.18, type: 'sawtooth', gain: 0.065 },
+  rotate: { frequencies: [523], duration: 0.035, type: 'square', gain: 0.03 },
+  lock: { frequencies: [165, 196], duration: 0.08, type: 'triangle', gain: 0.05 },
+  lineClear: { frequencies: [659, 784, 988], duration: 0.1, type: 'square', gain: 0.045 },
+  levelUp: { frequencies: [523, 659, 784, 1047], duration: 0.08, type: 'sine', gain: 0.05 },
+  slide: { frequencies: [294], duration: 0.03, type: 'sine', gain: 0.025 },
+  merge: { frequencies: [440, 554], duration: 0.07, type: 'triangle', gain: 0.04 },
+  paddleHit: { frequencies: [349], duration: 0.04, type: 'triangle', gain: 0.035 },
+  brickHit: { frequencies: [698, 880], duration: 0.05, type: 'square', gain: 0.04 },
+  lifeLost: { frequencies: [311, 233], duration: 0.14, type: 'sawtooth', gain: 0.055 },
+  levelClear: { frequencies: [587, 740, 880, 1175], duration: 0.085, type: 'triangle', gain: 0.05 },
   reveal: { frequencies: [880], duration: 0.05, type: 'sine', gain: 0.03 },
   flag: { frequencies: [1175], duration: 0.04, type: 'square', gain: 0.035 },
-  win: { frequencies: [523, 659, 784], duration: 0.09, type: 'triangle', gain: 0.05 },
   mine: { frequencies: [220, 165, 110], duration: 0.12, type: 'sawtooth', gain: 0.06 },
+  perfect: { frequencies: [784, 988, 1319], duration: 0.11, type: 'triangle', gain: 0.06 },
+  normal: { frequencies: [659, 784], duration: 0.09, type: 'triangle', gain: 0.05 },
+  miss: { frequencies: [196, 147], duration: 0.12, type: 'sine', gain: 0.035 },
+  hit: { frequencies: [220, 330], duration: 0.06, type: 'square', gain: 0.055 },
+  strike: { frequencies: [392, 587], duration: 0.08, type: 'sawtooth', gain: 0.06 },
+  break: { frequencies: [262, 196, 131], duration: 0.15, type: 'square', gain: 0.065 },
+  finisher: { frequencies: [523, 784, 1047, 1568], duration: 0.13, type: 'triangle', gain: 0.07 },
+  lose: { frequencies: [392, 311, 233, 175], duration: 0.2, type: 'sawtooth', gain: 0.06 },
 };
 
 /**
@@ -128,7 +181,7 @@ export class AudioService {
       void context.resume().catch(() => undefined);
     }
 
-    const tone = TONES[event];
+    const tone = SOUND_TONES[event];
     const gain = tone.gain * (volume / 100);
     const start = context.currentTime;
     tone.frequencies.forEach((frequency, index) => {
