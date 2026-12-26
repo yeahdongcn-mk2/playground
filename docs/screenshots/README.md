@@ -1569,3 +1569,13 @@ npm run screenshots:container -- screenshots
   - `after-zhen-sha-settlement-320x640.png` — `549346de2634ddaf0b2db8c2eefa7a4f3db8bc43cb89c46de2db1c02f82b9b16`
 
 结构守卫是 `tests/unit/evidence-plan-1413.test.ts`：它只读校验 8 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、扫雷与镇煞 Before 无反馈块 / After 反馈块文案与几何、两棵产品树的固定提交与 digest、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
+## 设置页与顶栏设置入口 Before/After 来源（Issue #2030 / 子任务 t0）
+
+本节只索引 [`evidence/plan-2030/`](../../evidence/plan-2030/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。
+
+- **Before 基线**：`108eebe897b36d823e141a878645865db4e58a70`（`108eebe8`，`origin/main` 可达）；产品树 digest `2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02`（178 个文件）。此时顶栏没有设置入口，`#/settings` 显示通用未找到页面，设置页不存在。
+- **After 产品提交**：`567839be0478c004f3ce2ed6be0798441ab70627`（`567839be`，`agent/plan-2030-t0` 分支按任务要求交付、不开 PR）；产品树 digest `3eeebe6b11305517ef3ee72c42868f76312f4eacbffa3ee50c7aa13eb2bc7ed5`（182 个文件）。顶栏 `.site-nav` 增加 `data-testid="enter-settings"` 的「设置」入口，`#/settings` 懒加载设置页并支持音量 / 动画 / 音效即时生效与顶栏 `sound-toggle` 双向同步。
+- **证据**：大厅与设置路由 × Before / After × 1440×1000 / 320×640 共 8 张真实 Chromium 截图。固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 内由两棵固定归档树真实构建并截图，**不是 mockup**，不是当前工作树混采；逐张断言顶栏入口、设置页默认控件与可见标签、≤320px 无横向滚动、触控目标 ≥44px、`html[data-motion]` 与无页面 / 控制台错误，数据见 [`capture-report.json`](../../evidence/plan-2030/capture-report.json)。
+- **固定归档展开与复采**：`mkdir -p .plan/plan-2030-before .plan/plan-2030-after`、`git archive 108eebe8 | tar -x -C .plan/plan-2030-before`、`git archive 567839be | tar -x -C .plan/plan-2030-after`，然后 `npm run deps:worktree` 与 `npm run screenshots:container -- evidence/plan-2030/capture.mjs`；证据来自两棵固定归档树（Before `108eebe8`、After `567839be`），不是当前工作树。
+- **结构守卫**：`tests/unit/evidence-plan-2030.test.ts` 只读校验 8 张 PNG 的清单 / 尺寸 / 字节 / sha256、证据 README 的相对链接与复采命令、两份固定产品树 provenance 与归档一致性、报告断言（Before 无入口 / 未找到页面、After 入口与设置页默认值、44px 触控目标、320×640 无横向滚动）以及本节索引。

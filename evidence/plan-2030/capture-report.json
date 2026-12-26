@@ -1,0 +1,1175 @@
+{
+  "script": "evidence/plan-2030/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2030",
+  "subtask": "t0",
+  "title": "Settings page and top-bar settings entry Before / After evidence for #2030/t0",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2030/capture.mjs",
+  "baselineCommit": "108eebe897b36d823e141a878645865db4e58a70",
+  "baselineShort": "108eebe8",
+  "afterProductCommit": "567839be0478c004f3ce2ed6be0798441ab70627",
+  "afterProductShort": "567839be",
+  "provenance": {
+    "before": {
+      "commit": "108eebe897b36d823e141a878645865db4e58a70",
+      "short": "108eebe8",
+      "root": ".plan/plan-2030-before",
+      "productTreeSha256": "2b0555bfd018c2bf220456e52bd27fee091c6e1b91a8d4dc2e8228061443fa02",
+      "fileCount": 178
+    },
+    "after": {
+      "commit": "567839be0478c004f3ce2ed6be0798441ab70627",
+      "short": "567839be",
+      "root": ".plan/plan-2030-after",
+      "productTreeSha256": "3eeebe6b11305517ef3ee72c42868f76312f4eacbffa3ee50c7aa13eb2bc7ed5",
+      "fileCount": 182
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenes": [
+    {
+      "id": "hub",
+      "route": "#/"
+    },
+    {
+      "id": "settings",
+      "route": "#/settings"
+    }
+  ],
+  "viewports": [
+    {
+      "id": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "id": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-hub-1440x1000.png",
+      "phase": "before",
+      "scene": "hub",
+      "route": "#/",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "routeErrorTitle": null,
+        "headerEntry": {
+          "exists": false,
+          "tagName": null,
+          "href": null,
+          "accessibleName": null,
+          "visible": false,
+          "rect": null,
+          "inNav": false
+        },
+        "settingsPage": {
+          "exists": false,
+          "tagName": null,
+          "h1": null,
+          "homeHref": null,
+          "homeText": null,
+          "homeRect": null,
+          "sound": null,
+          "volume": null,
+          "motionSystem": null,
+          "motionReduce": null
+        },
+        "rootDataMotion": null,
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 387580,
+      "sha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "baseline top bar has no settings entry",
+          "pass": true,
+          "detail": "entry exists=false"
+        },
+        {
+          "name": "hub renders the lobby and no settings page",
+          "pass": true,
+          "detail": "settingsPage=false routeError=null viewClass=view"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-settings-1440x1000.png",
+      "phase": "before",
+      "scene": "settings",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "viewClass": "view view--game",
+        "routeErrorTitle": "没有找到这个页面",
+        "headerEntry": {
+          "exists": false,
+          "tagName": null,
+          "href": null,
+          "accessibleName": null,
+          "visible": false,
+          "rect": null,
+          "inNav": false
+        },
+        "settingsPage": {
+          "exists": false,
+          "tagName": null,
+          "h1": null,
+          "homeHref": null,
+          "homeText": null,
+          "homeRect": null,
+          "sound": null,
+          "volume": null,
+          "motionSystem": null,
+          "motionReduce": null
+        },
+        "rootDataMotion": null,
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 286355,
+      "sha256": "a242683bbb6bd3870659239cbaa922da326af48e890b7325e404a5de40e38e75",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "baseline top bar has no settings entry",
+          "pass": true,
+          "detail": "entry exists=false"
+        },
+        {
+          "name": "baseline #/settings is the unknown route page",
+          "pass": true,
+          "detail": "settingsPage=false routeErrorTitle=\"没有找到这个页面\""
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-hub-320x640.png",
+      "phase": "before",
+      "scene": "hub",
+      "route": "#/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "routeErrorTitle": null,
+        "headerEntry": {
+          "exists": false,
+          "tagName": null,
+          "href": null,
+          "accessibleName": null,
+          "visible": false,
+          "rect": null,
+          "inNav": false
+        },
+        "settingsPage": {
+          "exists": false,
+          "tagName": null,
+          "h1": null,
+          "homeHref": null,
+          "homeText": null,
+          "homeRect": null,
+          "sound": null,
+          "volume": null,
+          "motionSystem": null,
+          "motionReduce": null
+        },
+        "rootDataMotion": null,
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 134818,
+      "sha256": "4449c4ca32b25f2d764f3a667d4f4e0bc72f3746053833933df46cd230bb8265",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "baseline top bar has no settings entry",
+          "pass": true,
+          "detail": "entry exists=false"
+        },
+        {
+          "name": "hub renders the lobby and no settings page",
+          "pass": true,
+          "detail": "settingsPage=false routeError=null viewClass=view"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-settings-320x640.png",
+      "phase": "before",
+      "scene": "settings",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "viewClass": "view view--game",
+        "routeErrorTitle": "没有找到这个页面",
+        "headerEntry": {
+          "exists": false,
+          "tagName": null,
+          "href": null,
+          "accessibleName": null,
+          "visible": false,
+          "rect": null,
+          "inNav": false
+        },
+        "settingsPage": {
+          "exists": false,
+          "tagName": null,
+          "h1": null,
+          "homeHref": null,
+          "homeText": null,
+          "homeRect": null,
+          "sound": null,
+          "volume": null,
+          "motionSystem": null,
+          "motionReduce": null
+        },
+        "rootDataMotion": null,
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 136379,
+      "sha256": "c7359138b7639698d76f50473c35e1381da4af5769a8c7d25b9ff2415756ceec",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "baseline top bar has no settings entry",
+          "pass": true,
+          "detail": "entry exists=false"
+        },
+        {
+          "name": "baseline #/settings is the unknown route page",
+          "pass": true,
+          "detail": "settingsPage=false routeErrorTitle=\"没有找到这个页面\""
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-1440x1000.png",
+      "phase": "after",
+      "scene": "hub",
+      "route": "#/",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "routeErrorTitle": null,
+        "headerEntry": {
+          "exists": true,
+          "tagName": "A",
+          "href": "#/settings",
+          "accessibleName": "设置",
+          "visible": true,
+          "rect": {
+            "left": 1275.21875,
+            "right": 1328,
+            "top": 18,
+            "bottom": 62,
+            "width": 52.78125,
+            "height": 44
+          },
+          "inNav": true
+        },
+        "settingsPage": {
+          "exists": false,
+          "tagName": null,
+          "h1": null,
+          "homeHref": null,
+          "homeText": null,
+          "homeRect": null,
+          "sound": null,
+          "volume": null,
+          "motionSystem": null,
+          "motionReduce": null
+        },
+        "rootDataMotion": "reduce",
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 381054,
+      "sha256": "7d0e7e0427140ed47e51ba3825047c76dcb94a546ede609e57d3095e15eda9e7",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "after top bar has the settings entry in the site nav",
+          "pass": true,
+          "detail": "exists=true tag=A href=#/settings inNav=true"
+        },
+        {
+          "name": "after settings entry has accessible name 设置",
+          "pass": true,
+          "detail": "accessibleName=\"设置\""
+        },
+        {
+          "name": "after settings entry is visible at this viewport",
+          "pass": true,
+          "detail": "visible=true rect={\"left\":1275.21875,\"right\":1328,\"top\":18,\"bottom\":62,\"width\":52.78125,\"height\":44}"
+        },
+        {
+          "name": "top-bar settings entry keeps a 44px touch target",
+          "pass": true,
+          "detail": "52.78x44.00"
+        },
+        {
+          "name": "hub renders the lobby and no settings page",
+          "pass": true,
+          "detail": "settingsPage=false routeError=null viewClass=view"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-1440x1000.png",
+      "phase": "after",
+      "scene": "settings",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "viewClass": "view view--settings",
+        "routeErrorTitle": null,
+        "headerEntry": {
+          "exists": true,
+          "tagName": "A",
+          "href": "#/settings",
+          "accessibleName": "设置",
+          "visible": true,
+          "rect": {
+            "left": 1275.21875,
+            "right": 1328,
+            "top": 18,
+            "bottom": 62,
+            "width": 52.78125,
+            "height": 44
+          },
+          "inNav": true
+        },
+        "settingsPage": {
+          "exists": true,
+          "tagName": "SECTION",
+          "h1": "设置",
+          "homeHref": "#/",
+          "homeText": "返回大厅",
+          "homeRect": {
+            "left": 340,
+            "right": 1100,
+            "top": 1042.84375,
+            "bottom": 1088.390625,
+            "width": 760,
+            "height": 45.546875
+          },
+          "sound": {
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "音效",
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": 397,
+              "bottom": 441,
+              "width": 104,
+              "height": 44
+            }
+          },
+          "volume": {
+            "type": "range",
+            "value": "100",
+            "min": "0",
+            "max": "100",
+            "step": "1",
+            "display": "100",
+            "label": "音量",
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 648.421875,
+              "bottom": 692.421875,
+              "width": 647.6875,
+              "height": 44
+            }
+          },
+          "motionSystem": {
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "跟随系统",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 885.84375,
+              "bottom": 929.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          "motionReduce": {
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "始终减弱",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 939.84375,
+              "bottom": 983.84375,
+              "width": 706,
+              "height": 44
+            }
+          }
+        },
+        "rootDataMotion": "reduce",
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 216502,
+      "sha256": "009d6142c77ecf2e72090c830d1f6d607221049677f3d01ce837974e9a11e3ec",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "after top bar has the settings entry in the site nav",
+          "pass": true,
+          "detail": "exists=true tag=A href=#/settings inNav=true"
+        },
+        {
+          "name": "after settings entry has accessible name 设置",
+          "pass": true,
+          "detail": "accessibleName=\"设置\""
+        },
+        {
+          "name": "after settings entry is visible at this viewport",
+          "pass": true,
+          "detail": "visible=true rect={\"left\":1275.21875,\"right\":1328,\"top\":18,\"bottom\":62,\"width\":52.78125,\"height\":44}"
+        },
+        {
+          "name": "top-bar settings entry keeps a 44px touch target",
+          "pass": true,
+          "detail": "52.78x44.00"
+        },
+        {
+          "name": "after #/settings renders the settings page title",
+          "pass": true,
+          "detail": "exists=true h1=\"设置\" viewClass=view view--settings"
+        },
+        {
+          "name": "settings page links back to the lobby",
+          "pass": true,
+          "detail": "href=#/ text=\"返回大厅\""
+        },
+        {
+          "name": "返回大厅 link keeps a 44px touch target",
+          "pass": true,
+          "detail": "760.00x45.55"
+        },
+        {
+          "name": "settings controls render the contract defaults with visible labels",
+          "pass": true,
+          "detail": "{\"sound\":{\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"音效\",\"rect\":{\"left\":367,\"right\":471,\"top\":397,\"bottom\":441,\"width\":104,\"height\":44}},\"volume\":{\"type\":\"range\",\"value\":\"100\",\"min\":\"0\",\"max\":\"100\",\"step\":\"1\",\"display\":\"100\",\"label\":\"音量\",\"rect\":{\"left\":367,\"right\":1014.6875,\"top\":648.421875,\"bottom\":692.421875,\"width\":647.6875,\"height\":44}},\"motionSystem\":{\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"跟随系统\",\"rect\":{\"left\":367,\"right\":1073,\"top\":885.84375,\"bottom\":929.84375,\"width\":706,\"height\":44}},\"motionReduce\":{\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"始终减弱\",\"rect\":{\"left\":367,\"right\":1073,\"top\":939.84375,\"bottom\":983.84375,\"width\":706,\"height\":44}}}"
+        },
+        {
+          "name": "sound control keeps a 44px touch target",
+          "pass": true,
+          "detail": "104.00x44.00"
+        },
+        {
+          "name": "volume control keeps a 44px touch target",
+          "pass": true,
+          "detail": "647.69x44.00"
+        },
+        {
+          "name": "motion system control keeps a 44px touch target",
+          "pass": true,
+          "detail": "706.00x44.00"
+        },
+        {
+          "name": "motion reduce control keeps a 44px touch target",
+          "pass": true,
+          "detail": "706.00x44.00"
+        },
+        {
+          "name": "effective motion is mirrored on the root element",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-320x640.png",
+      "phase": "after",
+      "scene": "hub",
+      "route": "#/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "routeErrorTitle": null,
+        "headerEntry": {
+          "exists": true,
+          "tagName": "A",
+          "href": "#/settings",
+          "accessibleName": "设置",
+          "visible": true,
+          "rect": {
+            "left": 179.21875,
+            "right": 224,
+            "top": 14,
+            "bottom": 58,
+            "width": 44.78125,
+            "height": 44
+          },
+          "inNav": true
+        },
+        "settingsPage": {
+          "exists": false,
+          "tagName": null,
+          "h1": null,
+          "homeHref": null,
+          "homeText": null,
+          "homeRect": null,
+          "sound": null,
+          "volume": null,
+          "motionSystem": null,
+          "motionReduce": null
+        },
+        "rootDataMotion": "reduce",
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 133748,
+      "sha256": "a4c47c98aa1a6493de01140dda095faa9cdb05a52c452f88bce45748a5ea4d56",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "after top bar has the settings entry in the site nav",
+          "pass": true,
+          "detail": "exists=true tag=A href=#/settings inNav=true"
+        },
+        {
+          "name": "after settings entry has accessible name 设置",
+          "pass": true,
+          "detail": "accessibleName=\"设置\""
+        },
+        {
+          "name": "after settings entry is visible at this viewport",
+          "pass": true,
+          "detail": "visible=true rect={\"left\":179.21875,\"right\":224,\"top\":14,\"bottom\":58,\"width\":44.78125,\"height\":44}"
+        },
+        {
+          "name": "top-bar settings entry keeps a 44px touch target",
+          "pass": true,
+          "detail": "44.78x44.00"
+        },
+        {
+          "name": "hub renders the lobby and no settings page",
+          "pass": true,
+          "detail": "settingsPage=false routeError=null viewClass=view"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-320x640.png",
+      "phase": "after",
+      "scene": "settings",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "viewClass": "view view--settings",
+        "routeErrorTitle": null,
+        "headerEntry": {
+          "exists": true,
+          "tagName": "A",
+          "href": "#/settings",
+          "accessibleName": "设置",
+          "visible": true,
+          "rect": {
+            "left": 179.21875,
+            "right": 224,
+            "top": 14,
+            "bottom": 58,
+            "width": 44.78125,
+            "height": 44
+          },
+          "inNav": true
+        },
+        "settingsPage": {
+          "exists": true,
+          "tagName": "SECTION",
+          "h1": "设置",
+          "homeHref": "#/",
+          "homeText": "返回大厅",
+          "homeRect": {
+            "left": 12,
+            "right": 308,
+            "top": 986.390625,
+            "bottom": 1031.9375,
+            "width": 296,
+            "height": 45.546875
+          },
+          "sound": {
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "音效",
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": 370.53125,
+              "bottom": 414.53125,
+              "width": 104,
+              "height": 44
+            }
+          },
+          "volume": {
+            "type": "range",
+            "value": "100",
+            "min": "0",
+            "max": "100",
+            "step": "1",
+            "display": "100",
+            "label": "音量",
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": 605.953125,
+              "bottom": 649.953125,
+              "width": 199.6875,
+              "height": 44
+            }
+          },
+          "motionSystem": {
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "跟随系统",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 849.390625,
+              "bottom": 893.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          "motionReduce": {
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "始终减弱",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 903.390625,
+              "bottom": 947.390625,
+              "width": 258,
+              "height": 44
+            }
+          }
+        },
+        "rootDataMotion": "reduce",
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 95013,
+      "sha256": "e40983e8aca2567b6368fe8d04798a49b2840c3fdb8852c7a7b4dd016ed613ad",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "after top bar has the settings entry in the site nav",
+          "pass": true,
+          "detail": "exists=true tag=A href=#/settings inNav=true"
+        },
+        {
+          "name": "after settings entry has accessible name 设置",
+          "pass": true,
+          "detail": "accessibleName=\"设置\""
+        },
+        {
+          "name": "after settings entry is visible at this viewport",
+          "pass": true,
+          "detail": "visible=true rect={\"left\":179.21875,\"right\":224,\"top\":14,\"bottom\":58,\"width\":44.78125,\"height\":44}"
+        },
+        {
+          "name": "top-bar settings entry keeps a 44px touch target",
+          "pass": true,
+          "detail": "44.78x44.00"
+        },
+        {
+          "name": "after #/settings renders the settings page title",
+          "pass": true,
+          "detail": "exists=true h1=\"设置\" viewClass=view view--settings"
+        },
+        {
+          "name": "settings page links back to the lobby",
+          "pass": true,
+          "detail": "href=#/ text=\"返回大厅\""
+        },
+        {
+          "name": "返回大厅 link keeps a 44px touch target",
+          "pass": true,
+          "detail": "296.00x45.55"
+        },
+        {
+          "name": "settings controls render the contract defaults with visible labels",
+          "pass": true,
+          "detail": "{\"sound\":{\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"音效\",\"rect\":{\"left\":31,\"right\":135,\"top\":370.53125,\"bottom\":414.53125,\"width\":104,\"height\":44}},\"volume\":{\"type\":\"range\",\"value\":\"100\",\"min\":\"0\",\"max\":\"100\",\"step\":\"1\",\"display\":\"100\",\"label\":\"音量\",\"rect\":{\"left\":31,\"right\":230.6875,\"top\":605.953125,\"bottom\":649.953125,\"width\":199.6875,\"height\":44}},\"motionSystem\":{\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"跟随系统\",\"rect\":{\"left\":31,\"right\":289,\"top\":849.390625,\"bottom\":893.390625,\"width\":258,\"height\":44}},\"motionReduce\":{\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"始终减弱\",\"rect\":{\"left\":31,\"right\":289,\"top\":903.390625,\"bottom\":947.390625,\"width\":258,\"height\":44}}}"
+        },
+        {
+          "name": "sound control keeps a 44px touch target",
+          "pass": true,
+          "detail": "104.00x44.00"
+        },
+        {
+          "name": "volume control keeps a 44px touch target",
+          "pass": true,
+          "detail": "199.69x44.00"
+        },
+        {
+          "name": "motion system control keeps a 44px touch target",
+          "pass": true,
+          "detail": "258.00x44.00"
+        },
+        {
+          "name": "motion reduce control keeps a 44px touch target",
+          "pass": true,
+          "detail": "258.00x44.00"
+        },
+        {
+          "name": "effective motion is mirrored on the root element",
+          "pass": true,
+          "detail": "expected reduce, observed reduce"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "scenario": "hub",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-hub-1440x1000.png",
+      "afterFile": "after-hub-1440x1000.png",
+      "beforeSha256": "1e713b616442e949a1ecbc760b29b1ec371781ce1600ffc3f4abff1e3b462175",
+      "afterSha256": "7d0e7e0427140ed47e51ba3825047c76dcb94a546ede609e57d3095e15eda9e7",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "hub",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-hub-320x640.png",
+      "afterFile": "after-hub-320x640.png",
+      "beforeSha256": "4449c4ca32b25f2d764f3a667d4f4e0bc72f3746053833933df46cd230bb8265",
+      "afterSha256": "a4c47c98aa1a6493de01140dda095faa9cdb05a52c452f88bce45748a5ea4d56",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-settings-1440x1000.png",
+      "afterFile": "after-settings-1440x1000.png",
+      "beforeSha256": "a242683bbb6bd3870659239cbaa922da326af48e890b7325e404a5de40e38e75",
+      "afterSha256": "009d6142c77ecf2e72090c830d1f6d607221049677f3d01ce837974e9a11e3ec",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-settings-320x640.png",
+      "afterFile": "after-settings-320x640.png",
+      "beforeSha256": "c7359138b7639698d76f50473c35e1381da4af5769a8c7d25b9ff2415756ceec",
+      "afterSha256": "e40983e8aca2567b6368fe8d04798a49b2840c3fdb8852c7a7b4dd016ed613ad",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    }
+  ],
+  "assertions": [
+    {
+      "name": "all eight screenshots pass their per-shot DOM, layout and touch-target assertions",
+      "pass": true,
+      "detail": "8 shots across 2 phases x 2 scenes x 2 viewports"
+    },
+    {
+      "name": "every Before / After pair shows the new entry / settings page",
+      "pass": true,
+      "detail": "hub@1440x1000: different, hub@320x640: different, settings@1440x1000: different, settings@320x640: different"
+    }
+  ]
+}
