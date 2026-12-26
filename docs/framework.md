@@ -104,7 +104,7 @@ export interface GameMeta {
 export interface GameServices {
   storage: StorageService; // 名字空间 playground:v1，安全读写
   audio: AudioService;     // 合成音效，尊重全局开关
-  reduceMotion: boolean;   // 本次挂载的生效减弱动画值（settings.motion + matchMedia）
+  reduceMotion: boolean;   // 每次挂载按当前 settings.motion 与 matchMedia('(prefers-reduced-motion: reduce)') 重新计算的生效减弱动画值
 }
 
 export interface GameHandle {
@@ -140,6 +140,14 @@ export interface GameModule {
 
 `meta.controls` 会显示在大厅卡片上；`meta.engine` 决定卡片上的引擎标签。
 
+用户设置契约由纯模块 `src/share/settings.ts` 与存储服务 `src/core/settings.ts` 统一维护（不读 DOM、时钟或网络，解析器从不抛错，也从不写回或删除键），底层键都带 `playground:v1:` 命名空间：
+
+- `playground:v1:settings.volume`：音量 0–100 的十进制整数（规范字符串 `"0"`–`"100"`），默认 `100`；缺失、空串、前导零、空白、正负号、小数、指数、越界或非整数等非法值回退 `100`，只读回退、不写回。
+- `playground:v1:settings.motion`：`system` 或 `reduce`，默认 `system`（跟随系统）；缺失或其它非法值回退 `system`。
+- `playground:v1:settings.sound`：`on` 或 `off`，默认 `on`；缺失或其它非法值回退 `on`。
+
+`GameServices.reduceMotion` 是每次进入游戏挂载时按当前 `settings.motion` 与 `matchMedia('(prefers-reduced-motion: reduce)')` 重新计算的生效减弱动画值：`settings.motion === 'reduce'`，或 `settings.motion === 'system'` 且媒体查询命中时为 `true`，否则为 `false`；不是构造时缓存值。`GameServices.audio` 的发声增益按当前有效音量缩放到 `gain × volume / 100`（见第 9 节「音效」），`volume` 为 `0` 时 0 静音。
+
 ## 5. 生命周期与路由
 
 ```text
@@ -169,6 +177,7 @@ hashchange / 首次加载
 - `#/ghosts`：本机幽灵墙。
 - `#/report/<game>/<code>`：只读战报深链。
 - `#/online/minesweeper`：联机扫雷房间入口；可带 `?room=<id>`。
+- `#/settings`：设置页；顶栏「设置」入口进入，也接受 `#settings`、尾部斜杠或查询串，入口与契约见 5.2。
 
 ### 5.1 大厅结构
 
@@ -182,6 +191,15 @@ hashchange / 首次加载
 6. **`#/about` 入口**：网格下方只有一条「这个街机厅是怎么造的」ghost 链接（`data-testid="enter-about"`）指向 `#/about`；关于页本身由外壳懒加载，entry chunk 不包含它。
 
 覆盖证据：`#/about` 闭环见 `tests/e2e/about-cases.ts`（桌面 `tests/e2e/about.spec.ts`、Pixel 7 `tests/e2e/about.mobile.spec.ts` 与 WebKit `tests/e2e/about.mobile.webkit.spec.ts` 只接线）；次入口的今日进度见 `tests/e2e/hub-today-cases.ts`（三个 `hub-today.*.spec.ts` 只接线）；幽灵墙入口与「本机幽灵」的空 / 非空账本见 `tests/e2e/ghosts-cases.ts` 的 `defineHubGhostEntryCases()`（三个 `ghosts.*.spec.ts` 只接线）；hero 主 CTA、featured 卡、六张网格卡与 320×640 首屏见 `tests/e2e/framework.spec.ts` 与 `tests/e2e/framework-mobile-cases.ts`（WebKit 入口 `tests/e2e/framework.mobile.webkit.spec.ts`）。单测覆盖见 `tests/unit/hub.test.ts`、`tests/unit/hub-daily-entry.test.ts`、`hub-records-entry.test.ts`、`hub-achievements-entry.test.ts`、`hub-ghosts-entry.test.ts`、`hub-ghost-entry.test.ts` 与 `hub-online-entry.test.ts`。
+
+### 5.2 设置页（`#/settings`）
+
+- **入口与路由**：顶栏 `.site-nav` 的 `data-testid="enter-settings"`「设置」链接经 `settingsHref()` 指向 `#/settings`；`parseRoute` 把 `#/settings`（以及 `#settings`、尾部斜杠与查询串）识别为 `settings` 路由，`#/setting`、`#/settings/extra` 等相似路径仍显示可恢复的未知路由错误页。设置页由外壳懒加载 `src/app/settings-page.ts`（配套 `settings-page.css`），不进入首屏入口块。
+- **默认值与即时生效**：三项设置默认值依次为音量 `100`（`playground:v1:settings.volume`，0–100）、动画 `system`「跟随系统」（`settings.motion`，`system` / `reduce`）与音效 `on`（`settings.sound`，`on` / `off`）；缺失或非法值按第 4 节设置契约回退默认且不写回脏值。设置页只经共享 `SettingsService` 与 `AudioService` 读写：音量滑杆（`settings-volume`）在 `input` / `change` 时调用 `SettingsService.setVolume` 与 `AudioService.setVolume`，下一次发声即按 `gain × volume / 100` 生效，`0` 静音；音效开关（`settings-sound`）写入 `settings.sound` 并同步 `AudioService`；动画单选（`settings-motion-system` / `settings-motion-reduce`）调用 `SettingsService.setMotion`，App 订阅后立即刷新 `html[data-motion]` 与 7 处 `html[data-motion="reduce"]` CSS 覆盖；三项改动当场生效并在刷新后保持。
+- **顶栏与设置页双向同步**：顶栏 `sound-toggle` 与设置页 `settings-sound` 共用同一个 `SettingsService`：点顶栏切换会调用 `SettingsService.setSound`，订阅同时更新顶栏 `aria-pressed` / `aria-label` / `title`、`AudioService` 启用状态与设置页开关；在设置页切换也会经同一订阅回写顶栏按钮，两个入口不会出现不一致状态。
+- **存档导入后即时同步**：存档导入确认成功后，App 调用 `SettingsService.refresh()` 只读重读当前有效设置并通知订阅者，立即更新 `html[data-motion]`、顶栏 `sound-toggle` 与 `AudioService.syncEnabled`，音量在下一次发声按新值生效；刷新路径不写回省略或非法的 `settings.sound` / `settings.motion` / `settings.volume`，导入后的 `playground:v1:` 键与文件保持一致。
+- **无网络 / 无账号**：设置页与顶栏入口全程零 `fetch` / XHR / WebSocket，不需要账号，只读写本机 `localStorage` 的 `playground:v1:settings.*` 键；不新增其它存储键或网络依赖。
+- **覆盖**：`tests/unit/settings-page.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts` 覆盖控件、契约、即时同步与导入刷新；三端 e2e 见第 12 节；`tests/unit/settings-docs.test.ts` 守卫本小节、第 4 / 9 节与 `README.md` 的设置文档事实。
 
 ## 6. 主循环、场景与资源
 
@@ -294,14 +312,17 @@ const vector = directions.vector(); // 对角线已归一化
 
 - 短音由 WebAudio 合成，不下载音频资源。
 - 浏览器自动播放策略：第一次真实输入时 `unlock()`。
+- 三个用户设置键的完整名称是 `playground:v1:settings.sound`（默认 `on`，只接受 `on` / `off`，缺失或其它非法值回退 `on`）、`playground:v1:settings.volume`（默认 `100`，0–100 整数，缺失或非法值回退 `100`）与 `playground:v1:settings.motion`（默认 `system`，只接受 `system` / `reduce`，缺失或其它非法值回退 `system`）；解析器只读、不写回脏值，写入经 `SettingsService` 规范化为 `on` / `off` 或 0–100 整数。
+- 音量每次 `play()` 都从存储读取当前有效值，实际增益按 `gain × volume / 100` 缩放（`gain` 为 tone 的基准增益），`volume = 50` 时增益减半，`volume = 0` 时 0 静音：直接静音且不创建振荡器；`setVolume(value)` 规范化并写入 `settings.volume`，下一次发声立即生效。
 - 全局开关存在 `settings.sound`，页头按钮与所有游戏共享。`setEnabled(enabled)` 与 `toggle()` 是用户主动切换入口：更新内存启用状态并把规范化 `on` / `off` 写入 `settings.sound`；`syncEnabled(enabled)` 只更新内存启用状态、不写存储，供设置刷新（如存档导入后的即时同步）使用，避免把省略或非法原值写回为规范化值。
 - 没有 `AudioContext` 的环境静默降级。
 
 ### 动画偏好与根属性（`settings.motion` / `src/app/app.ts`）
 
 - 生效动画值的唯一口径是 `resolveReduceMotion({ motion: settings.motion, systemPrefersReducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches })`：`settings.motion === 'reduce'`，或 `settings.motion === 'system'` 且系统媒体查询命中时为减弱；缺省与非法存储值按 `system` 回退，默认行为与改造前一致。
-- 根容器选定为 `<html>`（`document.documentElement`），可读属性约定为 `data-motion`：生效值为减弱时写 `"reduce"`，非减弱时写 `"system"`；不新增其它属性或存储键。
+- 根容器选定为 `<html>`（`document.documentElement`），根属性 `html[data-motion]` 在生效值为减弱时写 `"reduce"`（`html[data-motion="reduce"]`）、非减弱时写 `"system"`（`html[data-motion="system"]`）；不新增其它属性或存储键。
 - `src/app/app.ts` 持有共享 `SettingsService`（`App.settings`），在构造时写入根属性，并通过该实例的订阅与系统媒体查询变化即时更新；设置页修改动画偏好时应复用这个共享实例（调用 `setMotion`），直接另建 `SettingsService` 或只写 `settings.motion` 存储键不会触发 App 的即时订阅。系统偏好变化通过 `MediaQueryList.addEventListener('change')` 订阅（当前目标浏览器 es2022 / 现代 WebKit 均支持）；只有旧式 `addListener` 的宿主不订阅系统偏好变化，设置变化仍会即时更新。
+- 设置页与 `#/settings` 的路由契约（默认值、即时生效、顶栏 `sound-toggle` 与 `settings-sound` 双向同步、存档导入后即时同步）见 5.2；设置页调用共享 `SettingsService.setMotion('system' | 'reduce')` 经 App 订阅即时刷新根属性，选择「始终减弱」时即使系统未开启减弱也命中 `html[data-motion="reduce"]` 的 7 处 CSS 覆盖。
 - `GameServices.reduceMotion` 在每次进入游戏挂载时从当前设置与 `matchMedia` 重新计算，不再使用构造时的缓存值；六款游戏规则、计分、存储形状与线格式不变。
 - **覆盖**：`tests/e2e/settings-cases.ts` 的 `defineSettingsCases()` 由桌面 `tests/e2e/settings.spec.ts`、Pixel 7 `tests/e2e/settings.mobile.spec.ts` 与 WebKit `tests/e2e/settings.mobile.webkit.spec.ts` 三端只接线，覆盖顶栏 `enter-settings` 进入 `#/settings` 的默认值、`settings-home` 返回大厅、三项设置写入与刷新保持、顶栏 `sound-toggle` 与 `settings-sound` 双向同步、motion=system/reduce × 媒体 no-preference/reduce 下的根元素 `data-motion` 与代表性过渡、可观测 `AudioContext` 桩下音量 50 相对 100 的 gain 减半与音量 0 不产生振荡器、320×640 无横向滚动、≥44px 触控目标、全程零 fetch / XHR / WebSocket 且无 console error。
 - CSS 侧保留系统 `@media (prefers-reduced-motion: reduce)` 作为基线，并在全部 7 个现有媒体块后追加等价的 `html[data-motion="reduce"]` 覆盖（`src/styles/app.css`、`src/app/about-page.css`、`src/app/achievements-page.css`、`src/app/ghosts-page.css`、`src/games/minesweeper/minesweeper.css`、`src/games/minesweeper/online/client/board.css`、`src/games/zhen-sha/zhen-sha.css`）：原媒体查询不删除，根属性镜像等价的选择器与声明（`src/styles/app.css` 的 `*` / `*::before` / `*::after` 展开为根与后代选择器），因此系统未开启减弱时选「始终减弱」也命中同一套动画 / 过渡关闭规则，非减弱状态的选择器覆盖与视觉不变；守卫为 `tests/unit/motion-css.test.ts`（独立钉住每个媒体块原有的选择器与声明）与 `src/games/zhen-sha/motion.test.ts`。
