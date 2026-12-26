@@ -200,6 +200,60 @@ describe('parsePrEvidenceLinks', () => {
     ]);
   });
 
+  it('stops a Markdown inline link URL before a following full-width parenthetical note', () => {
+    const afterAbout = blobUrl(
+      COMMIT_40,
+      'evidence/plan-2029/after-about-1440x1000.png',
+    );
+    const afterMinesweeper = blobUrl(
+      COMMIT_40,
+      'evidence/plan-2029/after-minesweeper-1440x1000.png',
+    );
+    const afterZhenSha = blobUrl(
+      COMMIT_40,
+      'evidence/plan-2029/after-zhen-sha-1440x1000.png',
+    );
+    const body = [
+      `- [After 关于页实际应用截图（1440×1000）](${afterAbout})（与 Before 逐字节一致：静态视觉不变）`,
+      `- [After 扫雷实际应用截图（1440×1000）](${afterMinesweeper})（与 Before 逐字节一致：静态视觉不变）`,
+      `- [After 镇煞实际应用截图（1440×1000）](${afterZhenSha})（两侧把装饰动画暂停在同一相位；「始终减弱」下墨雾 / 扫描线 / 抖动层按约定停止）`,
+    ].join('\n');
+
+    const links = parsePrEvidenceLinks(body);
+
+    expect(links.map((link) => link.url)).toEqual([
+      afterAbout,
+      afterMinesweeper,
+      afterZhenSha,
+    ]);
+    expect(links.map((link) => link.path)).toEqual([
+      'evidence/plan-2029/after-about-1440x1000.png',
+      'evidence/plan-2029/after-minesweeper-1440x1000.png',
+      'evidence/plan-2029/after-zhen-sha-1440x1000.png',
+    ]);
+    expect(findPrEvidenceLinkIssues(body)).toEqual([]);
+  });
+
+  it('stops URLs before non-URL text and keeps balanced parentheses', () => {
+    const url = blobUrl('main', 'evidence/plan-1480/after.png');
+    const parenthesized = blobUrl('main', 'evidence/plan-1480/after(1).png');
+    const body = [
+      `[zh](${url})中文说明`,
+      `${url}，后续中文`,
+      `${url}）`,
+      `[paren](${parenthesized})`,
+      `[tail](${url})tail`,
+    ].join('\n');
+
+    expect(parsePrEvidenceLinks(body).map((link) => link.url)).toEqual([
+      url,
+      url,
+      url,
+      parenthesized,
+      url,
+    ]);
+  });
+
   it('keeps query strings and fragments on the URL while parsing ref and path', () => {
     const url = `${blobUrl('main', 'docs/framework.md')}?plain=1#L10`;
     const [link] = parsePrEvidenceLinks(`See ${url}`);
