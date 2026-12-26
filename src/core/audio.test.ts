@@ -11,6 +11,7 @@ import { StorageService, type KeyValueStore } from './storage';
 class MemoryStore implements KeyValueStore {
   private readonly values = new Map<string, string>();
   setCalls = 0;
+  failWrites = false;
 
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
@@ -18,6 +19,9 @@ class MemoryStore implements KeyValueStore {
 
   setItem(key: string, value: string): void {
     this.setCalls += 1;
+    if (this.failWrites) {
+      throw new Error('quota exceeded');
+    }
     this.values.set(key, value);
   }
 
@@ -457,6 +461,24 @@ describe('AudioService volume contract', () => {
       expect(store.getItem(VOLUME_KEY), label).toBe('100');
       expect(audio.volume, label).toBe(100);
     }
+  });
+
+  it('returns the effective volume and leaves storage unchanged when the write is swallowed', () => {
+    const { store, audio } = createServiceWithStore();
+    store.failWrites = true;
+
+    expect(audio.setVolume(50)).toBe(100);
+    expect(audio.volume).toBe(100);
+    expect(store.getItem(VOLUME_KEY)).toBeNull();
+    expect(store.setCalls).toBe(1);
+
+    const persisted = createServiceWithStore('on', '25');
+    persisted.store.failWrites = true;
+
+    expect(persisted.audio.setVolume(50)).toBe(25);
+    expect(persisted.audio.volume).toBe(25);
+    expect(persisted.store.getItem(VOLUME_KEY)).toBe('25');
+    expect(persisted.store.setCalls).toBe(2);
   });
 
   it('does not create an AudioContext when setting volume', () => {

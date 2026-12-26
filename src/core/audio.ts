@@ -59,6 +59,10 @@ export class AudioService {
    * written, so invalid input falls back to 100 and never persists a dirty
    * value. It changes later sounds immediately and never creates an
    * AudioContext on its own.
+   *
+   * Returns the effective value after the attempted write. Storage failures
+   * are swallowed, so when the write does not persist, the returned value is
+   * the previously stored or default volume rather than the normalized input.
    */
   setVolume(value: unknown): VolumeSetting {
     const next = parseVolumeSetting(value);
