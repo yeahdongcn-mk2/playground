@@ -40,6 +40,27 @@ function portOf(server: Server): number {
   return address.port;
 }
 
+async function occupy(port: number): Promise<void> {
+  try {
+    await listen(port);
+  } catch (error) {
+    // Another process already owns the boundary port, which is enough here.
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
+      throw error;
+    }
+  }
+}
+
+function errorMessageOf(error: unknown): string {
+  return error instanceof Error ? error.message : '';
+}
+
+function suggestedPorts(message: string): number[] {
+  return [...message.matchAll(/PREVIEW_PORT=(\d+)/g)].map((match) =>
+    Number(match[1]),
+  );
+}
+
 describe('parsePreviewPort', () => {
   it('defaults to the screenshot script port when unset', () => {
     expect(DEFAULT_PREVIEW_PORT).toBe(4192);
@@ -198,6 +219,44 @@ describe('assertPortAvailable', () => {
     await expect(assertPortAvailable(port)).rejects.toThrow(
       new RegExp(`Cannot start the preview server on 127\\.0\\.0\\.1:${port}`),
     );
+  });
+
+  it('suggests a usable PREVIEW_PORT example for a regular taken port', async () => {
+    await occupy(4192);
+
+    const message = await assertPortAvailable(4192).then(
+      () => '',
+      (reason: unknown) => errorMessageOf(reason),
+    );
+
+    expect(message).toContain('PREVIEW_PORT=4193');
+    const examples = suggestedPorts(message);
+    expect(examples).not.toHaveLength(0);
+    expect(
+      examples.every((candidate) => candidate >= 1 && candidate <= 65535),
+    ).toBe(true);
+  });
+
+  it('does not suggest an out-of-range example when 65535 is taken', async () => {
+    await occupy(65535);
+
+    const message = await assertPortAvailable(65535).then(
+      () => '',
+      (reason: unknown) => errorMessageOf(reason),
+    );
+
+    expect(message).toContain(
+      'Cannot start the preview server on 127.0.0.1:65535',
+    );
+    expect(message).toContain('the port is already in use');
+    expect(message).toContain('Set PREVIEW_PORT');
+    expect(message).toContain('1..65535');
+    expect(message).not.toContain('PREVIEW_PORT=65536');
+    const examples = suggestedPorts(message);
+    expect(
+      examples.every((candidate) => candidate >= 1 && candidate <= 65535),
+      `error message suggested an out-of-range port: ${message}`,
+    ).toBe(true);
   });
 
   it('labels the caller server instead of preview when asked', async () => {
