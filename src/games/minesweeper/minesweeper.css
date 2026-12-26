@@ -835,3 +835,8 @@
     transition: none;
   }
 }
+
+/* Root-attribute mirror of the media block above for the in-app "reduce" preference. */
+html[data-motion="reduce"] .minesweeper-cell {
+  transition: none;
+}

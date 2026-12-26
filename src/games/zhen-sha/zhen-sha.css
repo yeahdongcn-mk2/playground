@@ -973,3 +973,17 @@
     animation: none;
   }
 }
+
+/*
+ * Equivalent root-attribute mirror of the media block above for the in-app
+ * "reduce" preference written to <html data-motion="reduce">. Keep both blocks
+ * in sync; the media query still covers the system preference.
+ */
+html[data-motion="reduce"] .zhen-sha-stage {
+  --fx-scan: transparent;
+}
+
+html[data-motion="reduce"] .zhen-sha-stage::before,
+html[data-motion="reduce"] .zhen-sha-stage::after {
+  animation: none;
+}

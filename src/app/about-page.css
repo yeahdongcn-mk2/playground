@@ -94,3 +94,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Root-attribute mirror of the media block above for the in-app "reduce" preference. */
+html[data-motion="reduce"] .about-page,
+html[data-motion="reduce"] .about-page *,
+html[data-motion="reduce"] .about-page *::before,
+html[data-motion="reduce"] .about-page *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

@@ -155,6 +155,87 @@ function mediaBlocks(): { prelude: string; body: string; start: number; end: num
   });
 }
 
+/**
+ * Every top-level block in source order: its normalised prelude (at-rule or
+ * selector list), body and source range. Blocks nested inside an at-rule are
+ * not returned separately, so top-level selector rules are distinguishable from
+ * rules inside `@media`.
+ */
+function topLevelBlocks(): { prelude: string; body: string; start: number; end: number }[] {
+  const blocks: { prelude: string; body: string; start: number; end: number }[] = [];
+  let depth = 0;
+  let preludeStart = 0;
+  let openBrace = -1;
+  for (let index = 0; index < CSS.length; index += 1) {
+    const char = CSS[index];
+    if (char === '{') {
+      if (depth === 0) {
+        openBrace = index;
+      }
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
+      if (depth === 0 && openBrace >= 0) {
+        blocks.push({
+          prelude: normalizeSelector(CSS.slice(preludeStart, openBrace)),
+          body: CSS.slice(openBrace + 1, index),
+          start: preludeStart,
+          end: index + 1,
+        });
+        preludeStart = index + 1;
+        openBrace = -1;
+      }
+    }
+  }
+  return blocks;
+}
+
+/** The root attribute that mirrors the in-app reduced-motion preference. */
+const ROOT_REDUCED_MOTION_PREFIX = /^(?:html|:root)?\[data-motion=["']reduce["']\]/;
+
+/** Whether a selector is gated by the root `[data-motion="reduce"]` attribute. */
+function isRootReducedMotionSelector(selector: string): boolean {
+  return ROOT_REDUCED_MOTION_PREFIX.test(normalizeSelector(selector));
+}
+
+/**
+ * The top-level rules gated by the root `[data-motion="reduce"]` attribute, in
+ * source order. A selector list mixing guarded and unguarded selectors is not
+ * a valid mirror and is left for the equivalence assertion to reject.
+ */
+function rootReducedMotionRules(): {
+  selector: string;
+  body: string;
+  start: number;
+  end: number;
+}[] {
+  return topLevelBlocks()
+    .filter(({ prelude }) => !prelude.startsWith('@'))
+    .filter(({ prelude }) => {
+      const selectors = prelude.split(',').map(normalizeSelector);
+      return selectors.every(isRootReducedMotionSelector);
+    })
+    .map(({ prelude, body, start, end }) => ({
+      selector: prelude,
+      body,
+      start,
+      end,
+    }));
+}
+
+/** Strip the root guard to recover the selector the media block overrides. */
+function rootMotionBaseSelector(selector: string): string {
+  const normalized = normalizeSelector(selector);
+  if (!ROOT_REDUCED_MOTION_PREFIX.test(normalized)) {
+    throw new Error(`不是 [data-motion="reduce"] 覆盖选择器：${selector}`);
+  }
+  const rest = normalized.replace(ROOT_REDUCED_MOTION_PREFIX, '').trim();
+  if (rest === '') {
+    return '*';
+  }
+  return rest.startsWith('::') ? `*${rest}` : rest;
+}
+
 /** A media prelude with insignificant whitespace removed and case folded. */
 function compactPrelude(prelude: string): string {
   return prelude.toLowerCase().replace(/\s+/g, '');
@@ -235,21 +316,67 @@ function normalizeCssValue(value: string): string {
  * case changes are equivalent writes, so the assertions compare this semantic
  * grouping instead of the literal rule list.
  */
-function reducedMotionDeclarations(): Map<string, { property: string; value: string }[]> {
+function declarationsBySelector(
+  rules: { selector: string; body: string }[],
+  baseSelector: (selector: string) => string,
+): Map<string, { property: string; value: string }[]> {
   const grouped = new Map<string, { property: string; value: string }[]>();
-  for (const rule of rulesIn(reducedMotionBlock())) {
+  for (const rule of rules) {
     for (const selector of rule.selector.split(',').map(normalizeSelector)) {
-      const declarations = grouped.get(selector) ?? [];
+      const key = baseSelector(selector);
+      const declarations = grouped.get(key) ?? [];
       declarations.push(
         ...declarationsIn(rule.body).map(({ property, value }) => ({
           property,
           value: normalizeCssValue(value),
         })),
       );
-      grouped.set(selector, declarations);
+      grouped.set(key, declarations);
     }
   }
   return grouped;
+}
+
+/** The reduced-motion block's declarations grouped by individual selector. */
+function reducedMotionDeclarations(): Map<string, { property: string; value: string }[]> {
+  return declarationsBySelector(rulesIn(reducedMotionBlock()), normalizeSelector);
+}
+
+/** A stable shape for comparing declarations regardless of rule order. */
+function declarationSignature(
+  grouped: Map<string, { property: string; value: string }[]>,
+): [string, string[]][] {
+  return [...grouped.entries()]
+    .map(([selector, declarations]): [string, string[]] => [
+      selector,
+      declarations.map(({ property, value }) => `${property}: ${value}`).sort(),
+    ])
+    .sort(([left], [right]) => left.localeCompare(right));
+}
+
+/**
+ * The `[data-motion="reduce"]` rules must cover exactly the same base selectors
+ * and declarations as the system media block, only gated by the root attribute
+ * so the in-app "reduce" preference applies when the system does not ask for it.
+ */
+function expectEquivalentRootReducedMotionOverrides(): Map<
+  string,
+  { property: string; value: string }[]
+> {
+  const mirrorRules = rootReducedMotionRules();
+  expect(
+    mirrorRules.length,
+    'zhen-sha.css 应有 [data-motion="reduce"] 等价覆盖规则',
+  ).toBeGreaterThan(0);
+  const mirror = declarationsBySelector(
+    mirrorRules.map(({ selector, body }) => ({ selector, body })),
+    rootMotionBaseSelector,
+  );
+  expect(
+    declarationSignature(mirror),
+    '[data-motion="reduce"] 覆盖应与 prefers-reduced-motion: reduce 媒体块等价',
+  ).toEqual(declarationSignature(reducedMotionDeclarations()));
+  return mirror;
 }
 
 /**
@@ -258,8 +385,9 @@ function reducedMotionDeclarations(): Map<string, { property: string; value: str
  * NONE` and `none !important` are equivalent writes and must pass; any extra
  * selector or declaration is still rejected by the exact per-selector set.
  */
-function expectOnlyReducedMotionOverrides(): void {
-  const grouped = reducedMotionDeclarations();
+function expectOnlyReducedMotionOverrides(
+  grouped = reducedMotionDeclarations(),
+): void {
   expect([...grouped.keys()].sort(), 'reduced-motion 块只应覆盖 stage 与两个伪元素').toEqual([
     '.zhen-sha-stage',
     '.zhen-sha-stage::after',
@@ -780,6 +908,11 @@ describe('zhen-sha procedural motion layer', () => {
     // keyword case, `none !important`) pass; any extra declaration still fails.
     expectOnlyReducedMotionOverrides();
 
+    // The in-app "reduce" preference mirrors the same overrides through the root
+    // `[data-motion="reduce"]` attribute; both forms must stay equivalent.
+    const mirrorOverrides = expectEquivalentRootReducedMotionOverrides();
+    expectOnlyReducedMotionOverrides(mirrorOverrides);
+
     const rules = rulesIn(reduced);
     const scanOff = rules.find((rule) => rule.body.includes('--fx-scan'));
     expect(scanOff?.selector).toBe('.zhen-sha-stage');
@@ -815,28 +948,60 @@ describe('zhen-sha procedural motion layer', () => {
     }
 
     // Nothing after the media block may declare animation / animation-*
-    // again: a later rule of equal specificity would cascade over
+    // again, except the contiguous `[data-motion="reduce"]` mirror of the same
+    // overrides: a later rule of equal specificity would cascade over
     // `animation: none` and silently restart a loop under reduced motion.
-    // Slicing after the block also pins it after every running declaration.
-    const afterReduced = CSS.slice(reducedEnd);
-    expect(afterReduced, 'reduced-motion 媒体块之后不应再声明动画').not.toMatch(
-      /(?:^|[;{])\s*(?:-(?:webkit|moz|ms|o)-)?animation(?:-[a-z-]+)?\s*:/i,
-    );
-
-    // A later stage / pseudo-element rule could also undo the static paper with
-    // a longhand (for example `.zhen-sha-stage::before { background-image:
-    // none; }`). The reduced block is the last word on those selectors, so pin
-    // them instead of enumerating every static property in a blacklist.
-    const laterStageRules = rulesIn(afterReduced).filter((rule) =>
-      rule.selector
-        .split(',')
-        .map(normalizeSelector)
-        .some((selector) => /\.zhen-sha-stage(?![\w-])/.test(selector)),
-    );
+    // Slicing around that mirror also pins the media block after every running
+    // declaration and the mirror after the media block.
+    const mirrorRules = rootReducedMotionRules();
     expect(
-      laterStageRules.map((rule) => rule.selector),
-      'reduced-motion 媒体块之后不应再出现 stage / 伪元素规则',
-    ).toEqual([]);
+      mirrorRules.length,
+      'zhen-sha.css 应有 [data-motion="reduce"] 等价覆盖规则',
+    ).toBeGreaterThan(0);
+    const mirrorStart = Math.min(...mirrorRules.map((rule) => rule.start));
+    const mirrorEnd = Math.max(...mirrorRules.map((rule) => rule.end));
+    expect(
+      mirrorStart,
+      '[data-motion="reduce"] 覆盖应位于 reduced-motion 媒体块之后',
+    ).toBeGreaterThanOrEqual(reducedEnd);
+
+    // Nothing may hide between the mirrored rules.
+    for (const rule of rulesIn(CSS.slice(mirrorStart, mirrorEnd))) {
+      expect(
+        rule.selector.split(',').map(normalizeSelector).every(isRootReducedMotionSelector),
+        `[data-motion="reduce"] 覆盖之间不应混入其它规则：${rule.selector}`,
+      ).toBe(true);
+    }
+
+    for (const [label, segment] of [
+      ['reduced-motion 媒体块之后', CSS.slice(reducedEnd, mirrorStart)],
+      ['[data-motion="reduce"] 覆盖之后', CSS.slice(mirrorEnd)],
+    ] as const) {
+      expect(segment, `${label}不应再声明动画`).not.toMatch(
+        /(?:^|[;{])\s*(?:-(?:webkit|moz|ms|o)-)?animation(?:-[a-z-]+)?\s*:/i,
+      );
+
+      // A later stage / pseudo-element rule could also undo the static paper
+      // with a longhand (for example `.zhen-sha-stage::before {
+      // background-image: none; }`). The reduced block is the last word on
+      // those selectors, so pin them instead of enumerating every static
+      // property in a blacklist.
+      const laterStageRules = rulesIn(segment).filter((rule) =>
+        rule.selector
+          .split(',')
+          .map(normalizeSelector)
+          .some((selector) => /\.zhen-sha-stage(?![\w-])/.test(selector)),
+      );
+      expect(
+        laterStageRules.map((rule) => rule.selector),
+        `${label}不应再出现 stage / 伪元素规则`,
+      ).toEqual([]);
+    }
+
+    // The mirror must not revive any animation name either.
+    expect(CSS.slice(mirrorStart, mirrorEnd)).not.toMatch(
+      /zhen-sha-ink-mist|zhen-sha-scanlines|zhen-sha-jitter/,
+    );
   });
 
   it('keeps the static ink paper, gold highlights and judgement feedback', () => {

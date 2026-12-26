@@ -324,3 +324,13 @@ a.ghosts-page__entry:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Root-attribute mirror of the media block above for the in-app "reduce" preference. */
+html[data-motion="reduce"] .ghosts-page,
+html[data-motion="reduce"] .ghosts-page *,
+html[data-motion="reduce"] .ghosts-page *::before,
+html[data-motion="reduce"] .ghosts-page *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
