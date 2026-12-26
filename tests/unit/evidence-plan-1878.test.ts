@@ -1,8 +1,20 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parsePreviewPortPair } from '../../scripts/lib/preview-port.mjs';
 import { gamepadHintFor } from '../../src/share/gamepad-controls';
 
 /**
@@ -37,6 +49,9 @@ const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 const FIXED_CLOCK = '2026-12-22T12:00:00Z';
+const DEFAULT_PREVIEW_PORT = 4880;
+const PORT_GUARD_SPAWN_TIMEOUT_MS = 60_000;
+const PORT_GUARD_CASE_TIMEOUT_MS = 150_000;
 
 const BEFORE_COMMIT = '3c2316d88d5e52a96321caf3a7e72e2c47ac7d1a';
 const BEFORE_SHORT = '3c2316d8';
@@ -1040,4 +1055,169 @@ describe('evidence/plan-1878 evidence guard', () => {
       'no PNG copies in docs/screenshots',
     ).toEqual([]);
   });
+});
+
+interface CaptureScriptResult {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/**
+ * The capture script derives `CAPTURE_REPO_ROOT` from the imported
+ * `scripts/lib/capture-env.mjs` location and reads fixed relative
+ * `.plan/plan-1878-*` roots underneath it. Running the real script in a
+ * temporary copy of the repo layout keeps the port-guard tests away from any
+ * `.plan` product trees a developer may have prepared, so a port-guard
+ * regression stops at the missing-tree check instead of starting builds or
+ * overwriting the committed evidence.
+ */
+function createSandboxRepo(): { readonly sandbox: string; readonly script: string } {
+  const sandbox = mkdtempSync(join(tmpdir(), 'plan-1878-port-guard-'));
+  const script = join(sandbox, EVIDENCE_RELATIVE, 'capture.mjs');
+  mkdirSync(dirname(script), { recursive: true });
+  cpSync(SCRIPT_PATH, script);
+  cpSync(join(ROOT, 'scripts', 'lib'), join(sandbox, 'scripts', 'lib'), {
+    recursive: true,
+  });
+  symlinkSync(join(ROOT, 'node_modules'), join(sandbox, 'node_modules'), 'dir');
+  return { sandbox, script };
+}
+
+function runCaptureScript(
+  scriptPath: string,
+  cwd: string,
+  envOverrides: NodeJS.ProcessEnv = {},
+): CaptureScriptResult {
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd,
+    encoding: 'utf8',
+    timeout: PORT_GUARD_SPAWN_TIMEOUT_MS,
+    env: {
+      ...process.env,
+      PREVIEW_PORT: '',
+      ...envOverrides,
+    },
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+describe('evidence/plan-1878 preview port pair guard', () => {
+  it(
+    'rejects an overflowing PREVIEW_PORT pair before side effects and accepts 65534',
+    () => {
+      const { sandbox, script } = createSandboxRepo();
+      try {
+        const overflow = runCaptureScript(script, sandbox, {
+          PREVIEW_PORT: '65535',
+        });
+        expect(overflow.status, 'PREVIEW_PORT=65535 必须非零退出').toBe(1);
+        expect(overflow.stderr).toContain('PREVIEW_PORT');
+        expect(overflow.stderr).toContain('1..65535');
+        expect(overflow.stderr).toContain('paired port 65536');
+        expect(
+          overflow.stderr,
+          '端口校验必须先于 Before 树准备',
+        ).not.toContain('missing before product tree');
+        expect(
+          overflow.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+        expect(overflow.stdout).not.toContain('Captured');
+        expect(
+          existsSync(join(sandbox, '.plan')),
+          '端口校验失败时不能准备产品树',
+        ).toBe(false);
+
+        const highestAcceptable = runCaptureScript(script, sandbox, {
+          PREVIEW_PORT: '65534',
+        });
+        expect(highestAcceptable.status).toBe(1);
+        expect(
+          highestAcceptable.stderr,
+          '65534/65535 必须通过端口校验',
+        ).not.toContain('Invalid PREVIEW_PORT');
+        // Reaching tree preparation proves the 65534/65535 pair passed the
+        // port guard; the sandbox has no prepared tree, so the run stops
+        // before any build or preview side effect.
+        expect(highestAcceptable.stderr).toContain(
+          'missing before product tree',
+        );
+        expect(highestAcceptable.stderr).toContain('.plan/plan-1878-before');
+        expect(
+          highestAcceptable.stdout,
+          '失败必须发生在构建开始前',
+        ).not.toContain('building');
+        expect(highestAcceptable.stdout).not.toContain('Captured');
+        expect(
+          existsSync(join(sandbox, '.plan')),
+          '65534 路径在树准备失败后仍不能产生构建目录',
+        ).toBe(false);
+      } finally {
+        rmSync(sandbox, { recursive: true, force: true });
+      }
+
+      expect(
+        parsePreviewPortPair('65534', DEFAULT_PREVIEW_PORT),
+        '共享配对解析必须把 65534 配对为 65535',
+      ).toEqual({ port: 65534, pairedPort: 65535 });
+
+      expect(captureSource, '必须复用共享配对端口解析').toMatch(
+        /const \{\s*port: BEFORE_PORT,\s*pairedPort: AFTER_PORT\s*\} =\s*parsePreviewPortPair\(\s*process\.env\.PREVIEW_PORT,\s*DEFAULT_PREVIEW_PORT,?\s*\);/,
+      );
+      expect(captureSource, '不能再用单端口解析后手动 +1').not.toContain(
+        'parsePreviewPort(',
+      );
+      expect(captureSource).not.toContain('PORT + 1');
+      expect(captureSource).not.toMatch(/\bPORT\b/);
+      expect(captureSource).toContain('port: BEFORE_PORT,');
+      expect(captureSource).toContain('port: AFTER_PORT,');
+
+      // The pair guard must run before preparing, building or previewing
+      // either tree.
+      const parseAt = captureSource.indexOf('parsePreviewPortPair(');
+      const prepareBeforeAt = captureSource.indexOf(
+        "prepareTree(BEFORE_ROOT, 'before'",
+      );
+      const prepareAfterAt = captureSource.indexOf(
+        "prepareTree(AFTER_ROOT, 'after'",
+      );
+      const buildBeforeAt = captureSource.indexOf(
+        "buildTree(resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT), 'before')",
+      );
+      const buildAfterAt = captureSource.indexOf(
+        "buildTree(resolve(CAPTURE_REPO_ROOT, AFTER_ROOT), 'after')",
+      );
+      const startBeforeAt = captureSource.indexOf(
+        'startPreview(resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT)',
+      );
+      const startAfterAt = captureSource.indexOf(
+        'startPreview(resolve(CAPTURE_REPO_ROOT, AFTER_ROOT)',
+      );
+      expect(parseAt, '必须调用配对端口解析器').toBeGreaterThanOrEqual(0);
+      expect(prepareBeforeAt, '必须准备 Before 树').toBeGreaterThan(parseAt);
+      expect(prepareAfterAt, '必须准备 After 树').toBeGreaterThan(
+        prepareBeforeAt,
+      );
+      expect(buildBeforeAt, '必须构建 Before 树').toBeGreaterThan(
+        prepareAfterAt,
+      );
+      expect(buildAfterAt, '必须构建 After 树').toBeGreaterThan(
+        buildBeforeAt,
+      );
+      expect(startBeforeAt, '必须在端口校验后启动 Before 预览').toBeGreaterThan(
+        buildAfterAt,
+      );
+      expect(startAfterAt, '必须在端口校验后启动 After 预览').toBeGreaterThan(
+        startBeforeAt,
+      );
+    },
+    PORT_GUARD_CASE_TIMEOUT_MS,
+  );
 });

@@ -68,7 +68,7 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import {
   assertPortAvailable,
-  parsePreviewPort,
+  parsePreviewPortPair,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
@@ -946,9 +946,10 @@ function publishEvidence(records, report) {
   writeReportAtomically(join(evidenceDir, REPORT_NAME), report);
 }
 
-const PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
-const BEFORE_PORT = PORT;
-const AFTER_PORT = PORT + 1;
+const { port: BEFORE_PORT, pairedPort: AFTER_PORT } = parsePreviewPortPair(
+  process.env.PREVIEW_PORT,
+  DEFAULT_PREVIEW_PORT,
+);
 const BEFORE_ORIGIN = `http://127.0.0.1:${String(BEFORE_PORT)}`;
 const AFTER_ORIGIN = `http://127.0.0.1:${String(AFTER_PORT)}`;
 
