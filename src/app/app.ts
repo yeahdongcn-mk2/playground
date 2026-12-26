@@ -27,7 +27,7 @@ import { formatDailyDateKey } from '../share/daily';
 import { DailyRecords } from '../share/daily-record';
 import { createGhostLedger } from '../share/ghost-ledger';
 import { ReportHistory } from '../share/report-history';
-import { resolveReduceMotion } from '../share/settings';
+import { SETTINGS_STORAGE_KEYS, resolveReduceMotion } from '../share/settings';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -291,6 +291,38 @@ export class App {
       this.audio.setEnabled(enabled);
     }
     this.renderSoundState();
+  }
+
+  /**
+   * Re-read effective settings after a successful save import while keeping
+   * the imported namespace exact.
+   *
+   * `SettingsService.refresh` is read-only, but the shell's subscriber brings
+   * the audio gate in line through `AudioService.setEnabled`, which persists a
+   * canonical `settings.sound`. The import may have omitted that key or stored
+   * an invalid value, so restore its raw imported state after the synchronous
+   * refresh: remove a written default when the key was absent, or write back
+   * the previous raw value. The post-refresh read only skips an unnecessary
+   * restore write; if it fails, the raw value is restored anyway, so a
+   * transient read failure cannot leave the canonical write behind. If the
+   * raw state could not be read before the refresh, it is unknown and no
+   * restore is attempted. Effective audio state, header toggle and root
+   * `data-motion` keep the refreshed values.
+   */
+  private syncImportedSettings(): void {
+    const before = this.storage.readStringResult(SETTINGS_STORAGE_KEYS.sound);
+    this.settings.refresh();
+    if (before.status === 'missing') {
+      this.storage.remove(SETTINGS_STORAGE_KEYS.sound);
+      return;
+    }
+    if (before.status !== 'ok') {
+      return;
+    }
+    const after = this.storage.readStringResult(SETTINGS_STORAGE_KEYS.sound);
+    if (after.status !== 'ok' || after.value !== before.value) {
+      this.storage.set(SETTINGS_STORAGE_KEYS.sound, before.value);
+    }
   }
 
   private async renderRoute(): Promise<void> {
@@ -675,7 +707,22 @@ export class App {
       }
 
       try {
-        const page = recordsModule.renderRecordsPage({ signal: controller.signal });
+        const page = recordsModule.renderRecordsPage({
+          signal: controller.signal,
+          // A save import replaces storage directly, so wrap the page's
+          // existing importer seam to re-read the effective settings after a
+          // confirmed success. Cancel, malformed files, rejections and failed
+          // writes return ok:false and never refresh. The importer stays lazy
+          // so the shell entry chunk does not grow.
+          importSave: async (file, options) => {
+            const { importSaveFile } = await import('./save-import');
+            const result = await importSaveFile(file, options);
+            if (result.ok) {
+              this.syncImportedSettings();
+            }
+            return result;
+          },
+        });
         this.view.className = 'view view--records';
         this.view.replaceChildren(page.element);
         this.view.removeAttribute('aria-busy');

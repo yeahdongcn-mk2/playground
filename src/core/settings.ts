@@ -23,7 +23,10 @@ import {
   type VolumeSetting,
 } from '../share/settings';
 
-/** Called with the effective settings after a setter changes a value. */
+/**
+ * Called with the effective settings after a setter changes a value or
+ * {@link SettingsService.refresh} publishes a fresh snapshot.
+ */
 export type SettingsListener = (settings: Settings) => void;
 
 /** Cancels one subscription created by {@link SettingsService.subscribe}. */
@@ -127,12 +130,28 @@ export class SettingsService {
   }
 
   /**
-   * Subscribe to effective setting changes made through this service.
+   * Re-read the effective settings and publish a fresh snapshot.
    *
-   * The listener receives the complete effective settings snapshot after the
-   * changed value has been persisted. Listener failures are isolated. The
-   * returned function cancels this subscription; calling it more than once is
-   * safe.
+   * Use this after an external write that bypassed the setters, such as a
+   * save-file import replacing storage directly. Storage is only read: nothing
+   * is written back or removed, and a failing read still resolves to the shared
+   * defaults. Every subscriber receives the snapshot, with listener failures
+   * isolated exactly like the setter notifications. Returns the refreshed
+   * snapshot.
+   */
+  refresh(): Settings {
+    const snapshot = this.read();
+    this.publish(snapshot);
+    return snapshot;
+  }
+
+  /**
+   * Subscribe to effective setting updates made through this service.
+   *
+   * The listener receives the complete effective settings snapshot after a
+   * setter persists a changed value or `refresh()` publishes a fresh snapshot.
+   * Listener failures are isolated. The returned function cancels this
+   * subscription; calling it more than once is safe.
    */
   subscribe(listener: SettingsListener): SettingsUnsubscribe {
     this.listeners.add(listener);
@@ -158,7 +177,10 @@ export class SettingsService {
   }
 
   private emit(): void {
-    const snapshot = this.read();
+    this.publish(this.read());
+  }
+
+  private publish(snapshot: Settings): void {
     for (const listener of Array.from(this.listeners)) {
       if (!this.listeners.has(listener)) {
         continue;
