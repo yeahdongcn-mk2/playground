@@ -3,12 +3,20 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  assertEvidenceReproPinsReachable,
+  extractEvidenceReproPins,
+} from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-2029');
 
 const BASELINE_COMMIT = '6d626366e00b60a62e4c5dc9b9733e88d6c75aff';
 const AFTER_PRODUCT_COMMIT = '909e3285d6e6d3cf28b1430f29988bb1270011a7';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '688ac36da818808e58d824e52f9655c1139db2c699e268cb99554d992227f712';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '9eaf3c6999bb89c751ffba07e76e83fdac211f97dc11c128d666681ca6de3c82';
 const PAGE_IDS = ['about', 'achievements', 'ghosts', 'minesweeper', 'zhen-sha'];
 const CONDITION_IDS = [
   'in-app-reduce-system-no-preference',
@@ -35,6 +43,7 @@ interface MatrixRow {
   readonly phase: string;
   readonly page: string;
   readonly condition: string;
+  readonly rootDataMotion: string;
   readonly probes: readonly Probe[];
   readonly assertions: readonly { readonly pass: boolean }[];
 }
@@ -50,15 +59,28 @@ interface Screenshot {
 
 interface Comparison {
   readonly scenario: string;
+  readonly beforeFile: string;
+  readonly afterFile: string;
+  readonly beforeSha256: string;
+  readonly afterSha256: string;
   readonly bytesIdentical: boolean;
+  readonly visibleVisualDifference: boolean;
 }
 
 interface Report {
   readonly baselineCommit: string;
   readonly afterProductCommit: string;
   readonly provenance: {
-    readonly before: { readonly productTreeSha256: string; readonly fileCount: number };
-    readonly after: { readonly productTreeSha256: string; readonly fileCount: number };
+    readonly before: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+    };
+    readonly after: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+    };
   };
   readonly matrix: readonly MatrixRow[];
   readonly screenshots: readonly Screenshot[];
@@ -71,6 +93,27 @@ interface Report {
 const report = JSON.parse(
   readFileSync(join(EVIDENCE_DIR, 'capture-report.json'), 'utf8'),
 ) as Report;
+
+/**
+ * The independently pinned phase / condition contract from the README:
+ * `settings.motion=system` + system `no-preference` stays `normal` everywhere;
+ * system `reduce` is `reduced` on both trees; the in-app `reduce` preference
+ * only starts working on the After tree.
+ */
+function expectedProbeState(phase: string, condition: string): string {
+  if (condition === 'in-app-system-system-reduce') {
+    return 'reduced';
+  }
+  if (phase === 'after' && condition === 'in-app-reduce-system-no-preference') {
+    return 'reduced';
+  }
+  return 'normal';
+}
+
+/** `data-motion` follows the effective motion value on both trees. */
+function expectedRootDataMotion(condition: string): string {
+  return condition === 'in-app-system-system-no-preference' ? 'system' : 'reduce';
+}
 
 describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => {
   it('keeps exactly the documented evidence files', () => {
@@ -88,10 +131,12 @@ describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => 
   it('pins the Before / After product trees and all assertions pass', () => {
     expect(report.baselineCommit).toBe(BASELINE_COMMIT);
     expect(report.afterProductCommit).toBe(AFTER_PRODUCT_COMMIT);
+    expect(report.provenance.before.commit).toBe(BASELINE_COMMIT);
+    expect(report.provenance.after.commit).toBe(AFTER_PRODUCT_COMMIT);
     expect(report.provenance.before.fileCount).toBe(180);
     expect(report.provenance.after.fileCount).toBe(180);
-    expect(report.provenance.before.productTreeSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(report.provenance.after.productTreeSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(report.provenance.before.productTreeSha256).toBe(BEFORE_PRODUCT_TREE_SHA256);
+    expect(report.provenance.after.productTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
     expect(report.provenance.before.productTreeSha256).not.toBe(
       report.provenance.after.productTreeSha256,
     );
@@ -108,12 +153,24 @@ describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => 
       expect(['before', 'after']).toContain(row.phase);
       expect(PAGE_IDS).toContain(row.page);
       expect(CONDITION_IDS).toContain(row.condition);
+      expect(
+        row.rootDataMotion,
+        `${row.phase} ${row.page} ${row.condition} root data-motion`,
+      ).toBe(expectedRootDataMotion(row.condition));
       expect(row.probes.length).toBeGreaterThan(0);
+      const expectedState = expectedProbeState(row.phase, row.condition);
       for (const probe of row.probes) {
         expect(probe.pass, `${row.phase} ${row.page} ${row.condition} ${probe.key}`).toBe(
           true,
         );
-        expect(probe.actualState).toBe(probe.expectedState);
+        expect(
+          probe.expectedState,
+          `${row.phase} ${row.page} ${row.condition} ${probe.key} expected state`,
+        ).toBe(expectedState);
+        expect(
+          probe.actualState,
+          `${row.phase} ${row.page} ${row.condition} ${probe.key} actual state`,
+        ).toBe(expectedState);
       }
       expect(row.assertions.every((assertion) => assertion.pass)).toBe(true);
       seen.add(`${row.phase}:${row.page}:${row.condition}`);
@@ -139,6 +196,25 @@ describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => 
     const comparisons = new Map(
       report.comparison.scenarios.map((scenario) => [scenario.scenario, scenario]),
     );
+    const shots = new Map(report.screenshots.map((shot) => [shot.file, shot]));
+    for (const scenario of report.comparison.scenarios) {
+      const before = shots.get(scenario.beforeFile);
+      const after = shots.get(scenario.afterFile);
+      expect(before, `${scenario.scenario} before screenshot`).toBeDefined();
+      expect(after, `${scenario.scenario} after screenshot`).toBeDefined();
+      if (before === undefined || after === undefined) {
+        throw new Error(`${scenario.scenario} 对比引用了不存在的截图`);
+      }
+      expect(scenario.beforeSha256).toBe(before.sha256);
+      expect(scenario.afterSha256).toBe(after.sha256);
+      expect(scenario.bytesIdentical).toBe(before.sha256 === after.sha256);
+      expect(scenario.visibleVisualDifference).toBe(before.sha256 !== after.sha256);
+    }
+    expect([...comparisons.keys()].sort()).toEqual([
+      'about',
+      'minesweeper',
+      'zhen-sha',
+    ]);
     expect(comparisons.get('about')?.bytesIdentical).toBe(true);
     expect(comparisons.get('minesweeper')?.bytesIdentical).toBe(true);
     expect(comparisons.get('zhen-sha')?.bytesIdentical).toBe(false);
@@ -148,11 +224,29 @@ describe('evidence/plan-2029 reduced-motion CSS Before / After evidence', () => 
     const readme = readFileSync(join(EVIDENCE_DIR, 'README.md'), 'utf8');
     expect(readme).toContain(BASELINE_COMMIT);
     expect(readme).toContain(AFTER_PRODUCT_COMMIT);
+    expect(readme).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(readme).toContain(AFTER_PRODUCT_TREE_SHA256);
     expect(readme).toContain(
       'npm run screenshots:container -- evidence/plan-2029/capture.mjs',
     );
     for (const file of PNG_FILES) {
       expect(readme).toContain(file);
     }
-  });
+    const pins = extractEvidenceReproPins(readme);
+    expect(pins.map((pin) => pin.commit)).toEqual([
+      BASELINE_COMMIT,
+      AFTER_PRODUCT_COMMIT,
+    ]);
+    // The After product head is a PR-branch commit until #2060 merges, so only
+    // the Before pin is required to be reachable from origin/main; the README
+    // documents the post-merge branch-cleanup caveat for the After pin.
+    const beforePin = pins[0];
+    expect(beforePin).toBeDefined();
+    if (beforePin !== undefined) {
+      const summary = assertEvidenceReproPinsReachable([beforePin], {
+        root: ROOT,
+      });
+      expect(summary.checked.length + summary.skipped.length).toBe(1);
+    }
+  }, 30_000);
 });

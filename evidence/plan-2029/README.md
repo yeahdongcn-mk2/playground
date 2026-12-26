@@ -20,7 +20,9 @@ Before / After 证据。PR #2060 的产品改动在 7 个现有
 
 Before 是 PR #2060 的基线 `main`；After 是 PR #2060 的产品 head。证据来自按
 上述固定 commit 展开并在固定 Playwright 容器内真实构建的产品树，不是当前
-工作树的近似值。
+工作树的近似值。After 产品 head 合并前在 PR 分支上，合并后如果 ticket 分支被
+清理，需要从该 PR 仍可访问的 commit 或包含同一产品树的合并提交展开归档树；
+Before 基线固定在 `origin/main` 历史内，守卫同时校验它可从 `origin/main` 到达。
 
 ## 采集环境
 
@@ -74,8 +76,10 @@ Before 是 PR #2060 的基线 `main`；After 是 PR #2060 的产品 head。证�
 
 镇煞截图的 Before / After 差异只来自 `zhen-sha-stage::before` / `::after` 的装饰
 动画层与 `--fx-scan`；画布、HUD 与静态纸面保持一致。**没有使用 mockup，也没有
-伪造视觉差异。** 关于页与扫雷的静态截图逐字节一致，说明非减弱状态与静态视觉
-未发生设计改变；它们的行为差异由上面的计算样式矩阵证明。
+伪造视觉差异。** 关于页与扫雷的静态截图均在「始终减弱」下拍摄，逐字节一致
+说明该状态下静态视觉与布局未发生设计改变；非减弱状态（`settings.motion=system`
++ 系统 `no-preference`）在 Before/After 均为 `normal`，由上面的计算样式矩阵
+证明。
 
 ## 复核命令
 

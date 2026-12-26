@@ -26,6 +26,115 @@ const REDUCED_MOTION_FEATURE = /prefers-reduced-motion\s*:\s*reduce/i;
 const REDUCED_MOTION_MEDIA_QUERY = '@media (prefers-reduced-motion: reduce)';
 const ROOT_REDUCED_MOTION_PREFIX = /^(?:html|:root)?\[data-motion=["']reduce["']\]/;
 
+/**
+ * The exact selector -> sorted declarations of every original
+ * `@media (prefers-reduced-motion: reduce)` block, pinned independently of the
+ * mirror. The equivalence assertions below prove the mirror matches this
+ * baseline, so dropping a selector or declaration from BOTH the media block
+ * and its mirror still fails.
+ */
+const EXPECTED_MEDIA_SIGNATURES: Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = {
+  'src/styles/app.css': {
+    '*': [
+      'animation-duration: 0.001ms !important',
+      'animation-iteration-count: 1 !important',
+      'scroll-behavior: auto !important',
+      'transition-duration: 0.001ms !important',
+    ],
+    '*::before': [
+      'animation-duration: 0.001ms !important',
+      'animation-iteration-count: 1 !important',
+      'scroll-behavior: auto !important',
+      'transition-duration: 0.001ms !important',
+    ],
+    '*::after': [
+      'animation-duration: 0.001ms !important',
+      'animation-iteration-count: 1 !important',
+      'scroll-behavior: auto !important',
+      'transition-duration: 0.001ms !important',
+    ],
+  },
+  'src/app/about-page.css': {
+    '.about-page': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.about-page *': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.about-page *::before': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.about-page *::after': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+  },
+  'src/app/achievements-page.css': {
+    '.achievements-page': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.achievements-page *': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.achievements-page *::before': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.achievements-page *::after': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+  },
+  'src/app/ghosts-page.css': {
+    '.ghosts-page': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.ghosts-page *': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.ghosts-page *::before': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+    '.ghosts-page *::after': [
+      'animation: none !important',
+      'scroll-behavior: auto !important',
+      'transition: none !important',
+    ],
+  },
+  'src/games/minesweeper/minesweeper.css': {
+    '.minesweeper-cell': ['transition: none'],
+  },
+  'src/games/minesweeper/online/client/board.css': {
+    '.online-board__cell': ['transition: none'],
+  },
+  'src/games/zhen-sha/zhen-sha.css': {
+    '.zhen-sha-stage': ['--fx-scan: transparent'],
+    '.zhen-sha-stage::before': ['animation: none'],
+    '.zhen-sha-stage::after': ['animation: none'],
+  },
+};
+
 interface CssBlock {
   readonly prelude: string;
   readonly body: string;
@@ -200,6 +309,20 @@ describe('reduced-motion CSS root-attribute mirror', () => {
         mediaSignatures.length,
         `${relativeFile} 的 reduced-motion 媒体块不应为空`,
       ).toBeGreaterThan(0);
+
+      const expectedMedia = EXPECTED_MEDIA_SIGNATURES[relativeFile];
+      if (expectedMedia === undefined) {
+        throw new Error(`${relativeFile} 缺少独立钉住的 reduced-motion 媒体块基线`);
+      }
+      expect(
+        Object.fromEntries(
+          mediaSignatures.map(({ selector, declarations }) => [
+            selector,
+            declarations,
+          ]),
+        ),
+        `${relativeFile} 的原始 reduced-motion 媒体块选择器与声明应保持钉住的基线`,
+      ).toEqual(expectedMedia);
 
       const expectedDeclarations = new Map<string, string[]>();
       for (const { selector, declarations } of mediaSignatures) {
