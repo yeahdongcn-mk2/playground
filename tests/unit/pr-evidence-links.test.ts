@@ -1328,6 +1328,55 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     }
   });
 
+  it('requires Before/After links even for non-visual source changes such as audio-only view mappings', () => {
+    const nonVisualSources = [
+      'src/games/zhen-sha/zhen-sha-view.ts',
+      'src/games/2048/view.ts',
+      'src/games/breakout/view.ts',
+      'src/games/breakout/scene.ts',
+    ];
+    for (const source of nonVisualSources) {
+      const testPath = source.replace(/\.[^./]+$/, '.test.ts');
+      const changedFiles = [
+        source,
+        testPath,
+        'README.md',
+        'docs/framework.md',
+        'docs/score-baseline.json',
+      ];
+      const label = changedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(true);
+
+      const missing = validatePrEvidenceLinks(
+        'Only prose, no evidence links.',
+        { changedFiles },
+      );
+      expect(missing.requiresEvidence, label).toBe(true);
+      expect(missing.ok, label).toBe(false);
+      expect(missing.issues, label).toEqual([]);
+      expect(missing.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+
+      const sourceEvidenceBody = [
+        '### Before / After（非视觉源码对照）',
+        '',
+        `- Before: [${source}](${blobUrl(COMMIT_40, source)})`,
+        `- After: [${source}](${blobUrl(COMMIT_7, source)})`,
+      ].join('\n');
+      expect(
+        validatePrEvidenceLinks(sourceEvidenceBody, { changedFiles }),
+        label,
+      ).toEqual({
+        ok: true,
+        requiresEvidence: true,
+        missing: [],
+        issues: [],
+      });
+    }
+  });
+
   it('validates changedFiles input', () => {
     expect(() =>
       requiresPrEvidenceForChangedFiles('src/a.ts' as unknown as string[]),
