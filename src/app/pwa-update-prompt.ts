@@ -90,6 +90,9 @@ export function createPwaUpdatePrompt(
     });
     dismissButton.addEventListener('click', () => {
       controller.dismiss();
+      // A controller without the optional subscribe seam never notifies, so
+      // refresh the prompt state here; the subscribed path is idempotent.
+      sync();
     });
     if (typeof controller.subscribe === 'function') {
       unsubscribe = controller.subscribe(sync);

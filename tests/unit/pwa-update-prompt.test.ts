@@ -190,22 +190,37 @@ describe('structure and accessibility', () => {
     expect(keydown.defaultPrevented).toBe(false);
     prompt.destroy();
   });
-
-  it('works when an older controller exposes no subscribe seam', () => {
-    const controller = {
-      updateReady: true,
-      apply: vi.fn(),
-      dismiss: vi.fn(),
-    };
-    const prompt = createPwaUpdatePrompt(controller, { environment: PROD });
-
-    expect(prompt.element.hidden).toBe(false);
-    expect(prompt.element.textContent).toContain('新版本已就绪');
-    prompt.destroy();
-  });
 });
 
 describe('actions', () => {
+  it('hides after Dismiss when an older controller exposes no subscribe seam', () => {
+    let ready = true;
+    const controller = {
+      get updateReady() {
+        return ready;
+      },
+      apply: vi.fn(),
+      dismiss: vi.fn(() => {
+        ready = false;
+      }),
+    };
+    const prompt = createPwaUpdatePrompt(controller, { environment: PROD });
+    mount(prompt.element);
+
+    expect(prompt.element.hidden).toBe(false);
+    expect(prompt.element.textContent).toContain('新版本已就绪');
+
+    prompt.element
+      .querySelector<HTMLButtonElement>('[data-testid="pwa-update-dismiss"]')
+      ?.click();
+    expect(controller.dismiss).toHaveBeenCalledTimes(1);
+    expect(prompt.element.hidden).toBe(true);
+    expect(
+      prompt.element.querySelector('[data-testid="pwa-update-message"]')?.textContent,
+    ).toBe('');
+    prompt.destroy();
+  });
+
   it('disables Apply immediately, calls apply once and keeps Dismiss as controller dismiss', () => {
     const fake = createFakeController(true);
     const prompt = createPwaUpdatePrompt(fake.controller, { environment: PROD });

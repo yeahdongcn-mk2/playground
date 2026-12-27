@@ -11,8 +11,9 @@ import { extractEvidenceReproPins } from '../../scripts/lib/evidence-provenance-
  * evidence for Issue #2111 task t1 (shell new-version update prompt).
  *
  * Before is the `main` baseline `3fd5bd2a` (no prompt); After is the product
- * commit `de6a05c7` (prompt + wiring + budget docs), which is this ticket
- * branch's product head and is not expected to be origin/main-reachable.
+ * commit `de6a05c7` (prompt + wiring + budget docs) used for evidence capture
+ * before the evidence commit and the review fix, and is not expected to be
+ * origin/main-reachable.
  * Both fixed product trees were built and captured in the fixed Playwright
  * container at 1440x1000 and 320x640 with a deterministic waiting worker
  * installed before app scripts run. This suite never launches a browser,
