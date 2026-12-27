@@ -25,6 +25,40 @@ export type PrEvidenceChangedFileCategory =
   | 'test'
   | 'other';
 
+export type PrEvidenceNonVisualIssueCode =
+  | 'malformed'
+  | 'empty-reason'
+  | 'source-not-paired'
+  | 'source-not-changed'
+  | 'missing-paired-test'
+  | 'duplicate';
+
+export interface PrEvidenceNonVisualSrcTestPair {
+  readonly source: string;
+  readonly test: string;
+}
+
+export interface PrEvidenceNonVisualDeclaration {
+  readonly source: string;
+  readonly test: string;
+  readonly reason: string;
+  readonly line: number;
+}
+
+export interface PrEvidenceNonVisualDeclarationIssue {
+  readonly code: PrEvidenceNonVisualIssueCode;
+  readonly source: string | null;
+  readonly line: number | null;
+  readonly reason: string;
+}
+
+export interface PrEvidenceNonVisualValidationResult {
+  readonly ok: boolean;
+  readonly declaredSources: string[];
+  readonly declarations: PrEvidenceNonVisualDeclaration[];
+  readonly issues: PrEvidenceNonVisualDeclarationIssue[];
+}
+
 export interface PrEvidenceMissingGroup {
   readonly group: PrEvidenceGroup;
   readonly reason: string;
@@ -62,6 +96,9 @@ export interface PrEvidencePlumbingSrcTestPair {
 export const NON_IMMUTABLE_REF_REASON: string;
 export const DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS: number;
 export const PLUMBING_SRC_TEST_PAIRS: readonly PrEvidencePlumbingSrcTestPair[];
+export const NON_VISUAL_DECLARATION_PREFIX: string;
+export const NON_VISUAL_DECLARATION_SYNTAX: string;
+export const NON_VISUAL_SRC_TEST_PAIRS: readonly PrEvidenceNonVisualSrcTestPair[];
 
 export function isImmutablePrEvidenceRef(ref: string): boolean;
 export function parsePrEvidenceLinks(body: string): PrEvidenceLink[];
@@ -75,6 +112,10 @@ export function requiresPrEvidenceForChangedFiles(
 export function findMissingPrEvidencePlumbingTests(
   changedFiles: readonly string[],
 ): string[];
+export function validatePrEvidenceNonVisualDeclarations(
+  body: string,
+  changedFiles: readonly string[],
+): PrEvidenceNonVisualValidationResult;
 export function validatePrEvidenceLinks(
   body: string,
   context: PrEvidenceValidationContext,
