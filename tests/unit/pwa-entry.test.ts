@@ -16,7 +16,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerPwa, shouldRegisterPwa } from '../../src/app/pwa';
+import {
+  readPwaUpdatePromptEnvironment,
+  registerPwa,
+  shouldRegisterPwa,
+} from '../../src/app/pwa';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -96,6 +100,33 @@ describe('shouldRegisterPwa', () => {
       expect(shouldRegisterPwa({ isProd, hasServiceWorker, isSecureContext })).toBe(expected);
     },
   );
+});
+
+describe('readPwaUpdatePromptEnvironment', () => {
+  it('reports production and secure-context facts for the prompt gate', () => {
+    stubBrowser({ prod: true, secureContext: true });
+    expect(readPwaUpdatePromptEnvironment()).toEqual({
+      isProd: true,
+      isSecureContext: true,
+    });
+
+    stubBrowser({ prod: false, secureContext: true });
+    expect(readPwaUpdatePromptEnvironment()).toEqual({
+      isProd: false,
+      isSecureContext: true,
+    });
+
+    stubBrowser({ prod: true, secureContext: false });
+    expect(readPwaUpdatePromptEnvironment()).toEqual({
+      isProd: true,
+      isSecureContext: false,
+    });
+  });
+
+  it('reads a missing window as an insecure context', () => {
+    stubBrowser({ omitWindow: true });
+    expect(readPwaUpdatePromptEnvironment().isSecureContext).toBe(false);
+  });
 });
 
 describe('registerPwa', () => {
@@ -232,5 +263,13 @@ describe('main.ts wiring', () => {
 
   it('does not await registerPwa, so startup stays non-blocking', () => {
     expect(mainSource).not.toMatch(/await\s+registerPwa\b/);
+  });
+
+  it('hands the resolved update controller to the shell prompt gate', () => {
+    expect([...mainSource.matchAll(/\battachPwaUpdatePrompt\(/g)]).toHaveLength(1);
+    expect(mainSource).toContain('readPwaUpdatePromptEnvironment()');
+    const registerIndex = mainSource.indexOf('registerPwa()');
+    const attachIndex = mainSource.indexOf('attachPwaUpdatePrompt(');
+    expect(attachIndex).toBeGreaterThan(registerIndex);
   });
 });

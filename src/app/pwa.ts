@@ -2,6 +2,7 @@ import {
   createPwaUpdateController,
   type PwaUpdateController,
 } from './pwa-update';
+import type { PwaUpdatePromptEnvironment } from './pwa-update-prompt';
 
 /**
  * Shell service-worker registration (Issue #871) and update wiring (#2110).
@@ -48,6 +49,20 @@ function readEnvironment(): PwaRegistrationEnvironment {
   return {
     isProd: import.meta.env.PROD,
     hasServiceWorker: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+    isSecureContext: typeof window !== 'undefined' && window.isSecureContext === true,
+  };
+}
+
+/**
+ * Read the build / browser facts that gate the shell update prompt.
+ *
+ * Kept beside the registration decision so production and tests share the
+ * same `import.meta.env.PROD` / secure-context probes; a missing `window`
+ * reads as "not secure", which keeps the prompt hidden instead of throwing.
+ */
+export function readPwaUpdatePromptEnvironment(): PwaUpdatePromptEnvironment {
+  return {
+    isProd: import.meta.env.PROD,
     isSecureContext: typeof window !== 'undefined' && window.isSecureContext === true,
   };
 }

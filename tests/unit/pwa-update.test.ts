@@ -168,6 +168,7 @@ describe('startup state', () => {
       },
     } as unknown as PwaUpdateContainer;
     const reload = vi.fn();
+    const listener = vi.fn();
 
     expect(() => {
       const update = createPwaUpdateController({
@@ -177,11 +178,14 @@ describe('startup state', () => {
         reload,
       });
       expect(update.updateReady).toBe(false);
+      const unsubscribe = update.subscribe?.(listener);
+      unsubscribe?.();
       expect(() => update.apply()).not.toThrow();
       expect(() => update.dismiss()).not.toThrow();
     }).not.toThrow();
     expect(touched).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 
@@ -343,6 +347,70 @@ describe('dismiss', () => {
     // A reload creates a fresh controller and no storage carries the dismissal.
     const second = createHarness({ waiting, controller: {} });
     expect(second.update.updateReady).toBe(true);
+  });
+});
+
+describe('subscribe', () => {
+  it('notifies on discovery, dismissal and a later waiting version', () => {
+    const updateHarness = createHarness({ controller: {} });
+    const listener = vi.fn();
+    const unsubscribe = updateHarness.update.subscribe?.(listener);
+    expect(unsubscribe).toBeTypeOf('function');
+    expect(listener).not.toHaveBeenCalled();
+
+    const first = new FakeWorker();
+    updateHarness.registration.discover(first);
+    first.setState('installed');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(updateHarness.update.updateReady).toBe(true);
+
+    updateHarness.update.dismiss();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(updateHarness.update.updateReady).toBe(false);
+    updateHarness.update.dismiss();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    const second = new FakeWorker('installed');
+    updateHarness.registration.discover(second);
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(updateHarness.update.updateReady).toBe(true);
+
+    unsubscribe?.();
+    updateHarness.update.dismiss();
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not notify for startup state, redundant workers or apply', () => {
+    const waiting = new FakeWorker('installed');
+    const waitingHarness = createHarness({ waiting, controller: {} });
+    const startupListener = vi.fn();
+    waitingHarness.update.subscribe?.(startupListener);
+    expect(startupListener).not.toHaveBeenCalled();
+
+    waitingHarness.registration.discover(waiting);
+    expect(startupListener).not.toHaveBeenCalled();
+
+    waitingHarness.update.apply();
+    expect(startupListener).not.toHaveBeenCalled();
+  });
+
+  it('isolates failing listeners from the controller and other listeners', () => {
+    const updateHarness = createHarness({ controller: {} });
+    const broken = vi.fn(() => {
+      throw new Error('listener failed');
+    });
+    const healthy = vi.fn();
+    updateHarness.update.subscribe?.(broken);
+    updateHarness.update.subscribe?.(healthy);
+
+    const worker = new FakeWorker();
+    expect(() => {
+      updateHarness.registration.discover(worker);
+      worker.setState('installed');
+    }).not.toThrow();
+    expect(broken).toHaveBeenCalledTimes(1);
+    expect(healthy).toHaveBeenCalledTimes(1);
+    expect(updateHarness.update.updateReady).toBe(true);
   });
 });
 
