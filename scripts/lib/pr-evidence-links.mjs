@@ -24,11 +24,12 @@
  *   explicitly allow-listed pure-rule, contract or display-data paths under
  *   `src/` and colocated tests skip the requirement. Non-visual shell plumbing
  *   sources are individually classified as `ui` (the conservative single-file
- *   answer), and aggregate checks exempt them only when their paired colocated
- *   unit test is also in the changed-file list. `PLUMBING_SRC_TEST_PAIRS` is
- *   the exported source/test allow-list used by those checks and their tests.
- * - `findMissingPrEvidencePlumbingTests(files)` reports the paired colocated
- *   unit-test paths missing for any changed shell plumbing source, so callers
+ *   answer), and aggregate checks exempt them only when their paired unit test
+ *   (colocated or under `tests/unit/`) is also in the changed-file list.
+ *   `PLUMBING_SRC_TEST_PAIRS` is the exported source/test allow-list used by
+ *   those checks and their tests.
+ * - `findMissingPrEvidencePlumbingTests(files)` reports the paired unit-test
+ *   paths missing for any changed shell plumbing source, so callers
  *   such as the CLI can explain why a plumbing-only change still requires
  *   Before / After evidence.
  * - `validatePrEvidenceNonVisualDeclarations(body, changedFiles)` parses
@@ -234,7 +235,8 @@ const PURE_RULE_SRC_FILES = Object.freeze([
 
 /**
  * Explicit allow-list of non-visual shell plumbing `src/` modules and the
- * colocated unit test that must accompany each one. These modules own shell
+ * unit test that must accompany each one. The paired test may be colocated in
+ * the source's directory or live under `tests/unit/`. These modules own shell
  * wiring, services and DOM event/state plumbing without defining rendered
  * markup, styles, palette/copy data or game views. A plumbing source and its
  * paired test together skip Before / After evidence; the source alone stays
@@ -253,6 +255,14 @@ export const PLUMBING_SRC_TEST_PAIRS = Object.freeze([
   Object.freeze({
     source: 'src/core/audio.ts',
     test: 'src/core/audio.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/app/pwa.ts',
+    test: 'tests/unit/pwa-entry.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/app/pwa-update.ts',
+    test: 'tests/unit/pwa-update.test.ts',
   }),
 ]);
 
@@ -563,8 +573,8 @@ function normalizeChangedFilePath(file) {
  * evidence; test-only importers are never inferred automatically); any other
  * path matching a test file pattern (`.test.`, `.spec.` or `__tests__/`) is
  * `test` and never requires evidence; everything else is `other`. Shell
- * plumbing sources stay `ui` here on purpose: pairing with their colocated
- * unit test is an aggregate decision made by
+ * plumbing sources stay `ui` here on purpose: pairing with their unit test is
+ * an aggregate decision made by
  * `requiresPrEvidenceForChangedFiles` and `validatePrEvidenceLinks`.
  *
  * @param {string} file Changed file path, using `/` or `\` separators.
@@ -611,8 +621,8 @@ function normalizedChangedFileSet(changedFiles) {
 }
 
 /**
- * Return the paired colocated unit-test paths required by changed shell
- * plumbing sources but missing from the changed-file list.
+ * Return the paired unit-test paths required by changed shell plumbing
+ * sources but missing from the changed-file list.
  *
  * Only paths in the explicit plumbing allow-list are considered. The result
  * contains normalized test paths in first-seen order, without duplicates; a
@@ -674,7 +684,7 @@ function requiresPrEvidenceWithDeclaredNonVisualSources(
  * Whether any changed path requires Before / After evidence.
  *
  * A non-visual shell plumbing source from the explicit allow-list does not
- * require evidence when its paired colocated unit test is also changed; the
+ * require evidence when its paired unit test is also changed; the
  * source alone still requires evidence, and the same source mixed with any
  * other visual `src/` path (or evidence path) still requires evidence. Every
  * other non-test `src/` path is `ui` even when a test file changed alongside
