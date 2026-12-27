@@ -189,7 +189,7 @@ describe('zhen-sha challenge start', () => {
       score: 600,
     });
     expect(first.round.events).toEqual(second.round.events);
-    expect(first.round.events).toEqual(['blip', 'blip']);
+    expect(first.round.events).toEqual(['perfect', 'perfect']);
 
     // Restarting the duel keeps the challenge seed of this opening.
     first.api.restart();
