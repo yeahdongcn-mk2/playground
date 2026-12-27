@@ -6,10 +6,11 @@
  * and browser support are faked, `import.meta.env.PROD` is controlled with
  * `vi.stubEnv`, and `navigator` / `window` are removed to exercise the
  * missing-global guards. The silent paths assert that `console.warn` was not
- * called, so swallowing an unexpected error cannot make a gate look covered. A
- * source assertion keeps `main.ts` wiring in place — one unawaited call after
- * `app.start()` — because that ordering is what keeps a slow registration off
- * the first screen.
+ * called, so swallowing an unexpected error cannot make a gate look covered.
+ * Successful registration resolves to the update controller wired to the
+ * returned registration (#2110). A source assertion keeps `main.ts` wiring in
+ * place — one unawaited call after `app.start()` — because that ordering is
+ * what keeps a slow registration off the first screen.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,15 +34,24 @@ function stubBrowser(options: {
   readonly prod?: boolean;
   readonly secureContext?: boolean;
   readonly register?: RegisterStub;
+  readonly registration?: unknown;
+  readonly container?: Record<string, unknown>;
+  readonly reload?: () => void;
   readonly omitNavigator?: boolean;
   readonly omitWindow?: boolean;
   readonly withoutServiceWorkerApi?: boolean;
 } = {}): RegisterStub {
-  const register = options.register ?? vi.fn().mockResolvedValue({});
+  const register =
+    options.register ?? vi.fn().mockResolvedValue(options.registration ?? {});
   vi.stubEnv('PROD', options.prod !== false);
   vi.stubGlobal(
     'window',
-    options.omitWindow ? undefined : { isSecureContext: options.secureContext !== false },
+    options.omitWindow
+      ? undefined
+      : {
+          isSecureContext: options.secureContext !== false,
+          location: { reload: options.reload ?? vi.fn() },
+        },
   );
   vi.stubGlobal(
     'navigator',
@@ -49,7 +59,14 @@ function stubBrowser(options: {
       ? undefined
       : options.withoutServiceWorkerApi
         ? {}
-        : { serviceWorker: { register } },
+        : {
+            serviceWorker: {
+              register,
+              controller: null,
+              addEventListener: vi.fn(),
+              ...options.container,
+            },
+          },
   );
   return register;
 }
@@ -85,10 +102,47 @@ describe('registerPwa', () => {
   it('registers ./sw.js exactly once in a production secure context', async () => {
     const register = stubBrowser();
 
-    await registerPwa();
+    const update = await registerPwa();
 
     expect(register).toHaveBeenCalledTimes(1);
     expect(register).toHaveBeenCalledWith('./sw.js');
+    expect(update).not.toBeNull();
+    expect(update?.updateReady).toBe(false);
+  });
+
+  it('wires the returned registration into the update controller and reload', async () => {
+    const listeners: Array<() => void> = [];
+    const worker = {
+      state: 'installed',
+      postMessage: vi.fn(),
+      addEventListener: vi.fn(),
+    };
+    const registration = {
+      waiting: worker,
+      installing: null,
+      addEventListener: vi.fn(),
+    };
+    const reload = vi.fn();
+    stubBrowser({
+      registration,
+      reload,
+      container: {
+        controller: {},
+        addEventListener: vi.fn((type: string, listener: () => void) => {
+          if (type === 'controllerchange') listeners.push(listener);
+        }),
+      },
+    });
+
+    const update = await registerPwa();
+
+    expect(update?.updateReady).toBe(true);
+    update?.apply();
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'PWA_SKIP_WAITING' });
+    expect(reload).not.toHaveBeenCalled();
+
+    for (const listener of listeners) listener();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('resolves without throwing when registration rejects', async () => {
@@ -97,7 +151,7 @@ describe('registerPwa', () => {
     });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(registerPwa()).resolves.toBeUndefined();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(register).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -111,7 +165,7 @@ describe('registerPwa', () => {
     });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(registerPwa()).resolves.toBeUndefined();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(register).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -120,7 +174,7 @@ describe('registerPwa', () => {
   it('never registers in a development build', async () => {
     const register = stubBrowser({ prod: false });
 
-    await registerPwa();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(register).not.toHaveBeenCalled();
   });
@@ -128,7 +182,7 @@ describe('registerPwa', () => {
   it('never registers outside a secure context', async () => {
     const register = stubBrowser({ secureContext: false });
 
-    await registerPwa();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(register).not.toHaveBeenCalled();
   });
@@ -139,7 +193,7 @@ describe('registerPwa', () => {
     // probe that wrongly reports support throws into the catch and warns.
     stubBrowser({ withoutServiceWorkerApi: true });
 
-    await expect(registerPwa()).resolves.toBeUndefined();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(warn).not.toHaveBeenCalled();
   });
@@ -148,7 +202,7 @@ describe('registerPwa', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     stubBrowser({ omitNavigator: true });
 
-    await expect(registerPwa()).resolves.toBeUndefined();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(warn).not.toHaveBeenCalled();
   });
@@ -157,7 +211,7 @@ describe('registerPwa', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const register = stubBrowser({ omitWindow: true });
 
-    await expect(registerPwa()).resolves.toBeUndefined();
+    await expect(registerPwa()).resolves.toBeNull();
 
     expect(register).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
