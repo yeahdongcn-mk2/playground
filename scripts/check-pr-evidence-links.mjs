@@ -7,12 +7,14 @@
  * paths (from --changed-files, the event payload, or the GitHub pull-request
  * files API), and reuses the
  * pure contract in scripts/lib/pr-evidence-links.mjs to reject missing
- * Before / After evidence groups and mutable branch or malformed-SHA links.
+ * Before / After evidence groups, invalid non-visual change declarations, and
+ * mutable branch or malformed-SHA links.
  *
- * Every failing missing group, link URL and link ref is printed with the
- * concrete value. With --check-urls every evidence URL is also probed for
- * HTTP 200 with a timeout; the fetch implementation is injectable through
- * main() so unit tests never touch the real network.
+ * Every failing missing group, non-visual declaration issue (code, line, path
+ * and reason), link URL and link ref is printed with the concrete value. With
+ * --check-urls every evidence URL is also probed for HTTP 200 with a timeout;
+ * the fetch implementation is injectable through main() so unit tests never
+ * touch the real network.
  */
 
 import { readFileSync } from 'node:fs';
@@ -20,17 +22,31 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
+  NON_VISUAL_DECLARATION_SYNTAX,
   parsePrEvidenceLinks,
   probePrEvidenceUrls,
   validatePrEvidenceLinks,
+  validatePrEvidenceNonVisualDeclarations,
 } from './lib/pr-evidence-links.mjs';
 
 export const USAGE = `Usage: node scripts/check-pr-evidence-links.mjs [options]
 
 Read a PR description and changed-file list, then validate Before/After
-evidence links (AGENTS.md section 5). Fails when a UI/evidence PR is missing a
-Before or After evidence group, or when any GitHub blob/raw evidence link uses
-a ref other than "main" or a 7–40 character commit SHA.
+evidence links (AGENTS.md section 5) and non-visual change declarations. Fails
+when a UI/evidence PR is missing a Before or After evidence group, when any
+GitHub blob/raw evidence link uses a ref other than "main" or a 7–40 character
+commit SHA, or when a non-visual declaration is invalid.
+
+Non-visual declarations let a listed view/scene source and its paired colocated
+unit test skip Before/After evidence only when both files are changed and the
+PR description contains a standalone line:
+  ${NON_VISUAL_DECLARATION_SYNTAX}
+The path must be a listed view/scene source with a paired colocated unit test,
+the reason must be non-empty, and each source may be declared once. Malformed
+syntax, empty reasons, unlisted sources, unchanged files, missing paired tests
+and duplicate declarations fail with the declaration code, line, path and
+reason. Other UI/evidence paths in the same PR still require Before/After
+evidence.
 
 Options:
   --body-file <path>     Read the PR body Markdown from <path>.
@@ -51,8 +67,10 @@ Options:
                          ${DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS}).
   -h, --help             Show this help.
 
-Exit codes: 0 pass or non-UI/evidence PR skipped; 1 missing evidence group,
-non-immutable link or failed URL probe; 2 invalid usage or unreadable input.`;
+Exit codes: 0 pass, non-UI/evidence PR skipped, or valid non-visual
+declarations waive the evidence requirement; 1 missing evidence group,
+invalid non-visual declaration, non-immutable link or failed URL probe;
+2 invalid usage or unreadable input.`;
 
 const REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const MAX_PR_FILE_PAGES = 30;
@@ -594,6 +612,21 @@ function describeValidationFailures(result) {
 }
 
 /**
+ * Render every non-visual declaration issue with its code, line, path and
+ * reason so an invalid declaration never fails with an empty failure list.
+ *
+ * @param {import('./lib/pr-evidence-links.mjs').PrEvidenceNonVisualDeclarationIssue[]} issues
+ * @returns {string[]}
+ */
+function describeNonVisualDeclarationIssues(issues) {
+  return issues.map((issue) => {
+    const line = issue.line === null ? 'unknown' : String(issue.line);
+    const path = issue.source === null ? 'unknown' : issue.source;
+    return `non-visual declaration issue: code=${issue.code} line=${line} path=${path} — ${issue.reason}`;
+  });
+}
+
+/**
  * Run the CLI and resolve to its exit code.
  *
  * @param {readonly string[]} [argv]
@@ -637,10 +670,17 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
       fetchImpl,
     );
 
+    const nonVisual = validatePrEvidenceNonVisualDeclarations(
+      body,
+      changedFiles,
+    );
     const result = validatePrEvidenceLinks(body, { changedFiles });
     if (!result.ok) {
       error('PR evidence links failed:');
-      for (const line of describeValidationFailures(result)) {
+      for (const line of [
+        ...describeNonVisualDeclarationIssues(nonVisual.issues),
+        ...describeValidationFailures(result),
+      ]) {
         error(`  - ${line}`);
       }
       return 1;
@@ -668,20 +708,31 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
       }
     }
 
+    const declaredSources = nonVisual.declaredSources;
+    const declaredSummary =
+      declaredSources.length > 0
+        ? `; waived non-visual source(s): ${declaredSources.join(', ')}`
+        : '';
     if (!result.requiresEvidence) {
-      log(
-        `PR evidence links skipped: no UI/evidence changes in ${changedFiles.length} changed file(s); Before/After evidence not required.`,
-      );
+      if (declaredSources.length > 0) {
+        log(
+          `PR evidence links skipped: Before/After evidence waived for declared non-visual source(s): ${declaredSources.join(', ')}; ${changedFiles.length} changed file(s).`,
+        );
+      } else {
+        log(
+          `PR evidence links skipped: no UI/evidence changes in ${changedFiles.length} changed file(s); Before/After evidence not required.`,
+        );
+      }
       return 0;
     }
 
     if (options.checkUrls) {
       log(
-        `PR evidence links OK: Before/After evidence present; ${urls.length} evidence URL(s) returned HTTP 200.`,
+        `PR evidence links OK: Before/After evidence present; ${urls.length} evidence URL(s) returned HTTP 200${declaredSummary}.`,
       );
     } else {
       log(
-        `PR evidence links OK: Before/After evidence present; ${links.length} evidence link(s) use main or a commit SHA.`,
+        `PR evidence links OK: Before/After evidence present; ${links.length} evidence link(s) use main or a commit SHA${declaredSummary}.`,
       );
     }
     return 0;
