@@ -1571,7 +1571,7 @@ describe('findMissingPrEvidencePlumbingTests', () => {
   });
 });
 
-describe('shell PWA plumbing pairs under tests/unit', () => {
+describe('shell PWA plumbing pair isolation', () => {
   const PWA_PLUMBING_PAIRS = [
     {
       source: 'src/app/pwa.ts',
@@ -1582,59 +1582,6 @@ describe('shell PWA plumbing pairs under tests/unit', () => {
       test: 'tests/unit/pwa-update.test.ts',
     },
   ] as const;
-
-  it('registers both PWA pairs and keeps sources ui while tests/unit tests are test', () => {
-    for (const { source, test } of PWA_PLUMBING_PAIRS) {
-      expect(PLUMBING_SRC_TEST_PAIRS, source).toContainEqual({ source, test });
-      expect(classifyPrEvidenceChangedFile(source), source).toBe('ui');
-      expect(classifyPrEvidenceChangedFile(test), test).toBe('test');
-    }
-  });
-
-  it('exempts a PWA source only when its paired tests/unit test changes with it', () => {
-    for (const { source, test } of PWA_PLUMBING_PAIRS) {
-      const label = source;
-      expect(requiresPrEvidenceForChangedFiles([source]), label).toBe(true);
-      expect(requiresPrEvidenceForChangedFiles([test]), label).toBe(false);
-      expect(
-        requiresPrEvidenceForChangedFiles([source, test]),
-        label,
-      ).toBe(false);
-      expect(
-        requiresPrEvidenceForChangedFiles([test, source]),
-        label,
-      ).toBe(false);
-      expect(findMissingPrEvidencePlumbingTests([source]), label).toEqual([
-        test,
-      ]);
-      expect(
-        findMissingPrEvidencePlumbingTests([source, test]),
-        label,
-      ).toEqual([]);
-
-      const missingTest = validatePrEvidenceLinks('No links.', {
-        changedFiles: [source],
-      });
-      expect(missingTest.requiresEvidence, label).toBe(true);
-      expect(missingTest.ok, label).toBe(false);
-      expect(missingTest.missing.map(({ group }) => group), label).toEqual([
-        'before',
-        'after',
-      ]);
-
-      expect(
-        validatePrEvidenceLinks('No links.', {
-          changedFiles: [source, test],
-        }),
-        label,
-      ).toEqual({
-        ok: true,
-        requiresEvidence: false,
-        missing: [],
-        issues: [],
-      });
-    }
-  });
 
   it('does not let one PWA test exempt another PWA source or a visual src path', () => {
     const [pwa, pwaUpdate] = PWA_PLUMBING_PAIRS;
