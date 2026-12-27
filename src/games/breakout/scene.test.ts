@@ -307,6 +307,8 @@ describe('BreakoutScene drawing', () => {
     const baselineCourt = courtRect(harness.runtime);
     const baselineBall = ballCenter(harness.runtime);
     const hit = { ...zeroUpdate(), paddleHit: true };
+    harness.runtime.drawRoundedRect.mockClear();
+    harness.runtime.drawCircle.mockClear();
     harness.engine.update.mockImplementationOnce(() => hit);
     harness.scene.update(100, 16);
 
