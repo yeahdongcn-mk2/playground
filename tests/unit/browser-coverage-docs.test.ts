@@ -104,6 +104,17 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'definePwaOfflineCases',
   },
   {
+    name: 'pwa update prompt',
+    chromium: 'tests/e2e/pwa-update.mobile.spec.ts',
+    webkit: 'tests/e2e/pwa-update.mobile.webkit.spec.ts',
+    // All three projects run the same real Service Worker update case, so
+    // every entry is a pure wiring point around `definePwaUpdateCases()`.
+    desktop: 'tests/e2e/pwa-update.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/pwa-update-cases.ts',
+    define: 'definePwaUpdateCases',
+  },
+  {
     name: 'framework',
     chromium: 'tests/e2e/framework.mobile.spec.ts',
     webkit: 'tests/e2e/framework.mobile.webkit.spec.ts',
@@ -752,6 +763,7 @@ describe('browser coverage documentation', () => {
       'minesweeper.narrow.webkit.spec.ts',
       'minesweeper.webkit.spec.ts',
       'pwa-offline.mobile.webkit.spec.ts',
+      'pwa-update.mobile.webkit.spec.ts',
       'records-record.mobile.webkit.spec.ts',
       'records.mobile.webkit.spec.ts',
       'report-card.mobile.webkit.spec.ts',
@@ -1438,7 +1450,8 @@ describe('browser coverage documentation', () => {
     // no-moves variants) / deep links / 320x640 layout, the records page /
     // record-settlement cases, the achievements wall cases, the save-transfer
     // export / import cases, the settings default/edit/reload/motion/volume
-    // closed loop, the PWA offline shell cases, the 2048 READY two-run byte
+    // closed loop, the PWA offline shell cases, the PWA update prompt case,
+    // the 2048 READY two-run byte
     // guard, the ghost wall / lobby ghost entry cases, the six
     // shared settlement achievement cases, the shared minesweeper / zhen-sha /
     // snake / tetris / 2048 / breakout resume cases (including the shared
@@ -1449,7 +1462,7 @@ describe('browser coverage documentation', () => {
     // case (entry hidden, 320x640 no overflow), the tetris duel phone case
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
     // first-screen / seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(180);
+    expect(webkit).toBe(181);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

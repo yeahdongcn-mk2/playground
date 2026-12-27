@@ -828,7 +828,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 9460 个用例（含 skipped）；`npm run test:e2e` 668 passed（桌面 300 + 手机 188 + WebKit 180）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 9460 个用例（含 skipped）；`npm run test:e2e` 671 passed（桌面 301 + 手机 189 + WebKit 181）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
@@ -881,6 +881,8 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 5. **不缓存范围**：`/ws`、非 GET 请求与跨域请求都不缓存。
 
 三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。
+
+真实 Service Worker 更新提示由桌面 `tests/e2e/pwa-update.spec.ts`、Chromium 手机 `tests/e2e/pwa-update.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/pwa-update.mobile.webkit.spec.ts` 三个入口只接线，全部断言共用 `tests/e2e/pwa-update-cases.ts` 的 `definePwaUpdateCases()`：测试静态服务夹具 `tests/e2e/pwa-update-server.ts` 先提供真实生产构建产物作为 v1，再用真实 Service Worker 模板与 `scripts/generate-pwa.mjs` 生成带新缓存名的 v2，断言提示仅在真实等待更新时出现、文案与两个按钮可访问且命中区域 ≥44×44、1440×1000 与 320×640 无横向滚动且不遮挡「设置」/ announcer / 主要游戏控件、出现不抢焦点且 Tab 可达并离开两按钮、「稍后」不换班不刷新且刷新后等待更新仍在则再次提示、「刷新升级」立即禁用且只重载一次并切到 v2 缓存，全程零页面 fetch / XHR / WebSocket 与零 console error，三端均不新增 skip。
 
 首次运行需要安装两个引擎：
 
