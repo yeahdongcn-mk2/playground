@@ -23,6 +23,8 @@ import type { AchievementsPageOptions } from './achievements-page';
 import type { GhostsPageOptions } from './ghosts-page';
 import type { RecordsPageOptions } from './records-page';
 import { parseRoute } from './router';
+import type { PwaUpdateController } from './pwa-update';
+import type { PwaUpdatePromptEnvironment } from './pwa-update-prompt';
 
 // The route cases in this file lazily import pages and mount the real online
 // room and game modules, so give the whole file headroom above Vitest's default
@@ -5090,6 +5092,153 @@ function declarations(
       };
     });
 }
+
+describe('App PWA update prompt wiring', () => {
+  const PROD: PwaUpdatePromptEnvironment = { isProd: true, isSecureContext: true };
+
+  interface PromptController {
+    readonly controller: PwaUpdateController;
+    readonly apply: ReturnType<typeof vi.fn>;
+    readonly dismiss: ReturnType<typeof vi.fn>;
+    readonly subscribe: ReturnType<typeof vi.fn>;
+    setReady(ready: boolean): void;
+    subscriberCount(): number;
+  }
+
+  function createPromptController(initialReady = false): PromptController {
+    let ready = initialReady;
+    const listeners = new Set<() => void>();
+    const notify = (): void => {
+      for (const listener of Array.from(listeners)) listener();
+    };
+    const apply = vi.fn(() => undefined);
+    const subscribe = vi.fn((listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    });
+    const dismiss = vi.fn(() => {
+      ready = false;
+      notify();
+    });
+    const controller: PwaUpdateController = {
+      get updateReady() {
+        return ready;
+      },
+      apply,
+      dismiss,
+      subscribe,
+    };
+    return {
+      controller,
+      apply,
+      dismiss,
+      subscribe,
+      setReady(next) {
+        ready = next;
+        notify();
+      },
+      subscriberCount: () => listeners.size,
+    };
+  }
+
+  function promptOf(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>('[data-testid="pwa-update"]');
+  }
+
+  it('mounts between the header and the route view without stealing focus', async () => {
+    const { root, app } = await startAt('#/');
+    const settings = root.querySelector<HTMLElement>('.site-nav [data-testid="enter-settings"]');
+    settings?.focus();
+    const focused = document.activeElement;
+    const fake = createPromptController(false);
+
+    expect(app.attachPwaUpdatePrompt(fake.controller, PROD)).toBe(true);
+    const prompt = promptOf(root);
+    expect(prompt).not.toBeNull();
+    expect(prompt?.previousElementSibling?.classList.contains('site-header')).toBe(true);
+    expect(prompt?.nextElementSibling?.id).toBe('view');
+    expect(prompt?.getAttribute('role')).toBe('region');
+    expect(prompt?.hidden).toBe(true);
+    expect(document.activeElement).toBe(focused);
+
+    fake.setReady(true);
+    expect(prompt?.hidden).toBe(false);
+    expect(prompt?.textContent).toContain('新版本已就绪');
+    expect(document.activeElement).toBe(focused);
+
+    const applyButton = prompt?.querySelector<HTMLButtonElement>(
+      '[data-testid="pwa-update-apply"]',
+    );
+    const dismissButton = prompt?.querySelector<HTMLButtonElement>(
+      '[data-testid="pwa-update-dismiss"]',
+    );
+    expect(applyButton?.disabled).toBe(false);
+    expect(dismissButton?.disabled).toBe(false);
+    expect(applyButton?.tabIndex).toBe(0);
+    expect(dismissButton?.tabIndex).toBe(0);
+
+    applyButton?.click();
+    expect(applyButton?.disabled).toBe(true);
+    expect(fake.apply).toHaveBeenCalledTimes(1);
+
+    dismissButton?.click();
+    expect(fake.dismiss).toHaveBeenCalledTimes(1);
+    expect(prompt?.hidden).toBe(true);
+    expect(fake.subscriberCount()).toBe(1);
+
+    fake.setReady(true);
+    expect(prompt?.hidden).toBe(false);
+  });
+
+  it('shows immediately for a controller that already has a waiting version', async () => {
+    const { root, app } = await startAt('#/');
+    const fake = createPromptController(true);
+
+    expect(app.attachPwaUpdatePrompt(fake.controller, PROD)).toBe(true);
+
+    expect(promptOf(root)?.hidden).toBe(false);
+    expect(promptOf(root)?.textContent).toContain('新版本已就绪');
+  });
+
+  it('ignores development and insecure environments and duplicate attaches', async () => {
+    const { root, app } = await startAt('#/');
+    const fake = createPromptController(true);
+
+    expect(app.attachPwaUpdatePrompt(fake.controller, { isProd: false, isSecureContext: true })).toBe(
+      false,
+    );
+    expect(
+      app.attachPwaUpdatePrompt(fake.controller, { isProd: true, isSecureContext: false }),
+    ).toBe(false);
+    expect(promptOf(root)).toBeNull();
+    expect(fake.subscribe).not.toHaveBeenCalled();
+
+    expect(app.attachPwaUpdatePrompt(fake.controller, PROD)).toBe(true);
+    expect(app.attachPwaUpdatePrompt(fake.controller, PROD)).toBe(true);
+    expect(root.querySelectorAll('[data-testid="pwa-update"]')).toHaveLength(1);
+    expect(fake.subscriberCount()).toBe(1);
+  });
+
+  it('removes and unsubscribes the prompt when the shell stops', async () => {
+    const { root, app } = await startAt('#/');
+    const fake = createPromptController(false);
+    app.attachPwaUpdatePrompt(fake.controller, PROD);
+    expect(fake.subscriberCount()).toBe(1);
+
+    app.stop();
+    expect(promptOf(root)).toBeNull();
+    expect(fake.subscriberCount()).toBe(0);
+  });
+
+  it('declares the hidden flow banner and 44px targets in app.css', () => {
+    expect(APP_CSS).toContain('.pwa-update[hidden]');
+    expect(ruleBodies('.pwa-update[hidden]').join(' ')).toContain('display: none;');
+    const button = ruleBodies('.pwa-update .button').join(' ');
+    expect(button).toContain('min-width: 44px');
+  });
+});
 
 describe('App challenge notice wrapping contract', () => {
   it('fits the invalid-challenge notice inside the narrow shell', () => {

@@ -286,6 +286,51 @@ ol {
   outline: none;
 }
 
+/* Shell-wide "new version ready" prompt. It stays in normal flow between the
+   sticky header and the route view, so it never covers the settings entry, a
+   game announcer or any game control and cannot block keyboard / gamepad /
+   touch input. */
+.pwa-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: var(--shell);
+  margin: 12px auto 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: linear-gradient(120deg, rgba(34, 211, 238, 0.12), rgba(15, 26, 44, 0.92));
+  box-shadow: 0 16px 40px -28px rgba(34, 211, 238, 0.8);
+}
+
+.pwa-update[hidden] {
+  display: none;
+}
+
+.pwa-update__text {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pwa-update__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pwa-update .button {
+  min-width: 44px;
+}
+
+.pwa-update__apply:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .site-footer {
   display: flex;
   align-items: center;

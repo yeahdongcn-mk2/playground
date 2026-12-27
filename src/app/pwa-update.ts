@@ -49,6 +49,12 @@ export interface PwaUpdateController {
   apply(): void;
   /** Hide the current prompt for this page session only. */
   dismiss(): void;
+  /**
+   * Observe read-only `updateReady` changes; returns an unsubscribe function.
+   * Optional so existing controller-shaped fakes stay valid; the controller
+   * built here always provides it.
+   */
+  subscribe?(listener: () => void): () => void;
 }
 
 /** Run an update-discovery step without letting it escape or block the page. */
@@ -73,6 +79,11 @@ export function createPwaUpdateController(options: PwaUpdateOptions): PwaUpdateC
   let applied = false;
   let listening = false;
   let reloaded = false;
+  const listeners = new Set<() => void>();
+
+  const notify = () => {
+    for (const listener of Array.from(listeners)) attempt(listener);
+  };
 
   const onControllerChange = () => {
     if (!applied || reloaded) return;
@@ -89,6 +100,7 @@ export function createPwaUpdateController(options: PwaUpdateOptions): PwaUpdateC
       if (waitingWorker === worker) return;
       waitingWorker = worker;
       dismissed = false;
+      notify();
     });
   };
 
@@ -123,7 +135,16 @@ export function createPwaUpdateController(options: PwaUpdateOptions): PwaUpdateC
       });
     },
     dismiss() {
-      if (options.enabled && waitingWorker !== null) dismissed = true;
+      if (!options.enabled || waitingWorker === null || dismissed) return;
+      dismissed = true;
+      notify();
+    },
+    subscribe(listener) {
+      if (!options.enabled) return () => undefined;
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 

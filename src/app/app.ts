@@ -37,6 +37,13 @@ import {
   type OnlineRouteHandle,
 } from './online-route';
 import { PlayHistory } from './play-history';
+import type { PwaUpdateController } from './pwa-update';
+import {
+  createPwaUpdatePrompt,
+  shouldShowPwaUpdatePrompt,
+  type PwaUpdatePrompt,
+  type PwaUpdatePromptEnvironment,
+} from './pwa-update-prompt';
 import { gameHref, parseRoute, settingsHref } from './router';
 
 const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
@@ -158,6 +165,7 @@ export class App {
   private currentRecordsController: AbortController | null = null;
   private currentGhostsController: AbortController | null = null;
   private currentSettingsPage: { dispose: () => void } | null = null;
+  private updatePrompt: PwaUpdatePrompt | null = null;
   private renderToken = 0;
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
@@ -184,6 +192,32 @@ export class App {
     void this.renderRoute();
   }
 
+  /**
+   * Mount the shell-wide "new version ready" prompt between the header and the
+   * route view once the service-worker registration resolves to a controller.
+   *
+   * The prompt only appears in a production secure context; in development or
+   * an insecure context this is a no-op. It is a normal flow element, so it
+   * cannot cover the header settings entry or game controls. Returns whether
+   * the prompt is mounted.
+   */
+  attachPwaUpdatePrompt(
+    controller: PwaUpdateController,
+    environment: PwaUpdatePromptEnvironment,
+  ): boolean {
+    if (!shouldShowPwaUpdatePrompt(environment)) {
+      return false;
+    }
+    if (this.updatePrompt !== null) {
+      return true;
+    }
+    const prompt = createPwaUpdatePrompt(controller, { environment });
+    const header = query<HTMLElement>(this.root, '.site-header');
+    header.after(prompt.element);
+    this.updatePrompt = prompt;
+    return true;
+  }
+
   /** Detach the shell listeners and destroy the active route. */
   stop(): void {
     // Invalidate a lazy route that is still in flight: without this bump its
@@ -194,6 +228,8 @@ export class App {
     for (const dispose of this.motionDisposers.splice(0)) {
       dispose();
     }
+    this.updatePrompt?.destroy();
+    this.updatePrompt = null;
     this.destroyCurrentRoute();
     this.gamepad.destroy();
   }
