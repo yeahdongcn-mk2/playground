@@ -349,6 +349,75 @@ describe('multi-tab handover', () => {
     expect(otherTab.reload).not.toHaveBeenCalled();
   });
 
+  it('clears a late-discovered waiting version when another tab fires controllerchange', () => {
+    const { registration, container, update, reload } = createHarness({ controller: {} });
+    const prompt = createPwaUpdatePrompt(update, { environment: PROD });
+    document.body.append(prompt.element);
+    const waiting = new FakeWorker();
+
+    // This tab was already open when the update was discovered through
+    // updatefound, so the waiting state and its controllerchange listener are
+    // installed by the onInstalled path rather than the startup path.
+    registration.discover(waiting);
+    waiting.setState('installed');
+    expect(update.updateReady).toBe(true);
+    expect(prompt.element.hidden).toBe(false);
+
+    const listener = vi.fn();
+    update.subscribe?.(listener);
+
+    // The other tab applied the shared waiting worker, so this tab learns of
+    // the handover only from controllerchange.
+    container.emit('controllerchange');
+
+    expect(update.updateReady).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    expect(prompt.element.hidden).toBe(true);
+    expect(prompt.element.querySelector('[data-testid="pwa-update-message"]')?.textContent).toBe(
+      '',
+    );
+
+    // Repeated handover signals and a click on the stale prompt change nothing.
+    container.emit('controllerchange');
+    update.apply();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(waiting.postMessage).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it.each(['activating', 'activated', 'redundant'] as const)(
+    'clears a late-discovered waiting version when its worker becomes %s',
+    (state) => {
+      const { registration, container, update, reload } = createHarness({ controller: {} });
+      const prompt = createPwaUpdatePrompt(update, { environment: PROD });
+      document.body.append(prompt.element);
+      const waiting = new FakeWorker();
+
+      registration.discover(waiting);
+      waiting.setState('installed');
+      expect(update.updateReady).toBe(true);
+      expect(prompt.element.hidden).toBe(false);
+
+      const listener = vi.fn();
+      update.subscribe?.(listener);
+
+      waiting.setState(state);
+
+      expect(update.updateReady).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+      expect(prompt.element.hidden).toBe(true);
+
+      // Both handover signals are idempotent once the wait has ended.
+      container.emit('controllerchange');
+      update.apply();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(waiting.postMessage).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['activating', 'activated', 'redundant'] as const)(
     'hides the prompt when the shared waiting worker becomes %s',
     (state) => {
