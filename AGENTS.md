@@ -35,6 +35,8 @@
 
 - PR 描述中的 Before/After 证据链接必须固定到 commit SHA 或 `main` 的 `blob` / `raw` 链接（例如 `https://github.com/yeahdongcn-mk2/playground/blob/fc29ca9285d1a0e784bc3ef6ec2329410aac50d6/evidence/plan-1480/README.md` 或 `https://github.com/yeahdongcn-mk2/playground/blob/main/...`）；合并后 ticket 分支会被清理，只有不可变 revision 才能继续解析。
 - 禁止 `blob/agent/...` 等分支链接作为 PR 描述中的 Before/After 证据链接；提交 PR 前逐条验证证据 URL 返回 200，已合并 PR 描述中的失效证据链接也按本约定改写到固定 commit SHA 或 `main` 并重新验证。
+- 清单内的 view/scene 源文件若只是非视觉的回调 / 信号改动，可以在 PR 描述里用单独一行声明，语法与 `scripts/lib/pr-evidence-links.mjs` 的 `NON_VISUAL_DECLARATION_SYNTAX` 一致：`Non-visual change: <path> — <reason>`（可写成 Markdown 列表项，围栏代码块内的示例不算声明）。只有 `scripts/lib/pr-evidence-links.mjs` 的 `NON_VISUAL_SRC_TEST_PAIRS` 清单内列出的 view/scene 源文件可声明（例如 `src/games/2048/scene.ts` 配对同目录 `src/games/2048/scene.test.ts`、`src/games/zhen-sha/zhen-sha-view.ts` 配对同目录 `src/games/zhen-sha/zhen-sha-view.test.ts`）；源文件必须出现在本次 `changedFiles`，且同一个 PR 必须同时改动其同目录配对单测；理由不能为空；每个源文件只能声明一次。
+- 边界与失败行为：绘制 / 布局 / 配色 / 文案 / 视觉反馈改动即使在清单内也仍需 Before/After 证据；格式错误（`malformed`）、未在清单内（`source-not-paired`）、空理由（`empty-reason`）、重复声明（`duplicate`）、声明未改动文件（`source-not-changed`）或缺配对单测（`missing-paired-test`）都属于无效声明，`npm run check:pr-evidence-links` 会退出 1 并逐条打印行号、代码与原因。
 
 ## 根因
 
