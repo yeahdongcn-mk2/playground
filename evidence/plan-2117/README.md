@@ -61,9 +61,14 @@ npm run ci:container -- --steps test:unit
 npm run ci:container -- --e2e
 ```
 
-PR 证据门禁当前把 `src/app/pwa.ts` 与 `src/app/pwa-update.ts` 判为需要
-Before / After 证据的 UI 路径（后续豁免调整由 #2116 跟踪），因此 PR #2115 必须
-保留本目录的 Before / After 分组与不可变链接：
+历史说明：PR #2115 提交时，PR 证据门禁确实把 `src/app/pwa.ts` 与
+`src/app/pwa-update.ts` 判为需要 Before / After 证据的 UI 路径，因此本目录保留
+Before / After 分组与不可变链接。`#2116` 之后，这两对 PWA 管道
+（`src/app/pwa.ts` ↔ `tests/unit/pwa-entry.test.ts`、
+`src/app/pwa-update.ts` ↔ `tests/unit/pwa-update.test.ts`）已在
+`scripts/lib/pr-evidence-links.mjs` 的 `PLUMBING_SRC_TEST_PAIRS` 中登记为
+配对豁免：源文件与配对单测同时改动时不再要求 Before / After 证据。本目录的
+分组与不可变链接仅作为 PR #2115 的历史证据保留：
 
 ```bash
 npm run check:pr-evidence-links -- --body-file .plan/pr-body.md --changed-files .plan/pr-files.txt --check-urls
