@@ -1,10 +1,13 @@
+// @vitest-environment jsdom
 /**
- * Contract tests for the shell PWA update controller (Issue #2110).
+ * Contract tests for the shell PWA update controller (Issue #2110 / #2112).
  *
  * Everything the controller touches is injected: a fake registration, fake
  * workers, a fake service-worker container and a reload spy, so every state
- * transition and action is deterministic without a browser. The last case
- * probes network APIs, storage and timers to pin that the controller only
+ * transition and action is deterministic without a browser. Multi-tab cases
+ * simulate that every client of the shared registration receives
+ * `controllerchange` (or observes the waiting worker's state change). The last
+ * case probes network APIs, storage and timers to pin that the controller only
  * observes the registration and never fetches, stores or polls.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +18,9 @@ import {
   type PwaUpdateRegistration,
   type PwaUpdateWorker,
 } from '../../src/app/pwa-update';
+import { createPwaUpdatePrompt } from '../../src/app/pwa-update-prompt';
+
+const PROD = { isProd: true, isSecureContext: true } as const;
 
 interface Message {
   readonly type: 'PWA_SKIP_WAITING';
@@ -119,6 +125,7 @@ function createHarness(options: {
 }
 
 afterEach(() => {
+  document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -302,8 +309,108 @@ describe('apply', () => {
 
     container.emit('controllerchange');
 
-    expect(update.updateReady).toBe(true);
+    expect(update.updateReady).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('multi-tab handover', () => {
+  it('hides the prompt of a tab that did not apply when another tab applies', () => {
+    const waiting = new FakeWorker('installed');
+    const applyingTab = createHarness({ waiting, controller: {} });
+    const otherTab = createHarness({ waiting, controller: {} });
+    const prompt = createPwaUpdatePrompt(otherTab.update, { environment: PROD });
+    document.body.append(prompt.element);
+    const listener = vi.fn();
+    otherTab.update.subscribe?.(listener);
+    expect(otherTab.update.updateReady).toBe(true);
+    expect(prompt.element.hidden).toBe(false);
+
+    applyingTab.update.apply();
+    expect(waiting.postMessage).toHaveBeenCalledTimes(1);
+
+    // The browser dispatches controllerchange to every client of the shared
+    // registration when the waiting worker takes over.
+    applyingTab.container.emit('controllerchange');
+    otherTab.container.emit('controllerchange');
+
+    expect(applyingTab.reload).toHaveBeenCalledTimes(1);
+    expect(otherTab.reload).not.toHaveBeenCalled();
+    expect(otherTab.update.updateReady).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(prompt.element.hidden).toBe(true);
+    expect(prompt.element.querySelector('[data-testid="pwa-update-message"]')?.textContent).toBe(
+      '',
+    );
+
+    // A later click on the now-stale tab cannot message or reload anything.
+    otherTab.update.apply();
+    expect(waiting.postMessage).toHaveBeenCalledTimes(1);
+    expect(otherTab.reload).not.toHaveBeenCalled();
+  });
+
+  it.each(['activating', 'activated', 'redundant'] as const)(
+    'hides the prompt when the shared waiting worker becomes %s',
+    (state) => {
+      const waiting = new FakeWorker('installed');
+      const otherTab = createHarness({ waiting, controller: {} });
+      const prompt = createPwaUpdatePrompt(otherTab.update, { environment: PROD });
+      document.body.append(prompt.element);
+      const listener = vi.fn();
+      otherTab.update.subscribe?.(listener);
+
+      waiting.setState(state);
+
+      expect(otherTab.update.updateReady).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(otherTab.reload).not.toHaveBeenCalled();
+      expect(prompt.element.hidden).toBe(true);
+
+      // A later controllerchange is idempotent: no duplicate notification,
+      // no reload and no navigation for a tab that never applied.
+      otherTab.container.emit('controllerchange');
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(otherTab.reload).not.toHaveBeenCalled();
+      expect(prompt.element.hidden).toBe(true);
+    },
+  );
+
+  it('keeps the applying tab to one message and one reload across both signals', () => {
+    const waiting = new FakeWorker('installed');
+    const applyingTab = createHarness({ waiting, controller: {} });
+    const listener = vi.fn();
+    applyingTab.update.subscribe?.(listener);
+
+    applyingTab.update.apply();
+    applyingTab.update.apply();
+    waiting.setState('activated');
+    applyingTab.container.emit('controllerchange');
+    applyingTab.container.emit('controllerchange');
+
+    expect(waiting.postMessage).toHaveBeenCalledTimes(1);
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'PWA_SKIP_WAITING' });
+    expect(applyingTab.reload).toHaveBeenCalledTimes(1);
+    expect(applyingTab.update.updateReady).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('prompts again for a later waiting version after another tab ended the wait', () => {
+    const first = new FakeWorker('installed');
+    const otherTab = createHarness({ waiting: first, controller: {} });
+    const listener = vi.fn();
+    otherTab.update.subscribe?.(listener);
+
+    otherTab.container.emit('controllerchange');
+    expect(otherTab.update.updateReady).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    const second = new FakeWorker();
+    otherTab.registration.discover(second);
+    second.setState('installed');
+
+    expect(otherTab.update.updateReady).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(otherTab.reload).not.toHaveBeenCalled();
   });
 });
 
