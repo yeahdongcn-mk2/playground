@@ -231,6 +231,8 @@ export interface BreakoutStep {
   readonly lifeLost: boolean;
   readonly levelCleared: boolean;
   readonly gameOver: boolean;
+  /** True when the ball bounced off the paddle's top face or grazed its side. */
+  readonly paddleHit: boolean;
   readonly status: BreakoutStatus;
 }
 
@@ -254,6 +256,7 @@ interface StepAccumulator {
   lifeLost: boolean;
   levelCleared: boolean;
   gameOver: boolean;
+  paddleHit: boolean;
 }
 
 /**
@@ -834,6 +837,7 @@ export class BreakoutEngine {
       lifeLost: false,
       levelCleared: false,
       gameOver: false,
+      paddleHit: false,
     };
 
     if (this.status === 'levelclear' || this.status === 'gameover') {
@@ -854,6 +858,7 @@ export class BreakoutEngine {
       accumulator.lifeLost ||= step.lifeLost;
       accumulator.levelCleared ||= step.levelCleared;
       accumulator.gameOver ||= step.gameOver;
+      accumulator.paddleHit ||= step.paddleHit;
       this.accumulatorMs -= FIXED_STEP_MS;
       if (this.accumulatorMs < 0) {
         this.accumulatorMs = 0;
@@ -874,6 +879,7 @@ export class BreakoutEngine {
       lifeLost: false,
       levelCleared: false,
       gameOver: false,
+      paddleHit: false,
     };
 
     if (this.status === 'ready' || this.status === 'running') {
@@ -890,6 +896,7 @@ export class BreakoutEngine {
       lifeLost: accumulator.lifeLost,
       levelCleared: accumulator.levelCleared,
       gameOver: accumulator.gameOver,
+      paddleHit: accumulator.paddleHit,
       status: this.status,
     };
   }
@@ -936,6 +943,7 @@ export class BreakoutEngine {
     this.ball.y += this.ball.vy * seconds;
     this.bounceOffWalls();
     if (this.collidesWithPaddle() && this.ball.vy > 0) {
+      accumulator.paddleHit = true;
       if (previousBottom <= this.paddleTop) {
         this.bounceOffPaddle();
       } else {
@@ -1092,6 +1100,7 @@ export class BreakoutEngine {
       lifeLost: accumulator.lifeLost,
       levelCleared: accumulator.levelCleared,
       gameOver: accumulator.gameOver,
+      paddleHit: accumulator.paddleHit,
       status: this.status,
     };
   }

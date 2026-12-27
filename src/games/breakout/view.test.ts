@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import type { AudioService } from '../../core/audio';
+import type { AudioService, SoundEvent } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
@@ -306,10 +306,20 @@ function achievementOps(store: RecordingStore): string[] {
     .map((op) => op.slice(0, op.indexOf(':')));
 }
 
+/** Observable AudioService double: records every event the view plays. */
+class RecordingAudio {
+  readonly played: SoundEvent[] = [];
+  readonly unlock = vi.fn();
+  readonly play = vi.fn((event: SoundEvent) => {
+    this.played.push(event);
+  });
+}
+
 interface Mounted {
   readonly root: HTMLElement;
   readonly handle: GameHandle;
   readonly store: MemoryStore;
+  readonly audio: RecordingAudio;
 }
 
 let mounted: Mounted | null = null;
@@ -333,10 +343,13 @@ const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
 const originalGetContext = HTMLCanvasElement.prototype.getContext;
 const originalToBlob = HTMLCanvasElement.prototype.toBlob;
 
-function createServices(store: MemoryStore): GameServices {
+function createServices(
+  store: MemoryStore,
+  audio: RecordingAudio = new RecordingAudio(),
+): GameServices {
   return {
     storage: new StorageService(store),
-    audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
+    audio: audio as unknown as AudioService,
     reduceMotion: false,
   };
 }
@@ -473,14 +486,32 @@ async function mount(
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
+  const audio = new RecordingAudio();
   const handle = await mountBreakout(
     root,
-    createServices(store),
+    createServices(store, audio),
     new AbortController().signal,
     start,
   );
-  mounted = { root, handle, store };
+  mounted = { root, handle, store, audio };
   return root;
+}
+
+/** Every sound event played by the mounted view, in order. */
+function playedEvents(): SoundEvent[] {
+  if (mounted === null) {
+    throw new Error('Expected a mounted Breakout view');
+  }
+  return [...mounted.audio.played];
+}
+
+/** Forget earlier sounds so a later action is the only recorded event. */
+function clearPlayedEvents(): void {
+  if (mounted === null) {
+    throw new Error('Expected a mounted Breakout view');
+  }
+  mounted.audio.played.length = 0;
+  mounted.audio.play.mockClear();
 }
 
 function gameRoot(root: HTMLElement): HTMLElement {
@@ -767,6 +798,181 @@ afterEach(() => {
 
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('breakout semantic action sounds', () => {
+  const LEGACY_ACTION_EVENTS = ['blip', 'reset', 'start'] as const;
+
+  function step(overrides: Partial<BreakoutUpdate> = {}): BreakoutUpdate {
+    return {
+      destroyedBricks: [],
+      scoreGained: 0,
+      lifeLost: false,
+      levelCleared: false,
+      gameOver: false,
+      paddleHit: false,
+      status: 'running',
+      steps: 1,
+      ...overrides,
+    };
+  }
+
+  function brick(id: number): BreakoutUpdate['destroyedBricks'][number] {
+    return {
+      id,
+      row: 0,
+      col: id,
+      x: 24 + id * 44,
+      y: 72,
+      width: 40,
+      height: 24,
+      colorTier: 0,
+      points: 10,
+    };
+  }
+
+  /** Deliver one update result to the view's step handler. */
+  function emit(result: BreakoutUpdate): void {
+    sceneState.callbacks?.onStep(result);
+  }
+
+  async function mountStarted(): Promise<HTMLElement> {
+    const root = await mount('#/games/breakout');
+    primaryButton(root).click();
+    expect(textOf(root, 'status')).toBe('进行中');
+    clearPlayedEvents();
+    return root;
+  }
+
+  function expectNoLegacyActionEvents(events: readonly SoundEvent[]): void {
+    for (const legacy of LEGACY_ACTION_EVENTS) {
+      expect(events).not.toContain(legacy);
+    }
+  }
+
+  it('maps every action result to its own semantic sound and stays silent on an inert step', async () => {
+    await mountStarted();
+
+    emit(step());
+    expect(playedEvents()).toEqual([]);
+
+    const cases: ReadonlyArray<readonly [BreakoutUpdate, SoundEvent]> = [
+      [step({ paddleHit: true }), 'paddleHit'],
+      [step({ destroyedBricks: [brick(0)], scoreGained: 10 }), 'brickHit'],
+      [step({ lifeLost: true, status: 'ready' }), 'lifeLost'],
+      [step({ levelCleared: true, status: 'levelclear' }), 'levelClear'],
+      [
+        step({ gameOver: true, lifeLost: true, status: 'gameover' }),
+        'gameOver',
+      ],
+    ];
+    const events: SoundEvent[] = [];
+    for (const [result, expected] of cases) {
+      clearPlayedEvents();
+      emit(result);
+      expect(playedEvents()).toEqual([expected]);
+      events.push(...playedEvents());
+    }
+
+    expect(events).toEqual([
+      'paddleHit',
+      'brickHit',
+      'lifeLost',
+      'levelClear',
+      'gameOver',
+    ]);
+    expect(new Set(events).size).toBe(events.length);
+    expectNoLegacyActionEvents(events);
+  });
+
+  it('plays brickHit only once when one update destroys several bricks', async () => {
+    await mountStarted();
+
+    emit(
+      step({
+        destroyedBricks: [brick(0), brick(1), brick(2)],
+        scoreGained: 30,
+      }),
+    );
+    expect(playedEvents()).toEqual(['brickHit']);
+    expect(mounted?.audio.play).toHaveBeenCalledTimes(1);
+    expectNoLegacyActionEvents(playedEvents());
+  });
+
+  it('plays at most one sound and prefers the terminal or level outcome', async () => {
+    await mountStarted();
+
+    const cases: ReadonlyArray<readonly [BreakoutUpdate, SoundEvent]> = [
+      [
+        step({
+          destroyedBricks: [brick(0)],
+          scoreGained: 10,
+          levelCleared: true,
+          status: 'levelclear',
+        }),
+        'levelClear',
+      ],
+      [
+        step({
+          destroyedBricks: [brick(1)],
+          scoreGained: 10,
+          paddleHit: true,
+        }),
+        'brickHit',
+      ],
+      [
+        step({
+          destroyedBricks: [brick(2)],
+          scoreGained: 10,
+          lifeLost: true,
+          status: 'ready',
+        }),
+        'lifeLost',
+      ],
+      [
+        step({
+          destroyedBricks: [brick(3)],
+          scoreGained: 10,
+          lifeLost: true,
+          gameOver: true,
+          status: 'gameover',
+        }),
+        'gameOver',
+      ],
+    ];
+    for (const [result, expected] of cases) {
+      clearPlayedEvents();
+      emit(result);
+      expect(playedEvents()).toEqual([expected]);
+      expect(mounted?.audio.play).toHaveBeenCalledTimes(1);
+      expectNoLegacyActionEvents(playedEvents());
+    }
+  });
+
+  it('skips the unthrottled run-save sync on a paddle-hit-only update', async () => {
+    const store = new RecordingStore();
+    const root = await mount('#/games/breakout', store);
+    primaryButton(root).click();
+    clearPlayedEvents();
+    store.ops.length = 0;
+
+    emit(step({ paddleHit: true }));
+    expect(playedEvents()).toEqual(['paddleHit']);
+    // sync() would at least read the stored best score, so no storage access
+    // proves the paddle-only path skipped it instead of deduping the write.
+    expect(store.ops).toEqual([]);
+  });
+
+  it('keeps start for starting and restarting a run', async () => {
+    const root = await mount('#/games/breakout');
+    primaryButton(root).click();
+    expect(playedEvents()).toEqual(['start']);
+    clearPlayedEvents();
+
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(playedEvents()).toEqual(['start']);
+  });
 });
 
 describe('breakout report save action visibility and focus', () => {

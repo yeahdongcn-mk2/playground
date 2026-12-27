@@ -217,6 +217,27 @@ describe('ball collisions', () => {
     expect(Math.hypot(edge.vx, edge.vy)).toBeCloseTo(BALL_SPEED, 6);
   });
 
+  it('reports paddleHit on a top-face bounce and stays false on ordinary steps', () => {
+    const hit = makeEngine({
+      initialBall: {
+        x: WIDTH / 2,
+        y: PADDLE_TOP - RADIUS - 0.5,
+        vx: 0,
+        vy: 120,
+      },
+    });
+    const hitStep = hit.step();
+    expect(hitStep.paddleHit).toBe(true);
+    expect(hit.state.ball.vy).toBeLessThan(0);
+
+    const ordinary = makeEngine({
+      initialBall: { x: 200, y: 300, vx: 120, vy: -240 },
+    });
+    const ordinaryStep = ordinary.step();
+    expect(ordinaryStep.paddleHit).toBe(false);
+    expect(ordinary.update(2 * FIXED_STEP_MS).paddleHit).toBe(false);
+  });
+
   it('does not save a ball whose centre has already passed the paddle', () => {
     const paddleBottom = PADDLE_TOP + DEFAULT_BREAKOUT_CONFIG.paddleHeight;
     const engine = makeEngine({
@@ -228,7 +249,8 @@ describe('ball collisions', () => {
       },
     });
 
-    engine.step();
+    const result = engine.step();
+    expect(result.paddleHit).toBe(false);
     expect(engine.state.ball.vy).toBeGreaterThan(0);
     expect(engine.state.ball.y).toBeGreaterThan(paddleBottom);
     expect(engine.state.ball.attached).toBe(false);
@@ -245,7 +267,8 @@ describe('ball collisions', () => {
       },
     });
 
-    engine.step();
+    const result = engine.step();
+    expect(result.paddleHit).toBe(true);
     expect(engine.state.ball.y).toBeGreaterThan(PADDLE_TOP);
     expect(engine.state.ball.vy).toBeGreaterThan(0);
     expect(engine.state.ball.vx).toBeLessThan(0);
@@ -262,7 +285,8 @@ describe('ball collisions', () => {
       },
     });
 
-    engine.step();
+    const result = engine.step();
+    expect(result.paddleHit).toBe(true);
     expect(engine.state.ball.x).toBeCloseTo(paddleRight + RADIUS, 6);
     expect(engine.state.ball.y).toBeGreaterThan(PADDLE_TOP);
     expect(engine.state.ball.vx).toBeGreaterThan(0);
@@ -656,9 +680,54 @@ describe('fixed-step updates', () => {
     const frame = engine.update(100);
     expect(frame.steps).toBe(12);
     expect(frame.status).toBe('running');
+    expect(frame.paddleHit).toBe(false);
     expect(engine.update(10).steps).toBe(1);
     expect(engine.update(-5).steps).toBe(0);
     expect(engine.update(Number.NaN).steps).toBe(0);
+  });
+
+  it('merges paddleHit across multiple fixed steps with logical OR', () => {
+    const engine = makeEngine({
+      initialBall: {
+        x: WIDTH / 2,
+        y: PADDLE_TOP - RADIUS - 1.5,
+        vx: 0,
+        vy: 120,
+      },
+    });
+
+    const frame = engine.update(2 * FIXED_STEP_MS);
+    expect(frame.steps).toBe(2);
+    expect(frame.paddleHit).toBe(true);
+
+    const quiet = makeEngine({
+      initialBall: { x: WIDTH / 2, y: 300, vx: 0, vy: 0 },
+    });
+    const quietFrame = quiet.update(2 * FIXED_STEP_MS);
+    expect(quietFrame.steps).toBe(2);
+    expect(quietFrame.paddleHit).toBe(false);
+  });
+
+  it('keeps paddleHit true when an early step hits and a later step does not', () => {
+    const options: BreakoutEngineOptions = {
+      initialBall: {
+        x: WIDTH / 2,
+        y: PADDLE_TOP - RADIUS - 0.5,
+        vx: 0,
+        vy: 120,
+      },
+    };
+
+    // Confirm the fixture shape: step 1 hits the top face, step 2 moves away.
+    const twoSingleSteps = makeEngine(options);
+    expect(twoSingleSteps.update(FIXED_STEP_MS).paddleHit).toBe(true);
+    expect(twoSingleSteps.update(FIXED_STEP_MS).paddleHit).toBe(false);
+
+    // A single frame aggregates both steps with logical OR; overwriting with the
+    // last step's value would drop the first hit and return false here.
+    const frame = makeEngine(options).update(2 * FIXED_STEP_MS);
+    expect(frame.steps).toBe(2);
+    expect(frame.paddleHit).toBe(true);
   });
 
   it('does not depend on how a total frame time is partitioned', () => {
