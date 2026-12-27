@@ -1,5 +1,10 @@
+import {
+  createPwaUpdateController,
+  type PwaUpdateController,
+} from './pwa-update';
+
 /**
- * Shell service-worker registration (Issue #871).
+ * Shell service-worker registration (Issue #871) and update wiring (#2110).
  *
  * The shell is installable only when the browser can use a service worker, so
  * registration is deliberately conservative: it runs in production builds on
@@ -7,10 +12,9 @@
  * never blocks the first screen. A failed registration is only logged — an
  * offline cache is an enhancement, not a startup requirement.
  *
- * Update semantics stay with the generated worker: this module never calls
- * `skipWaiting`, never reloads the page and never shows a refresh prompt. A new
- * version activates after every old page has been closed, as the service
- * worker template documents.
+ * The registered worker is handed to the update controller, which observes
+ * waiting versions and applies them only when the shell explicitly calls
+ * `apply()`; registration itself never applies an update or reloads the page.
  */
 
 /** Inputs of the side-effect-free registration decision. */
@@ -59,17 +63,27 @@ function readEnvironment(): PwaRegistrationEnvironment {
  *
  * The returned promise always resolves: a rejected or synchronously throwing
  * `register` is caught and logged, and a non-matching environment returns
- * before touching the service-worker API. `main.ts` intentionally does not
- * await this, so a slow registration cannot delay the first paint.
+ * before touching the service-worker API. On success it resolves to the update
+ * controller wired to that registration, or `null` when registration did not
+ * run. `main.ts` intentionally does not await this, so a slow registration
+ * cannot delay the first paint.
  */
-export async function registerPwa(): Promise<void> {
-  if (!shouldRegisterPwa(readEnvironment())) {
-    return;
+export async function registerPwa(): Promise<PwaUpdateController | null> {
+  const enabled = shouldRegisterPwa(readEnvironment());
+  if (!enabled) {
+    return null;
   }
 
   try {
-    await navigator.serviceWorker.register('./sw.js');
+    const registration = await navigator.serviceWorker.register('./sw.js');
+    return createPwaUpdateController({
+      enabled,
+      registration,
+      container: navigator.serviceWorker,
+      reload: () => window.location.reload(),
+    });
   } catch (error) {
     console.warn('[pwa] service worker registration failed; continuing without it.', error);
+    return null;
   }
 }
