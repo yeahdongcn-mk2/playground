@@ -12,8 +12,13 @@
  * - install precaches exactly the generated manifest with `cache.addAll`, so a
  *   single failed file rejects the install instead of leaving a partial cache.
  * - activate deletes every older `playground-arcade-` cache and claims the
- *   clients. The worker never takes over early: a new worker activates once
- *   the old pages are gone, and the cache name changing is the version signal.
+ *   clients. The worker never takes over automatically: a new worker activates
+ *   once the old pages are gone, and the cache name changing is the version
+ *   signal.
+ * - message accepts only the exact page message `{ type: 'PWA_SKIP_WAITING' }`
+ *   and then calls `self.skipWaiting()`. Unknown types, empty messages and null
+ *   or non-object payloads are ignored. The worker never calls `skipWaiting` on
+ *   its own.
  * - fetch handles same-origin GET requests only: navigations are network first
  *   with a cached shell fallback, manifest entries are cache first, and other
  *   same-origin statics are network first with a cache fallback. `/ws`, range
@@ -137,6 +142,19 @@ self.onactivate = function (event) {
         return self.clients.claim();
       }),
   );
+};
+
+self.onmessage = function (event) {
+  const message =
+    event === null || typeof event !== 'object' ? null : event.data;
+  if (
+    message === null ||
+    typeof message !== 'object' ||
+    message.type !== 'PWA_SKIP_WAITING'
+  ) {
+    return;
+  }
+  self.skipWaiting();
 };
 
 self.onfetch = function (event) {
