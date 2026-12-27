@@ -1447,12 +1447,20 @@ export async function mountBreakout(
   };
 
   function handleStep(result: BreakoutUpdate): void {
-    if (result.gameOver || result.lifeLost) {
-      services.audio.play('reset');
+    if (result.gameOver) {
+      services.audio.play('gameOver');
+    } else if (result.lifeLost) {
+      services.audio.play('lifeLost');
     } else if (result.levelCleared) {
-      services.audio.play('start');
+      services.audio.play('levelClear');
     } else if (result.destroyedBricks.length > 0) {
-      services.audio.play('blip');
+      services.audio.play('brickHit');
+    } else if (result.paddleHit) {
+      services.audio.play('paddleHit');
+      // A paddle bounce changes no score, lives, level or status. Skip the
+      // unthrottled HUD/run-save sync that non-paddle outcomes need; the
+      // per-frame onUpdate path already persists the round under its throttle.
+      return;
     }
     sync();
   }
