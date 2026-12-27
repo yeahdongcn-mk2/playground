@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AudioService } from '../../core/audio';
+import type { AudioService, SoundEvent } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type {
   GamepadEvent,
@@ -430,10 +430,20 @@ function achievementOps(store: RecordingStore): string[] {
     .map((op) => op.slice(0, op.indexOf(':')));
 }
 
+/** Observable AudioService double: records every event the view plays. */
+class RecordingAudio {
+  readonly played: SoundEvent[] = [];
+  readonly unlock = vi.fn();
+  readonly play = vi.fn((event: SoundEvent) => {
+    this.played.push(event);
+  });
+}
+
 interface Mounted {
   readonly root: HTMLElement;
   readonly handle: GameHandle;
   readonly store: MemoryStore;
+  readonly audio: RecordingAudio;
 }
 
 let mounted: Mounted | null = null;
@@ -533,10 +543,11 @@ class RejectingLockManager implements BestScoreLockManager {
 function createServices(
   store: MemoryStore,
   gamepad?: GamepadRuntime,
+  audio: RecordingAudio = new RecordingAudio(),
 ): GameServices {
   return {
     storage: new StorageService(store),
-    audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
+    audio: audio as unknown as AudioService,
     ...(gamepad === undefined ? {} : { gamepad }),
     reduceMotion: false,
   };
@@ -555,15 +566,32 @@ async function mountHash(
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
-  const services = createServices(store, gamepad);
+  const audio = new RecordingAudio();
+  const services = createServices(store, gamepad, audio);
   const handle = await mount2048(
     root,
     services,
     new AbortController().signal,
     start,
   );
-  mounted = { root, handle, store };
+  mounted = { root, handle, store, audio };
   return root;
+}
+
+/** Every sound event played by the mounted view, in order. */
+function playedEvents(): SoundEvent[] {
+  if (mounted === null) {
+    throw new Error('the 2048 view should be mounted');
+  }
+  return [...mounted.audio.played];
+}
+
+/** Forget the start sound so a later action is the only recorded event. */
+function clearPlayedEvents(): void {
+  if (mounted === null) {
+    throw new Error('the 2048 view should be mounted');
+  }
+  mounted.audio.played.length = 0;
 }
 
 async function mount(
@@ -1116,6 +1144,105 @@ describe('2048 restart after a finished run', () => {
     expect(store.getItem(BEST_KEY)).toBeNull();
     expect(store.getItem(BEST_TIER_KEYS.easy)).toBeNull();
     expect(store.getItem(BEST_TIER_KEYS.hard)).toBeNull();
+  });
+});
+
+describe('2048 semantic move sounds', () => {
+  const LEGACY_EVENTS = ['blip', 'reset'] as const;
+
+  /** Click the READY primary action, then drop its start sound. */
+  async function mountStarted(board: string): Promise<HTMLElement> {
+    const root = await mount(board);
+    overlays(root).primary.click();
+    expect(textOf(root, 'status')).toBe('进行中');
+    clearPlayedEvents();
+    return root;
+  }
+
+  function expectNoLegacyEvents(events: readonly SoundEvent[]): void {
+    for (const legacy of LEGACY_EVENTS) {
+      expect(events).not.toContain(legacy);
+    }
+  }
+
+  it('plays only slide for a valid move without a merge and stays silent on a no-op direction', async () => {
+    const root = await mountStarted(COLOR_BOARD);
+    const before = debugState().board;
+
+    press('ArrowLeft');
+    expect(debugState().board).toEqual(before);
+    expect(playedEvents()).toEqual([]);
+
+    press('ArrowRight');
+    expect(debugState().board).not.toEqual(before);
+    expect(Number(textOf(root, 'score'))).toBe(0);
+    expect(playedEvents()).toEqual(['slide']);
+    expectNoLegacyEvents(playedEvents());
+  });
+
+  it('plays only merge when a valid move merges tiles', async () => {
+    const root = await mountStarted(MERGE_BOARD);
+
+    press('ArrowLeft');
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+    expect(playedEvents()).toEqual(['merge']);
+    expectNoLegacyEvents(playedEvents());
+  });
+
+  it('plays only gameOver when the move ends the run, even if it merged', async () => {
+    const root = await mountStarted(STUCK_BOARD);
+
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(playedEvents()).toEqual(['gameOver']);
+    expectNoLegacyEvents(playedEvents());
+  });
+
+  it('keeps slide, merge and gameOver pairwise distinct', async () => {
+    const events: SoundEvent[] = [];
+    const cases = [
+      [COLOR_BOARD, 'ArrowRight'],
+      [MERGE_BOARD, 'ArrowLeft'],
+      [STUCK_BOARD, 'ArrowLeft'],
+    ] as const;
+    for (const [board, direction] of cases) {
+      closeMounted();
+      await mountStarted(board);
+      press(direction);
+      expect(playedEvents()).toHaveLength(1);
+      events.push(...playedEvents());
+    }
+    expect(events).toEqual(['slide', 'merge', 'gameOver']);
+    expect(new Set(events).size).toBe(events.length);
+    expectNoLegacyEvents(events);
+  });
+
+  it('keeps start for starting, continuing and restarting a run', async () => {
+    const store = new MemoryStore();
+    const root = await mount(MERGE_BOARD, store);
+    overlays(root).primary.click();
+    expect(playedEvents()).toEqual(['start']);
+
+    clearPlayedEvents();
+    const openingBoard = debugState().board;
+    press('ArrowLeft');
+    expect(playedEvents()).toEqual(['merge']);
+    const mergedBoard = debugState().board;
+    expect(mergedBoard).not.toEqual(openingBoard);
+    closeMounted();
+
+    const resumed = await mount(MERGE_BOARD, store);
+    overlays(resumed).primary.click();
+    expect(textOf(resumed, 'status')).toBe('进行中');
+    // Continuing must restore the saved merged run, not reopen the debug
+    // board; the start sound alone cannot tell the two paths apart.
+    expect(debugState().board).toEqual(mergedBoard);
+    expect(playedEvents()).toEqual(['start']);
+
+    clearPlayedEvents();
+    keydownOn(window, 'KeyR', 'r');
+    expect(textOf(resumed, 'status')).toBe('进行中');
+    expect(playedEvents()).toEqual(['start']);
   });
 });
 
@@ -4809,15 +4936,16 @@ describe('2048 gamepad contract', () => {
     options: { store?: MemoryStore; signal?: AbortSignal } = {},
   ): Promise<HTMLElement> {
     const store = options.store ?? new MemoryStore();
+    const audio = new RecordingAudio();
     window.location.hash = hash;
     const root = document.createElement('div');
     document.body.append(root);
     const handle = await mount2048(
       root,
-      createServices(store, runtime),
+      createServices(store, runtime, audio),
       options.signal ?? new AbortController().signal,
     );
-    mounted = { root, handle, store };
+    mounted = { root, handle, store, audio };
     return root;
   }
 
