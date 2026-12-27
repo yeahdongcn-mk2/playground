@@ -105,6 +105,16 @@ const PLUMBING_PAIRS = [
     test: 'src/core/audio.test.ts',
     importPath: './audio',
   },
+  {
+    source: 'src/app/pwa.ts',
+    test: 'tests/unit/pwa-entry.test.ts',
+    importPath: '../../src/app/pwa',
+  },
+  {
+    source: 'src/app/pwa-update.ts',
+    test: 'tests/unit/pwa-update.test.ts',
+    importPath: '../../src/app/pwa-update',
+  },
 ] as const;
 
 const NON_VISUAL_PAIRS = [
@@ -1067,7 +1077,7 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
-  it('keeps the plumbing allow-list backed by existing source/test pairs whose tests import the source', () => {
+  it('keeps the plumbing allow-list backed by existing source/test pairs (colocated or tests/unit) whose tests import the source', () => {
     expect(PLUMBING_SRC_TEST_PAIRS).toEqual(
       PLUMBING_PAIRS.map(({ source: sourcePath, test: testPath }) => ({
         source: sourcePath,
@@ -1558,6 +1568,72 @@ describe('findMissingPrEvidencePlumbingTests', () => {
     expect(() =>
       findMissingPrEvidencePlumbingTests([1] as unknown as string[]),
     ).toThrow(TypeError);
+  });
+});
+
+describe('shell PWA plumbing pair isolation', () => {
+  const PWA_PLUMBING_PAIRS = [
+    {
+      source: 'src/app/pwa.ts',
+      test: 'tests/unit/pwa-entry.test.ts',
+    },
+    {
+      source: 'src/app/pwa-update.ts',
+      test: 'tests/unit/pwa-update.test.ts',
+    },
+  ] as const;
+
+  it('does not let one PWA test exempt another PWA source or a visual src path', () => {
+    const [pwa, pwaUpdate] = PWA_PLUMBING_PAIRS;
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        pwa.source,
+        pwaUpdate.source,
+        pwaUpdate.test,
+      ]),
+    ).toBe(true);
+    expect(
+      findMissingPrEvidencePlumbingTests([
+        pwa.source,
+        pwaUpdate.source,
+        pwaUpdate.test,
+      ]),
+    ).toEqual([pwa.test]);
+    expect(
+      requiresPrEvidenceForChangedFiles([pwa.source, pwaUpdate.test]),
+    ).toBe(true);
+    expect(
+      findMissingPrEvidencePlumbingTests([pwa.source, pwaUpdate.test]),
+    ).toEqual([pwa.test]);
+
+    const pairedPwaFiles = PWA_PLUMBING_PAIRS.flatMap(({ source, test }) => [
+      source,
+      test,
+    ]);
+    const visualSources = [
+      'src/app/new-shell.ts',
+      'src/app/pwa-next.ts',
+      'src/styles/app.css',
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/scene.ts',
+    ];
+    for (const visualSource of visualSources) {
+      const visualTest = visualSource.replace(/\.[^./]+$/, '.test.ts');
+      const changedFiles = [
+        ...pairedPwaFiles,
+        visualSource,
+        visualTest,
+      ];
+      const label = changedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', { changedFiles });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
   });
 });
 

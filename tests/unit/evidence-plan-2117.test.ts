@@ -204,21 +204,40 @@ describe('evidence/plan-2117 Before / After groups', () => {
 });
 
 describe('evidence gate classification for the shell PWA update controller', () => {
-  it('requires Before / After evidence for PR #2115 and accepts the documented evidence', () => {
+  it('keeps PWA sources ui while paired tests/unit tests exempt PR #2115 from evidence', () => {
     for (const path of PWA_SOURCE_PATHS) {
       expect(classifyPrEvidenceChangedFile(path)).toBe('ui');
     }
     expect(requiresPrEvidenceForChangedFiles(PWA_SOURCE_PATHS)).toBe(true);
+    expect(requiresPrEvidenceForChangedFiles(PR_CHANGED_FILES)).toBe(false);
     expect(
-      validatePrEvidenceLinks('', { changedFiles: PR_CHANGED_FILES }).missing.map(
+      validatePrEvidenceLinks('', { changedFiles: PR_CHANGED_FILES }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    const missingPairedTest = PR_CHANGED_FILES.filter(
+      (path) => path !== 'tests/unit/pwa-update.test.ts',
+    );
+    expect(requiresPrEvidenceForChangedFiles(missingPairedTest)).toBe(true);
+    expect(
+      validatePrEvidenceLinks('', { changedFiles: missingPairedTest }).missing.map(
         (entry) => entry.group,
       ),
     ).toEqual(['before', 'after']);
 
-    const result = validatePrEvidenceLinks(readme, {
-      changedFiles: PR_CHANGED_FILES,
+    expect(
+      validatePrEvidenceLinks(readme, { changedFiles: PR_CHANGED_FILES }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
     });
-    expect(result).toEqual({
+    expect(validatePrEvidenceLinks(readme, { requiresEvidence: true })).toEqual({
       ok: true,
       requiresEvidence: true,
       missing: [],
