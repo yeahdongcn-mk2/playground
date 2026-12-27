@@ -59,6 +59,7 @@ function zeroUpdate(): BreakoutUpdate {
     lifeLost: false,
     levelCleared: false,
     gameOver: false,
+    paddleHit: false,
     status: 'running',
     steps: 0,
   };
@@ -298,6 +299,34 @@ describe('BreakoutScene drawing', () => {
     );
     expect(strokes).toContain(cssColor(BREAKOUT_COLORS.courtEdge, 0.9));
     expect(harness.runtime.clear).toHaveBeenCalledWith(cssColor(BREAKOUT_COLORS.canvas, 1));
+  });
+
+  it('calls onStep with the result on a paddle hit and not on an inert update', () => {
+    const harness = createScene();
+    attach(harness);
+    const baselineCourt = courtRect(harness.runtime);
+    const baselineBall = ballCenter(harness.runtime);
+    const hit = { ...zeroUpdate(), paddleHit: true };
+    harness.runtime.drawRoundedRect.mockClear();
+    harness.runtime.drawCircle.mockClear();
+    harness.engine.update.mockImplementationOnce(() => hit);
+    harness.scene.update(100, 16);
+
+    expect(harness.callbacks.onStep).toHaveBeenCalledTimes(1);
+    expect(harness.callbacks.onStep).toHaveBeenCalledWith(hit);
+    expect(harness.callbacks.onStep.mock.calls[0]?.[0]).toMatchObject({
+      paddleHit: true,
+    });
+    // A paddle hit alone keeps the existing visual feedback untouched: neither
+    // flash (drawRect) nor shake (court/ball offset) is triggered.
+    expect(harness.runtime.drawRect).not.toHaveBeenCalled();
+    expect(courtRect(harness.runtime)).toEqual(baselineCourt);
+    expect(ballCenter(harness.runtime)).toEqual(baselineBall);
+
+    harness.callbacks.onStep.mockClear();
+    harness.engine.update.mockImplementationOnce(() => zeroUpdate());
+    harness.scene.update(116, 16);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
   });
 
   it('draws hit feedback unless reduce motion is requested', () => {

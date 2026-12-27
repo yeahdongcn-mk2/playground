@@ -19,7 +19,7 @@ import { courtMetrics, courtXFromPoint, type CourtMetrics } from './geometry';
 import { BREAKOUT_COLORS as COLORS, BRICK_COLORS } from './palette';
 
 export interface BreakoutSceneCallbacks {
-  /** Fired after a simulation update that changed score, lives or status. */
+  /** Fired after a simulation update that hit the paddle, changed score, lives or status. */
   onStep(result: BreakoutUpdate): void;
   onReady?(): void;
   /** Fired after a debug fixed-step capture sequence has been advanced. */
@@ -370,7 +370,8 @@ export class BreakoutScene {
       result.destroyedBricks.length > 0 ||
       result.lifeLost ||
       result.levelCleared ||
-      result.gameOver
+      result.gameOver ||
+      result.paddleHit
     ) {
       this.handleFeedback(result);
       this.callbacks.onStep(result);
