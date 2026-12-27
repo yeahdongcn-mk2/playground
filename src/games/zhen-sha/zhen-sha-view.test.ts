@@ -48,6 +48,7 @@ import {
   RECOVERY_TICKS,
   TELEGRAPH_TICKS,
   ZhenShaEngine,
+  type ZhenShaAction,
 } from './engine';
 import { createGhostSession } from './ghost-session';
 import { ALL_ACHIEVEMENTS_UNLOCKED_TEXT } from '../achievement-settlement';
@@ -2475,17 +2476,220 @@ describe('first-visit tutorial', () => {
 });
 
 describe('audio wiring', () => {
-  it('plays a synthesised cue for successful and failed exchanges', () => {
-    mountView();
+  /** The nine sounding engine events, each mapped to its own semantic tone. */
+  const SEMANTIC_SOUND_EVENTS: readonly SoundEvent[] = [
+    'perfect',
+    'normal',
+    'miss',
+    'hit',
+    'strike',
+    'break',
+    'finisher',
+    'win',
+    'lose',
+  ];
+
+  /** Observable AudioService double: records every event the view plays. */
+  class RecordingAudio {
+    readonly played: SoundEvent[] = [];
+    readonly play = vi.fn((event: SoundEvent) => {
+      this.played.push(event);
+    });
+    readonly unlock = vi.fn();
+
+    clear(): void {
+      this.played.length = 0;
+      this.play.mockClear();
+      this.unlock.mockClear();
+    }
+  }
+
+  function createSoundServices(): {
+    services: GameServices;
+    audio: RecordingAudio;
+  } {
+    const store = new MemoryStore();
+    const storage = new StorageService(store);
+    storage.set(TUTORIAL_STORAGE_KEY, TUTORIAL_DONE);
+    const audio = new RecordingAudio();
+    return {
+      services: {
+        storage,
+        audio: audio as unknown as AudioService,
+        reduceMotion: false,
+      },
+      audio,
+    };
+  }
+
+  function closeSoundView(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    delete (window as unknown as ZhenShaDebugWindow).__playground;
+  }
+
+  /**
+   * Mount a fresh debug round with the recording audio stub, apply one input
+   * schedule, and return the tones it asked for plus the resulting snapshot.
+   * The view is always torn down so cases cannot leak into one another.
+   */
+  function runSoundRound(
+    schedule: readonly (readonly [ZhenShaAction, number])[],
+    ticks: number,
+  ): {
+    readonly sounds: SoundEvent[];
+    readonly state: ZhenShaDebugStateWithSettlement;
+  } {
+    const { services, audio } = createSoundServices();
+    mountDebugView(undefined, services);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('expected the zhen-sha debug seam to be installed');
+    }
+    try {
+      for (const [action, tick] of schedule) {
+        api.input(action, tick);
+      }
+      api.step(ticks);
+      return { sounds: [...audio.played], state: api.getState() };
+    } finally {
+      closeSoundView();
+    }
+  }
+
+  it('plays the perfect tone for a tap at the impact tick and unlocks audio', () => {
+    const { services, audio } = createSoundServices();
+    mountView(undefined, services);
     primeLoop();
-    const play = vi.spyOn(AudioService.prototype, 'play');
 
     advanceTicks(FIRST_TELEGRAPH_TICKS);
     tap();
     advanceTicks(2);
 
-    const events = play.mock.calls.map(([event]) => event as SoundEvent);
-    expect(events).toContain('blip');
+    expect(audio.played).toEqual(['perfect']);
+    expect(audio.unlock).toHaveBeenCalled();
+  });
+
+  it('maps the nine sounding engine events to their same-named semantic tones', () => {
+    const cases: readonly {
+      readonly name: string;
+      readonly schedule: readonly (readonly [ZhenShaAction, number])[];
+      readonly ticks: number;
+      readonly sounds: readonly SoundEvent[];
+    }[] = [
+      {
+        name: 'perfect',
+        schedule: [['block', 180]],
+        ticks: 181,
+        sounds: ['perfect'],
+      },
+      {
+        name: 'normal',
+        schedule: [['block', 190]],
+        ticks: 191,
+        sounds: ['normal'],
+      },
+      {
+        name: 'miss',
+        schedule: [['block', 0]],
+        ticks: 1,
+        sounds: ['miss'],
+      },
+      { name: 'hit', schedule: [], ticks: 199, sounds: ['hit'] },
+      {
+        name: 'strike',
+        schedule: [
+          ['charge', 0],
+          ['strike', 1],
+        ],
+        ticks: 2,
+        sounds: ['strike'],
+      },
+      {
+        name: 'break',
+        schedule: [
+          ['block', 180],
+          ['block', 360],
+          ['block', 540],
+        ],
+        ticks: 541,
+        sounds: ['perfect', 'perfect', 'perfect', 'break'],
+      },
+      {
+        name: 'finisher and win',
+        schedule: [
+          ['block', 180],
+          ['block', 360],
+          ['block', 540],
+          ['charge', 541],
+          ['strike', 542],
+        ],
+        ticks: 543,
+        sounds: ['perfect', 'perfect', 'perfect', 'break', 'finisher', 'win'],
+      },
+      {
+        name: 'lose',
+        schedule: [],
+        ticks: 595,
+        sounds: ['hit', 'hit', 'hit', 'lose'],
+      },
+    ];
+
+    const seen: SoundEvent[] = [];
+    for (const testCase of cases) {
+      const { sounds } = runSoundRound(testCase.schedule, testCase.ticks);
+      expect(sounds, testCase.name).toEqual(testCase.sounds);
+      seen.push(...sounds);
+    }
+
+    // All nine sounding events are covered, each with its own semantic event,
+    // and no generic legacy tone (blip / flag / mine / reset / start) leaks in.
+    expect([...new Set(seen)]).toEqual(SEMANTIC_SOUND_EVENTS);
+  });
+
+  it('stays silent when the break ends', () => {
+    const { sounds, state } = runSoundRound(
+      [
+        ['block', 180],
+        ['block', 360],
+        ['block', 540],
+      ],
+      780,
+    );
+
+    // The break-end engine event has no tone: only the three perfects and the
+    // break itself sounded, never the old `start` mapping.
+    expect(sounds).toEqual(['perfect', 'perfect', 'perfect', 'break']);
+    expect(sounds).not.toContain('start');
+    expect(state).toMatchObject({
+      status: 'playing',
+      momentum: 0,
+      breakTicksLeft: 0,
+    });
+  });
+
+  it('keeps restarting on reset without replaying an engine tone', () => {
+    const { services, audio } = createSoundServices();
+    const view = mountDebugView(undefined, services);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('expected the zhen-sha debug seam to be installed');
+    }
+
+    // The panel restart is not an engine action: it keeps the shared reset.
+    required<HTMLButtonElement>(view.root, '[data-testid="restart-button"]').click();
+    expect(audio.played).toEqual(['reset']);
+
+    audio.clear();
+    playWin(api);
+    expect(audio.played.at(-1)).toBe('win');
+
+    // The settlement restart keeps the same reset cue and never a semantic
+    // action tone borrowed from the finished round.
+    audio.clear();
+    required<HTMLButtonElement>(view.root, '[data-testid="overlay-restart"]').click();
+    expect(audio.played).toEqual(['reset']);
   });
 });
 

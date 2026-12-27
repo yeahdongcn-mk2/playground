@@ -164,16 +164,16 @@ const GHOST_STATE_LABELS: Readonly<Record<GhostRaceState, string>> = {
 const CANVAS_LABEL = '黑宣纸上的黑煞首领与金棍';
 
 const SOUND_BY_EVENT: Readonly<Record<ZhenShaEventType, SoundEvent | null>> = {
-  perfect: 'blip',
-  normal: 'flag',
-  miss: 'reset',
-  hit: 'mine',
-  strike: 'blip',
-  break: 'start',
+  perfect: 'perfect',
+  normal: 'normal',
+  miss: 'miss',
+  hit: 'hit',
+  strike: 'strike',
+  break: 'break',
   'break-end': null,
-  finisher: 'win',
+  finisher: 'finisher',
   win: 'win',
-  lose: 'mine',
+  lose: 'lose',
 };
 
 const VIEW_HTML = `<section class="zhen-sha-game" data-testid="zhen-sha-game" data-status="playing">
