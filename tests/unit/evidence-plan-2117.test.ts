@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  PLUMBING_SRC_TEST_PAIRS,
   classifyPrEvidenceChangedFile,
   findPrEvidenceLinkIssues,
   parsePrEvidenceLinks,
@@ -45,6 +46,10 @@ const PWA_SOURCE_PATHS = ['src/app/pwa.ts', 'src/app/pwa-update.ts'];
 const PWA_TEST_PATHS = [
   'tests/unit/pwa-entry.test.ts',
   'tests/unit/pwa-update.test.ts',
+];
+const PWA_PLUMBING_PAIRS = [
+  { source: 'src/app/pwa.ts', test: 'tests/unit/pwa-entry.test.ts' },
+  { source: 'src/app/pwa-update.ts', test: 'tests/unit/pwa-update.test.ts' },
 ];
 const PWA_UPDATE_MODULE = 'src/app/pwa-update.ts';
 const PR_CHANGED_FILES = [
@@ -201,6 +206,51 @@ describe('evidence/plan-2117 Before / After groups', () => {
       `${BEFORE_COMMIT}:${PWA_UPDATE_MODULE} must not exist`,
     ).not.toBe(0);
   }, 60_000);
+});
+
+describe('evidence/plan-2117 verification note', () => {
+  it('records the #2116 PWA plumbing pairing exemption as history, not a current requirement', () => {
+    const verification = markdownSection(readme, '## 验证');
+
+    // The historical framing: at PR #2115 time the gate did require evidence.
+    expect(verification).toMatch(/PR\s+#2115\s*提交时/);
+    expect(verification).toContain('确实把');
+
+    // Points at #2116 and the exact pair allow-list in the contract module.
+    expect(verification).toContain('#2116');
+    expect(verification).toContain('scripts/lib/pr-evidence-links.mjs');
+    expect(verification).toContain('PLUMBING_SRC_TEST_PAIRS');
+    expect(verification).toContain('配对豁免');
+    for (const { source, test } of PWA_PLUMBING_PAIRS) {
+      expect(
+        PLUMBING_SRC_TEST_PAIRS.some(
+          (pair) => pair.source === source && pair.test === test,
+        ),
+        `${source} must be paired with ${test} in PLUMBING_SRC_TEST_PAIRS`,
+      ).toBe(true);
+      expect(verification).toContain(source);
+      expect(verification).toContain(test);
+    }
+
+    // No stale claim that the gate currently requires evidence for them.
+    expect(verification).not.toMatch(/门禁当前/);
+    expect(verification).not.toContain('后续豁免调整由');
+    expect(verification).not.toMatch(
+      /当前[^。\n]*?(?:判为需要|仍(?:然)?要求)\s*Before\s*\/\s*After/,
+    );
+
+    // The documented exemption matches the live classification contract.
+    const pairedChangedFiles = PWA_PLUMBING_PAIRS.flatMap(({ source, test }) => [
+      source,
+      test,
+    ]);
+    expect(requiresPrEvidenceForChangedFiles(pairedChangedFiles)).toBe(false);
+    expect(requiresPrEvidenceForChangedFiles(PWA_SOURCE_PATHS)).toBe(true);
+
+    // Historical Before / After groups and pinned immutable links stay intact.
+    expect(verification).toContain('Before / After');
+    expect(verification).not.toContain('blob/agent/');
+  });
 });
 
 describe('evidence gate classification for the shell PWA update controller', () => {
