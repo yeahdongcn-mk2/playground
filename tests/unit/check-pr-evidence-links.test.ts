@@ -12,7 +12,10 @@ import {
   parseArgs,
   parseChangedFilesText,
 } from '../../scripts/check-pr-evidence-links.mjs';
-import { DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS } from '../../scripts/lib/pr-evidence-links.mjs';
+import {
+  DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
+  NON_VISUAL_DECLARATION_SYNTAX,
+} from '../../scripts/lib/pr-evidence-links.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-pr-evidence-links.mjs');
@@ -27,6 +30,8 @@ const NON_UI_FILES = [
   'scripts/check-pr-evidence-links.mjs',
   'tests/unit/check-pr-evidence-links.test.ts',
 ];
+const NON_VISUAL_SOURCE = 'src/games/breakout/scene.ts';
+const NON_VISUAL_TEST = 'src/games/breakout/scene.test.ts';
 
 /**
  * Explicit budget for every case in this file.
@@ -78,6 +83,10 @@ function validBody(beforeRef = COMMIT_40, afterRef = 'main'): string {
     `- Before: [before](${blobUrl(beforeRef, BEFORE_PATH)})`,
     `- After: ![after](${rawContentUrl(afterRef, AFTER_PATH)})`,
   ].join('\n');
+}
+
+function nonVisualDeclaration(source: string, reason: string): string {
+  return `Non-visual change: ${source} — ${reason}`;
 }
 
 interface InputFixture {
@@ -577,6 +586,278 @@ describe('main evidence validation', () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(url);
     expect(result.stderr).toContain('non-immutable ref: 8564ef');
+  });
+});
+
+describe('main non-visual declaration validation', () => {
+  const source = NON_VISUAL_SOURCE;
+  const pairedTest = NON_VISUAL_TEST;
+
+  const invalidDeclarations: Array<{
+    label: string;
+    declaration: string;
+    changedFiles: string[];
+    code: string;
+    line: number;
+    path: string;
+    reason: string;
+  }> = [
+    {
+      label: 'malformed declaration with a Markdown-wrapped path',
+      declaration: nonVisualDeclaration(
+        '`src/games/breakout/scene.ts`',
+        'callback only',
+      ),
+      changedFiles: [source, pairedTest],
+      code: 'malformed',
+      line: 1,
+      path: '`src/games/breakout/scene.ts`',
+      reason: 'repository-relative path',
+    },
+    {
+      label: 'malformed declaration without an em dash',
+      declaration:
+        'Non-visual change: src/games/breakout/scene.ts callback only',
+      changedFiles: [source, pairedTest],
+      code: 'malformed',
+      line: 1,
+      path: 'src/games/breakout/scene.ts callback only',
+      reason: 'missing the em dash',
+    },
+    {
+      label: 'empty reason',
+      declaration: `Non-visual change: ${source} —`,
+      changedFiles: [source, pairedTest],
+      code: 'empty-reason',
+      line: 1,
+      path: source,
+      reason: 'empty reason',
+    },
+    {
+      label: 'unpaired source',
+      declaration: nonVisualDeclaration(
+        'src/games/breakout/engine.ts',
+        'pure rules',
+      ),
+      changedFiles: [source, pairedTest, 'src/games/breakout/engine.ts'],
+      code: 'source-not-paired',
+      line: 1,
+      path: 'src/games/breakout/engine.ts',
+      reason: 'not a listed view/scene source',
+    },
+    {
+      label: 'declared file not changed',
+      declaration: nonVisualDeclaration(
+        'src/games/2048/view.ts',
+        'audio callback only',
+      ),
+      changedFiles: [source, pairedTest],
+      code: 'source-not-changed',
+      line: 1,
+      path: 'src/games/2048/view.ts',
+      reason: 'not in changedFiles',
+    },
+    {
+      label: 'missing paired test',
+      declaration: nonVisualDeclaration(source, 'callback only'),
+      changedFiles: [source],
+      code: 'missing-paired-test',
+      line: 1,
+      path: source,
+      reason: pairedTest,
+    },
+    {
+      label: 'duplicate declaration',
+      declaration: [
+        nonVisualDeclaration(source, 'first reason'),
+        nonVisualDeclaration(source, 'second reason'),
+      ].join('\n'),
+      changedFiles: [source, pairedTest],
+      code: 'duplicate',
+      line: 2,
+      path: source,
+      reason: 'duplicate non-visual declaration',
+    },
+  ];
+
+  const nonUiInvalidDeclarations = invalidDeclarations.filter(
+    (testCase) => testCase.code !== 'missing-paired-test',
+  );
+
+  it('fails with code, line, path and reason for every invalid declaration even with complete Before/After evidence', async () => {
+    for (const testCase of invalidDeclarations) {
+      const { bodyFile, changedFilesFile } = makeInputs({
+        body: `${testCase.declaration}\n${validBody()}`,
+        changedFiles: testCase.changedFiles,
+      });
+      const result = await runCli([
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+      ]);
+
+      expect(result.code, testCase.label).toBe(1);
+      expect(result.stdout, testCase.label).toBe('');
+      expect(result.stderr, testCase.label).toContain(
+        'PR evidence links failed:',
+      );
+      expect(result.stderr, testCase.label).not.toContain('missing group:');
+      expect(result.stderr, testCase.label).not.toContain('non-immutable ref:');
+      expect(result.stderr, testCase.label).toContain(`code=${testCase.code}`);
+      expect(result.stderr, testCase.label).toContain(
+        `line=${testCase.line} `,
+      );
+      expect(result.stderr, testCase.label).toContain(
+        `path=${testCase.path} `,
+      );
+      expect(result.stderr, testCase.label).toContain(testCase.reason);
+      const failureLines = result.stderr
+        .split('\n')
+        .filter((line) =>
+          line.startsWith('  - non-visual declaration issue:'),
+        );
+      expect(failureLines, testCase.label).toHaveLength(1);
+    }
+  });
+
+  it('fails invalid declarations on a non-UI PR instead of reporting an empty failure', async () => {
+    for (const testCase of nonUiInvalidDeclarations) {
+      const { bodyFile, changedFilesFile } = makeInputs({
+        body: testCase.declaration,
+        changedFiles: NON_UI_FILES,
+      });
+      const result = await runCli([
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+      ]);
+
+      expect(result.code, testCase.label).toBe(1);
+      expect(result.stdout, testCase.label).toBe('');
+      expect(result.stderr, testCase.label).toContain(
+        'PR evidence links failed:',
+      );
+      expect(result.stderr, testCase.label).not.toContain('missing group:');
+      expect(result.stderr, testCase.label).not.toContain(
+        'no UI/evidence changes',
+      );
+      expect(result.stderr, testCase.label).toContain(`code=${testCase.code}`);
+      expect(result.stderr, testCase.label).toContain(
+        `line=${testCase.line} `,
+      );
+      expect(result.stderr, testCase.label).toContain(
+        `path=${testCase.path} `,
+      );
+      expect(result.stderr, testCase.label).toContain(testCase.reason);
+      const failureLines = result.stderr
+        .split('\n')
+        .filter((line) =>
+          line.startsWith('  - non-visual declaration issue:'),
+        );
+      expect(failureLines, testCase.label).toHaveLength(1);
+    }
+  });
+
+  it('prints every invalid declaration issue, not only the first', async () => {
+    const body = [
+      'Non-visual change: `src/games/breakout/scene.ts` — callback only',
+      `Non-visual change: ${source} —`,
+      nonVisualDeclaration(source, 'first reason'),
+      nonVisualDeclaration(source, 'second reason'),
+    ].join('\n');
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: `${body}\n${validBody()}`,
+      changedFiles: [source, pairedTest],
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    const failureLines = result.stderr
+      .split('\n')
+      .filter((line) => line.startsWith('  - non-visual declaration issue:'));
+    expect(failureLines).toHaveLength(3);
+    expect(failureLines[0]).toContain('code=malformed');
+    expect(failureLines[1]).toContain('code=empty-reason');
+    expect(failureLines[2]).toContain('code=duplicate');
+  });
+
+  it('passes valid declarations and lists every waived source instead of claiming no UI/evidence changes', async () => {
+    const secondSource = 'src/games/2048/view.ts';
+    const secondTest = 'src/games/2048/view.test.ts';
+    const body = [
+      nonVisualDeclaration(source, 'step callback only'),
+      nonVisualDeclaration(secondSource, 'audio callback only'),
+    ].join('\n');
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body,
+      changedFiles: [
+        source,
+        pairedTest,
+        secondSource,
+        secondTest,
+        'README.md',
+      ],
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links skipped');
+    expect(result.stdout).toContain('Before/After evidence waived');
+    expect(result.stdout).toContain(source);
+    expect(result.stdout).toContain(secondSource);
+    expect(result.stdout).not.toContain('no UI/evidence changes');
+  });
+
+  it('keeps requiring evidence for other visual changes while listing waived sources', async () => {
+    const body = [
+      nonVisualDeclaration(source, 'step callback only'),
+      '',
+      validBody(),
+    ].join('\n');
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body,
+      changedFiles: [source, pairedTest, 'src/games/breakout/palette.ts'],
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links OK');
+    expect(result.stdout).toContain('waived non-visual source(s)');
+    expect(result.stdout).toContain(source);
+  });
+
+  it('documents the declaration syntax and constraints in USAGE and --help', async () => {
+    const usageText = USAGE.replace(/\s+/g, ' ');
+    expect(USAGE).toContain(NON_VISUAL_DECLARATION_SYNTAX);
+    expect(usageText).toContain('paired colocated unit test');
+    expect(usageText).toContain('non-empty');
+    expect(usageText).toContain('each source may be declared once');
+    expect(usageText).toContain('still require Before/After evidence');
+    expect(usageText).toContain('invalid non-visual declaration');
+
+    const result = await runCli(['--help']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(NON_VISUAL_DECLARATION_SYNTAX);
+    expect(result.stdout).toContain('invalid non-visual declaration');
   });
 });
 
@@ -1262,6 +1543,57 @@ describe('standalone CLI and package script', () => {
     });
     expect(usage.status).toBe(2);
     expect(usage.stderr).toContain('unknown option: --nope');
+  });
+
+  it('spawns the CLI for invalid and waived non-visual declarations', () => {
+    const env = { ...process.env };
+    delete env.GITHUB_EVENT_PATH;
+    const source = NON_VISUAL_SOURCE;
+    const pairedTest = NON_VISUAL_TEST;
+
+    const invalidInputs = makeInputs({
+      body: `${nonVisualDeclaration(source, 'callback only')}\n${validBody()}`,
+      changedFiles: [source],
+    });
+    const invalid = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        '--body-file',
+        invalidInputs.bodyFile,
+        '--changed-files',
+        invalidInputs.changedFilesFile,
+      ],
+      { encoding: 'utf8', env },
+    );
+    expect(invalid.status).toBe(1);
+    expect(invalid.stdout).toBe('');
+    expect(invalid.stderr).toContain('PR evidence links failed:');
+    expect(invalid.stderr).toContain('code=missing-paired-test');
+    expect(invalid.stderr).toContain('line=1 ');
+    expect(invalid.stderr).toContain(`path=${source} `);
+    expect(invalid.stderr).toContain(pairedTest);
+
+    const validInputs = makeInputs({
+      body: nonVisualDeclaration(source, 'callback only'),
+      changedFiles: [source, pairedTest],
+    });
+    const valid = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        '--body-file',
+        validInputs.bodyFile,
+        '--changed-files',
+        validInputs.changedFilesFile,
+      ],
+      { encoding: 'utf8', env },
+    );
+    expect(valid.status).toBe(0);
+    expect(valid.stderr).toBe('');
+    expect(valid.stdout).toContain('PR evidence links skipped');
+    expect(valid.stdout).toContain(source);
+    expect(valid.stdout).not.toContain('no UI/evidence changes');
   });
 
   it('exposes the gate command through package.json', () => {
