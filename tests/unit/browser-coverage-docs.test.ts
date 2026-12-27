@@ -1462,7 +1462,7 @@ describe('browser coverage documentation', () => {
     // case (entry hidden, 320x640 no overflow), the tetris duel phone case
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
     // first-screen / seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(181);
+    expect(webkit).toBe(190);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
