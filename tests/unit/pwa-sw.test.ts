@@ -42,13 +42,19 @@ interface FetchEventLike extends ExtendableEventLike {
   respondWith: (promise: Promise<FakeResponse>) => void;
 }
 
+interface MessageEventLike {
+  data: unknown;
+}
+
 /** The subset of ServiceWorkerGlobalScope the template touches. */
 interface WorkerScope {
   pwaBuild: { cacheName: string; precache: string[] };
   location: { origin: string; href: string };
   clients: { claim: () => Promise<void> };
+  skipWaiting: () => Promise<void>;
   oninstall?: (event: ExtendableEventLike) => void;
   onactivate?: (event: ExtendableEventLike) => void;
+  onmessage?: (event: MessageEventLike) => void;
   onfetch?: (event: FetchEventLike) => void;
 }
 
@@ -91,6 +97,7 @@ type MatchMock = Mock<
 >;
 type FetchMock = Mock<(request: FakeRequest) => Promise<FakeResponse>>;
 type ClaimMock = Mock<() => Promise<void>>;
+type SkipWaitingMock = Mock<() => Promise<void>>;
 
 interface WorkerHarness {
   scope: WorkerScope;
@@ -102,6 +109,7 @@ interface WorkerHarness {
   match: MatchMock;
   fetchMock: FetchMock;
   claim: ClaimMock;
+  skipWaiting: SkipWaitingMock;
   errorResponse: FakeResponse;
   store: FakeCacheStore;
 }
@@ -252,12 +260,14 @@ function loadWorker(options: RenderOptions = {}): WorkerHarness {
   );
   const fetchMock: FetchMock = vi.fn(async () => makeResponse());
   const claim: ClaimMock = vi.fn(async () => undefined);
+  const skipWaiting: SkipWaitingMock = vi.fn(async () => undefined);
 
   const scope: WorkerScope = {
     // The template replaces this placeholder during evaluation.
     pwaBuild: { cacheName: '', precache: [] },
     location: { origin: ORIGIN, href: `${ORIGIN}/` },
     clients: { claim },
+    skipWaiting,
   };
 
   runInNewContext(renderTemplate(options), {
@@ -278,6 +288,7 @@ function loadWorker(options: RenderOptions = {}): WorkerHarness {
     match,
     fetchMock,
     claim,
+    skipWaiting,
     errorResponse,
     store,
   };
@@ -352,6 +363,20 @@ const UNCACHEABLE_RESPONSES: Array<[string, FakeResponse]> = [
   ['a cors response', makeResponse({ type: 'cors' })],
 ];
 
+/** Message payloads the worker must ignore without activating. */
+const IGNORED_MESSAGES: Array<[string, unknown]> = [
+  ['an unknown message type', { type: 'PWA_UNKNOWN' }],
+  ['a lowercase message type', { type: 'pwa_skip_waiting' }],
+  ['a message type with surrounding spaces', { type: ' PWA_SKIP_WAITING ' }],
+  ['a non-string message type', { type: 1 }],
+  ['an empty object', {}],
+  ['a null payload', null],
+  ['an undefined payload', undefined],
+  ['a string payload', 'PWA_SKIP_WAITING'],
+  ['a number payload', 1],
+  ['an array payload', ['PWA_SKIP_WAITING']],
+];
+
 /** Requests the worker must pass through without responding or caching. */
 const BYPASSED_REQUESTS: Array<[string, FakeRequest]> = [
   ['/ws', makeRequest({ url: `${ORIGIN}/ws` })],
@@ -370,6 +395,7 @@ describe('service worker template', () => {
     expect(scope.pwaBuild.precache).toHaveLength(PRECACHE.length);
     expect(scope.oninstall).toBeTypeOf('function');
     expect(scope.onactivate).toBeTypeOf('function');
+    expect(scope.onmessage).toBeTypeOf('function');
     expect(scope.onfetch).toBeTypeOf('function');
   });
 
@@ -426,6 +452,35 @@ describe('service worker template', () => {
     expect(harness.deleteCache).not.toHaveBeenCalledWith(CACHE_NAME);
     expect(harness.deleteCache).not.toHaveBeenCalledWith('another-app-cache');
     expect(harness.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls skipWaiting once when a page sends the agreed message', () => {
+    const harness = loadWorker();
+
+    harness.scope.onmessage?.({ data: { type: 'PWA_SKIP_WAITING' } });
+
+    expect(harness.skipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(IGNORED_MESSAGES)('ignores %s without activating', (label, data) => {
+    const harness = loadWorker();
+
+    harness.scope.onmessage?.({ data });
+
+    expect(harness.skipWaiting, label).not.toHaveBeenCalled();
+  });
+
+  it('does not call skipWaiting during install or activate without a message', async () => {
+    const harness = loadWorker();
+    await installPrecache(harness);
+
+    const activate = createExtendableEvent();
+    harness.scope.onactivate?.(activate.event);
+    await activate.settle();
+
+    expect(harness.addAll).toHaveBeenCalledTimes(1);
+    expect(harness.claim).toHaveBeenCalledTimes(1);
+    expect(harness.skipWaiting).not.toHaveBeenCalled();
   });
 
   it('returns the network response and caches the shell for an online navigation', async () => {
@@ -714,8 +769,9 @@ describe('service worker template', () => {
     expect(harness.put, label).not.toHaveBeenCalled();
   });
 
-  it('keeps the runtime deterministic and free of skipWaiting', () => {
-    expect(TEMPLATE).not.toContain('skipWaiting');
+  it('keeps the runtime deterministic and exposes skipWaiting only via the message', () => {
+    expect(TEMPLATE).toContain("message.type !== 'PWA_SKIP_WAITING'");
+    expect(TEMPLATE).toContain('self.skipWaiting();');
     expect(TEMPLATE).not.toContain('Date.now');
     expect(TEMPLATE).not.toContain('Math.random');
     expect(TEMPLATE).not.toContain('localStorage');
