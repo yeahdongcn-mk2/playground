@@ -31,11 +31,24 @@
  *   unit-test paths missing for any changed shell plumbing source, so callers
  *   such as the CLI can explain why a plumbing-only change still requires
  *   Before / After evidence.
+ * - `validatePrEvidenceNonVisualDeclarations(body, changedFiles)` parses
+ *   auditable "Non-visual change: <path> — <reason>" declarations in a PR
+ *   description, checks each path is in the explicit view/scene source and
+ *   colocated unit-test pair allow-list (`NON_VISUAL_SRC_TEST_PAIRS`), requires
+ *   a non-empty reason, the declared source itself and its paired test to be in
+ *   `changedFiles`, and rejects malformed, unpaired, unchanged, unpaired-test
+ *   and duplicate declarations with readable reasons. A listed view/scene
+ *   source and its colocated test skip Before / After evidence only when a
+ *   valid declaration covers that source; undeclared view/scene changes and
+ *   every other UI/evidence path keep requiring evidence.
  * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
  *   it reports every non-immutable evidence link and, for a UI/evidence PR,
  *   reports which of the Before / After evidence groups is missing. The caller
  *   supplies applicability as `requiresEvidence` or `changedFiles`; a missing
- *   context is an error rather than an implicit pass.
+ *   context is an error rather than an implicit pass. When `changedFiles` is
+ *   provided it applies valid non-visual declarations and fails on invalid
+ *   ones; callers that need declaration diagnostics call
+ *   `validatePrEvidenceNonVisualDeclarations` with the same inputs.
  *
  * For GitHub `blob` / `raw` URLs the ref is the path segment after `blob` /
  * `raw`; `raw.githubusercontent.com` URLs carry it after owner/repo. Generated
@@ -247,6 +260,110 @@ export const PLUMBING_SRC_TEST_PAIRS = Object.freeze([
 const PLUMBING_TEST_BY_SOURCE = new Map(
   PLUMBING_SRC_TEST_PAIRS.map(({ source, test }) => [source, test]),
 );
+
+/**
+ * Fixed PR-description declaration prefix and grammar for a listed view/scene
+ * source whose change is only a non-visual callback or signal change. Each
+ * declaration is a standalone prose line (optionally a Markdown list item, and
+ * ignored inside fenced code blocks) holding a repository-relative path, the
+ * em-dash separator and a non-empty reason; see
+ * `validatePrEvidenceNonVisualDeclarations`.
+ */
+export const NON_VISUAL_DECLARATION_PREFIX = 'Non-visual change:';
+
+/** Exact declaration grammar documented in the repository guides. */
+export const NON_VISUAL_DECLARATION_SYNTAX =
+  'Non-visual change: <path> — <reason>';
+
+/**
+ * Explicit allow-list of view/scene `src/` modules and the colocated unit test
+ * that must change in the same PR before a non-visual declaration can waive
+ * Before / After evidence for that source. Only the source listed here can be
+ * declared, only with a non-empty reason, and only when both the source and its
+ * paired test are in `changedFiles`. Drawing, layout, palette, copy and visual
+ * feedback changes to the same files remain visual: a declaration is an audit
+ * claim that the reviewer must be able to inspect against the diff. Add an
+ * entry only as a source/test pair that exists in the repository with the test
+ * in the same directory and importing the source module; the contract test
+ * checks the inventory and required #2094 examples.
+ */
+export const NON_VISUAL_SRC_TEST_PAIRS = Object.freeze([
+  Object.freeze({
+    source: 'src/games/2048/scene.ts',
+    test: 'src/games/2048/scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/2048/view.ts',
+    test: 'src/games/2048/view.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/blank/scene.ts',
+    test: 'src/games/blank/scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/blank/view.ts',
+    test: 'src/games/blank/view.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/breakout/scene.ts',
+    test: 'src/games/breakout/scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/breakout/view.ts',
+    test: 'src/games/breakout/view.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/minesweeper/view.ts',
+    test: 'src/games/minesweeper/view.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/snake/duel-scene.ts',
+    test: 'src/games/snake/duel-scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/snake/scene.ts',
+    test: 'src/games/snake/scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/snake/snake-view.ts',
+    test: 'src/games/snake/snake-view.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/tetris/duel-scene.ts',
+    test: 'src/games/tetris/duel-scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/tetris/scene.ts',
+    test: 'src/games/tetris/scene.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/tetris/tetris-view.ts',
+    test: 'src/games/tetris/tetris-view.test.ts',
+  }),
+  Object.freeze({
+    source: 'src/games/zhen-sha/zhen-sha-view.ts',
+    test: 'src/games/zhen-sha/zhen-sha-view.test.ts',
+  }),
+]);
+
+/** Lookup from normalized view/scene source path to its paired test path. */
+const NON_VISUAL_TEST_BY_SOURCE = new Map(
+  NON_VISUAL_SRC_TEST_PAIRS.map(({ source, test }) => [source, test]),
+);
+
+/** Any prose line that looks like a declaration attempt, for diagnostics. */
+const NON_VISUAL_DECLARATION_INTENT_PATTERN =
+  /^\s*(?:[-*+]\s+)?non-visual\s+change\b/i;
+
+/** Declaration line prefix after an optional Markdown list marker. */
+const NON_VISUAL_DECLARATION_LINE_PATTERN =
+  /^\s*(?:[-*+]\s+)?non-visual change:\s*(.*)$/i;
+
+/** A repository-relative path token without spaces or Markdown wrappers. */
+const NON_VISUAL_PATH_PATTERN = /^[A-Za-z0-9._/\\-]+$/;
+
+/** Fenced code block delimiter, so documentation examples are not parsed. */
+const FENCE_PATTERN = /^\s*(`{3,}|~{3,})/;
 
 /** Colocated unit tests do not themselves change UI or evidence output. */
 const TEST_FILE_PATTERN = /(?:^|\/)(?:__tests__\/)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
@@ -523,21 +640,17 @@ export function findMissingPrEvidencePlumbingTests(changedFiles) {
 }
 
 /**
- * Whether any changed path requires Before / After evidence.
- *
- * A non-visual shell plumbing source from the explicit allow-list does not
- * require evidence when its paired colocated unit test is also changed; the
- * source alone still requires evidence, and the same source mixed with any
- * other visual `src/` path (or evidence path) still requires evidence. Every
- * other non-test `src/` path is `ui` even when a test file changed alongside
- * it.
- *
- * @param {readonly string[]} changedFiles Changed repository paths.
- * @returns {boolean}
+ * Whether any changed path requires Before / After evidence, taking into
+ * account the listed view/scene sources waived by validated non-visual
+ * declarations.
  */
-export function requiresPrEvidenceForChangedFiles(changedFiles) {
+function requiresPrEvidenceWithDeclaredNonVisualSources(
+  changedFiles,
+  declaredNonVisualSources,
+) {
   validateChangedFiles(changedFiles);
   const normalized = normalizedChangedFileSet(changedFiles);
+  const declared = new Set(declaredNonVisualSources);
   return changedFiles.some((file) => {
     const category = classifyPrEvidenceChangedFile(file);
     if (category !== 'ui' && category !== 'evidence') {
@@ -549,12 +662,262 @@ export function requiresPrEvidenceForChangedFiles(changedFiles) {
       if (pairedTest !== undefined && normalized.has(pairedTest)) {
         return false;
       }
+      if (declared.has(normalizedFile)) {
+        return false;
+      }
     }
     return true;
   });
 }
 
-function resolveRequiresEvidence(context) {
+/**
+ * Whether any changed path requires Before / After evidence.
+ *
+ * A non-visual shell plumbing source from the explicit allow-list does not
+ * require evidence when its paired colocated unit test is also changed; the
+ * source alone still requires evidence, and the same source mixed with any
+ * other visual `src/` path (or evidence path) still requires evidence. Every
+ * other non-test `src/` path is `ui` even when a test file changed alongside
+ * it. Because this function has no PR body to validate, listed view/scene
+ * sources (for example `scene.ts` or `view.ts`) still require evidence here;
+ * only `validatePrEvidenceLinks` can waive them with a valid non-visual
+ * declaration.
+ *
+ * @param {readonly string[]} changedFiles Changed repository paths.
+ * @returns {boolean}
+ */
+export function requiresPrEvidenceForChangedFiles(changedFiles) {
+  return requiresPrEvidenceWithDeclaredNonVisualSources(changedFiles, []);
+}
+
+function emptyNonVisualValidationResult() {
+  return {
+    ok: true,
+    declaredSources: [],
+    declarations: [],
+    issues: [],
+  };
+}
+
+function malformedNonVisualIssue(line, detail, source = null) {
+  return {
+    code: 'malformed',
+    source,
+    line,
+    reason: `malformed non-visual declaration on line ${line}: ${detail}; expected "${NON_VISUAL_DECLARATION_SYNTAX}"`,
+  };
+}
+
+/**
+ * Split a PR body into declaration-attempt lines, skipping fenced code blocks
+ * so documentation examples do not read as declarations.
+ */
+function nonVisualDeclarationLines(body) {
+  const entries = [];
+  const lines = body.split(/\r?\n/);
+  let fence = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const fenceMatch = line.match(FENCE_PATTERN);
+    if (fenceMatch !== null) {
+      const marker = fenceMatch[1];
+      if (fence === null) {
+        fence = { character: marker[0], length: marker.length };
+      } else if (
+        marker[0] === fence.character &&
+        marker.length >= fence.length
+      ) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fence !== null) {
+      continue;
+    }
+    if (NON_VISUAL_DECLARATION_INTENT_PATTERN.test(line)) {
+      entries.push({ line: index + 1, raw: line });
+    }
+  }
+  return entries;
+}
+
+function parseNonVisualDeclarationEntry(entry) {
+  const { line: lineNumber, raw } = entry;
+  const match = raw.match(NON_VISUAL_DECLARATION_LINE_PATTERN);
+  if (match === null) {
+    return {
+      issue: malformedNonVisualIssue(
+        lineNumber,
+        `missing the "${NON_VISUAL_DECLARATION_PREFIX}" prefix`,
+      ),
+    };
+  }
+
+  const rest = match[1];
+  const dashIndex = rest.indexOf('—');
+  if (dashIndex === -1) {
+    const source = rest.trim() === '' ? null : rest.trim();
+    return {
+      issue: malformedNonVisualIssue(
+        lineNumber,
+        'missing the em dash (—) between path and reason',
+        source,
+      ),
+    };
+  }
+
+  const rawSource = rest.slice(0, dashIndex).trim();
+  const reason = rest.slice(dashIndex + 1).trim();
+  if (rawSource === '' || !NON_VISUAL_PATH_PATTERN.test(rawSource)) {
+    return {
+      issue: malformedNonVisualIssue(
+        lineNumber,
+        `"${rawSource}" must be one repository-relative path with no spaces or Markdown wrappers`,
+        rawSource === '' ? null : rawSource,
+      ),
+    };
+  }
+
+  const source = normalizeChangedFilePath(rawSource);
+  if (reason === '') {
+    return {
+      issue: {
+        code: 'empty-reason',
+        source,
+        line: lineNumber,
+        reason: `non-visual declaration for "${source}" on line ${lineNumber} has an empty reason; add the reason the change is not visual after the em dash (—); expected "${NON_VISUAL_DECLARATION_SYNTAX}"`,
+      },
+    };
+  }
+
+  const pairedTest = NON_VISUAL_TEST_BY_SOURCE.get(source);
+  if (pairedTest === undefined) {
+    return {
+      issue: {
+        code: 'source-not-paired',
+        source,
+        line: lineNumber,
+        reason: `"${source}" is not a listed view/scene source with a paired colocated unit test; only listed view/scene source/test pairs may declare a non-visual change`,
+      },
+    };
+  }
+
+  return {
+    candidate: { source, test: pairedTest, reason, line: lineNumber },
+  };
+}
+
+/**
+ * Validate auditable non-visual declarations for view/scene source files.
+ *
+ * A declaration is a standalone PR-description prose line (optionally a
+ * Markdown list item, ignored inside fenced code blocks) in the fixed form
+ * `Non-visual change: <path> — <reason>`. The path must be a listed view/scene
+ * source in `NON_VISUAL_SRC_TEST_PAIRS`, the reason must be non-empty, the
+ * source must be in `changedFiles` and its paired colocated unit test must also
+ * be in `changedFiles`. A listed source is accepted (`declaredSources`) only
+ * when every check passes and the source is declared exactly once.
+ *
+ * Malformed lines, empty reasons, unpaired paths, declarations for unchanged
+ * files, missing paired tests and duplicate declarations are returned as
+ * `{ code, source, line, reason }` issues with readable reasons; `ok` is true
+ * only when there are no issues.
+ *
+ * @param {string} body PR description Markdown.
+ * @param {readonly string[]} changedFiles Changed repository paths.
+ * @returns {{
+ *   ok: boolean,
+ *   declaredSources: string[],
+ *   declarations: Array<{ source: string, test: string, reason: string, line: number }>,
+ *   issues: Array<{
+ *     code: 'malformed' | 'empty-reason' | 'source-not-paired' | 'source-not-changed' | 'missing-paired-test' | 'duplicate',
+ *     source: string | null,
+ *     line: number | null,
+ *     reason: string,
+ *   }>,
+ * }}
+ */
+export function validatePrEvidenceNonVisualDeclarations(body, changedFiles) {
+  assertBody(body);
+  validateChangedFiles(changedFiles);
+  const normalized = normalizedChangedFileSet(changedFiles);
+  const candidates = [];
+  const issues = [];
+
+  for (const entry of nonVisualDeclarationLines(body)) {
+    const parsed = parseNonVisualDeclarationEntry(entry);
+    if (parsed.issue !== undefined) {
+      issues.push(parsed.issue);
+    } else {
+      candidates.push(parsed.candidate);
+    }
+  }
+
+  const candidatesBySource = new Map();
+  for (const candidate of candidates) {
+    const existing = candidatesBySource.get(candidate.source);
+    if (existing === undefined) {
+      candidatesBySource.set(candidate.source, [candidate]);
+    } else {
+      existing.push(candidate);
+    }
+  }
+
+  const duplicateSources = new Set();
+  for (const [source, list] of candidatesBySource) {
+    if (list.length > 1) {
+      duplicateSources.add(source);
+      const lines = list.map(({ line }) => line).join(', ');
+      issues.push({
+        code: 'duplicate',
+        source,
+        line: list[1].line,
+        reason: `duplicate non-visual declaration for "${source}" on lines ${lines}; declare each view/scene source once`,
+      });
+    }
+  }
+
+  const declarations = [];
+  for (const candidate of candidates) {
+    if (duplicateSources.has(candidate.source)) {
+      continue;
+    }
+    if (!normalized.has(candidate.source)) {
+      issues.push({
+        code: 'source-not-changed',
+        source: candidate.source,
+        line: candidate.line,
+        reason: `non-visual declaration for "${candidate.source}" on line ${candidate.line} refers to a file that is not in changedFiles`,
+      });
+      continue;
+    }
+    if (!normalized.has(candidate.test)) {
+      issues.push({
+        code: 'missing-paired-test',
+        source: candidate.source,
+        line: candidate.line,
+        reason: `non-visual declaration for "${candidate.source}" on line ${candidate.line} requires its paired colocated unit test "${candidate.test}" in changedFiles`,
+      });
+      continue;
+    }
+    declarations.push(candidate);
+  }
+
+  issues.sort((left, right) => {
+    const leftLine = left.line ?? Number.POSITIVE_INFINITY;
+    const rightLine = right.line ?? Number.POSITIVE_INFINITY;
+    return leftLine - rightLine;
+  });
+
+  return {
+    ok: issues.length === 0,
+    declaredSources: declarations.map(({ source }) => source),
+    declarations,
+    issues,
+  };
+}
+
+function resolveEvidenceContext(context) {
   if (context === null || typeof context !== 'object' || Array.isArray(context)) {
     throw new TypeError(
       'PR evidence context must be an object with requiresEvidence or changedFiles',
@@ -564,22 +927,15 @@ function resolveRequiresEvidence(context) {
   if (requiresEvidence !== undefined && typeof requiresEvidence !== 'boolean') {
     throw new TypeError('requiresEvidence must be a boolean');
   }
-  if (
-    changedFiles !== undefined &&
-    (!Array.isArray(changedFiles) ||
-      changedFiles.some((file) => typeof file !== 'string'))
-  ) {
-    throw new TypeError('changedFiles must be an array of file paths');
+  if (changedFiles !== undefined) {
+    validateChangedFiles(changedFiles);
   }
-  if (requiresEvidence !== undefined) {
-    return requiresEvidence;
-  }
-  if (changedFiles === undefined) {
+  if (requiresEvidence === undefined && changedFiles === undefined) {
     throw new TypeError(
       'PR evidence context must provide requiresEvidence or changedFiles',
     );
   }
-  return requiresPrEvidenceForChangedFiles(changedFiles);
+  return { requiresEvidence, changedFiles };
 }
 
 function findGroupTokens(text) {
@@ -759,6 +1115,16 @@ function missingEvidenceReason(group) {
  * names one group. Missing groups are returned as `{ group, reason }` entries
  * in Before-then-After order.
  *
+ * When `changedFiles` is provided, the body's non-visual declarations are
+ * validated against it and a listed view/scene source plus its paired colocated
+ * unit test is waived from Before / After evidence only when a valid
+ * declaration covers that source. Every other UI/evidence path still requires
+ * evidence, and any invalid declaration makes `ok` false; callers that need the
+ * readable declaration diagnostics and waived source list call
+ * `validatePrEvidenceNonVisualDeclarations` with the same body and changed
+ * files. When only an explicit `requiresEvidence` is provided, that flag wins
+ * and no declaration can waive it.
+ *
  * Independently of the applicability decision, every blob/raw link in the body
  * whose ref is not `main` or a 7–40 character commit SHA is reported in
  * `issues` as `{ url, ref, reason }`, in document order, using the same
@@ -776,7 +1142,19 @@ function missingEvidenceReason(group) {
  */
 export function validatePrEvidenceLinks(body, context) {
   assertBody(body);
-  const requiresEvidence = resolveRequiresEvidence(context);
+  const { requiresEvidence: explicitRequiresEvidence, changedFiles } =
+    resolveEvidenceContext(context);
+  const nonVisual =
+    changedFiles === undefined
+      ? emptyNonVisualValidationResult()
+      : validatePrEvidenceNonVisualDeclarations(body, changedFiles);
+  const requiresEvidence =
+    explicitRequiresEvidence !== undefined
+      ? explicitRequiresEvidence
+      : requiresPrEvidenceWithDeclaredNonVisualSources(
+          changedFiles,
+          nonVisual.declaredSources,
+        );
   const issues = findPrEvidenceLinkIssues(body);
   const missing = [];
   if (requiresEvidence) {
@@ -788,7 +1166,7 @@ export function validatePrEvidenceLinks(body, context) {
     }
   }
   return {
-    ok: missing.length === 0 && issues.length === 0,
+    ok: missing.length === 0 && issues.length === 0 && nonVisual.ok,
     requiresEvidence,
     missing,
     issues,

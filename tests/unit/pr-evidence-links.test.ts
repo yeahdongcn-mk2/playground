@@ -1,12 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type {
   PrEvidenceChangedFileCategory,
+  PrEvidenceNonVisualValidationResult,
   PrEvidenceValidationContext,
 } from '../../scripts/lib/pr-evidence-links.mjs';
 import {
   DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
   NON_IMMUTABLE_REF_REASON,
+  NON_VISUAL_DECLARATION_PREFIX,
+  NON_VISUAL_DECLARATION_SYNTAX,
+  NON_VISUAL_SRC_TEST_PAIRS,
   PLUMBING_SRC_TEST_PAIRS,
   classifyPrEvidenceChangedFile,
   findMissingPrEvidencePlumbingTests,
@@ -17,6 +21,7 @@ import {
   probePrEvidenceUrls,
   requiresPrEvidenceForChangedFiles,
   validatePrEvidenceLinks,
+  validatePrEvidenceNonVisualDeclarations,
 } from '../../scripts/lib/pr-evidence-links.mjs';
 
 const OWNER = 'yeahdongcn-mk2';
@@ -101,6 +106,111 @@ const PLUMBING_PAIRS = [
     importPath: './audio',
   },
 ] as const;
+
+const NON_VISUAL_PAIRS = [
+  {
+    source: 'src/games/2048/scene.ts',
+    test: 'src/games/2048/scene.test.ts',
+    importPath: './scene',
+  },
+  {
+    source: 'src/games/2048/view.ts',
+    test: 'src/games/2048/view.test.ts',
+    importPath: './view',
+  },
+  {
+    source: 'src/games/blank/scene.ts',
+    test: 'src/games/blank/scene.test.ts',
+    importPath: './scene',
+  },
+  {
+    source: 'src/games/blank/view.ts',
+    test: 'src/games/blank/view.test.ts',
+    importPath: './view',
+  },
+  {
+    source: 'src/games/breakout/scene.ts',
+    test: 'src/games/breakout/scene.test.ts',
+    importPath: './scene',
+  },
+  {
+    source: 'src/games/breakout/view.ts',
+    test: 'src/games/breakout/view.test.ts',
+    importPath: './view',
+  },
+  {
+    source: 'src/games/minesweeper/view.ts',
+    test: 'src/games/minesweeper/view.test.ts',
+    importPath: './view',
+  },
+  {
+    source: 'src/games/snake/duel-scene.ts',
+    test: 'src/games/snake/duel-scene.test.ts',
+    importPath: './duel-scene',
+  },
+  {
+    source: 'src/games/snake/scene.ts',
+    test: 'src/games/snake/scene.test.ts',
+    importPath: './scene',
+  },
+  {
+    source: 'src/games/snake/snake-view.ts',
+    test: 'src/games/snake/snake-view.test.ts',
+    importPath: './snake-view',
+  },
+  {
+    source: 'src/games/tetris/duel-scene.ts',
+    test: 'src/games/tetris/duel-scene.test.ts',
+    importPath: './duel-scene',
+  },
+  {
+    source: 'src/games/tetris/scene.ts',
+    test: 'src/games/tetris/scene.test.ts',
+    importPath: './scene',
+  },
+  {
+    source: 'src/games/tetris/tetris-view.ts',
+    test: 'src/games/tetris/tetris-view.test.ts',
+    importPath: './tetris-view',
+  },
+  {
+    source: 'src/games/zhen-sha/zhen-sha-view.ts',
+    test: 'src/games/zhen-sha/zhen-sha-view.test.ts',
+    importPath: './zhen-sha-view',
+  },
+] as const;
+
+const EMPTY_NON_VISUAL_RESULT: PrEvidenceNonVisualValidationResult = {
+  ok: true,
+  declaredSources: [],
+  declarations: [],
+  issues: [],
+};
+
+function nonVisualDeclaration(source: string, reason: string): string {
+  return `${NON_VISUAL_DECLARATION_PREFIX} ${source} — ${reason}`;
+}
+
+function nonVisualPairFor(source: string) {
+  const pair = NON_VISUAL_PAIRS.find((entry) => entry.source === source);
+  if (pair === undefined) {
+    throw new Error(`missing non-visual test pair for ${source}`);
+  }
+  return pair;
+}
+
+function listSrcFiles(dir: URL, prefix: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const relative = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      files.push(...listSrcFiles(new URL(`${entry.name}/`, dir), relative));
+    } else if (entry.isFile()) {
+      files.push(relative);
+    }
+  }
+  return files;
+}
 
 function blobUrl(ref: string, path: string): string {
   return `https://github.com/${OWNER}/${REPO}/blob/${ref}/${path}`;
@@ -1451,6 +1561,278 @@ describe('findMissingPrEvidencePlumbingTests', () => {
   });
 });
 
+describe('validatePrEvidenceNonVisualDeclarations', () => {
+  const nonVisualExamples = [
+    'src/games/breakout/scene.ts',
+    'src/games/2048/view.ts',
+    'src/games/zhen-sha/zhen-sha-view.ts',
+    'src/games/breakout/view.ts',
+  ] as const;
+
+  it('exposes the fixed declaration syntax and a view/scene pair allow-list covering #2094', () => {
+    expect(NON_VISUAL_DECLARATION_PREFIX).toBe('Non-visual change:');
+    expect(NON_VISUAL_DECLARATION_SYNTAX).toBe(
+      'Non-visual change: <path> — <reason>',
+    );
+    expect(NON_VISUAL_DECLARATION_SYNTAX).toContain(
+      NON_VISUAL_DECLARATION_PREFIX,
+    );
+    expect(NON_VISUAL_SRC_TEST_PAIRS).toEqual(
+      NON_VISUAL_PAIRS.map(({ source, test }) => ({ source, test })),
+    );
+    const listedSources = NON_VISUAL_PAIRS.map(({ source }) => source);
+    for (const source of nonVisualExamples) {
+      expect(listedSources, source).toContain(source);
+    }
+  });
+
+  it('keeps the view/scene allow-list backed by colocated source/test pairs whose tests import the source', () => {
+    const listed = new Set<string>();
+    for (const { source: sourcePath, test, importPath } of NON_VISUAL_PAIRS) {
+      listed.add(sourcePath);
+      expect(
+        existsSync(new URL(`../../${sourcePath}`, import.meta.url)),
+        `${sourcePath} must exist in the repository tree`,
+      ).toBe(true);
+      expect(
+        existsSync(new URL(`../../${test}`, import.meta.url)),
+        `${test} must exist in the repository tree`,
+      ).toBe(true);
+      expect(test, `${sourcePath} must pair with a colocated test`).toBe(
+        sourcePath.replace(/\.ts$/, '.test.ts'),
+      );
+      const testSource = readFileSync(
+        new URL(`../../${test}`, import.meta.url),
+        'utf8',
+      );
+      expect(testSource, `${test} must import ${sourcePath}`).toContain(
+        `from '${importPath}'`,
+      );
+      expect(classifyPrEvidenceChangedFile(sourcePath), sourcePath).toBe('ui');
+      expect(classifyPrEvidenceChangedFile(test), test).toBe('test');
+    }
+
+    const srcFiles = listSrcFiles(new URL('../../src/', import.meta.url), 'src');
+    const colocatedViewSceneSources = srcFiles.filter((file) => {
+      const basename = file.split('/').at(-1) ?? '';
+      if (!/(?:^|-)(?:scene|view)\.ts$/.test(basename)) {
+        return false;
+      }
+      return srcFiles.includes(file.replace(/\.ts$/, '.test.ts'));
+    });
+    expect(colocatedViewSceneSources.sort()).toEqual([...listed].sort());
+  });
+
+  it('accepts a valid declaration for each #2094 non-visual instance with its paired test', () => {
+    for (const source of nonVisualExamples) {
+      const { test } = nonVisualPairFor(source);
+      const reason =
+        'audio callback argument only; no DOM, layout, palette or drawing change';
+      const body = [
+        '## Summary',
+        '',
+        nonVisualDeclaration(source, reason),
+        '',
+        'No Before / After screenshots are needed for a non-visual change.',
+      ].join('\n');
+      expect(
+        validatePrEvidenceNonVisualDeclarations(body, [
+          source,
+          test,
+          'README.md',
+        ]),
+        source,
+      ).toEqual({
+        ok: true,
+        declaredSources: [source],
+        declarations: [
+          {
+            source,
+            test,
+            reason,
+            line: 3,
+          },
+        ],
+        issues: [],
+      });
+    }
+  });
+
+  it('accepts list items, normalizes paths and ignores fenced code examples', () => {
+    const source = 'src/games/2048/view.ts';
+    const { test } = nonVisualPairFor(source);
+    const body = [
+      '- Non-visual change: ./src/games/2048/view.ts — only the audio.play() argument changes',
+      '```md',
+      'Non-visual change: src/games/not-changed.ts — example inside a code fence',
+      '```',
+    ].join('\n');
+
+    expect(
+      validatePrEvidenceNonVisualDeclarations(body, [source, test]),
+    ).toEqual({
+      ok: true,
+      declaredSources: [source],
+      declarations: [
+        {
+          source,
+          test,
+          reason: 'only the audio.play() argument changes',
+          line: 1,
+        },
+      ],
+      issues: [],
+    });
+  });
+
+  it('accepts multiple valid declarations in declaration order', () => {
+    const first = 'src/games/breakout/scene.ts';
+    const second = 'src/games/zhen-sha/zhen-sha-view.ts';
+    const body = [
+      nonVisualDeclaration(first, 'step callback only'),
+      nonVisualDeclaration(second, 'audio.play() argument only'),
+    ].join('\n');
+
+    const result = validatePrEvidenceNonVisualDeclarations(body, [
+      first,
+      nonVisualPairFor(first).test,
+      second,
+      nonVisualPairFor(second).test,
+    ]);
+
+    expect(result.ok).toBe(true);
+    expect(result.declaredSources).toEqual([first, second]);
+    expect(result.declarations.map(({ reason }) => reason)).toEqual([
+      'step callback only',
+      'audio.play() argument only',
+    ]);
+  });
+
+  it('returns readable issues for malformed lines, empty reasons and unpaired paths', () => {
+    const changedFiles = [
+      'src/games/2048/view.ts',
+      'src/games/2048/view.test.ts',
+      'src/games/2048/engine.ts',
+      'src/games/2048/engine.test.ts',
+    ];
+    const body = [
+      'Non-visual change src/games/2048/view.ts — missing colon',
+      'Non-visual change: src/games/2048/view.ts missing em dash',
+      'Non-visual change: src/games/2048/view.ts —   ',
+      'Non-visual change: src/games/2048/engine.ts — pure rules are already exempt',
+      'Non-visual change: src/games/minesweeper/online/client/room-view.ts — no colocated pair',
+    ].join('\n');
+
+    const result = validatePrEvidenceNonVisualDeclarations(body, changedFiles);
+
+    expect(result.ok).toBe(false);
+    expect(result.declaredSources).toEqual([]);
+    expect(result.declarations).toEqual([]);
+    expect(result.issues.map(({ code }) => code)).toEqual([
+      'malformed',
+      'malformed',
+      'empty-reason',
+      'source-not-paired',
+      'source-not-paired',
+    ]);
+    for (const issue of result.issues) {
+      expect(issue.reason.length, JSON.stringify(issue)).toBeGreaterThan(0);
+    }
+    expect(result.issues[0]?.reason).toContain(NON_VISUAL_DECLARATION_SYNTAX);
+    expect(result.issues[1]?.reason).toContain('em dash');
+    expect(result.issues[2]?.reason).toContain('empty reason');
+    expect(result.issues[3]?.reason).toContain('not a listed view/scene source');
+  });
+
+  it('rejects declaration paths with whitespace or Markdown wrappers', () => {
+    const result = validatePrEvidenceNonVisualDeclarations(
+      [
+        'Non-visual change: src/games/2048/view.ts extra — reason',
+        'Non-visual change: `src/games/2048/view.ts` — reason',
+      ].join('\n'),
+      ['src/games/2048/view.ts', 'src/games/2048/view.test.ts'],
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.issues.map(({ code }) => code)).toEqual([
+      'malformed',
+      'malformed',
+    ]);
+    expect(result.issues[0]?.reason).toContain('repository-relative path');
+    expect(result.issues[1]?.reason).toContain('repository-relative path');
+  });
+
+  it('requires the declared source and its paired test in changedFiles and rejects duplicates', () => {
+    const source = 'src/games/breakout/scene.ts';
+    const { test } = nonVisualPairFor(source);
+
+    const unchanged = validatePrEvidenceNonVisualDeclarations(
+      nonVisualDeclaration(source, 'only an event callback'),
+      [test, 'README.md'],
+    );
+    expect(unchanged.ok).toBe(false);
+    expect(unchanged.declaredSources).toEqual([]);
+    expect(unchanged.issues).toEqual([
+      expect.objectContaining({
+        code: 'source-not-changed',
+        source,
+        line: 1,
+        reason: expect.stringContaining('not in changedFiles'),
+      }),
+    ]);
+
+    const missingTest = validatePrEvidenceNonVisualDeclarations(
+      nonVisualDeclaration(source, 'only an event callback'),
+      [source],
+    );
+    expect(missingTest.ok).toBe(false);
+    expect(missingTest.declaredSources).toEqual([]);
+    expect(missingTest.issues).toEqual([
+      expect.objectContaining({
+        code: 'missing-paired-test',
+        source,
+        line: 1,
+        reason: expect.stringContaining(test),
+      }),
+    ]);
+
+    const duplicate = validatePrEvidenceNonVisualDeclarations(
+      [
+        nonVisualDeclaration(source, 'first reason'),
+        nonVisualDeclaration(source, 'second reason'),
+      ].join('\n'),
+      [source, test],
+    );
+    expect(duplicate.ok).toBe(false);
+    expect(duplicate.declaredSources).toEqual([]);
+    expect(duplicate.issues).toEqual([
+      expect.objectContaining({
+        code: 'duplicate',
+        source,
+        line: 2,
+        reason: expect.stringContaining('lines 1, 2'),
+      }),
+    ]);
+  });
+
+  it('validates body and changedFiles inputs', () => {
+    expect(() =>
+      validatePrEvidenceNonVisualDeclarations(42 as unknown as string, []),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceNonVisualDeclarations(
+        '',
+        'src/a.ts' as unknown as string[],
+      ),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceNonVisualDeclarations('', [
+        1,
+      ] as unknown as string[]),
+    ).toThrow(TypeError);
+  });
+});
+
 describe('validatePrEvidenceLinks', () => {
   it('accepts a UI PR with Before and After links pinned to main or a commit SHA', () => {
     const body = [
@@ -1902,6 +2284,274 @@ describe('validatePrEvidenceLinks', () => {
         requiresEvidence: false,
       }),
     ).toThrow(TypeError);
+  });
+});
+
+describe('validatePrEvidenceLinks non-visual declarations', () => {
+  const nonVisualExamples = [
+    'src/games/breakout/scene.ts',
+    'src/games/2048/view.ts',
+    'src/games/zhen-sha/zhen-sha-view.ts',
+    'src/games/breakout/view.ts',
+  ] as const;
+
+  it('waives Before/After only for view/scene pairs with a valid declaration', () => {
+    for (const source of nonVisualExamples) {
+      const { test } = nonVisualPairFor(source);
+      const reason =
+        'audio callback or signal only; no DOM, layout, palette or drawn output changes';
+      const body = nonVisualDeclaration(source, reason);
+      const changedFiles = [source, test, 'README.md', 'docs/framework.md'];
+
+      expect(
+        validatePrEvidenceLinks(body, { changedFiles }),
+        source,
+      ).toEqual({
+        ok: true,
+        requiresEvidence: false,
+        missing: [],
+        issues: [],
+      });
+      expect(
+        validatePrEvidenceNonVisualDeclarations(body, changedFiles),
+        source,
+      ).toEqual({
+        ok: true,
+        declaredSources: [source],
+        declarations: [
+          {
+            source,
+            test,
+            reason,
+            line: 1,
+          },
+        ],
+        issues: [],
+      });
+    }
+  });
+
+  it('still requires Before/After for undeclared view/scene changes', () => {
+    const source = 'src/games/2048/view.ts';
+    const { test } = nonVisualPairFor(source);
+    const result = validatePrEvidenceLinks('No evidence links.', {
+      changedFiles: [source, test],
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.requiresEvidence).toBe(true);
+    expect(result.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
+    expect(
+      validatePrEvidenceNonVisualDeclarations('No evidence links.', [
+        source,
+        test,
+      ]),
+    ).toEqual(EMPTY_NON_VISUAL_RESULT);
+  });
+
+  it('still requires Before/After for visual paths in the same PR as a valid declaration', () => {
+    const source = 'src/games/breakout/scene.ts';
+    const { test } = nonVisualPairFor(source);
+    const body = nonVisualDeclaration(source, 'step callback only');
+
+    for (const visualPath of [
+      'src/games/breakout/palette.ts',
+      'src/games/breakout/geometry.ts',
+      'src/styles/app.css',
+      'src/games/breakout/view.ts',
+      'evidence/plan-2094/after.png',
+      'docs/screenshots/breakout.png',
+      'index.html',
+    ]) {
+      const changedFiles = [source, test, visualPath];
+      const label = changedFiles.join(', ');
+      const result = validatePrEvidenceLinks(body, { changedFiles });
+      const declarations = validatePrEvidenceNonVisualDeclarations(
+        body,
+        changedFiles,
+      );
+
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+      expect(declarations.ok, label).toBe(true);
+      expect(declarations.declaredSources, label).toEqual([source]);
+    }
+  });
+
+  it('passes a mixed PR when other visual paths still carry Before/After evidence', () => {
+    const source = 'src/games/breakout/scene.ts';
+    const { test } = nonVisualPairFor(source);
+    const body = [
+      nonVisualDeclaration(source, 'step callback only'),
+      '',
+      '### Before',
+      `[before](${blobUrl(COMMIT_40, 'evidence/plan-2094/before.png')})`,
+      '### After',
+      `[after](${blobUrl(COMMIT_7, 'evidence/plan-2094/after.png')})`,
+    ].join('\n');
+    const changedFiles = [source, test, 'src/games/breakout/palette.ts'];
+    const result = validatePrEvidenceLinks(body, { changedFiles });
+
+    expect(result.requiresEvidence).toBe(true);
+    expect(result.missing).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(
+      validatePrEvidenceNonVisualDeclarations(body, changedFiles)
+        .declaredSources,
+    ).toEqual([source]);
+  });
+
+  it('still fails undeclared, empty-reason, malformed, missing-test, unchanged and duplicate declarations', () => {
+    const source = 'src/games/breakout/scene.ts';
+    const { test } = nonVisualPairFor(source);
+    const cases: Array<{
+      label: string;
+      body: string;
+      changedFiles: string[];
+      code: string;
+    }> = [
+      {
+        label: 'no declaration',
+        body: 'No evidence links.',
+        changedFiles: [source, test],
+        code: 'no-declaration',
+      },
+      {
+        label: 'empty reason',
+        body: 'Non-visual change: src/games/breakout/scene.ts —',
+        changedFiles: [source, test],
+        code: 'empty-reason',
+      },
+      {
+        label: 'malformed',
+        body: 'Non-visual change: src/games/breakout/scene.ts step callback only',
+        changedFiles: [source, test],
+        code: 'malformed',
+      },
+      {
+        label: 'missing paired test',
+        body: nonVisualDeclaration(source, 'step callback only'),
+        changedFiles: [source],
+        code: 'missing-paired-test',
+      },
+      {
+        label: 'declared file not changed',
+        body: nonVisualDeclaration(
+          'src/games/2048/view.ts',
+          'audio callback only',
+        ),
+        changedFiles: [source, test],
+        code: 'source-not-changed',
+      },
+      {
+        label: 'duplicate declaration',
+        body: [
+          nonVisualDeclaration(source, 'first reason'),
+          nonVisualDeclaration(source, 'second reason'),
+        ].join('\n'),
+        changedFiles: [source, test],
+        code: 'duplicate',
+      },
+    ];
+
+    for (const { label, body, changedFiles, code } of cases) {
+      const result = validatePrEvidenceLinks(body, { changedFiles });
+      const declarations = validatePrEvidenceNonVisualDeclarations(
+        body,
+        changedFiles,
+      );
+
+      expect(result.ok, label).toBe(false);
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+      if (code === 'no-declaration') {
+        expect(declarations, label).toEqual(EMPTY_NON_VISUAL_RESULT);
+      } else {
+        expect(
+          declarations.issues.map((issue) => issue.code),
+          label,
+        ).toContain(code);
+      }
+    }
+  });
+
+  it('reports an untrue declaration alongside a valid waiver', () => {
+    const source = 'src/games/2048/view.ts';
+    const { test } = nonVisualPairFor(source);
+    const body = [
+      nonVisualDeclaration(source, 'audio callback only'),
+      nonVisualDeclaration('src/games/breakout/scene.ts', 'callback only'),
+    ].join('\n');
+    const changedFiles = [source, test];
+    const result = validatePrEvidenceLinks(body, { changedFiles });
+    const declarations = validatePrEvidenceNonVisualDeclarations(
+      body,
+      changedFiles,
+    );
+
+    expect(result.requiresEvidence).toBe(false);
+    expect(result.missing).toEqual([]);
+    expect(declarations.ok).toBe(false);
+    expect(declarations.issues.map(({ code }) => code)).toEqual([
+      'source-not-changed',
+    ]);
+    expect(result.ok).toBe(false);
+  });
+
+  it('rejects an invalid declaration even when Before/After evidence is present', () => {
+    const body = [
+      'Non-visual change: src/games/2048/view.ts —',
+      '### Before',
+      `[before](${blobUrl(COMMIT_40, 'evidence/plan-2094/before.png')})`,
+      '### After',
+      `[after](${blobUrl(COMMIT_7, 'evidence/plan-2094/after.png')})`,
+    ].join('\n');
+    const changedFiles = [
+      'src/games/2048/view.ts',
+      'src/games/2048/view.test.ts',
+    ];
+    const result = validatePrEvidenceLinks(body, { changedFiles });
+
+    expect(result.missing).toEqual([]);
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(false);
+    expect(
+      validatePrEvidenceNonVisualDeclarations(body, changedFiles).issues.map(
+        ({ code }) => code,
+      ),
+    ).toEqual(['empty-reason']);
+  });
+
+  it('does not waive evidence when requiresEvidence is explicit', () => {
+    const source = 'src/games/2048/view.ts';
+    const { test } = nonVisualPairFor(source);
+    const result = validatePrEvidenceLinks(
+      nonVisualDeclaration(source, 'audio callback only'),
+      { requiresEvidence: true, changedFiles: [source, test] },
+    );
+
+    expect(result.requiresEvidence).toBe(true);
+    expect(result.ok).toBe(false);
+    expect(result.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
+    expect(
+      validatePrEvidenceNonVisualDeclarations(
+        nonVisualDeclaration(source, 'audio callback only'),
+        [source, test],
+      ).declaredSources,
+    ).toEqual([source]);
   });
 });
 
