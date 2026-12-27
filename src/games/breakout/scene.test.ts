@@ -304,7 +304,11 @@ describe('BreakoutScene drawing', () => {
   it('calls onStep with the result on a paddle hit and not on an inert update', () => {
     const harness = createScene();
     attach(harness);
+    const baselineCourt = courtRect(harness.runtime);
+    const baselineBall = ballCenter(harness.runtime);
     const hit = { ...zeroUpdate(), paddleHit: true };
+    harness.runtime.drawRoundedRect.mockClear();
+    harness.runtime.drawCircle.mockClear();
     harness.engine.update.mockImplementationOnce(() => hit);
     harness.scene.update(100, 16);
 
@@ -313,8 +317,11 @@ describe('BreakoutScene drawing', () => {
     expect(harness.callbacks.onStep.mock.calls[0]?.[0]).toMatchObject({
       paddleHit: true,
     });
-    // A paddle hit alone keeps the existing visual feedback untouched.
+    // A paddle hit alone keeps the existing visual feedback untouched: neither
+    // flash (drawRect) nor shake (court/ball offset) is triggered.
     expect(harness.runtime.drawRect).not.toHaveBeenCalled();
+    expect(courtRect(harness.runtime)).toEqual(baselineCourt);
+    expect(ballCenter(harness.runtime)).toEqual(baselineBall);
 
     harness.callbacks.onStep.mockClear();
     harness.engine.update.mockImplementationOnce(() => zeroUpdate());
