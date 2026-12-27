@@ -683,7 +683,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 668 passed（桌面 300 + 手机 188 + WebKit 180）
+npm run test:e2e     # 671 passed（桌面 301 + 手机 189 + WebKit 181）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -747,6 +747,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 5. **不缓存范围**：`/ws`、非 GET 请求与跨域请求都不缓存。
 
 三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。
+
+真实 Service Worker 更新提示由桌面 `tests/e2e/pwa-update.spec.ts`、Chromium 手机 `tests/e2e/pwa-update.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/pwa-update.mobile.webkit.spec.ts` 三个入口只接线，全部断言共用 `tests/e2e/pwa-update-cases.ts` 的 `definePwaUpdateCases()`：测试静态服务夹具 `tests/e2e/pwa-update-server.ts` 先提供真实生产构建产物作为 v1，再用真实 Service Worker 模板与 `scripts/generate-pwa.mjs` 生成带新缓存名的 v2，断言提示仅在真实等待更新时出现、文案与两个按钮可访问且命中区域 ≥44×44、1440×1000 与 320×640 无横向滚动且不遮挡「设置」/ announcer / 主要游戏控件、出现不抢焦点且 Tab 可达并离开两按钮、「稍后」不换班不刷新且刷新后等待更新仍在则再次提示、「刷新升级」立即禁用且只重载一次并切到 v2 缓存，全程零页面 fetch / XHR / WebSocket 与零 console error，三端均不新增 skip。
 
 存档导出 / 导入由三套入口覆盖同一组流程：桌面 `tests/e2e/save-transfer.spec.ts`、Chromium 手机 `tests/e2e/save-transfer.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/save-transfer.mobile.webkit.spec.ts`；三个入口只接线，全部断言共用 `tests/e2e/save-transfer-cases.ts` 的 `defineSaveTransferCases()`。覆盖上下文 A 预置 `report.history` / `daily.history` / `snake.highscore` 并在真实设置页修改 `playground:v1:settings.volume` / `settings.motion` / `settings.sound` 后从 `#/records` 导出，再在全新空上下文导入并读回 `#/records`、`#/settings` 设置页还原、`#/daily` 连续天数与最高分，以及损坏 / 越界文件被拒绝且 storage 不变、全程零 fetch / XHR / WebSocket。Chromium 桌面与 Pixel 7 必须通过；WebKit 若受下载或文件选择 API 限制可显式 `test.skip` 并写明具体原因与真实 Safari 需人工验收，不得把 skip 写成通过。
 
