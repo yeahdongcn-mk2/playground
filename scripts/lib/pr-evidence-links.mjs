@@ -225,6 +225,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
   'src/share/keyboard-controls.ts',
+  'src/share/local-data-reset.ts',
   'src/share/report-history.ts',
   'src/share/report-link.ts',
   'src/share/report-summary.ts',
