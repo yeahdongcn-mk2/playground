@@ -22,6 +22,7 @@ import { parseTetrisRunState } from '../../src/games/tetris/run-state';
 import { parseZhenShaSavedState, ZhenShaEngine } from '../../src/games/zhen-sha/engine';
 import { TUTORIAL_DONE, TUTORIAL_STORAGE_KEY } from '../../src/games/zhen-sha/tutorial';
 import { GHOST_RUN_VERSION, validateGhostRun } from '../../src/share/ghost-contract';
+import { formatDailyDateKey } from '../../src/share/daily';
 import { expect, test } from './fixtures';
 import { open2048 } from './2048-helpers';
 import { openBreakout } from './breakout-helpers';
@@ -225,6 +226,15 @@ function seededZhenShaRunSave(): string {
   return defineRunSave('zhen-sha', state);
 }
 
+/** The local date key the seeded daily record claims under the fixed clock. */
+function seededDailyDateKey(): string {
+  const key = formatDailyDateKey(new Date(SEEDED_AT));
+  if (typeof key !== 'string') {
+    throw new Error('the seeded instant must format as a daily date key');
+  }
+  return key;
+}
+
 function seededGhostRun(): unknown {
   const validation = validateGhostRun({
     version: GHOST_RUN_VERSION,
@@ -291,7 +301,7 @@ const SEEDED_APP_KEYS: Readonly<Record<string, string>> = {
   [`${APP_PREFIX}daily.history`]: JSON.stringify({
     version: 1,
     entries: [
-      { date: '2026-12-08', game: 'snake', card: SEEDED_CARD },
+      { date: seededDailyDateKey(), game: 'snake', card: SEEDED_CARD },
     ],
   }),
   [`${APP_PREFIX}achievement.progress`]: JSON.stringify({
@@ -313,6 +323,11 @@ const SEEDED_APP_KEYS: Readonly<Record<string, string>> = {
 };
 
 const SEEDED_KEY_COUNT = Object.keys(SEEDED_APP_KEYS).length;
+
+/** Pin the browser clock so today's daily key matches the seeded record. */
+async function installFixedClock(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date(SEEDED_AT));
+}
 
 /** Install the deterministic key set once, before the first navigation. */
 async function seedStorage(page: Page): Promise<void> {
@@ -851,7 +866,7 @@ async function expectGamesEmpty(page: Page): Promise<void> {
   await expectNoResumeEntry(page, 'tetris');
   await expectNoOldBest(page, 'tetris');
 
-  await open2048(page);
+  await open2048(page, { keepRunSave: true });
   await expectNoResumeEntry(page, '2048');
   await expectNoOldBest(page, '2048');
 
@@ -878,10 +893,17 @@ export function defineClearLocalDataCases(): void {
       test.setTimeout(240_000);
 
       const consoleErrors = watchConsole(page);
+      await installFixedClock(page);
       await installNetworkProbe(page);
       await seedStorage(page);
 
       await page.setViewportSize(DESKTOP_VIEWPORT);
+      await page.goto('/#/');
+      await expectLobby(page);
+      await expect(page.getByTestId('enter-daily')).toContainText(
+        '今日一局 · 已打',
+      );
+      await expect(page.getByTestId('enter-daily')).not.toContainText('未打');
       await page.goto('/#/settings');
       await expectSettingsPage(page);
       await expectClearLayoutAndTargets(page, DESKTOP_VIEWPORT);
@@ -923,6 +945,7 @@ export function defineClearLocalDataCases(): void {
       await confirmByClick(page, { ...NON_PREFIX_KEYS });
       await expectNoNetworkCalls(page, 'the clear flow');
       await expect(page.getByTestId('settings-reset-alert')).toHaveText('');
+      await expectDefaultSettings(page, 'after confirming');
 
       await page.reload();
       await expectSettingsPage(page);
@@ -971,6 +994,7 @@ export function defineClearLocalDataCases(): void {
       test.setTimeout(180_000);
 
       const consoleErrors = watchConsole(page);
+      await installFixedClock(page);
       await installNetworkProbe(page);
       await seedStorage(page);
       const before = { ...SEEDED_APP_KEYS, ...NON_PREFIX_KEYS };
@@ -987,7 +1011,7 @@ export function defineClearLocalDataCases(): void {
       await expectKeyboardFlow(page, before, 'escape', '320x640');
       await expectNoHorizontalScroll(
         page,
-        'the open confirmation at 320x640',
+        'the settings page at 320x640 after Escape',
       );
       await expectStorageEquals(page, before, '320x640 after Escape');
 

@@ -95,6 +95,11 @@ export interface Open2048Options {
   renderer?: 'canvas';
   /** Debug RNG seed; when omitted the seam falls back to seed 1. */
   seed?: number;
+  /**
+   * Keep any unfinished saved round so the mount can show its resume entry.
+   * Fresh deterministic fixtures drop the saved round by default.
+   */
+  keepRunSave?: boolean;
 }
 
 /** Fixed 2x2 block of equal tiles: moving left merges twice, scoring 8. */
@@ -168,6 +173,7 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
   }
   const url = `/#/games/2048?${params.toString()}`;
   const wasOn2048Route = is2048Route(page);
+  const keepRunSave = options.keepRunSave === true;
 
   if (wasOn2048Route) {
     // `page.goto` to another hash on the same route is a same-document
@@ -176,7 +182,7 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
     // races the next input. Replace the URL without firing hashchange, then
     // reload so this call always mounts a fresh document and instance.
     await page.evaluate(
-      ({ targetUrl, runKey }) => {
+      ({ targetUrl, runKey, keepRunSave }) => {
         const debug = window as unknown as Open2048DebugWindow;
         if (debug.__playground) {
           debug.__playground.__open2048Stale = true;
@@ -184,11 +190,13 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
         // Stop the old view's pagehide listener before dropping its saved
         // round, so the reload cannot flush the old game back into storage.
         debug.__playground?.destroy?.();
-        localStorage.removeItem(runKey);
+        if (!keepRunSave) {
+          localStorage.removeItem(runKey);
+        }
         history.replaceState(null, '', targetUrl);
         debug.__open2048ReloadedDocument = true;
       },
-      { targetUrl: url, runKey: RUN_SAVE_KEY },
+      { targetUrl: url, runKey: RUN_SAVE_KEY, keepRunSave },
     );
     await page.reload();
   } else {
@@ -196,7 +204,11 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
     // ordinary round left by an earlier mount in this test so the ready screen
     // does not offer 继续上一局 and hijack the next direction key / R press.
     const currentUrl = page.url();
-    if (currentUrl !== '' && !currentUrl.startsWith('about:')) {
+    if (
+      currentUrl !== '' &&
+      !currentUrl.startsWith('about:') &&
+      !keepRunSave
+    ) {
       await page.evaluate((runKey) => {
         localStorage.removeItem(runKey);
       }, RUN_SAVE_KEY);
