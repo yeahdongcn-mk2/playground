@@ -6,10 +6,12 @@
  *
  * The command is the CLI half of `scripts/lib/pages-deploy.mjs`: it resolves
  * `--base` (or `PAGES_BASE_PATH`) with the same rules as the library, runs
- * `checkPagesDist`, then runs `checkSocialPreviewDist` to require that the
- * Open Graph and Twitter Card image is an absolute URL a crawler can fetch,
- * and reports every failure of both checks at once. It only reads files and
- * never rewrites the build output.
+ * `checkPagesDist` over the root `index.html` and every other generated HTML
+ * document under `dist/` (for example `playbook/index.html`), then runs
+ * `checkSocialPreviewDist` to require that the Open Graph and Twitter Card
+ * image is an absolute URL a crawler can fetch, and reports every failure of
+ * both checks at once. It only reads files and never rewrites the build
+ * output.
  *
  * The default base comes from the `PAGES_BASE_PATH` environment variable and
  * falls back to `/`, matching `resolvePagesBasePath`. The Pages workflow that
@@ -40,8 +42,9 @@ const USAGE = `Usage: node scripts/check-pages-build.mjs [--dist <dir>] [--base 
 
 Verify that a built dist directory is ready to publish on GitHub Pages:
 
-  - index.html exists and every module script / public asset URL resolves
-    inside the base;
+  - index.html exists, and every src/href URL in every generated HTML document
+    under dist (including nested documents such as playbook/index.html)
+    resolves inside the base;
   - pwa-build.json has a non-empty precache whose URLs are inside the base and
     name real files;
   - manifest.webmanifest start_url, scope and icon URLs resolve inside the base;
