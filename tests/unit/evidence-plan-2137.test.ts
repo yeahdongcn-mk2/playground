@@ -528,6 +528,12 @@ function expectStorageBoundary(entry: Shot): void {
       `${entry.file} After settings/hub prefix keys`,
     ).toEqual([]);
   } else {
+    const gameId = requireValue(state.game, `${entry.file} game`).id;
+    const expectedLastPlayed = `playground:v1:${gameId}.lastPlayed`;
+    expect(
+      state.storage.prefixKeys,
+      `${entry.file} After game includes ${expectedLastPlayed}`,
+    ).toContain(expectedLastPlayed);
     expect(
       state.storage.prefixKeys.every((key) => key.endsWith('.lastPlayed')),
       `${entry.file} After game keys`,

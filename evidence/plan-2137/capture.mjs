@@ -1321,9 +1321,9 @@ async function capturePhase(browser, origin, phase, viewport) {
       if (scene.kind === 'hub' && page.url().split('#')[1] !== '') {
         await gotoHub(page, origin);
       } else if (scene.kind === 'game' && !page.url().includes(`/games/${scene.gameId}`)) {
+        // `minesweeper-scores` follows `zhen-sha` in SCENES, so it re-enters
+        // the minesweeper route here before scrolling to the scores panel.
         await gotoGame(page, origin, scene, phase);
-      } else if (scene.id === 'minesweeper-scores') {
-        // Same mounted minesweeper route as the previous scene.
       }
       await scrollScene(page, scene);
       console.log(`capturing ${phase} ${scene.id} ${viewport.id}`);
