@@ -111,7 +111,9 @@ export function resolvePagesBasePath(
 ): string;
 
 /**
- * Validate one built `dist/` directory against the Pages deployment contract.
+ * Validate one built `dist/` directory against the Pages deployment contract,
+ * including the `src` / `href` URLs of every generated HTML document under
+ * `dist/` such as `index.html` and `playbook/index.html`.
  *
  * Throws `PagesDeployError` for an empty `distDir` or an invalid `basePath`;
  * missing files and deployability problems are reported in `failures`.

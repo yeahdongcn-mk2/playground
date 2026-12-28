@@ -140,6 +140,37 @@ const DEFAULT_MANIFEST = {
   ],
 };
 
+/**
+ * A valid generated playbook page for one deployment base. It mirrors the
+ * renderer's root-relative back link, an in-page fragment and a relative link
+ * that stays inside the base when resolved from the nested document.
+ */
+function playbookHtml(basePath: string): string {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>玩法手册</title>
+  </head>
+  <body>
+    <header class="playbook-header">
+      <a class="playbook-back" href="${basePath}">← 返回街机厅</a>
+      <h1>玩法手册</h1>
+    </header>
+    <main class="playbook-main">
+      <nav class="playbook-toc" aria-label="目录">
+        <a href="#chapter">章节</a>
+      </nav>
+      <section class="playbook-chapter" id="chapter">
+        <a href="../index.html">返回首页</a>
+        <a href="${basePath}playbook/">手册</a>
+      </section>
+    </main>
+  </body>
+</html>
+`;
+}
+
 const DEFAULT_PWA_BUILD = {
   version: 1,
   cacheName: 'playground-arcade-abc123def456',
@@ -461,6 +492,21 @@ describe('checkPagesDist valid builds', () => {
       PagesDeployError,
     );
   });
+
+  it('accepts generated playbook HTML under the /playground/ and / bases', () => {
+    const playgroundDist = createBuildFixture({
+      'playbook/index.html': playbookHtml(BASE),
+    });
+    const playgroundResult = checkPagesDist(playgroundDist);
+    expect(playgroundResult.ok).toBe(true);
+    expect(playgroundResult.failures).toEqual([]);
+
+    const rootDist = createRootBaseFixture();
+    writeFixtureFile(rootDist, 'playbook/index.html', playbookHtml('/'));
+    const rootResult = checkPagesDist(rootDist, { basePath: '/' });
+    expect(rootResult.ok).toBe(true);
+    expect(rootResult.failures).toEqual([]);
+  });
 });
 
 describe('checkPagesDist index.html', () => {
@@ -548,6 +594,51 @@ describe('checkPagesDist index.html', () => {
 
     expect(result.ok).toBe(true);
     expect(result.failures).toEqual([]);
+  });
+});
+
+describe('checkPagesDist generated HTML documents', () => {
+  it('reports out-of-base src/href in dist/playbook/index.html with file and URL', () => {
+    const dist = createBuildFixture({
+      'playbook/index.html': `<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <script src="/assets/leak.js"></script>
+  </head>
+  <body>
+    <a href="/games/">games</a>
+  </body>
+</html>
+`,
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain(
+      'playbook/index.html: URL "/assets/leak.js" resolves to "/assets/leak.js", outside the Pages base "/playground/"',
+    );
+    expect(failures).toContain(
+      'playbook/index.html: URL "/games/" resolves to "/games/", outside the Pages base "/playground/"',
+    );
+  });
+
+  it('reports a relative link in a nested document that climbs out of the base', () => {
+    const dist = createBuildFixture({
+      'playbook/index.html': `<a href="../../escape.html">escape</a>
+<a href="../index.html">inside</a>
+`,
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain(
+      'playbook/index.html: URL "../../escape.html" resolves to "/escape.html", outside the Pages base "/playground/"',
+    );
+    expect(failures).not.toContain('../index.html');
   });
 });
 
@@ -868,6 +959,39 @@ describe('check-pages-build CLI', () => {
     expect(result.stderr).toContain('index.html: missing or unreadable');
   });
 
+  it('exits 0 for generated playbook HTML under the / and /playground/ bases', () => {
+    const playgroundDist = createBuildFixture({
+      'playbook/index.html': playbookHtml(BASE),
+    });
+    const playground = runCli(['--dist', playgroundDist, '--base', BASE]);
+    expect(playground.status).toBe(0);
+    expect(playground.stderr).toBe('');
+
+    const rootDist = createRootBaseFixture();
+    writeFixtureFile(rootDist, 'playbook/index.html', playbookHtml('/'));
+    const root = runCli(['--dist', rootDist, '--base', '/']);
+    expect(root.status).toBe(0);
+    expect(root.stderr).toBe('');
+  });
+
+  it('exits 1 for an out-of-base link in dist/playbook/index.html', () => {
+    const dist = createBuildFixture({
+      'playbook/index.html': `<script src="/assets/leak.js"></script>
+<a href="/games/">games</a>
+`,
+    });
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain(
+      'playbook/index.html: URL "/assets/leak.js" resolves to "/assets/leak.js", outside the Pages base "/playground/"',
+    );
+    expect(result.stderr).toContain(
+      'playbook/index.html: URL "/games/" resolves to "/games/", outside the Pages base "/playground/"',
+    );
+  });
+
   it('exits 1 with an off-site message for a cross-origin manifest URL', () => {
     const dist = createBuildFixture({
       'manifest.webmanifest': manifestText({ start_url: 'https://evil.example/playground/' }),
@@ -965,6 +1089,7 @@ describe('check-pages-build CLI', () => {
     expect(help.stdout).toContain('--base');
     expect(help.stdout).toContain('--site-url');
     expect(help.stdout).toContain(PAGES_SITE_URL);
+    expect(help.stdout).toContain('playbook/index.html');
     expect(help.stderr).toBe('');
   });
 });
@@ -1118,6 +1243,7 @@ describe('pages-deploy module header', () => {
       'vite.config.ts',
       'transformIndexHtml',
       'checkPagesDist',
+      'playbook/index.html',
       'checkSocialPreviewDist',
       'check-pages-build.mjs',
       '.github/workflows/deploy-pages.yml',

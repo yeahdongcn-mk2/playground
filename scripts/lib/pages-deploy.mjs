@@ -30,6 +30,12 @@
  *   resolution origin.
  * - `checkPagesDist(distDir, { basePath })` validates a built directory and
  *   returns `{ ok, basePath, distPath, failures }`. It never writes files.
+ *   Every generated HTML document under `dist/` is checked, from the required
+ *   root `index.html` to nested documents such as `playbook/index.html`:
+ *   each `src` / `href` attribute must resolve inside the deployment base, and
+ *   a failure names both the dist-relative file path and the concrete URL.
+ *   Relative references are resolved against the document's own directory so
+ *   a nested page keeps the browser's URL semantics.
  * - The social preview contract (Issue #1060, work0-t1) keeps the Open Graph
  *   and Twitter Card image URL absolute. `index.html` carries
  *   `SITE_URL_PLACEHOLDER` and `SOCIAL_PREVIEW_URL_PLACEHOLDER` in its
@@ -44,10 +50,10 @@
  *   both.
  *
  * The manifest and precache checks only accept relative or root-relative URLs
- * and report an off-site reference as its own failure. For `index.html`,
- * absolute URLs, protocol-relative URLs and `data:` URIs are external
- * resources that are not part of the deployed tree, so they are ignored rather
- * than resolved.
+ * and report an off-site reference as its own failure. For every checked HTML
+ * document, absolute URLs, protocol-relative URLs and `data:` URIs are
+ * external resources that are not part of the deployed tree, so they are
+ * ignored rather than resolved; the root `index.html` keeps that behavior.
  *
  * `.github/workflows/deploy-pages.yml` builds with
  * `PAGES_BASE_PATH=/playground/` and then runs the checker with the same
@@ -58,7 +64,7 @@
  * runs the checker as a separate step.
  */
 
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /** Base path of the published GitHub Pages site. */
@@ -417,24 +423,86 @@ function readCheckFile(path, label, failures) {
 }
 
 /**
- * Validate the built `index.html`: every module script and public asset URL
- * must resolve inside the deployment base.
+ * Collect every HTML document under one built directory.
+ *
+ * Paths are dist-relative with `/` separators and sorted so the reported
+ * failures stay deterministic. Nested documents such as `playbook/index.html`
+ * are included next to the root `index.html`; unreadable subdirectories are
+ * reported without hiding documents found elsewhere.
+ *
+ * @param {string} dirPath absolute directory to scan
+ * @param {string} relativeDir dist-relative directory being scanned
+ * @param {string[]} failures
+ * @returns {string[]} dist-relative HTML document paths
+ */
+function collectHtmlDocuments(dirPath, relativeDir, failures) {
+  let entries;
+  try {
+    entries = readdirSync(dirPath, { withFileTypes: true });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const label = relativeDir === '' ? 'dist' : relativeDir;
+    failures.push(`${label}: directory is unreadable (${detail})`);
+    return [];
+  }
+
+  const documents = [];
+  const sorted = [...entries].sort((left, right) => left.name.localeCompare(right.name));
+  for (const entry of sorted) {
+    const relativePath =
+      relativeDir === '' ? entry.name : `${relativeDir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      documents.push(
+        ...collectHtmlDocuments(join(dirPath, entry.name), relativePath, failures),
+      );
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.html')) {
+      documents.push(relativePath);
+    }
+  }
+  return documents;
+}
+
+/**
+ * Base URL path used to resolve references written inside one HTML document.
+ *
+ * The root `index.html` resolves against the deployment base itself; a nested
+ * document resolves relative references against its own directory, matching
+ * how a browser resolves them.
+ *
+ * @param {string} basePath normalized deployment base path
+ * @param {string} relativePath dist-relative HTML document path
+ * @returns {string}
+ */
+function htmlDocumentBasePath(basePath, relativePath) {
+  const slash = relativePath.lastIndexOf('/');
+  return slash === -1 ? basePath : `${basePath}${relativePath.slice(0, slash + 1)}`;
+}
+
+/**
+ * Validate one built HTML document: every `src` / `href` URL must resolve
+ * inside the deployment base.
  *
  * External references (absolute URLs, protocol-relative URLs and `data:` URIs)
  * are not part of the deployed tree and are ignored. A backslash-containing
  * value is reported because browsers disagree on its normalization.
  *
  * @param {string} distPath
+ * @param {string} relativePath dist-relative HTML document path
  * @param {string} basePath
  * @param {string[]} failures
  */
-function checkIndexHtml(distPath, basePath, failures) {
-  const label = 'index.html';
-  const source = readCheckFile(join(distPath, label), label, failures);
+function checkHtmlDocument(distPath, relativePath, basePath, failures) {
+  const label = relativePath;
+  const source = readCheckFile(
+    join(distPath, ...relativePath.split('/')),
+    label,
+    failures,
+  );
   if (source === null) {
     return;
   }
 
+  const documentBasePath = htmlDocumentBasePath(basePath, relativePath);
   for (const match of source.matchAll(ATTRIBUTE_PATTERN)) {
     const value = (match[1] ?? match[2] ?? match[3] ?? '').trim();
     if (value === '' || value.startsWith('//') || SCHEME_PATTERN.test(value)) {
@@ -447,7 +515,7 @@ function checkIndexHtml(distPath, basePath, failures) {
 
     let pathname;
     try {
-      pathname = resolvePagesUrl(basePath, value).pathname;
+      pathname = resolvePagesUrl(documentBasePath, value).pathname;
     } catch {
       failures.push(`${label}: URL "${value}" is not a valid URL`);
       continue;
@@ -457,6 +525,28 @@ function checkIndexHtml(distPath, basePath, failures) {
         `${label}: URL "${value}" resolves to "${pathname}", outside the Pages base "${basePath}"`,
       );
     }
+  }
+}
+
+/**
+ * Validate the root `index.html` and every other generated HTML document in
+ * `dist/` (for example `playbook/index.html`).
+ *
+ * The root document is required: a missing `index.html` is reported through
+ * the same read check as before. Every other HTML document found in the tree
+ * is validated in place.
+ *
+ * @param {string} distPath
+ * @param {string} basePath
+ * @param {string[]} failures
+ */
+function checkHtmlDocuments(distPath, basePath, failures) {
+  const documents = collectHtmlDocuments(distPath, '', failures);
+  if (!documents.includes('index.html')) {
+    checkHtmlDocument(distPath, 'index.html', basePath, failures);
+  }
+  for (const relativePath of documents) {
+    checkHtmlDocument(distPath, relativePath, basePath, failures);
   }
 }
 
@@ -1017,8 +1107,11 @@ export function checkSocialPreviewDist(distDir, siteUrl = PAGES_SITE_URL) {
 /**
  * Validate one built `dist/` directory against the Pages deployment contract.
  *
- * The check only reads files. `basePath` defaults to `PAGES_BASE_PATH`; pass a
- * normalized or raw path, for example `'playground'` or `'/playground/'`.
+ * Every generated HTML document under `dist/` (the root `index.html` and
+ * nested documents such as `playbook/index.html`) is checked next to the
+ * precache, manifest and service worker contracts. The check only reads files.
+ * `basePath` defaults to `PAGES_BASE_PATH`; pass a normalized or raw path, for
+ * example `'playground'` or `'/playground/'`.
  *
  * @param {string} distDir
  * @param {{ basePath?: string }} [options]
@@ -1051,7 +1144,7 @@ export function checkPagesDist(distDir, options = {}) {
     return { ok: false, basePath, distPath, failures };
   }
 
-  checkIndexHtml(distPath, basePath, failures);
+  checkHtmlDocuments(distPath, basePath, failures);
   checkPwaBuild(distPath, basePath, failures);
   checkWebManifest(distPath, basePath, failures);
   checkServiceWorker(distPath, failures);
