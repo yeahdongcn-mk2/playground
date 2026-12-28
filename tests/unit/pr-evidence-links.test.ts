@@ -86,6 +86,7 @@ const PURE_RULE_PATHS = [
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
   'src/share/keyboard-controls.ts',
+  'src/share/local-data-reset.ts',
   'src/share/report-history.ts',
   'src/share/report-link.ts',
   'src/share/report-summary.ts',
@@ -814,6 +815,50 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies the shared local-data-reset contract as pure-rule while real game views and CSS still require evidence', () => {
+    const reset = 'src/share/local-data-reset.ts';
+    const resetTest = 'tests/unit/local-data-reset.test.ts';
+
+    expect(PURE_RULE_PATHS).toContain(reset);
+    expect(classifyPrEvidenceChangedFile(reset)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(resetTest)).toBe('test');
+    for (const changedFiles of [[reset], [reset, resetTest]]) {
+      expect(
+        requiresPrEvidenceForChangedFiles(changedFiles),
+        changedFiles.join(', '),
+      ).toBe(false);
+      expect(
+        validatePrEvidenceLinks('No links.', { changedFiles }),
+        changedFiles.join(', '),
+      ).toEqual({
+        ok: true,
+        requiresEvidence: false,
+        missing: [],
+        issues: [],
+      });
+    }
+
+    for (const uiPath of [
+      'src/games/snake/snake-view.ts',
+      'src/games/2048/view.ts',
+      'src/games/snake/snake.css',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [reset, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
   it('classifies the shared gamepad contract and runtime as pure-rule while real game views and CSS still require evidence', () => {
     const contract = 'src/share/gamepad-controls.ts';
     const runtime = 'src/core/gamepad.ts';
@@ -1235,6 +1280,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'src/share/achievement-feedback.ts',
         'src/share/keyboard-controls.ts',
         'src/share/keyboard-controls.test.ts',
+        'src/share/local-data-reset.ts',
+        'tests/unit/local-data-reset.test.ts',
         'src/games/snake/engine.ts',
         'src/games/minesweeper/online/protocol.ts',
         'src/share/save-file.ts',
@@ -2163,6 +2210,8 @@ describe('validatePrEvidenceLinks', () => {
         'src/share/achievement-feedback.ts',
         'src/share/keyboard-controls.ts',
         'src/share/keyboard-controls.test.ts',
+        'src/share/local-data-reset.ts',
+        'tests/unit/local-data-reset.test.ts',
         'src/games/snake/engine.ts',
         'src/games/minesweeper/online/protocol.ts',
         'src/share/save-file.ts',
