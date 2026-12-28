@@ -28,6 +28,11 @@ import { open2048 } from './2048-helpers';
 import { openBreakout } from './breakout-helpers';
 import { expectDifficultySelector } from './difficulty-e2e';
 import { openMinesweeper } from './minesweeper-helpers';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 import { expectNoResumeEntry } from './resume-cross-mode';
 import { openSnake } from './snake-helpers';
 import { openTetris } from './tetris-helpers';
@@ -65,7 +70,6 @@ import { openTetris } from './tetris-helpers';
 
 const APP_PREFIX = 'playground:v1:';
 const SEED_MARKER_KEY = '__clear_local_data_seeded__';
-const NETWORK_PROBE_STORAGE_KEY = '__clear_local_data_network_probe__';
 const RUN_SAVE_VERSION = 1;
 const SEEDED_AT = Date.parse('2026-12-08T11:00:00.000Z');
 const SEED = 7;
@@ -98,17 +102,6 @@ const SEEDED_CARD = {
   timeLabel: '2026-12-08 11:00',
   accent: '#22d3ee',
 } as const;
-
-interface NetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-function emptyProbe(): NetworkProbeState {
-  return { fetch: 0, xhr: 0, websocket: 0, urls: [] };
-}
 
 function defineRunSave(gameId: string, state: unknown): string {
   return JSON.stringify({
@@ -346,177 +339,6 @@ async function seedStorage(page: Page): Promise<void> {
       entries: { ...SEEDED_APP_KEYS, ...NON_PREFIX_KEYS },
     },
   );
-}
-
-/**
- * Install fetch / XHR / WebSocket counters before the first navigation.
- *
- * Counts persist in sessionStorage so a reload or a game navigation cannot hide
- * a request made by another document. Document, script and asset loads are not
- * counted; the contract is that the app's own code never reaches the network.
- */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript((probeKey) => {
-    const zero = (): NetworkProbeState => ({
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    });
-    const load = (): NetworkProbeState => {
-      try {
-        const raw = sessionStorage.getItem(probeKey);
-        if (raw === null) {
-          return zero();
-        }
-        const parsed = JSON.parse(raw) as Partial<NetworkProbeState>;
-        if (
-          typeof parsed.fetch === 'number' &&
-          typeof parsed.xhr === 'number' &&
-          typeof parsed.websocket === 'number' &&
-          Array.isArray(parsed.urls) &&
-          parsed.urls.every((url) => typeof url === 'string')
-        ) {
-          return {
-            fetch: parsed.fetch,
-            xhr: parsed.xhr,
-            websocket: parsed.websocket,
-            urls: [...parsed.urls],
-          };
-        }
-      } catch {
-        // A broken probe entry starts clean instead of breaking the page.
-      }
-      return zero();
-    };
-    const save = (probe: NetworkProbeState): void => {
-      try {
-        sessionStorage.setItem(probeKey, JSON.stringify(probe));
-      } catch {
-        // Storage can be unavailable; the probe must never break the app.
-      }
-    };
-    const record = (
-      field: 'fetch' | 'xhr' | 'websocket',
-      url: string,
-    ): void => {
-      const probe = load();
-      probe[field] += 1;
-      probe.urls.push(url);
-      save(probe);
-    };
-
-    if (sessionStorage.getItem(probeKey) === null) {
-      save(zero());
-    }
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      record('fetch', String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      record('xhr', String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        record('websocket', String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  }, NETWORK_PROBE_STORAGE_KEY);
-}
-
-function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
-  return page.evaluate((probeKey) => {
-    const raw = sessionStorage.getItem(probeKey);
-    if (raw === null) {
-      throw new Error('the network probe is not installed');
-    }
-    const parsed = JSON.parse(raw) as Partial<NetworkProbeState>;
-    return {
-      fetch: typeof parsed.fetch === 'number' ? parsed.fetch : -1,
-      xhr: typeof parsed.xhr === 'number' ? parsed.xhr : -1,
-      websocket: typeof parsed.websocket === 'number' ? parsed.websocket : -1,
-      urls: Array.isArray(parsed.urls) ? [...parsed.urls] : ['<invalid probe>'],
-    };
-  }, NETWORK_PROBE_STORAGE_KEY);
-}
-
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(
-    ({ probeKey, probe }) => {
-      sessionStorage.setItem(probeKey, JSON.stringify(probe));
-    },
-    { probeKey: NETWORK_PROBE_STORAGE_KEY, probe: emptyProbe() },
-  );
-}
-
-/** Prove the persistent counters are wired before the measured window starts. */
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  await resetNetworkProbe(page);
-  const websocketRejected = await page.evaluate(async () => {
-    await fetch('data:text/plain,clear-local-data-probe').catch(() => undefined);
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,clear-local-data-probe');
-    } catch {
-      // Counting happens in open; a platform rejecting data: still proves it.
-    }
-    try {
-      Reflect.construct(window.WebSocket as unknown as Function, []);
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  expect(
-    websocketRejected,
-    'the WebSocket self-test must fail before it can connect',
-  ).toBe(true);
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
-  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
-  expect(
-    probe.websocket,
-    'the WebSocket probe must count the self-test construction',
-  ).toBe(1);
-  await resetNetworkProbe(page);
-}
-
-async function expectNoNetworkCalls(page: Page, label: string): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(
-    probe.fetch,
-    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.xhr,
-    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
 }
 
 function watchConsole(page: Page): string[] {
