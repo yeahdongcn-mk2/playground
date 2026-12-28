@@ -283,7 +283,7 @@ describe('evidence gate classification for the provenance metadata sync', () => 
       expect(classifyPrEvidenceChangedFile(path)).toBe('evidence');
     }
     expect(
-      requiresPrEvidenceForChangedFiles([CAPTURE_REPORT_PATHS[0]]),
+      requiresPrEvidenceForChangedFiles(CAPTURE_REPORT_PATHS.slice(0, 1)),
     ).toBe(true);
     expect(
       validatePrEvidenceLinks('', { changedFiles: PR_CHANGED_FILES }).missing.map(

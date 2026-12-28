@@ -61,7 +61,7 @@ provenance 并同步单测与报告元数据（应用界面仍无可见变化）
 - [`tests/unit/evidence-plan-1102.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/653f635086da074a4156e790dbd04cba79ea341e/tests/unit/evidence-plan-1102.test.ts) — 按新的可选根规则放行历史归档并覆盖报告根清单。
 - [`tests/unit/evidence-plan-903.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/653f635086da074a4156e790dbd04cba79ea341e/tests/unit/evidence-plan-903.test.ts) — 更新缺失根集合与报告根清单断言。
 
-其余受影响的 12 份 `evidence/**/capture-report.json` 与对应
+其余受影响的 12 份 `evidence/**/capture-report.json` 与其余 10 份
 `tests/unit/evidence-plan-*.test.ts` 同步更新同一根清单，未改变任何截图或产品树
 digest；上表只列出代表性文件。
 
