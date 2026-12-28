@@ -188,6 +188,29 @@ export async function snapshotPlaygroundStorage(
   });
 }
 
+/**
+ * Wait until `page` observes exactly `expected` in the shared
+ * `playground:v1:` namespace.
+ *
+ * `localStorage` is shared across tabs, but a second tab's renderer applies
+ * writes made by another tab asynchronously: its snapshot can briefly expose
+ * only part of a multi-key write. Polling the reader until its complete
+ * snapshot equals the writer's keeps a later comparison from mistaking that
+ * late propagation for the idle tab rewriting storage.
+ */
+export async function waitForPlaygroundStorageSnapshot(
+  page: Page,
+  expected: Record<string, string>,
+): Promise<void> {
+  await expect
+    .poll(() => snapshotPlaygroundStorage(page), {
+      timeout: 10_000,
+      message:
+        'the other tab should observe the complete playground:v1: storage snapshot',
+    })
+    .toEqual(expected);
+}
+
 async function writePlaygroundStorage(
   page: Page,
   entries: Record<string, string>,
