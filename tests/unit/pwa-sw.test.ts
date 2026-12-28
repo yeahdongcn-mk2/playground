@@ -9,6 +9,23 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE_PATH = join(ROOT, 'scripts', 'pwa', 'sw-template.js');
 const TEMPLATE = readFileSync(TEMPLATE_PATH, 'utf8');
 
+/**
+ * The template's leading comment block with its line markers removed and
+ * wrapping collapsed, so assertions do not depend on where the prose wraps.
+ */
+function headerComment(): string {
+  const end = TEMPLATE.indexOf('*/');
+  if (end === -1) {
+    throw new Error('service worker template must start with a block comment');
+  }
+  return TEMPLATE.slice(2, end)
+    .split('\n')
+    .map((line) => line.replace(/^\s*\*\s?/, ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const ORIGIN = 'https://playground.test';
 const CACHE_NAME = 'playground-arcade-0123456789ab';
 const PRECACHE = [
@@ -767,6 +784,22 @@ describe('service worker template', () => {
     expect(harness.fetchMock, label).not.toHaveBeenCalled();
     expect(harness.match, label).not.toHaveBeenCalled();
     expect(harness.put, label).not.toHaveBeenCalled();
+  });
+
+  it('documents controlled activation via PWA_SKIP_WAITING instead of closing old pages', () => {
+    const header = headerComment();
+
+    // Regression guard: the old close-all-pages takeover wording must not come
+    // back, and the controlled handoff must keep naming the message, the user
+    // confirmation and the cacheName version signal.
+    expect(header).not.toContain('a new worker activates once the old pages are gone');
+    expect(header).not.toMatch(/old pages are gone/i);
+    expect(header).not.toMatch(/never takes over automatically/i);
+    expect(header).toContain("`{ type: 'PWA_SKIP_WAITING' }`");
+    expect(header).toContain('user confirms the refresh upgrade');
+    expect(header).toContain('self.skipWaiting()');
+    expect(header).toContain('`cacheName`');
+    expect(header).toMatch(/`cacheName`[^.]*version signal/);
   });
 
   it('keeps the runtime deterministic and exposes skipWaiting only via the message', () => {
