@@ -48,7 +48,10 @@ import { openTetris } from './tetris-helpers';
  *   records, daily check-in, achievements, ghosts, settings and play history)
  *   next to two unrelated non-prefix keys that must stay byte-identical;
  * - opening the clear confirmation and cancelling, pressing Escape or simply
- *   not confirming leaves every key and value untouched;
+ *   not confirming leaves every key, value and Cache Storage entry untouched;
+ * - once the service worker is ready, a marker Cache Storage cache with known
+ *   content is seeded and its name in `caches.keys()` and its contents must
+ *   stay unchanged across cancel / Escape, confirmation and the reload;
  * - confirming clears every `playground:v1:` key, keeps the non-prefix keys,
  *   announces the removed count, leaves the confirm button disabled, makes no
  *   fetch / XHR / WebSocket request, logs no console error and neither reloads
@@ -73,6 +76,10 @@ const SEED_MARKER_KEY = '__clear_local_data_seeded__';
 const RUN_SAVE_VERSION = 1;
 const SEEDED_AT = Date.parse('2026-12-08T11:00:00.000Z');
 const SEED = 7;
+const MARKER_CACHE_NAME = 'clear-local-data-e2e-marker-v1';
+const MARKER_CACHE_URL = '/__clear_local_data_marker__';
+const MARKER_CACHE_BODY = 'clear-local-data-marker-v1';
+const SERVICE_WORKER_TIMEOUT_MS = 20_000;
 
 const NARROW_VIEWPORT = { width: 320, height: 640 } as const;
 const DESKTOP_VIEWPORT = { width: 1440, height: 1000 } as const;
@@ -383,6 +390,115 @@ async function expectStorageEquals(
   }
 }
 
+interface CacheSnapshot {
+  readonly names: readonly string[];
+  readonly markerEntries: readonly {
+    readonly url: string;
+    readonly body: string | null;
+  }[];
+}
+
+/**
+ * Wait for the page's active service worker.
+ *
+ * `navigator.serviceWorker.ready` never rejects on its own, so racing it with a
+ * timer turns a silent registration failure into a readable error instead of a
+ * test timeout.
+ */
+async function waitForServiceWorkerReady(page: Page): Promise<void> {
+  await page.evaluate(async (timeoutMs) => {
+    if (!('serviceWorker' in navigator)) {
+      throw new Error('navigator.serviceWorker is unavailable in the preview build');
+    }
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => {
+        window.setTimeout(
+          () =>
+            reject(
+              new Error(`service worker was not ready within ${timeoutMs} ms`),
+            ),
+          timeoutMs,
+        );
+      }),
+    ]);
+  }, SERVICE_WORKER_TIMEOUT_MS);
+}
+
+/**
+ * Seed one marker Cache Storage cache with known content. Its name deliberately
+ * avoids the `playground-arcade-` prefix so the service worker's own stale-cache
+ * cleanup can never be mistaken for the clear-local-data implementation.
+ */
+async function seedMarkerCache(page: Page): Promise<void> {
+  await page.evaluate(
+    async ({ cacheName, url, body }) => {
+      const cache = await caches.open(cacheName);
+      await cache.put(
+        new Request(url),
+        new Response(body, {
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        }),
+      );
+    },
+    {
+      cacheName: MARKER_CACHE_NAME,
+      url: MARKER_CACHE_URL,
+      body: MARKER_CACHE_BODY,
+    },
+  );
+}
+
+async function readCacheSnapshot(page: Page): Promise<CacheSnapshot> {
+  return page.evaluate(async (cacheName) => {
+    const names = (await caches.keys()).slice().sort();
+    if (!(await caches.has(cacheName))) {
+      return { names, markerEntries: [] };
+    }
+    const cache = await caches.open(cacheName);
+    const requests = await cache.keys();
+    const markerEntries: { url: string; body: string | null }[] = [];
+    for (const request of requests) {
+      const response = await cache.match(request);
+      markerEntries.push({
+        url: new URL(request.url).pathname,
+        body: response === undefined ? null : await response.text(),
+      });
+    }
+    markerEntries.sort((left, right) => left.url.localeCompare(right.url));
+    return { names, markerEntries };
+  }, MARKER_CACHE_NAME);
+}
+
+async function expectCacheSnapshotEquals(
+  page: Page,
+  expected: CacheSnapshot,
+  label: string,
+): Promise<void> {
+  const actual = await readCacheSnapshot(page);
+  expect(actual.names, `${label}: Cache Storage keys`).toEqual(expected.names);
+  expect(
+    actual.markerEntries,
+    `${label}: marker cache contents`,
+  ).toEqual(expected.markerEntries);
+}
+
+/** Wait for the service worker, seed the marker cache, and snapshot both. */
+async function prepareMarkerCache(page: Page): Promise<CacheSnapshot> {
+  await waitForServiceWorkerReady(page);
+  await seedMarkerCache(page);
+  const snapshot = await readCacheSnapshot(page);
+  expect(
+    snapshot.names,
+    'the marker Cache Storage cache must be listed',
+  ).toContain(MARKER_CACHE_NAME);
+  expect(
+    snapshot.markerEntries,
+    'the marker cache must keep its known content',
+  ).toEqual([{ url: MARKER_CACHE_URL, body: MARKER_CACHE_BODY }]);
+  return snapshot;
+}
+
 async function expectSettingsPage(page: Page): Promise<void> {
   await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.locator('#app')).toHaveAttribute('data-route', 'settings');
@@ -620,6 +736,7 @@ async function expectKeyboardFlow(
   expectedStorage: Readonly<Record<string, string>>,
   mode: 'escape' | 'confirm',
   label: string,
+  expectedCache: CacheSnapshot,
 ): Promise<void> {
   // Start from the document body so Tab has to reach the trigger every time.
   await page.evaluate(() => {
@@ -651,6 +768,11 @@ async function expectKeyboardFlow(
       expectedStorage,
       `${label} after keyboard Escape`,
     );
+    await expectCacheSnapshotEquals(
+      page,
+      expectedCache,
+      `${label} after keyboard Escape`,
+    );
     return;
   }
 
@@ -672,6 +794,11 @@ async function expectKeyboardFlow(
   await expectStorageEquals(
     page,
     expectedStorage,
+    `${label} after keyboard confirm`,
+  );
+  await expectCacheSnapshotEquals(
+    page,
+    expectedCache,
     `${label} after keyboard confirm`,
   );
   await expect
@@ -733,16 +860,24 @@ export function defineClearLocalDataCases(): void {
       await expectStorageEquals(page, before, 'seeded first load');
 
       await verifyNetworkProbe(page);
+      const cacheBefore = await prepareMarkerCache(page);
 
-      // Not confirming: opening the region alone must leave storage untouched.
+      // Not confirming: opening the region alone must leave storage and the
+      // marker cache untouched.
       await openConfirmByClick(page);
       await expectStorageEquals(page, before, 'while the confirmation stays open');
+      await expectCacheSnapshotEquals(
+        page,
+        cacheBefore,
+        'while the confirmation stays open',
+      );
       await expect(page.getByTestId('settings-reset-confirm-yes')).toBeEnabled();
 
       // Cancel.
       await page.getByTestId('settings-reset-cancel').click();
       await expectConfirmClosed(page, 'after cancel');
       await expectStorageEquals(page, before, 'after cancel');
+      await expectCacheSnapshotEquals(page, cacheBefore, 'after cancel');
       await expect
         .poll(() => activeTestId(page))
         .toBe('settings-reset');
@@ -752,6 +887,7 @@ export function defineClearLocalDataCases(): void {
       await page.keyboard.press('Escape');
       await expectConfirmClosed(page, 'after Escape');
       await expectStorageEquals(page, before, 'after Escape');
+      await expectCacheSnapshotEquals(page, cacheBefore, 'after Escape');
       await expect
         .poll(() => activeTestId(page))
         .toBe('settings-reset');
@@ -765,6 +901,7 @@ export function defineClearLocalDataCases(): void {
       await expect(page.getByTestId('settings-reset-confirm-yes')).toBeEnabled();
 
       await confirmByClick(page, { ...NON_PREFIX_KEYS });
+      await expectCacheSnapshotEquals(page, cacheBefore, 'after confirming');
       await expectNoNetworkCalls(page, 'the clear flow');
       await expect(page.getByTestId('settings-reset-alert')).toHaveText('');
       await expectDefaultSettings(page, 'after confirming');
@@ -772,6 +909,7 @@ export function defineClearLocalDataCases(): void {
       await page.reload();
       await expectSettingsPage(page);
       await expectStorageEquals(page, { ...NON_PREFIX_KEYS }, 'after reload');
+      await expectCacheSnapshotEquals(page, cacheBefore, 'after reload');
       await expectDefaultSettings(page, 'after reload');
       await expectNoNetworkCalls(page, 'the reload');
 
@@ -827,10 +965,11 @@ export function defineClearLocalDataCases(): void {
       await expectClearLayoutAndTargets(page, NARROW_VIEWPORT);
       await expectStorageEquals(page, before, 'narrow seeded first load');
       await verifyNetworkProbe(page);
+      const cacheBefore = await prepareMarkerCache(page);
 
       // Narrow viewport: open the confirmation with the keyboard, tab through
       // both actions with a visible ring, and close with Escape.
-      await expectKeyboardFlow(page, before, 'escape', '320x640');
+      await expectKeyboardFlow(page, before, 'escape', '320x640', cacheBefore);
       await expectNoHorizontalScroll(
         page,
         'the settings page at 320x640 after Escape',
@@ -844,6 +983,7 @@ export function defineClearLocalDataCases(): void {
         { ...NON_PREFIX_KEYS },
         'confirm',
         '1440x1000',
+        cacheBefore,
       );
       await expectNoHorizontalScroll(
         page,

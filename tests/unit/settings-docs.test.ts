@@ -41,6 +41,7 @@ type TargetId =
   | 'frameworkSettings'
   | 'frameworkAudio'
   | 'frameworkMotion'
+  | 'frameworkCoverage'
   | 'gameServices';
 
 type DocKey = 'readme' | 'framework' | 'gameSource';
@@ -124,6 +125,13 @@ const TARGET_SPECS: readonly TargetSpec[] = [
     end: '\n### ',
   },
   {
+    id: 'frameworkCoverage',
+    label: 'docs/framework.md 12.1 节',
+    doc: 'framework',
+    start: '### 12.1 浏览器覆盖与真实 iOS 限制',
+    end: '\n## ',
+  },
+  {
     id: 'gameServices',
     label: 'src/core/game.ts GameServices',
     doc: 'gameSource',
@@ -200,6 +208,7 @@ const README_VERIFICATION_FACTS = [
   '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
   '不新增存储键或网络请求',
   '清空本机数据只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
+  '确认前等待 Service Worker 就绪并预置一个带已知内容的标记 Cache Storage 缓存，记录 `caches.keys()` 与标记缓存内容，断言取消 / Escape、确认后与刷新后缓存清单和标记缓存内容保持不变',
   '默认值音效开 / 音量 100 / 动画跟随系统并即时同步外壳',
   '主题 / 字号 / 键位自定义仍不做',
 ] as const;
@@ -322,6 +331,10 @@ const FRAMEWORK_MOTION_FACTS = [
   '`src/games/zhen-sha/zhen-sha.css`',
 ] as const;
 
+const FRAMEWORK_COVERAGE_FACTS = [
+  '确认前等待 Service Worker 就绪并预置一个带已知内容的标记 Cache Storage 缓存，记录 `caches.keys()` 与标记缓存内容，断言取消 / Escape、确认后与刷新后缓存清单和标记缓存内容保持不变',
+] as const;
+
 const GAME_SERVICES_FACTS = [
   '每次挂载按当前 settings.motion 与 matchMedia(\'(prefers-reduced-motion: reduce)\') 重新计算的生效减弱动画值。',
   'readonly reduceMotion: boolean;',
@@ -346,6 +359,7 @@ const REQUIRED_FACTS: readonly RequiredFact[] = [
   ...factsFor('frameworkSettings', FRAMEWORK_SETTINGS_FACTS),
   ...factsFor('frameworkAudio', FRAMEWORK_AUDIO_FACTS),
   ...factsFor('frameworkMotion', FRAMEWORK_MOTION_FACTS),
+  ...factsFor('frameworkCoverage', FRAMEWORK_COVERAGE_FACTS),
   ...factsFor('gameServices', GAME_SERVICES_FACTS),
 ];
 
