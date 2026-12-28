@@ -1,5 +1,9 @@
 import type { AudioService } from '../core/audio';
 import type { SettingsService } from '../core/settings';
+import {
+  resetLocalData,
+  type LocalDataResetResult,
+} from '../share/local-data-reset';
 import type { Settings } from '../share/settings';
 import './settings-page.css';
 
@@ -12,6 +16,13 @@ export interface SettingsPageOptions {
   readonly settings: SettingsService;
   /** Shared sound bus whose enabled state and volume follow the controls. */
   readonly audio: AudioService;
+  /**
+   * Optional clear-local-data seam (#2136). Called once after the in-page
+   * confirmation; the returned shared result drives the status / alert
+   * announcement. When omitted, the page calls the shared `resetLocalData`
+   * contract (#2134) over browser storage.
+   */
+  readonly clearLocalData?: () => LocalDataResetResult;
 }
 
 /** Rendered settings page and the teardown handle for its subscription. */
@@ -107,6 +118,17 @@ export function renderSettingsPage(
           </label>
         </fieldset>
       </section>
+      <section class="settings-card">
+        <h2>本机数据</h2>
+        <button class="button button--ghost" type="button" data-testid="settings-reset" aria-expanded="false">清空本机数据</button>
+        <div data-testid="settings-reset-confirm" hidden>
+          <p>会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。</p>
+          <button class="button button--primary" type="button" data-testid="settings-reset-confirm-yes">确认清空</button>
+          <button class="button button--ghost" type="button" data-testid="settings-reset-cancel">取消</button>
+        </div>
+        <p data-testid="settings-reset-status" role="status"></p>
+        <p data-testid="settings-reset-alert" role="alert"></p>
+      </section>
     </div>
     <footer class="settings-page__footer">
       <a class="button button--ghost settings-page__home" href="#/"
@@ -114,16 +136,19 @@ export function renderSettingsPage(
     </footer>
   `;
 
-  const soundInput = requiredInput(element, 'settings-sound');
-  const volumeInput = requiredInput(element, 'settings-volume');
-  const volumeValue = element.querySelector<HTMLOutputElement>(
-    '[data-testid="settings-volume-value"]',
-  );
-  const motionSystem = requiredInput(element, 'settings-motion-system');
-  const motionReduce = requiredInput(element, 'settings-motion-reduce');
-  if (volumeValue === null) {
-    throw new Error('settings page is missing the volume value output');
-  }
+  const byId = <T extends HTMLElement = HTMLElement>(testId: string): T =>
+    element.querySelector<T>(`[data-testid="${testId}"]`)!;
+  const soundInput = byId<HTMLInputElement>('settings-sound');
+  const volumeInput = byId<HTMLInputElement>('settings-volume');
+  const volumeValue = byId<HTMLOutputElement>('settings-volume-value');
+  const motionSystem = byId<HTMLInputElement>('settings-motion-system');
+  const motionReduce = byId<HTMLInputElement>('settings-motion-reduce');
+  const resetButton = byId<HTMLButtonElement>('settings-reset');
+  const resetConfirm = byId('settings-reset-confirm');
+  const resetYes = byId<HTMLButtonElement>('settings-reset-confirm-yes');
+  const resetCancel = byId<HTMLButtonElement>('settings-reset-cancel');
+  const resetStatus = byId('settings-reset-status');
+  const resetAlert = byId('settings-reset-alert');
 
   let disposed = false;
 
@@ -187,6 +212,58 @@ export function renderSettingsPage(
     }
   });
 
+  const setResetOpen = (open: boolean): void => {
+    resetConfirm.hidden = !open;
+    resetButton.ariaExpanded = String(open);
+  };
+
+  const closeReset = (): void => {
+    if (disposed) {
+      return;
+    }
+    setResetOpen(false);
+    resetButton.focus();
+  };
+
+  const openReset = (): void => {
+    if (disposed) {
+      return;
+    }
+    setResetOpen(true);
+    resetYes.disabled = false;
+    resetStatus.textContent = resetAlert.textContent = '';
+  };
+
+  const confirmReset = (): void => {
+    if (disposed || resetConfirm.hidden || resetYes.disabled) {
+      return;
+    }
+    resetYes.disabled = true;
+    let result: LocalDataResetResult | null = null;
+    try {
+      const clear = options.clearLocalData;
+      result = clear ? clear() : resetLocalData(window.localStorage);
+    } catch {}
+    if (result?.ok) {
+      resetStatus.textContent = `已清空 ${result.removed} 条`;
+      closeReset();
+    } else {
+      resetAlert.textContent = '清空失败，请重试';
+    }
+  };
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (!disposed && !resetConfirm.hidden && event.key === 'Escape') {
+      event.preventDefault();
+      closeReset();
+    }
+  };
+
+  resetButton.addEventListener('click', openReset);
+  resetCancel.addEventListener('click', closeReset);
+  resetYes.addEventListener('click', confirmReset);
+  document.addEventListener('keydown', onKeydown);
+
   const unsubscribe = settings.subscribe(syncControls);
   syncControls();
 
@@ -199,21 +276,8 @@ export function renderSettingsPage(
         return;
       }
       disposed = true;
+      document.removeEventListener('keydown', onKeydown);
       unsubscribe();
     },
   };
-}
-
-/** Look up one required control by `data-testid`. */
-function requiredInput(
-  root: ParentNode,
-  testId: string,
-): HTMLInputElement {
-  const input = root.querySelector<HTMLInputElement>(
-    `input[data-testid="${testId}"]`,
-  );
-  if (input === null) {
-    throw new Error(`settings page is missing input [data-testid="${testId}"]`);
-  }
-  return input;
 }

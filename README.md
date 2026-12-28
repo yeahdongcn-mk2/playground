@@ -28,7 +28,7 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 ![扫雷游戏中](docs/screenshots/after-minesweeper-playing-desktop.png)
 
 - **共享外壳**：Hash 路由、大厅、加载 / 错误态、音效开关、命名空间存储与可访问性约定。
-- **设置与偏好**：顶栏「设置」入口（`data-testid="enter-settings"`）进入 `#/settings` 设置页，集中管理三项设置：音量 0–100、动画「跟随系统」/「始终减弱」（默认跟随系统，既有行为不变）与音效开关。三项分别存于本机 `playground:v1:settings.volume`（默认 `100`）、`playground:v1:settings.motion`（默认 `system`）与 `playground:v1:settings.sound`（默认 `on`），缺失或非法值回退默认且不写回脏值；改动即时生效并在刷新后保持，全程无网络、无账号，存档导出 / 导入往返后设置同样立即生效。设置契约与实现见 [docs/framework.md](docs/framework.md)。
+- **设置与偏好**：顶栏「设置」入口（`data-testid="enter-settings"`）进入 `#/settings` 设置页，集中管理三项设置：音量 0–100、动画「跟随系统」/「始终减弱」（默认跟随系统，既有行为不变）与音效开关。三项分别存于本机 `playground:v1:settings.volume`（默认 `100`）、`playground:v1:settings.motion`（默认 `system`）与 `playground:v1:settings.sound`（默认 `on`），缺失或非法值回退默认且不写回脏值；改动即时生效并在刷新后保持，全程无网络、无账号，存档导出 / 导入往返后设置同样立即生效。设置页另有「本机数据」卡：`data-testid="settings-reset"` 按钮「清空本机数据」以 `aria-expanded` 标记 `data-testid="settings-reset-confirm"` 二次确认区，说明会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置且不碰其他应用数据；`settings-reset-confirm-yes`「确认清空」经可选的 `SettingsPageOptions.clearLocalData` 注入回调（未注入时走 `src/share/local-data-reset.ts` 共享契约）调用一次并立即禁用，成功由 `role="status"` 的 `settings-reset-status` 播报已清空条数，失败由 `role="alert"` 的 `settings-reset-alert` 播报失败；`settings-reset-cancel`「取消」或 Escape 只收起确认区并把焦点归还 `settings-reset`。确认前不调用清空或删除任何键，全程不刷新、不导航、不发网络请求。设置契约与实现见 [docs/framework.md](docs/framework.md)。
 - **按需引擎**：自研 Canvas 2D 运行时只随使用它的 2D 游戏 chunk 懒加载，扫雷与镇煞是纯 DOM 视图；2D 引擎标识为 `canvas2d`，大厅卡片标签为 Canvas 2D；3D 预留 Three.js 接入位，不拖累首屏。
 - **最小 2D 框架**：2D 游戏共用自研 Canvas 2D 运行时，由它统一主循环、容器缩放、ResizeObserver、输入约定、绘制原语与销毁生命周期。
 - **完整可玩贪食蛇**：20×20 棋盘，吃果实 +10 分、变长、加速；撞墙 / 自撞结束；最高分持久化；键盘、触屏 D-pad 与滑动都能玩。
@@ -675,10 +675,10 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 9488 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 93.02 KB (26.33 KB gzip)
-# All JS chunks: 178.71 KB gzip (2D game budget 180 KB)
-# CSS: 29.64 KB gzip
-# Zhen Sha view JS: zhen-sha-view-NqyuQ8QG.js 16.74 KB gzip (per-game budget 35 KB)
+# Entry JS: 93.08 KB (26.33 KB gzip)
+# All JS chunks: 179.79 KB gzip (2D game budget 180 KB)
+# CSS: 29.89 KB gzip
+# Zhen Sha view JS: zhen-sha-view-5OkFUdIA.js 16.74 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -837,7 +837,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 只有连接手柄时才出现 `gamepad-hint`（最后一把手柄断开后移除）；手机在没有手柄时界面与现在完全一致，不做手机专用手柄布局或提示；站点公开仍受 #1049 限制。
 - 每款完整游戏只保留一份未完成对局：同一款游戏开始新局、结算、重新开始或切换难度档位会覆盖或清除旧快照，不提供多存档位。
 - 续玩快照只保存在当前浏览器本机，不跨设备自动同步；需要迁移时只能通过「导出存档 / 导入存档」手动往返。
-- 设置（音量 0–100、动画跟随系统 / 始终减弱、音效开关）只保存在当前浏览器本机的 `playground:v1:settings.volume` / `settings.motion` / `settings.sound` 三个键中，默认值依次为 `100` / `system` / `on`，缺失或非法值回退默认且不写回；默认跟随系统的既有行为不变，只有主动选择「始终减弱」或系统 `prefers-reduced-motion: reduce` 命中时才减弱动画；没有账号、云同步或跨设备自动同步，可通过「导出存档 / 导入存档」往返并在导入后立即生效，全程无网络请求。
+- 设置（音量 0–100、动画跟随系统 / 始终减弱、音效开关）只保存在当前浏览器本机的 `playground:v1:settings.volume` / `settings.motion` / `settings.sound` 三个键中，默认值依次为 `100` / `system` / `on`，缺失或非法值回退默认且不写回；默认跟随系统的既有行为不变，只有主动选择「始终减弱」或系统 `prefers-reduced-motion: reduce` 命中时才减弱动画；没有账号、云同步或跨设备自动同步，可通过「导出存档 / 导入存档」往返并在导入后立即生效，全程无网络请求。清空本机数据只覆盖本应用 `playground:v1:` 命名空间，不触碰其他应用数据；需二次确认、不提供撤销，确认前不删键，取消或 Escape 只收起确认区并把焦点归还入口。
 - 贪食蛇固定 20×20，没有穿墙、障碍物、特殊道具或在线排行榜；最高分只保存在本机浏览器。
 - 贪食蛇双人同屏：桌面支持键盘与手柄两种分座（键盘为玩家 1 方向键、玩家 2 `W A S D`；手柄一人一个手柄，手柄 0 = 玩家 1、手柄 1 = 玩家 2，只有一把手柄时玩家 2 仍可用键盘）；手机 / 窄屏没有双人入口，双人局不进记录与成就，也不写入单人续玩、最高分、难度偏好、每日与挑战数据。
 - 俄罗斯方块固定 10×20，没有暂存（hold）、多块预览、T-spin 计分或在线排行榜。
