@@ -10,12 +10,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PlaybookGenerateError,
   composePlaybookContent,
   generatePlaybook,
+  parsePlaybookCliArgs,
 } from '../../scripts/generate-playbook';
 import { PLAYBOOK_GAMES_CONTENT } from '../../scripts/playbook/content/games';
 import { PLAYBOOK_SYSTEM_CONTENT } from '../../scripts/playbook/content/system';
@@ -27,13 +28,18 @@ import type { PlaybookContent } from '../../scripts/playbook/types';
  * The CLI composes the games and system content modules, renders the page
  * with the shared renderer and atomically writes `<dist>/playbook/index.html`.
  * These cases pin byte-identical repeat output, HTML escaping, both base paths
- * (`/` and `/playground/`), the `PAGES_BASE_PATH` fallback, explicit dist/base
- * flags, missing or invalid content and arguments failing without leaving a
- * partial file, and the build-script wiring order.
+ * (`/` and `/playground/`), the `PAGES_BASE_PATH` fallback, the default `dist`
+ * location relative to the working directory, explicit dist/base flags,
+ * missing or invalid content, arguments and write failures leaving no partial
+ * or temporary file behind, and the exact build-script wiring.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'generate-playbook.ts');
+/** Absolute tsx loader so the CLI can run from a temporary working directory. */
+const TSX_LOADER = pathToFileURL(
+  join(ROOT, 'node_modules', 'tsx', 'dist', 'loader.mjs'),
+).href;
 
 /**
  * Explicit timeout for cases that spawn the TypeScript CLI. On a busy host,
@@ -85,6 +91,7 @@ interface CliResult {
 function runCli(
   args: string[],
   envOverrides: Record<string, string | undefined> = {},
+  cwd: string = ROOT,
 ): CliResult {
   const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: '1' };
   delete env.PAGES_BASE_PATH;
@@ -97,8 +104,8 @@ function runCli(
   }
   const result = spawnSync(
     process.execPath,
-    ['--import', 'tsx', CLI, ...args],
-    { cwd: ROOT, encoding: 'utf8', env },
+    ['--import', TSX_LOADER, CLI, ...args],
+    { cwd, encoding: 'utf8', env },
   );
   return {
     status: result.status,
@@ -178,6 +185,18 @@ describe('playbook generator CLI', () => {
     const repeat = runCli(['--dist', distA]);
     expectCliSuccess(repeat);
     expect(readOutput(distA)).toBe(htmlA);
+  });
+
+  it('defaults to dist/playbook/index.html under the current directory', () => {
+    const cwd = makeTempDir('playbook-default-cwd-');
+    expect(parsePlaybookCliArgs([], cwd).distDir).toBe(join(cwd, 'dist'));
+
+    expectCliSuccess(runCli([], {}, cwd));
+    const defaultHtml = readOutput(join(cwd, 'dist'));
+
+    const explicitDist = makeTempDir('playbook-explicit-dist-');
+    expectCliSuccess(runCli(['--dist', explicitDist]));
+    expect(defaultHtml).toBe(readOutput(explicitDist));
   });
 
   it('renders games before system and emits no script or external resource', () => {
@@ -421,6 +440,17 @@ describe('playbook generator failures', () => {
     expect(readdirSync(join(dist, 'playbook'))).toEqual(['index.html']);
   });
 
+  it('removes the temporary file when the atomic rename fails', () => {
+    const dist = makeTempDir('playbook-rename-fails-');
+    const playbookDir = join(dist, 'playbook');
+    // A directory at the target path makes file -> path rename fail with EISDIR.
+    mkdirSync(outputPath(dist), { recursive: true });
+
+    expect(() => generatePlaybook({ distDir: dist })).toThrow();
+
+    expect(readdirSync(playbookDir)).toEqual(['index.html']);
+  });
+
   it('reports invalid arguments and base paths without writing output', () => {
     const unknownDist = makeTempDir('playbook-unknown-arg-');
     const unknown = runCli(['--dist', unknownDist, '--wat']);
@@ -458,19 +488,19 @@ describe('playbook generator failures', () => {
 });
 
 describe('playbook build wiring', () => {
-  it('runs the generator after vite build and before generate-pwa', () => {
+  it('runs the generator with tsx after vite build and before generate-pwa', () => {
     const packageJson = JSON.parse(
       readFileSync(join(ROOT, 'package.json'), 'utf8'),
     ) as { scripts?: Record<string, string> };
-    const build = packageJson.scripts?.build ?? '';
-    const generatorIndex = build.indexOf('scripts/generate-playbook.ts');
-    const viteIndex = build.indexOf('vite build');
-    const pwaIndex = build.indexOf('node scripts/generate-pwa.mjs');
+    const steps = (packageJson.scripts?.build ?? '')
+      .split('&&')
+      .map((step) => step.trim());
 
-    expect(generatorIndex).toBeGreaterThanOrEqual(0);
-    expect(viteIndex).toBeGreaterThanOrEqual(0);
-    expect(pwaIndex).toBeGreaterThanOrEqual(0);
-    expect(generatorIndex).toBeGreaterThan(viteIndex);
-    expect(generatorIndex).toBeLessThan(pwaIndex);
+    expect(steps).toEqual([
+      'tsc --noEmit',
+      'vite build',
+      'tsx scripts/generate-playbook.ts',
+      'node scripts/generate-pwa.mjs',
+    ]);
   });
 });
