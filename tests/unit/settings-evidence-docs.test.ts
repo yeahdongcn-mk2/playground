@@ -429,6 +429,13 @@ describe('settings evidence index in docs/screenshots/README.md', () => {
         before: '108eebe8',
         after: '934bba3e',
       },
+      {
+        heading:
+          '## 设置页「清空本机数据」Before/After 来源（Issue #2135 / 子任务 t0）',
+        id: '2135',
+        before: '7f78af7e',
+        after: 'eb262c4d',
+      },
     ] as const;
     for (const item of existing) {
       const section = sectionText(item.heading);
@@ -449,5 +456,10 @@ describe('settings evidence index in docs/screenshots/README.md', () => {
         `\`npm run screenshots:container -- evidence/plan-${item.id}/capture.mjs\``,
       );
     }
+    const section = sectionText(
+      '## 设置页「清空本机数据」Before/After 来源（Issue #2135 / 子任务 t0）',
+    );
+    expect(section).toContain('../../evidence/plan-2135/capture-report.json');
+    expect(section).toContain('`tests/unit/evidence-plan-2135.test.ts`');
   });
 });

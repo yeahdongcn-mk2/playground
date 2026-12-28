@@ -177,10 +177,12 @@ const README_VERIFICATION_FACTS = [
   '[docs/screenshots/README.md](docs/screenshots/README.md)',
   '「设置页与顶栏设置入口 Before/After 来源（Issue #2030 / 子任务 t0）」',
   '「设置页默认态与调整后状态 Before/After 来源（Issue #2031 / 子任务 t2）」',
+  '「设置页「清空本机数据」Before/After 来源（Issue #2135 / 子任务 t0）」',
   '[evidence/plan-2029/README.md](evidence/plan-2029/README.md)',
   '[evidence/plan-2030/README.md](evidence/plan-2030/README.md)',
   '[evidence/plan-2031/README.md](evidence/plan-2031/README.md)',
   '[evidence/plan-2051/README.md](evidence/plan-2051/README.md)',
+  '[evidence/plan-2135/README.md](evidence/plan-2135/README.md)（设置页清空本机数据）',
   '`tests/unit/settings-docs.test.ts`',
   '`GameServices.reduceMotion` 注释',
 ] as const;
