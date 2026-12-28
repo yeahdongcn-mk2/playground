@@ -1,6 +1,11 @@
 import type { FileChooser, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
+import {
   SAVE_FILE_APP,
   SAVE_FILE_FORMAT,
   SAVE_FILE_KEY_PREFIX,
@@ -123,62 +128,6 @@ function saveFileText(keys: Readonly<Record<string, string>>): string {
 }
 
 const VALID_SAVE_TEXT = saveFileText(SAVE_KEYS);
-
-interface NetworkProbeWindow {
-  __saveImportNetworkCalls?: number;
-}
-
-/** Count fetch, XHR and WebSocket usage from before the app boots. */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe = window as unknown as NetworkProbeWindow;
-    probe.__saveImportNetworkCalls = 0;
-
-    const target = window as unknown as {
-      fetch?: (...args: unknown[]) => Promise<unknown>;
-    };
-    const fetchImpl = target.fetch;
-    if (typeof fetchImpl === 'function') {
-      target.fetch = (...args: unknown[]) => {
-        probe.__saveImportNetworkCalls =
-          (probe.__saveImportNetworkCalls ?? 0) + 1;
-        return fetchImpl(...args);
-      };
-    }
-
-    const xhr = XMLHttpRequest.prototype as unknown as {
-      open: (...args: unknown[]) => void;
-    };
-    const originalOpen = xhr.open;
-    xhr.open = function (this: XMLHttpRequest, ...args: unknown[]): void {
-      probe.__saveImportNetworkCalls =
-        (probe.__saveImportNetworkCalls ?? 0) + 1;
-      originalOpen.apply(this, args);
-    };
-
-    const NativeWebSocket = window.WebSocket;
-    if (typeof NativeWebSocket === 'function') {
-      const CountingWebSocket = function (
-        this: WebSocket,
-        url: string | URL,
-        protocols?: string | string[],
-      ): WebSocket {
-        probe.__saveImportNetworkCalls =
-          (probe.__saveImportNetworkCalls ?? 0) + 1;
-        return new NativeWebSocket(url, protocols);
-      } as unknown as typeof WebSocket;
-      CountingWebSocket.prototype = NativeWebSocket.prototype;
-      window.WebSocket = CountingWebSocket;
-    }
-  });
-}
-
-async function readNetworkCalls(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      (window as unknown as NetworkProbeWindow).__saveImportNetworkCalls ?? -1,
-  );
-}
 
 type StorageSnapshot = ReadonlyArray<readonly [string, string]>;
 
@@ -360,7 +309,8 @@ test('a valid save imports three keys and updates records and the daily streak',
   await expect(page.getByTestId('daily-played')).toBeVisible();
   await expect(page.getByTestId('daily-date')).toContainText('2026-12-09');
 
-  expect(await readNetworkCalls(page)).toBe(0);
+  await expectNoNetworkCalls(page, 'valid save import');
+  await verifyNetworkProbe(page);
 });
 
 test('cancel and Escape leave the stored namespace byte-identical', async ({
@@ -393,7 +343,8 @@ test('cancel and Escape leave the stored namespace byte-identical', async ({
   );
   expect(await readPlaygroundSnapshot(page)).toEqual(before);
   await expect(page.getByTestId('records-entry')).toContainText('旧设备贪食蛇');
-  expect(await readNetworkCalls(page)).toBe(0);
+  await expectNoNetworkCalls(page, 'cancel and Escape leave storage unchanged');
+  await verifyNetworkProbe(page);
 });
 
 test('corrupt JSON and an out-of-namespace key are rejected without writing', async ({
@@ -432,7 +383,8 @@ test('corrupt JSON and an out-of-namespace key are rejected without writing', as
   await expectNoConfirmationLayer(page);
   // No partial write: even the valid key in that same file was not applied.
   expect(await readPlaygroundSnapshot(page)).toEqual(before);
-  expect(await readNetworkCalls(page)).toBe(0);
+  await expectNoNetworkCalls(page, 'corrupt and out-of-namespace imports rejected');
+  await verifyNetworkProbe(page);
 });
 
 test('the import button, dialog and both confirmation actions fit 1440x1000 and 320x640', async ({
@@ -469,11 +421,12 @@ test('the import button, dialog and both confirmation actions fit 1440x1000 and 
     await expectTouchTarget(page, 'save-import-cancel', label);
     await expectTouchTarget(page, 'save-import-confirm', label);
     await expectNoHorizontalScroll(page, `${label} with dialog`);
-    expect(await readNetworkCalls(page)).toBe(0);
+    await expectNoNetworkCalls(page, `${label}: import dialog`);
 
     await page.getByTestId('save-import-cancel').click();
     await expectNoConfirmationLayer(page);
   }
+  await verifyNetworkProbe(page);
 });
 
 test('keyboard opens the picker and completes both cancel and confirm', async ({
@@ -527,5 +480,6 @@ test('keyboard opens the picker and completes both cancel and confirm', async ({
   expect(await readPlaygroundSnapshot(page)).toEqual(
     expectedSnapshot(SAVE_KEYS),
   );
-  expect(await readNetworkCalls(page)).toBe(0);
+  await expectNoNetworkCalls(page, 'keyboard picker cancel and confirm');
+  await verifyNetworkProbe(page);
 });

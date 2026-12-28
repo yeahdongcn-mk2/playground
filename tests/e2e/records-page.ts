@@ -1,6 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import {
+  installNetworkProbe,
+  readNetworkProbe,
+  resetNetworkProbe,
+} from './network-probe';
+import {
   REPORT_HISTORY_LIMIT,
   REPORT_HISTORY_STORAGE_KEY,
   REPORT_HISTORY_VERSION,
@@ -111,54 +116,17 @@ export async function seedHistory(page: Page): Promise<void> {
   );
 }
 
-interface NetworkProbeWindow {
-  __recordsNetworkCalls?: number;
-}
+export { installNetworkProbe, resetNetworkProbe };
 
 /**
- * Count the two network APIs the app can call, installed before navigation.
+ * Total fetch / XHR / WebSocket calls recorded by the shared probe.
  *
- * The counter is reset once the page is ready, so only the records / report /
- * replay / clear flow is measured.
+ * Kept as the records-page export used by `records-record-cases.ts`, which
+ * still drives its positive control and zero-network assertion through it.
  */
-export async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe = window as unknown as NetworkProbeWindow;
-    probe.__recordsNetworkCalls = 0;
-
-    const target = window as unknown as {
-      fetch?: (...args: unknown[]) => Promise<unknown>;
-    };
-    const fetchImpl = target.fetch;
-    if (typeof fetchImpl === 'function') {
-      target.fetch = (...args: unknown[]) => {
-        probe.__recordsNetworkCalls = (probe.__recordsNetworkCalls ?? 0) + 1;
-        return fetchImpl(...args);
-      };
-    }
-
-    const xhr = XMLHttpRequest.prototype as unknown as {
-      open: (...args: unknown[]) => void;
-    };
-    const originalOpen = xhr.open;
-    xhr.open = function (this: XMLHttpRequest, ...args: unknown[]): void {
-      probe.__recordsNetworkCalls = (probe.__recordsNetworkCalls ?? 0) + 1;
-      originalOpen.apply(this, args);
-    };
-  });
-}
-
-/** Drop the load-time requests so only the driven flow is counted. */
-export async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as NetworkProbeWindow).__recordsNetworkCalls = 0;
-  });
-}
-
 export async function readNetworkCalls(page: Page): Promise<number> {
-  return page.evaluate(
-    () => (window as unknown as NetworkProbeWindow).__recordsNetworkCalls ?? -1,
-  );
+  const probe = await readNetworkProbe(page);
+  return probe.fetch + probe.xhr + probe.websocket;
 }
 
 /** Open the records page and wait for the lazy page module and its title. */
