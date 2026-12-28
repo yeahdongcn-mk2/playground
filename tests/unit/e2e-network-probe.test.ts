@@ -13,17 +13,19 @@ import {
   resetNetworkProbe,
   verifyNetworkProbe,
 } from '../e2e/network-probe';
+import * as recordsPage from '../e2e/records-page';
 import * as snakeHelpers from '../e2e/snake-helpers';
 
 /**
- * Guard the shared e2e network probe contract (#2153, #2155).
+ * Guard the shared e2e network probe contract (#2153, #2155, #2157).
  *
  * Settings, snake and clear-local-data were the first three modules moved to
- * the shared fetch / XHR / WebSocket probe; #2155 moved the remaining sixteen
- * modules so every zero-network e2e flow uses the same persistent helper.
- * These tests lock the shared helper API, forbid local probe implementations
- * from creeping back into any of the nineteen modules, and prove in a jsdom
- * document that the sessionStorage counters survive reloads and route switches.
+ * the shared fetch / XHR / WebSocket probe; #2155 moved sixteen more and #2157
+ * the final four (records-page, save-export, save-import and zhen-sha) so every
+ * zero-network e2e flow uses the same persistent helper. These tests lock the
+ * shared helper API, forbid local probe implementations from creeping back into
+ * any of the twenty-three modules, and prove in a jsdom document that the
+ * sessionStorage counters survive reloads and route switches.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -105,6 +107,22 @@ const CONSUMERS = [
   },
   {
     path: 'tests/e2e/zhen-sha-keyboard-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/records-page.ts',
+    imports: ['installNetworkProbe', 'readNetworkProbe', 'resetNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/save-export.spec.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'resetNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/save-import.spec.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/zhen-sha.spec.ts',
     imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
   },
 ] as const;
@@ -228,12 +246,12 @@ describe('shared e2e network probe helper', () => {
     expect(NETWORK_PROBE_STORAGE_KEY.length).toBeGreaterThan(0);
   });
 
-  it('routes all nineteen migrated modules through the shared helper', () => {
-    expect(CONSUMERS, 'guard every migrated module').toHaveLength(19);
+  it('routes all twenty-three migrated modules through the shared helper', () => {
+    expect(CONSUMERS, 'guard every migrated module').toHaveLength(23);
     expect(
       new Set(CONSUMERS.map((consumer) => consumer.path)).size,
       'each migrated module must appear once',
-    ).toBe(19);
+    ).toBe(23);
     for (const consumer of CONSUMERS) {
       const source = read(consumer.path);
       const clause = /import\s*\{([^}]*)\}\s*from\s*'\.\/network-probe'/u.exec(
@@ -268,9 +286,21 @@ describe('shared e2e network probe helper', () => {
       snakeHelpers.expectNoNetworkCalls,
       'snake-helpers must re-export the shared expectNoNetworkCalls',
     ).toBe(expectNoNetworkCalls);
+    expect(
+      recordsPage.installNetworkProbe,
+      'records-page must re-export the shared installNetworkProbe',
+    ).toBe(installNetworkProbe);
+    expect(
+      recordsPage.resetNetworkProbe,
+      'records-page must re-export the shared resetNetworkProbe',
+    ).toBe(resetNetworkProbe);
+    expect(
+      typeof recordsPage.readNetworkCalls,
+      'records-page must keep readNetworkCalls as an exported function',
+    ).toBe('function');
   });
 
-  it('leaves no local probe implementation in the nineteen modules', () => {
+  it('leaves no local probe implementation in the twenty-three modules', () => {
     for (const consumer of CONSUMERS) {
       const source = stripComments(read(consumer.path));
       for (const { pattern, reason } of LOCAL_PROBE_PATTERNS) {
@@ -279,8 +309,10 @@ describe('shared e2e network probe helper', () => {
           `${consumer.path} ${reason}`,
         ).toBe(false);
       }
+      // Reading the shared probe's counters (`probe.fetch`) is allowed; wrapping
+      // or calling the network APIs is not.
       expect(
-        /\b(?:XMLHttpRequest|WebSocket|fetch)\b/u.test(source),
+        /\b(?:XMLHttpRequest|WebSocket)\b|\bfetch\s*\(/u.test(source),
         `${consumer.path} must not wrap or call fetch / XHR / WebSocket itself`,
       ).toBe(false);
     }
@@ -341,6 +373,22 @@ describe('shared e2e network probe behaviour', () => {
       websocket: 0,
       urls: [],
     });
+
+    // records-page keeps its three exports for downstream records cases: the
+    // install/reset pair is the shared helper and readNetworkCalls sums all
+    // three counters rather than keeping a private probe.
+    const recordsFake = createFakePage();
+    await recordsPage.installNetworkProbe(recordsFake.page);
+    recordsFake.openDocument();
+    await window.fetch('/records-one');
+    new XMLHttpRequest().open('GET', '/records-two');
+    new window.WebSocket('ws://example.test/records');
+    expect(
+      await recordsPage.readNetworkCalls(recordsFake.page),
+      'records-page readNetworkCalls must sum fetch + XHR + WebSocket',
+    ).toBe(3);
+    await recordsPage.resetNetworkProbe(recordsFake.page);
+    expect(await recordsPage.readNetworkCalls(recordsFake.page)).toBe(0);
   });
 
   it('self-tests all three wrappers and rejects a recorded network call', async () => {

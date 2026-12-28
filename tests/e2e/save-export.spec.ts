@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  resetNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Save-file export from the records page (`#/records`).
@@ -49,10 +55,6 @@ const HISTORY_VALUE = JSON.stringify({
 const DAILY_VALUE = JSON.stringify({ version: 1, entries: [] });
 const SCORE_VALUE = '42';
 
-interface NetworkProbeWindow {
-  __saveExportNetworkCalls?: number;
-}
-
 interface SaveFileDocument {
   readonly format: string;
   readonly version: number;
@@ -73,65 +75,6 @@ async function seedStorage(
       localStorage.setItem(key, value);
     }
   }, Object.entries(values));
-}
-
-/** Count fetch, XHR and WebSocket usage from before the app boots. */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe = window as unknown as NetworkProbeWindow;
-    probe.__saveExportNetworkCalls = 0;
-
-    const target = window as unknown as {
-      fetch?: (...args: unknown[]) => Promise<unknown>;
-    };
-    const fetchImpl = target.fetch;
-    if (typeof fetchImpl === 'function') {
-      target.fetch = (...args: unknown[]) => {
-        probe.__saveExportNetworkCalls =
-          (probe.__saveExportNetworkCalls ?? 0) + 1;
-        return fetchImpl(...args);
-      };
-    }
-
-    const xhr = XMLHttpRequest.prototype as unknown as {
-      open: (...args: unknown[]) => void;
-    };
-    const originalOpen = xhr.open;
-    xhr.open = function (this: XMLHttpRequest, ...args: unknown[]): void {
-      probe.__saveExportNetworkCalls =
-        (probe.__saveExportNetworkCalls ?? 0) + 1;
-      originalOpen.apply(this, args);
-    };
-
-    const NativeWebSocket = window.WebSocket;
-    if (typeof NativeWebSocket === 'function') {
-      const CountingWebSocket = function (
-        this: WebSocket,
-        url: string | URL,
-        protocols?: string | string[],
-      ): WebSocket {
-        probe.__saveExportNetworkCalls =
-          (probe.__saveExportNetworkCalls ?? 0) + 1;
-        return new NativeWebSocket(url, protocols);
-      } as unknown as typeof WebSocket;
-      CountingWebSocket.prototype = NativeWebSocket.prototype;
-      window.WebSocket = CountingWebSocket;
-    }
-  });
-}
-
-/** Drop load-time traffic so only the export itself is measured. */
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as NetworkProbeWindow).__saveExportNetworkCalls = 0;
-  });
-}
-
-async function readNetworkCalls(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      (window as unknown as NetworkProbeWindow).__saveExportNetworkCalls ?? -1,
-  );
 }
 
 /** Every namespaced key with its exact stored string, in stable order. */
@@ -237,6 +180,7 @@ test('seeded records export every playground:v1 key without changing state', asy
   const before = await readPlaygroundSnapshot(page);
   expect(before).toHaveLength(3);
   await resetNetworkProbe(page);
+  await verifyNetworkProbe(page);
 
   const button = page.getByTestId('save-export');
   await expect(button).toBeEnabled();
@@ -274,7 +218,7 @@ test('seeded records export every playground:v1 key without changing state', asy
   await expect(alert).toHaveAttribute('role', 'alert');
   await expect(alert).toHaveText('');
 
-  expect(await readNetworkCalls(page)).toBe(0);
+  await expectNoNetworkCalls(page, 'seeded records export');
   await expect
     .poll(() => page.evaluate(() => window.location.hash))
     .toBe('#/records');
@@ -303,6 +247,7 @@ test('empty records still export the current storage', async ({ page }) => {
   const before = await readPlaygroundSnapshot(page);
   expect(before).toHaveLength(2);
   await resetNetworkProbe(page);
+  await verifyNetworkProbe(page);
 
   const button = page.getByTestId('save-export');
   await expect(button).toBeEnabled();
@@ -322,5 +267,5 @@ test('empty records still export the current storage', async ({ page }) => {
   await expect(
     page.getByTestId('save-export-status'),
   ).toHaveText(`已导出 ${before.length} 个键`);
-  expect(await readNetworkCalls(page)).toBe(0);
+  await expectNoNetworkCalls(page, 'empty records export');
 });

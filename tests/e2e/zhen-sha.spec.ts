@@ -12,39 +12,13 @@ import {
   readState,
   type ZhenShaDebugApiWithSettlement,
 } from './zhen-sha-helpers';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 test.use({ viewport: { width: 320, height: 640 } });
-
-/**
- * Count every window.fetch / XMLHttpRequest call. Installed before navigation so
- * the save flow can prove it never touches the network, even while offline.
- */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe = window as unknown as { __networkCalls?: number };
-    probe.__networkCalls = 0;
-
-    const fetchImpl = (window as unknown as { fetch?: (...args: unknown[]) => Promise<unknown> })
-      .fetch;
-    if (typeof fetchImpl === 'function') {
-      (window as unknown as { fetch: (...args: unknown[]) => Promise<unknown> }).fetch = (
-        ...args: unknown[]
-      ) => {
-        probe.__networkCalls = (probe.__networkCalls ?? 0) + 1;
-        return fetchImpl(...args);
-      };
-    }
-
-    const xhr = XMLHttpRequest.prototype as unknown as {
-      open: (...args: unknown[]) => void;
-    };
-    const originalOpen = xhr.open;
-    xhr.open = function (this: XMLHttpRequest, ...args: unknown[]): void {
-      probe.__networkCalls = (probe.__networkCalls ?? 0) + 1;
-      originalOpen.apply(this, args);
-    };
-  });
-}
 
 const WIN_EVENT_STEPS = [180, 360, 540, 540, 542, 542] as const;
 
@@ -203,13 +177,11 @@ test('saves the battle seal as a 1080x1440 PNG while offline', async ({ page, co
       /^zhen-sha-seal-\d+\.png$/,
     );
 
-    const networkCalls = await page.evaluate(
-      () => (window as unknown as { __networkCalls?: number }).__networkCalls ?? 0,
-    );
-    expect(networkCalls).toBe(0);
+    await expectNoNetworkCalls(page, 'saving the battle seal while offline');
   } finally {
     await context.setOffline(false);
   }
+  await verifyNetworkProbe(page);
 });
 
 test('returns from the settlement to the lobby and re-enters with a fresh duel', async ({
