@@ -45,6 +45,15 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineChallengeCases',
   },
   {
+    name: 'clear local data closed loop',
+    chromium: 'tests/e2e/clear-local-data.mobile.spec.ts',
+    webkit: 'tests/e2e/clear-local-data.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/clear-local-data.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/clear-local-data-cases.ts',
+    define: 'defineClearLocalDataCases',
+  },
+  {
     name: 'about page closed loop',
     chromium: 'tests/e2e/about.mobile.spec.ts',
     webkit: 'tests/e2e/about.mobile.webkit.spec.ts',
@@ -753,6 +762,7 @@ describe('browser coverage documentation', () => {
       'achievements.mobile.webkit.spec.ts',
       'breakout.mobile.webkit.spec.ts',
       'challenge.mobile.webkit.spec.ts',
+      'clear-local-data.mobile.webkit.spec.ts',
       'daily.mobile.webkit.spec.ts',
       'framework.mobile.webkit.spec.ts',
       'gamepad.mobile.webkit.spec.ts',
@@ -1461,8 +1471,9 @@ describe('browser coverage documentation', () => {
     // controller, phone entries and 320x640 no overflow), the snake duel phone
     // case (entry hidden, 320x640 no overflow), the tetris duel phone case
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
-    // first-screen / seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(190);
+    // first-screen / seal-download cases and the clear-local-data closed loop
+    // on top of the contract / smoke cases.
+    expect(webkit).toBe(192);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
