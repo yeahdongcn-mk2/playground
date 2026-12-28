@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Desktop Chromium smoke for the shell-wired achievements wall (`#/achievements`).
@@ -45,13 +50,6 @@ const STORAGE_NAMESPACE = 'playground:v1:';
 /** Allowed sub-pixel slack for a scroll-width comparison. */
 const SCROLL_SLACK_PX = 1;
 
-interface NetworkCounters {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
 interface StorageWrites {
   set: string[];
   remove: string[];
@@ -59,67 +57,20 @@ interface StorageWrites {
 }
 
 interface ProbeWindow extends Window {
-  __achievementsNetworkProbe?: NetworkCounters;
   __achievementsStorageProbe?: StorageWrites;
 }
 
 /**
- * Install fetch / XHR / WebSocket counters and a storage-write recorder before
+ * Install the shared zero-network probe and a storage-write recorder before
  * the first navigation.
  *
- * The wrappers only count calls the page makes after its own scripts start;
- * the actual document / script / image loads go through the browser network
- * stack and are not counted. `tests/e2e/challenge-cases.ts` uses the same probe
- * shape for the challenge flow, so a zero here means the app really stayed
- * offline rather than the wrapper never running.
+ * The shared wrappers only count calls the page makes after its own scripts
+ * start; document, script and image loads go through the browser network
+ * stack and are not counted.
  */
 async function installProbes(page: Page): Promise<void> {
+  await installNetworkProbe(page);
   await page.addInitScript(() => {
-    const network: NetworkCounters = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as ProbeWindow).__achievementsNetworkProbe = network;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      network.fetch += 1;
-      network.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      network.xhr += 1;
-      network.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        network.websocket += 1;
-        network.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-
     const storage: StorageWrites = { set: [], remove: [], clear: 0 };
     (window as unknown as ProbeWindow).__achievementsStorageProbe = storage;
     const originalSetItem = Storage.prototype.setItem;
@@ -139,21 +90,6 @@ async function installProbes(page: Page): Promise<void> {
     Storage.prototype.clear = function clear(): void {
       storage.clear += 1;
       return originalClear.call(this);
-    };
-  });
-}
-
-function readNetwork(page: Page): Promise<NetworkCounters> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as ProbeWindow).__achievementsNetworkProbe;
-    if (!probe) {
-      throw new Error('the achievements network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
     };
   });
 }
@@ -326,40 +262,14 @@ test('opens the empty achievements wall without network calls, read-only and wit
   expect(writes.clear, 'opening #/achievements must not clear storage').toBe(0);
   expect(await readNamespacedKeys(page)).toEqual([]);
 
-  // The whole desktop-and-narrow flow stayed away from the network. The
-  // fetch / XHR / storage probes are then exercised once so a later zero
-  // cannot be a silently dead wrapper; the WebSocket constructor has no
-  // side-effect-free positive control (same as challenge-cases.ts) and is
-  // covered only by the zero assertion above.
-  const network = await readNetwork(page);
-  expect(
-    network.fetch,
-    `opening and resizing #/achievements must not call fetch (${network.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    network.xhr,
-    `opening and resizing #/achievements must not open an XHR (${network.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    network.websocket,
-    `opening and resizing #/achievements must not open a WebSocket (${network.urls.join(', ')})`,
-  ).toBe(0);
-
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,achievements-network-probe').catch(() => undefined);
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,achievements-network-probe');
-    } catch {
-      // Counting happens in `open`; a platform rejecting the data: URL still
-      // proves the wrapper ran.
-    }
+  // The whole desktop-and-narrow flow stayed away from the network, then the
+  // shared probe self-tests every wrapper so a later zero cannot be silent.
+  await expectNoNetworkCalls(page, 'opening and resizing #/achievements');
+  await verifyNetworkProbe(page);
+  await page.evaluate(() => {
     localStorage.setItem('__achievements_probe__', '1');
     localStorage.removeItem('__achievements_probe__');
   });
-  const control = await readNetwork(page);
-  expect(control.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
-  expect(control.xhr, 'the XHR probe must count the self-test open').toBe(1);
   const controlWrites = await readStorageWrites(page);
   expect(
     controlWrites.set,

@@ -14,6 +14,11 @@ import {
   test,
 } from './fixtures';
 import { openRecords } from './records-page';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Browser-level accessibility cases for the save-import confirmation layer.
@@ -162,157 +167,6 @@ const ONE_KEY_FILE = selectedSaveFile(
 );
 
 type StorageSnapshot = ReadonlyArray<readonly [string, string]>;
-
-interface NetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow extends Window {
-  __saveImportA11yNetworkProbe?: NetworkProbeState;
-}
-
-/** Count fetch, XMLHttpRequest and WebSocket from before the app boots. */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe: NetworkProbeState = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as NetworkProbeWindow).__saveImportA11yNetworkProbe =
-      probe;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [
-        method,
-        url,
-        async,
-        username,
-        password,
-      ]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
-function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__saveImportA11yNetworkProbe;
-    if (!probe) {
-      throw new Error('the save-import a11y network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-/** Clear counters so only the driven flow is measured. */
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__saveImportA11yNetworkProbe;
-    if (!probe) {
-      throw new Error('the save-import a11y network probe is not installed');
-    }
-    probe.fetch = 0;
-    probe.xhr = 0;
-    probe.websocket = 0;
-    probe.urls.length = 0;
-  });
-}
-
-/**
- * Prove the counters are wired before the measured window starts: a `data:`
- * fetch, an XHR open and a syntactically invalid WebSocket URL exercise all
- * three wrappers without touching the network.
- */
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  await resetNetworkProbe(page);
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,save-import-a11y-network-probe').catch(
-      () => undefined,
-    );
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,save-import-a11y-network-probe');
-    } catch {
-      // Counting happens in `open`; a rejected data: URL still proves it ran.
-    }
-    try {
-      // Invalid on purpose: the proxy counts the construction before the
-      // browser rejects the URL, so no connection is attempted.
-      new WebSocket('not-a-url');
-    } catch {
-      // The constructor throw is expected and is why no socket escapes.
-    }
-  });
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
-  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
-  expect(
-    probe.websocket,
-    'the WebSocket probe must count the self-test construction',
-  ).toBe(1);
-  await resetNetworkProbe(page);
-}
-
-/** Assert no page-level fetch, XHR or WebSocket happened since the last reset. */
-async function expectNoNetworkCalls(page: Page, label: string): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(
-    probe.fetch,
-    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.xhr,
-    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
-}
 
 /** Write the seeded keys before any app script runs on the first navigation. */
 async function seedStorage(

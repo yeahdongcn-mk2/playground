@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Desktop Chromium acceptance for the two achievements surfaces #969 wired into
@@ -67,75 +72,6 @@ const NARROW_VIEWPORT = { width: 320, height: 640 } as const;
 /** Allowed sub-pixel slack for a scroll-width comparison. */
 const SCROLL_SLACK_PX = 1;
 
-interface NetworkCounters {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface ProbeWindow extends Window {
-  __achievementsEntryNetworkProbe?: NetworkCounters;
-}
-
-/**
- * Count fetch / XHR / WebSocket calls made by the page.
- *
- * The wrappers are installed before the first navigation and only observe the
- * app's own calls; document, module and image loads go through the browser
- * network stack and are not counted. `tests/e2e/achievements-page.spec.ts`
- * and `tests/e2e/challenge-cases.ts` use the same probe shape, so a zero here
- * means the flow really stayed offline instead of a wrapper that never ran.
- */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const network: NetworkCounters = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as ProbeWindow).__achievementsEntryNetworkProbe = network;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      network.fetch += 1;
-      network.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      network.xhr += 1;
-      network.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        network.websocket += 1;
-        network.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
 /** Seed the versioned achievement progress before the app boots. */
 async function seedAchievementProgress(page: Page): Promise<void> {
   await page.addInitScript(
@@ -147,22 +83,6 @@ async function seedAchievementProgress(page: Page): Promise<void> {
     },
     { key: ACHIEVEMENT_PROGRESS_KEY, plays: SEEDED_PLAYS },
   );
-}
-
-function readNetwork(page: Page): Promise<NetworkCounters> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as ProbeWindow)
-      .__achievementsEntryNetworkProbe;
-    if (!probe) {
-      throw new Error('the achievements entry network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
 }
 
 /** The `成就 n/2` text the seeded plays must render for one game. */
@@ -299,39 +219,7 @@ test('enters the achievements wall from records and projects the seeded progress
   await expect(page.getByTestId('achievements-page')).toBeVisible();
 
   // 5. The whole records -> wall -> lobby -> records -> wall flow stayed away
-  // from the network.
-  const network = await readNetwork(page);
-  expect(
-    network.fetch,
-    `the achievements entry flow must not call fetch (${network.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    network.xhr,
-    `the achievements entry flow must not open an XHR (${network.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    network.websocket,
-    `the achievements entry flow must not open a WebSocket (${network.urls.join(', ')})`,
-  ).toBe(0);
-
-  // Exercise the counters once so the zeros cannot come from a dead wrapper.
-  // The WebSocket constructor has no side-effect-free positive control (same
-  // as achievements-page.spec.ts) and is covered only by the zero above.
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,achievements-entry-probe').catch(
-      () => undefined,
-    );
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,achievements-entry-probe');
-    } catch {
-      // Counting happens in `open`; a platform rejecting the data: URL still
-      // proves the wrapper ran.
-    }
-  });
-  const control = await readNetwork(page);
-  expect(control.fetch, 'the fetch probe must count the self-test fetch').toBe(
-    1,
-  );
-  expect(control.xhr, 'the XHR probe must count the self-test open').toBe(1);
+  // from the network; the shared probe then proves every wrapper is live.
+  await expectNoNetworkCalls(page, 'the achievements entry flow');
+  await verifyNetworkProbe(page);
 });

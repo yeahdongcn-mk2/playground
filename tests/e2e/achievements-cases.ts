@@ -18,6 +18,11 @@ import {
 } from '../../src/share/achievements';
 import { DEFAULT_DEBUG_SEED } from '../../src/games/zhen-sha/debug';
 import { SAVE_FILE_KEY_PREFIX } from '../../src/share/save-file';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Browser-level closed loop for the achievements wall, shared by every
@@ -60,9 +65,6 @@ const ACHIEVEMENTS_TITLE = '成就墙 · Playground Arcade';
 
 /** Full local key that holds the versioned achievement progress. */
 const ACHIEVEMENT_KEY = `${SAVE_FILE_KEY_PREFIX}${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
-
-/** Session-scoped key the network probe uses to survive page navigations. */
-const NETWORK_PROBE_KEY = '__achievements_e2e_network_probe__';
 
 /**
  * Seeded progress for the shared cases.
@@ -138,17 +140,6 @@ const NARROW_VIEWPORT = { width: 320, height: 640 } as const;
 /** Allowed sub-pixel slack for scroll-width and layout comparisons. */
 const SCROLL_SLACK_PX = 1;
 
-interface NetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow extends Window {
-  __achievementsNetworkProbe?: NetworkProbeState;
-}
-
 interface WallBadgeSnapshot {
   readonly id: string;
   readonly state: string | null;
@@ -184,159 +175,6 @@ interface StoredAchievementPayload {
   readonly version?: number;
   readonly plays?: Readonly<Record<string, number>>;
   readonly dailyDays?: number;
-}
-
-/**
- * Install fetch / XMLHttpRequest / WebSocket counters before the first
- * navigation.
- *
- * The counters persist in `sessionStorage`, so a flow that navigates between
- * `#/achievements`, `#/games/...` and `#/records` measures every document, not
- * just the last one. Only calls the page's own scripts make are counted;
- * document, module and image loads go through the browser network stack. The
- * counters are exercised once by {@link verifyNetworkProbe}, so a zero cannot
- * come from a wrapper that never ran.
- */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript((storageKey) => {
-    const empty = (): NetworkProbeState => ({
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    });
-    const read = (): NetworkProbeState => {
-      try {
-        const raw = sessionStorage.getItem(storageKey);
-        if (raw !== null) {
-          return JSON.parse(raw) as NetworkProbeState;
-        }
-      } catch {
-        // A context that denies sessionStorage still gets an in-document probe.
-      }
-      return empty();
-    };
-
-    const probe = read();
-    (window as unknown as NetworkProbeWindow).__achievementsNetworkProbe = probe;
-    const persist = (): void => {
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(probe));
-      } catch {
-        // Persistence is a bonus; the in-document counters keep working.
-      }
-    };
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      persist();
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      persist();
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        persist();
-        return Reflect.construct(target, args);
-      },
-    });
-  }, NETWORK_PROBE_KEY);
-}
-
-function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__achievementsNetworkProbe;
-    if (!probe) {
-      throw new Error('the achievements network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-/** Assert no page-level fetch, XHR or WebSocket happened across the flow. */
-async function expectNoNetworkCalls(page: Page, label: string): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(
-    probe.fetch,
-    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.xhr,
-    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
-}
-
-/**
- * Exercise all three counters once, after the zero assertion, so the zeros are
- * proven to come from live wrappers rather than probes that never ran.
- */
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  const before = await readNetworkProbe(page);
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,achievements-network-probe').catch(
-      () => undefined,
-    );
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,achievements-network-probe');
-    } catch {
-      // Counting happens in `open`; a rejected data: URL still proves it ran.
-    }
-    try {
-      // Invalid on purpose: the proxy counts the construction before the
-      // browser rejects the URL, so no connection is attempted.
-      new WebSocket('not-a-url');
-    } catch {
-      // The constructor throw is expected and is why no socket escapes.
-    }
-  });
-  const after = await readNetworkProbe(page);
-  expect(after.fetch, 'the fetch probe must count the self-test fetch').toBe(
-    before.fetch + 1,
-  );
-  expect(after.xhr, 'the XHR probe must count the self-test open').toBe(
-    before.xhr + 1,
-  );
-  expect(
-    after.websocket,
-    'the WebSocket probe must count the self-test construction',
-  ).toBe(before.websocket + 1);
 }
 
 /**

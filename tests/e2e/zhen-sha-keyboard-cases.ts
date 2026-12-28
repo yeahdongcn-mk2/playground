@@ -7,6 +7,11 @@ import {
   readState,
   type ZhenShaDebugApiWithSettlement,
 } from './zhen-sha-helpers';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Shared Zhen Sha keyboard closed loop.
@@ -37,17 +42,6 @@ const TICKS_TO_CHARGE = Math.ceil(HOLD_TO_CHARGE_MS / FIXED_STEP_MS);
 const BETWEEN_PERFECT_STEPS = TELEGRAPH_TICKS + RECOVERY_TICKS - 1;
 const KEYBOARD_VIEWPORT = { width: 375, height: 667 } as const;
 const MIN_TOUCH_TARGET = 44;
-
-interface NetworkProbe {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow extends Window {
-  __zhenShaKeyboardNetworkProbe?: NetworkProbe;
-}
 
 interface KeyboardProbeWindow extends Window {
   __zhenShaKeyboardClicks?: number;
@@ -81,146 +75,6 @@ function watchConsole(page: Page): string[] {
     }
   });
   return errors;
-}
-
-/** Install fetch / XHR / WebSocket counters before the first navigation. */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe: NetworkProbe = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as NetworkProbeWindow).__zhenShaKeyboardNetworkProbe =
-      probe;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
-/** Read the counters of the probe installed by {@link installNetworkProbe}. */
-function readNetworkProbe(page: Page): Promise<NetworkProbe> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__zhenShaKeyboardNetworkProbe;
-    if (!probe) {
-      throw new Error('the zhen-sha keyboard network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-/** Clear the counters after the probe self-test. */
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__zhenShaKeyboardNetworkProbe;
-    if (!probe) {
-      throw new Error('the zhen-sha keyboard network probe is not installed');
-    }
-    probe.fetch = 0;
-    probe.xhr = 0;
-    probe.websocket = 0;
-    probe.urls.length = 0;
-  });
-}
-
-/**
- * Prove all three counters are wired before measuring the flow. The `data:`
- * fetch and XHR `open` stay local; constructing WebSocket without arguments is
- * rejected synchronously by WebIDL after the proxy has counted it, so no
- * socket or console error is created.
- */
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  await resetNetworkProbe(page);
-  const websocketRejected = await page.evaluate(async () => {
-    await fetch('data:text/plain,zhen-sha-keyboard-probe').catch(
-      () => undefined,
-    );
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,zhen-sha-keyboard-probe');
-    } catch {
-      // Counting happens in `open`; a platform rejecting the data: URL still
-      // proves the wrapper ran.
-    }
-    try {
-      Reflect.construct(window.WebSocket as unknown as Function, []);
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  expect(
-    websocketRejected,
-    'the WebSocket self-test must fail before it can connect',
-  ).toBe(true);
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
-  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
-  expect(
-    probe.websocket,
-    'the WebSocket probe must count the self-test construction',
-  ).toBe(1);
-  await resetNetworkProbe(page);
-}
-
-/** Assert no page-level fetch, XHR or WebSocket happened since the last reset. */
-async function expectNoNetworkCalls(page: Page, label: string): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(
-    probe.fetch,
-    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.xhr,
-    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
 }
 
 /**
