@@ -5,15 +5,15 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Structural guard for the PWA offline semantics in the user and
- * implementation docs (Issue #873, task t2).
+ * implementation docs (Issue #873, task t2; update semantics #2113).
  *
  * README.md and docs/framework.md repeat the same five-clause contract, but
  * this guard never snapshots either whole file: it slices the browser
  * coverage section out of each document first. A clause deleted from one
  * document therefore cannot hide behind the same words in an unrelated
  * section or in the other document. The mutation tests at the bottom run the
- * checker against edited copies, so a checker that silently stops checking
- * cannot pass.
+ * checker against edited copies, so deleting any required update fact or
+ * adding back an old update sentence fails the guard.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -42,9 +42,44 @@ const ENTRY_PATHS = [
 const SHARED_MODULE = 'tests/e2e/pwa-offline-cases.ts';
 
 /**
+ * Required facts of the user-confirmed update semantics (#2109-#2112) that
+ * clause 4 must state: wait -> prompt -> user click -> PWA_SKIP_WAITING /
+ * skipWaiting -> reload only this tab, plus dismiss, multi-tab, resume,
+ * offline and no new storage key or page request constraints.
+ */
+const UPDATE_CLAUSE_TERMS = [
+  '等待',
+  '提示',
+  '新版本已就绪',
+  '刷新升级',
+  'PWA_SKIP_WAITING',
+  'skipWaiting',
+  '只重载当前标签页',
+  '稍后',
+  '当前页面会话隐藏',
+  '其他标签页不自动重载',
+  '六款游戏',
+  '续玩可恢复',
+  '离线冷启动不退化',
+  '不新增存储键',
+  '页面请求',
+  '`cacheName`',
+  '版本信号',
+] as const;
+
+/** Old update wording that contradicts the user-confirmed prompt. */
+const STALE_UPDATE_PHRASES: readonly (readonly [string, RegExp])[] = [
+  ['页面不调用 `skipWaiting`', /不调用\s*`?skipWaiting`?/u],
+  ['页面从不提示', /页面(?:从不|不|不会)(?:主动)?提示/u],
+  ['页面从不刷新', /页面(?:从不|不|不会)(?:自动)?刷新/u],
+  ['不自动刷新', /不自动刷新/u],
+  ['关闭所有旧页面', /关闭(?:所有|全部)旧页面/u],
+];
+
+/**
  * Required terms per numbered clause, in order. Each list is the semantic
  * core of one clause: a rewording that drops a game, the online-first
- * requirement, the no-reconnect boundary, the cacheName signal or the
+ * requirement, the no-reconnect boundary, the update prompt contract or the
  * non-cached traffic class fails the guard.
  */
 const CLAUSE_TERMS: readonly (readonly string[])[] = [
@@ -62,7 +97,7 @@ const CLAUSE_TERMS: readonly (readonly string[])[] = [
     '可玩',
   ],
   ['`#/online/minesweeper`', '降级提示', '不自动恢复重连', '恢复不在本单范围'],
-  ['关闭所有旧页面', '新 worker', '激活', '`cacheName`', '版本信号'],
+  UPDATE_CLAUSE_TERMS,
   ['`/ws`', '非 GET', '跨域', '不缓存'],
 ];
 
@@ -226,6 +261,14 @@ function collectProblems(readme: string, framework: string): string[] {
         problems.push(`${document.name} 的 PWA 离线语义缺少 WebKit 限制说明：${term}`);
       }
     }
+
+    for (const [phrase, pattern] of STALE_UPDATE_PHRASES) {
+      if (pattern.test(document.text)) {
+        problems.push(
+          `${document.name} 仍包含旧更新语义「${phrase}」；应改为等待新版本提示、用户点「刷新升级」才 skipWaiting 并只重载当前标签页`,
+        );
+      }
+    }
   }
 
   if (STALE_BOUNDARY.test(framework)) {
@@ -243,6 +286,20 @@ function collectProblems(readme: string, framework: string): string[] {
     }
     if (!sectionOne.includes('「PWA 离线语义」')) {
       problems.push('docs/framework.md 第 1 节没有指向「PWA 离线语义」段落');
+    }
+    for (const term of [
+      '等待新版本时页面显示',
+      '「新版本已就绪」',
+      '「刷新升级」',
+      '`skipWaiting`',
+      '只重载当前标签页',
+      '「稍后」',
+      '当前页面会话隐藏',
+      '其他标签页不自动重载',
+    ]) {
+      if (!sectionOne.includes(term)) {
+        problems.push(`docs/framework.md 第 1 节缺少更新语义：${term}`);
+      }
     }
   }
 
@@ -283,9 +340,69 @@ describe('PWA 离线语义文档守卫', () => {
   it('docs/framework.md 第 1 节不再把 PWA 离线缓存列为不包含', () => {
     const sectionOne = sectionBody(FRAMEWORK, FRAMEWORK_SECTION_ONE) ?? '';
     expect(sectionOne).toContain('PWA 离线缓存已包含');
+    expect(sectionOne).toContain('等待新版本时页面显示');
+    expect(sectionOne).toContain('「新版本已就绪」');
+    expect(sectionOne).toContain('「刷新升级」');
+    expect(sectionOne).toContain('`skipWaiting`');
+    expect(sectionOne).toContain('只重载当前标签页');
+    expect(sectionOne).toContain('「稍后」');
+    expect(sectionOne).toContain('当前页面会话隐藏');
+    expect(sectionOne).toContain('其他标签页不自动重载');
     expect(sectionOne).toContain('12.1');
     expect(sectionOne).toContain('「PWA 离线语义」');
     expect(sectionOne).not.toMatch(STALE_BOUNDARY);
+  });
+
+  it('第 4 条缺少任一更新语义事实后守卫都会失败', () => {
+    for (const [name, document, heading] of [
+      ['README.md', README, README_HEADING],
+      ['docs/framework.md', FRAMEWORK, FRAMEWORK_HEADING],
+    ] as const) {
+      const section = sectionBody(document, heading) ?? '';
+      const clause = pwaClauses(section).find((candidate) => candidate.number === 4);
+      expect(clause, `${name} 应有 PWA 离线语义第 4 条`).toBeDefined();
+      const line = clause?.line ?? '';
+      for (const term of UPDATE_CLAUSE_TERMS) {
+        const mutatedLine = line.split(term).join('');
+        expect(mutatedLine, `${name} 第 4 条应包含「${term}」`).not.toBe(line);
+        const mutated = document.replace(line, mutatedLine);
+        const problems =
+          name === 'README.md'
+            ? collectProblems(mutated, FRAMEWORK)
+            : collectProblems(README, mutated);
+        expect(
+          problems,
+          `${name} 删除第 4 条事实「${term}」后守卫没有失败`,
+        ).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining(`第 4 条缺少必需内容：${term}`),
+          ]),
+        );
+      }
+    }
+  });
+
+  it('把任一旧更新语义加回来后守卫都会失败', () => {
+    for (const [name, document] of [
+      ['README.md', README],
+      ['docs/framework.md', FRAMEWORK],
+    ] as const) {
+      for (const [phrase] of STALE_UPDATE_PHRASES) {
+        const mutated = `${document}\n\n旧说明：${phrase}。\n`;
+        const problems =
+          name === 'README.md'
+            ? collectProblems(mutated, FRAMEWORK)
+            : collectProblems(README, mutated);
+        expect(
+          problems,
+          `${name} 加回旧表述「${phrase}」后守卫没有失败`,
+        ).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining(`仍包含旧更新语义「${phrase}」`),
+          ]),
+        );
+      }
+    }
   });
 
   it('删除任一条语义、删除任一入口或改回旧写法后守卫都会失败', () => {
