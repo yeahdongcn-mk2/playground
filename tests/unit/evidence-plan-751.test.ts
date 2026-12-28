@@ -828,6 +828,8 @@ const FIXTURE_FILES = {
   'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
   'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
   'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
+  'scripts/generate-playbook.ts': 'export const fixture = "generate-playbook";\n',
+  'scripts/playbook/render.ts': 'export const fixture = "playbook-render";\n',
 } as const;
 
 interface ExpectedTree {
@@ -952,6 +954,8 @@ describe('evidence/plan-751 provenance', () => {
       'scripts/generate-pwa.mjs',
       'scripts/lib/pwa-build.mjs',
       'scripts/pwa',
+      'scripts/generate-playbook.ts',
+      'scripts/playbook',
     ]);
 
     const files = Object.keys(AFTER_PRODUCT_TREE_FILES).sort();

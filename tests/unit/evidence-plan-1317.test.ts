@@ -1858,6 +1858,8 @@ describe('evidence/plan-1317 provenance and environment', () => {
       'scripts/generate-pwa.mjs',
       'scripts/lib/pwa-build.mjs',
       'scripts/pwa',
+      'scripts/generate-playbook.ts',
+      'scripts/playbook',
     ]);
 
     const isProductPath = (path: string): boolean =>

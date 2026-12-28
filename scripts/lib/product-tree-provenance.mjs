@@ -17,14 +17,16 @@
  *
  * The controlled `BUILD_SCRIPT_ROOTS` entries cover only the `scripts/` files
  * the production build actually reads or executes: `vite.config.ts` imports
- * `scripts/lib/pages-deploy.mjs`, and the capture build runs
- * `scripts/generate-pwa.mjs`, which reads `scripts/lib/pwa-build.mjs` and
- * `scripts/pwa/` (`sw-template.js`). Capture, CI and developer tooling scripts
- * elsewhere under `scripts/` are deliberately excluded so unrelated tooling
- * edits do not invalidate evidence digests. A build-script root that is absent
- * from a historical fixed archive (for example a commit that predates the PWA
- * files) is skipped; any file that exists is hashed, so adding, editing or
- * removing a build script changes the manifest and digest.
+ * `scripts/lib/pages-deploy.mjs`; the build also runs
+ * `scripts/generate-playbook.ts`, which reads `scripts/playbook/` (`render.ts`,
+ * `content/*` and `types.ts`), and `scripts/generate-pwa.mjs`, which reads
+ * `scripts/lib/pwa-build.mjs` and `scripts/pwa/` (`sw-template.js`). Capture,
+ * CI and developer tooling scripts elsewhere under `scripts/` are deliberately
+ * excluded so unrelated tooling edits do not invalidate evidence digests. A
+ * build-script root that is absent from a historical fixed archive (for
+ * example a commit that predates the PWA or playbook files) is skipped; any
+ * file that exists is hashed, so adding, editing or removing a build script
+ * changes the manifest and digest.
  *
  * The manifest format is:
  *
@@ -60,6 +62,8 @@ export const BUILD_SCRIPT_ROOTS = Object.freeze([
   'scripts/generate-pwa.mjs',
   'scripts/lib/pwa-build.mjs',
   'scripts/pwa',
+  'scripts/generate-playbook.ts',
+  'scripts/playbook',
 ]);
 
 /** Build inputs whose bytes decide the preview the screenshots capture. */

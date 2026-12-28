@@ -1389,6 +1389,11 @@ describe('evidence/plan-1103/capture provenance', () => {
 
 const EXCLUDED_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
+const MISSING_HISTORICAL_BUILD_ROOTS = new Set([
+  'scripts/generate-playbook.ts',
+  'scripts/playbook',
+]);
+
 /** Small product fixture that still covers every `PRODUCT_TREE_ROOTS` entry. */
 const FIXTURE_FILES = {
   'index.html': '<!doctype html><title>provenance fixture</title>\n',
@@ -1402,6 +1407,8 @@ const FIXTURE_FILES = {
   'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
   'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
   'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
+  'scripts/generate-playbook.ts': 'export const fixture = "generate-playbook";\n',
+  'scripts/playbook/render.ts': 'export const fixture = "playbook-render";\n',
 } as const;
 
 interface ExpectedTree {
@@ -1496,6 +1503,8 @@ describe('evidence/plan-1103/provenance', () => {
       'scripts/generate-pwa.mjs',
       'scripts/lib/pwa-build.mjs',
       'scripts/pwa',
+      'scripts/generate-playbook.ts',
+      'scripts/playbook',
     ]);
 
     for (const [files, expectedCount, label] of [
@@ -1506,10 +1515,14 @@ describe('evidence/plan-1103/provenance', () => {
       expect(paths, `${label} 固定清单的文件数`).toHaveLength(expectedCount);
       expect(paths.filter((file) => EXCLUDED_FILE.test(file))).toEqual([]);
       for (const root of PRODUCT_TREE_ROOTS) {
-        expect(
-          paths.some((file) => file === root || file.startsWith(`${root}/`)),
-          `${label} 固定清单缺少构建输入 ${root}`,
-        ).toBe(true);
+        const present = paths.some(
+          (file) => file === root || file.startsWith(`${root}/`),
+        );
+        if (MISSING_HISTORICAL_BUILD_ROOTS.has(root)) {
+          expect(present, `${label} 历史归档不应包含 ${root}`).toBe(false);
+          continue;
+        }
+        expect(present, `${label} 固定清单缺少构建输入 ${root}`).toBe(true);
       }
       for (const [file, fileSha256] of Object.entries(files)) {
         expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
