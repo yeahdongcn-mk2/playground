@@ -26,6 +26,7 @@ import {
   snapshotPlaygroundStorage,
   startRoundWithSaveActivity,
   verifyResumeDailyDates,
+  waitForPlaygroundStorageSnapshot,
   type ResumeGameId,
 } from './resume-cross-mode';
 import {
@@ -1399,7 +1400,25 @@ export function definePwaUpdateCases(): void {
             localStorage.setItem('playground:v1:settings.volume', '0.37');
             localStorage.setItem('playground:v1:unrelated.marker', 'keep-me');
           });
+          const expectedStorage = await snapshotPlaygroundStorage(page);
+          expect(
+            expectedStorage,
+            'the clicked tab must store the complete sentinel set',
+          ).toMatchObject({
+            'playground:v1:snake.run': '{"stale":"two-tab-sentinel"}',
+            'playground:v1:settings.volume': '0.37',
+            'playground:v1:unrelated.marker': 'keep-me',
+          });
+          // The idle tab shares localStorage with the clicked tab but can see
+          // a multi-key write partially until its renderer catches up. Wait
+          // for its complete snapshot before capturing the baseline it must
+          // still match after the upgrade.
+          await waitForPlaygroundStorageSnapshot(other, expectedStorage);
           const storageBefore = await snapshotPlaygroundStorage(other);
+          expect(
+            storageBefore,
+            'the idle tab must capture the complete shared storage baseline',
+          ).toEqual(expectedStorage);
 
           const otherNavigations: string[] = [];
           other.on('framenavigated', (frame) => {
