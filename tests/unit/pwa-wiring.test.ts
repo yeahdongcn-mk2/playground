@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGE_JSON_PATH = 'package.json';
+const PLAYBOOK_GENERATOR = 'scripts/generate-playbook.ts';
 const GENERATOR = 'scripts/generate-pwa.mjs';
 const CHECKER = 'scripts/check-pwa.mjs';
 
@@ -35,12 +36,13 @@ function andChain(script: string): string[] {
 }
 
 describe('PWA build wiring', () => {
-  it('runs typecheck, Vite and the PWA generator in that order', () => {
+  it('runs typecheck, Vite, the playbook generator and the PWA generator in that order', () => {
     const steps = andChain(SCRIPTS.build ?? '');
 
     expect(steps, `${PACKAGE_JSON_PATH} build chain`).toEqual([
       'tsc --noEmit',
       'vite build',
+      `tsx ${PLAYBOOK_GENERATOR}`,
       `node ${GENERATOR}`,
     ]);
   });
