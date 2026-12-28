@@ -188,9 +188,14 @@ describe('flaky policy docs', () => {
 
     // The verify job runs in the pinned image and no longer installs browsers.
     expect(verifyImage).toBe(pinned.reference);
-    expect(jobTimeout).toBe(30);
+    expect(jobTimeout).toBe(45);
     expect(section).toContain(pinned.reference);
     expect(section).toContain(`${jobTimeout} 分钟`);
+    // Issue #2143 raised only the verify job budget (30 -> 45 minutes); the
+    // verify-specific policy descriptions must track the workflow value.
+    expect(POLICY).toContain(`\`ci.yml\` 的 ${jobTimeout} 分钟超时`);
+    expect(section).toContain(`远低于 ${jobTimeout} 分钟预算`);
+    expect(section).toContain(`\`verify\` 的 job 名与 ${jobTimeout} 分钟预算`);
 
     // The container needs host IPC for Chromium's shared-memory use, and the
     // pre-commit install must bootstrap pip for the image's Python: both the
@@ -254,6 +259,10 @@ describe('flaky policy docs', () => {
     expect(watchContainerOptions.split(/\s+/)).toContain('--ipc=host');
     expect(watchTimeout).toBe(30);
     expect(section).toContain(`${watchTimeout} 分钟`);
+    expect(section).toContain(`\`flake-watch\` job 的 ${watchTimeout} 分钟预算`);
+    expect(section).toContain(
+      `\`verify\` ${jobTimeout} 分钟 / \`flake-watch\` ${watchTimeout} 分钟`,
+    );
 
     for (const removed of [
       'Configure apt Acquire retries and timeouts',
