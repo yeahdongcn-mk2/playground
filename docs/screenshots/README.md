@@ -1629,3 +1629,13 @@ npm run screenshots:container -- screenshots
 - **证据**：设置页 `#/settings` × Before / After × 1440×1000 / 320×640 共 4 张配对截图，另加 After 确认区展开 × 两视口共 2 张，合计 6 张真实 Chromium 截图（滚动到页面底部 / 确认区以展示「本机数据」卡）。固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 内由两棵固定归档树真实构建并截图，**不是 mockup**，不是当前工作树混采；Before 2 张断言无入口、无确认区且既有控件可见；After 4 张断言按钮文案、`aria-expanded`、确认区说明与不删键、两个确认按钮与触发按钮命中区 ≥44×44 CSS px、320×640 无横向滚动、确认区不遮挡既有控件且焦点顺序自然，并验证取消 / Escape 只收起并把焦点归还入口、确认立即禁用且只清 `playground:v1:` 键并播报「已清空 3 条」、全程不刷新不导航不联网，数据见 [`capture-report.json`](../../evidence/plan-2135/capture-report.json)。
 - **固定归档展开与复采**：`mkdir -p .plan/plan-2135-before .plan/plan-2135-after`、`git archive 7f78af7e | tar -x -C .plan/plan-2135-before`、`git archive eb262c4d | tar -x -C .plan/plan-2135-after`，然后 `npm run deps:worktree` 与 `npm run screenshots:container -- evidence/plan-2135/capture.mjs`；证据来自两棵固定归档树（Before `7f78af7e`、After `eb262c4d`），不是当前工作树。
 - **结构守卫**：`tests/unit/evidence-plan-2135.test.ts` 只读校验 6 张 PNG 的清单 / 尺寸 / 字节 / sha256、证据 README 的相对链接与复采命令、两份固定产品树 provenance、报告中的布局 / 交互断言、固定 commit 与本节索引。
+
+## 清空本机数据 Before/After 来源索引（Issue #2137 / 子任务 t2）
+
+本节只索引 [`evidence/plan-2137/`](../../evidence/plan-2137/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。
+
+- **同一固定产品树**：Before 与 After 共用固定产品提交 `c4f814f91bdfc202c958644426a4e04f6184ec40`（`c4f814f9`，`origin/main` 可达；#2136 设置页接线合并提交 #2150），产品树 digest `6c63d297fc28f590bbd281953bd9b4203b519f9868b8ffd859ad9908d63ecbde`（185 个文件）。Before 在这棵树上预置 41 个 `playground:v1:` 键（六款游戏最高分 / 难度 / 未完成续玩 / lastPlayed、战绩册、每日打卡、成就、幽灵、镇煞教学与设置），After 在同一棵树上通过 `#/settings` 两步确认清空后重采；比较的是本机数据状态，不是两个代码基线。
+- **证据**：设置页顶部与清空区、大厅、六款游戏入口及扫雷最高用时 × Before / After × 1440×1000 / 320×640 共 40 张真实 Chromium 截图；固定 Playwright 容器内由同一棵归档树真实构建并截图，**不是 mockup**，不是当前工作树混采。数据见 [`capture-report.json`](../../evidence/plan-2137/capture-report.json)，复现见证据 README。
+- **断言**：两视口无横向滚动、可见按钮与游戏卡片命中区 ≥44×44 CSS px、清空确认区键盘可达且焦点可见、清空后 `playground:v1:` 键数为 0、两个非前缀键原样保留、零 fetch / XHR / WebSocket、无重载、无页面或控制台错误；全部 Before / After 配对均有可见差异。
+- **固定归档展开与复采**：`mkdir -p .plan/plan-2137-product`、`git archive c4f814f91bdfc202c958644426a4e04f6184ec40 | tar -x -C .plan/plan-2137-product`，然后 `npm run deps:worktree` 与 `npm run screenshots:container -- evidence/plan-2137/capture.mjs`；证据来自同一棵固定归档树，不是当前工作树。
+- **结构守卫**：`tests/unit/evidence-plan-2137.test.ts` 只读校验 40 张 PNG 的尺寸 / 字节 / sha256、证据 README 的相对链接与表格、固定产品树 provenance、报告中的状态 / 布局 / 交互断言、固定 commit 与本节索引。
