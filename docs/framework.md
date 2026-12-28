@@ -829,7 +829,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 9547 个用例（含 skipped）；`npm run test:e2e` 698 passed（桌面 310 + 手机 198 + WebKit 190）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 9547 个用例（含 skipped）；`npm run test:e2e` 704 passed（桌面 312 + 手机 200 + WebKit 192）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
@@ -856,6 +856,8 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 - `#/about` 闭环由桌面 `tests/e2e/about.spec.ts`、Chromium 手机 `tests/e2e/about.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/about.mobile.webkit.spec.ts` 只接线，全部断言共用 `tests/e2e/about-cases.ts` 的 `defineAboutCases()`：从大厅「这个街机厅是怎么造的」入口进入 `#/about`，断言「共享框架做了什么」「三步跑起来」与 `about-next-game` 占位卡，再点「返回大厅」回到 `#/`；同一条用例还断言入口与返回链接 ≥44px、320×640 无横向滚动、全程零 fetch / XHR / WebSocket（探针先自检）且无 console error。
 
 - `#/settings` 闭环由桌面 `tests/e2e/settings.spec.ts`、Chromium 手机 `tests/e2e/settings.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/settings.mobile.webkit.spec.ts` 只接线，全部断言共用 `tests/e2e/settings-cases.ts` 的 `defineSettingsCases()`：从大厅顶栏 `enter-settings` 进入 `#/settings`，断言默认音效 on / 音量 100 / 动画 system、`settings-home` 返回大厅、控件可访问名称与 ≥44px 触控目标、320×640 无横向滚动、全程零 fetch / XHR / WebSocket（探针先自检）且无 console error；把音量改 50、动画改「始终减弱」、音效改 off 后断言 `playground:v1:settings.volume` / `settings.motion` / `settings.sound` 写入并在刷新后保持，顶栏 `sound-toggle` 的 `aria-pressed` 与 `settings-sound` 双向同步；覆盖 motion=system/reduce × 媒体 no-preference/reduce 下的根元素 `data-motion` 与代表性过渡，并用 `page.addInitScript` 注入可观测 `AudioContext` 桩断言音量 50 的 gain 峰值为 100 的一半、音量 0 不产生振荡器。
+
+- `#/settings` 的清空本机数据闭环由桌面 `tests/e2e/clear-local-data.spec.ts`、Chromium 手机 `tests/e2e/clear-local-data.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/clear-local-data.mobile.webkit.spec.ts` 只接线，全部断言共用 `tests/e2e/clear-local-data-cases.ts` 的 `defineClearLocalDataCases()`：首次导航前预置全部已知 `playground:v1:` 键（六款游戏最高分 / 难度 / 可恢复续玩、战绩、每日、成就、幽灵、设置与最近游玩）及非前缀对照键，断言不确认 / 取消 / Escape 不改任何键值；确认后只清 `playground:v1:` 前缀、非前缀原样保留，状态区播报清空数量、确认按钮禁用、无 console error、零 fetch / XHR / WebSocket 且不刷新 / 不导航；刷新后仍为空，大厅每日 / 战绩 / 成就 / 幽灵 / 最近游玩入口为空态，六款游戏打开无旧续玩与旧最高分并恢复默认难度、扫雷无旧成绩、镇煞显示新手提示、设置恢复音量 100 / 音效 on / 动画 system 且顶栏喇叭可用；并断言 320×640 与 1440×1000 无横向滚动、按钮命中区 ≥44px、确认区可键盘操作且焦点可见。
 
 - 大厅次入口的「今日」进度由桌面 `tests/e2e/hub-today.spec.ts`、Chromium 手机 `tests/e2e/hub-today.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/hub-today.mobile.webkit.spec.ts` 只接线，全部断言共用 `tests/e2e/hub-today-cases.ts` 的 `defineHubTodayCases()`：固定 2026-12-08 的「今天」，用 `page.addInitScript` 在应用启动前预置 `daily.history` / `report.history` / `achievement.progress`，分别断言未打（只另存别的日期、0 条、0/18）与已打（今日打卡、2 条、7/18）两种状态；三个入口都是普通 `<a>`（`#/daily` / `#/records` / `#/achievements`），320×640 无横向滚动且触控高度 ≥44px。
 
