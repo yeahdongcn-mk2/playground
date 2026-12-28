@@ -197,6 +197,20 @@ describe('flaky policy docs', () => {
     expect(section).toContain(`远低于 ${jobTimeout} 分钟预算`);
     expect(section).toContain(`\`verify\` 的 job 名与 ${jobTimeout} 分钟预算`);
 
+    // The screenshots README repeats the verify budget four times; every copy
+    // must track the workflow value so a future timeout change cannot drift.
+    const screenshotReadmeTimeouts = [
+      ...SCREENSHOTS_README.matchAll(/`verify` 的 `timeout-minutes` 为 (\d+)/g),
+    ].map((match) => Number(match[1]));
+    expect(screenshotReadmeTimeouts).toEqual([jobTimeout, jobTimeout]);
+    const screenshotReadmeStepTimeouts = [
+      ...SCREENSHOTS_README.matchAll(/`verify` 的 `timeout-minutes: (\d+)`/g),
+    ].map((match) => Number(match[1]));
+    expect(screenshotReadmeStepTimeouts).toEqual([jobTimeout]);
+    expect(SCREENSHOTS_README).toContain(
+      `${jobTimeout} 分钟 timeout 仍有充足余量`,
+    );
+
     // The container needs host IPC for Chromium's shared-memory use, and the
     // pre-commit install must bootstrap pip for the image's Python: both the
     // image's own pip and setup-python's container ssl are unusable
