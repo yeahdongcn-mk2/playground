@@ -1861,6 +1861,288 @@ describe('App settings route', () => {
   });
 });
 
+describe('App settings local-data reset wiring', () => {
+  const SETTINGS_SOUND_KEY = 'playground:v1:settings.sound';
+  const SETTINGS_VOLUME_KEY = 'playground:v1:settings.volume';
+  const SETTINGS_MOTION_KEY = 'playground:v1:settings.motion';
+  const OTHER_NAMESPACE_KEYS = {
+    'other-app:keep': 'keep',
+    'playground:v10:keep': 'v10',
+    'playground:v1': 'no-colon',
+  } as const;
+  const GAME_IDS = [
+    'snake',
+    'tetris',
+    '2048',
+    'breakout',
+    'minesweeper',
+    'zhen-sha',
+  ] as const;
+
+  function storageSnapshot(): Array<readonly [string, string | null]> {
+    return Array.from({ length: window.localStorage.length }, (_, index) => {
+      const key = window.localStorage.key(index) ?? '';
+      return [key, window.localStorage.getItem(key)] as const;
+    }).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  }
+
+  function prefixKeys(): string[] {
+    return Array.from({ length: window.localStorage.length }, (_, index) => {
+      return window.localStorage.key(index) ?? '';
+    })
+      .filter((key) => key.startsWith('playground:v1:'))
+      .sort();
+  }
+
+  function otherNamespaceSnapshot(): Array<readonly [string, string | null]> {
+    return Object.entries(OTHER_NAMESPACE_KEYS).sort(([left], [right]) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    );
+  }
+
+  function settingsInput(root: ParentNode, testId: string): HTMLInputElement {
+    const input = root.querySelector<HTMLInputElement>(
+      `#view [data-testid="${testId}"]`,
+    );
+    expect(input, `missing settings input ${testId}`).not.toBeNull();
+    return input as HTMLInputElement;
+  }
+
+  function soundToggle(root: HTMLElement): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      '[data-testid="sound-toggle"]',
+    );
+    if (button === null) {
+      throw new Error('missing sound-toggle');
+    }
+    return button;
+  }
+
+  function audioOf(app: App): AudioService {
+    return (app as unknown as { readonly audio: AudioService }).audio;
+  }
+
+  function confirmClear(root: HTMLElement): void {
+    root
+      .querySelector<HTMLButtonElement>('#view [data-testid="settings-reset"]')
+      ?.click();
+    root
+      .querySelector<HTMLButtonElement>(
+        '#view [data-testid="settings-reset-confirm-yes"]',
+      )
+      ?.click();
+  }
+
+  function seedPlaygroundData(): void {
+    for (const gameId of GAME_IDS) {
+      window.localStorage.setItem(`playground:v1:${gameId}.lastPlayed`, '2000');
+      window.localStorage.setItem(`playground:v1:${gameId}.difficulty`, 'hard');
+      window.localStorage.setItem(`playground:v1:${gameId}.best.normal`, '42');
+      window.localStorage.setItem(`playground:v1:${gameId}.run`, '{}');
+    }
+    window.localStorage.setItem('playground:v1:minesweeper.scores', '{}');
+  }
+
+  it('clears every playground:v1: key, preserves other namespaces and syncs the shell to defaults in place', async () => {
+    stubMotionMedia(false);
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
+    window.localStorage.setItem(SETTINGS_VOLUME_KEY, '25');
+    window.localStorage.setItem(SETTINGS_MOTION_KEY, 'reduce');
+    seedDailyRecord();
+    seedReportHistory();
+    seedAchievementProgress();
+    seedGhostLedger();
+    seedPlaygroundData();
+    for (const [key, value] of Object.entries(OTHER_NAMESPACE_KEYS)) {
+      window.localStorage.setItem(key, value);
+    }
+    const prefixCount = prefixKeys().length;
+    let reloads = 0;
+    const { root, app } = await startAt('#/settings', {
+      reload: () => {
+        reloads += 1;
+      },
+    });
+    await waitForSettingsPage(root);
+    const audio = audioOf(app);
+    const refresh = vi.spyOn(app.settings, 'refresh');
+    const titleBefore = document.title;
+    const hashBefore = window.location.hash;
+
+    expect(prefixCount).toBeGreaterThan(0);
+    expect(settingsInput(root, 'settings-sound').checked).toBe(false);
+    expect(settingsInput(root, 'settings-volume').value).toBe('25');
+    expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(true);
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
+    expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(audio.enabled).toBe(false);
+    expect(audio.volume).toBe(25);
+
+    confirmClear(root);
+
+    expect(
+      root.querySelector('#view [data-testid="settings-reset-status"]')
+        ?.textContent,
+    ).toBe(`已清空 ${prefixCount} 条`);
+    expect(prefixKeys()).toEqual([]);
+    expect(storageSnapshot()).toEqual(otherNamespaceSnapshot());
+    expect(settingsInput(root, 'settings-sound').checked).toBe(true);
+    expect(
+      settingsInput(root, 'settings-sound').getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(settingsInput(root, 'settings-volume').value).toBe('100');
+    expect(
+      root.querySelector('#view [data-testid="settings-volume-value"]')
+        ?.textContent,
+    ).toBe('100');
+    expect(settingsInput(root, 'settings-motion-system').checked).toBe(true);
+    expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(false);
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
+    expect(soundToggle(root).title).toBe('关闭音效');
+    expect(document.documentElement.dataset.motion).toBe('system');
+    expect(audio.enabled).toBe(true);
+    expect(audio.volume).toBe(100);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // No reload, no navigation and no default settings keys written back.
+    expect(reloads).toBe(0);
+    expect(window.location.hash).toBe(hashBefore);
+    expect(root.dataset.route).toBe('settings');
+    expect(document.title).toBe(titleBefore);
+    expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBeNull();
+    expect(window.localStorage.getItem(SETTINGS_VOLUME_KEY)).toBeNull();
+    expect(window.localStorage.getItem(SETTINGS_MOTION_KEY)).toBeNull();
+  });
+
+  it('reports a failed clear without refreshing settings, rewriting storage or navigating', async () => {
+    stubMotionMedia(false);
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
+    window.localStorage.setItem(SETTINGS_VOLUME_KEY, '20');
+    window.localStorage.setItem(SETTINGS_MOTION_KEY, 'reduce');
+    seedPlaygroundData();
+    window.localStorage.setItem('other-app:keep', 'keep');
+    const before = storageSnapshot();
+    let reloads = 0;
+    const { root, app } = await startAt('#/settings', {
+      reload: () => {
+        reloads += 1;
+      },
+    });
+    await waitForSettingsPage(root);
+    const audio = audioOf(app);
+    const refresh = vi.spyOn(app.settings, 'refresh');
+    const titleBefore = document.title;
+    const hashBefore = window.location.hash;
+    const removeItem = vi
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => {
+        throw new Error('storage remove denied');
+      });
+
+    confirmClear(root);
+
+    expect(removeItem).toHaveBeenCalled();
+    expect(
+      root.querySelector('#view [data-testid="settings-reset-alert"]')
+        ?.textContent,
+    ).toBe('清空失败，请重试');
+    expect(
+      root.querySelector('#view [data-testid="settings-reset-status"]')
+        ?.textContent,
+    ).toBe('');
+    expect(
+      root.querySelector<HTMLButtonElement>(
+        '#view [data-testid="settings-reset-confirm-yes"]',
+      )?.disabled,
+    ).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(storageSnapshot()).toEqual(before);
+    expect(settingsInput(root, 'settings-sound').checked).toBe(false);
+    expect(settingsInput(root, 'settings-volume').value).toBe('20');
+    expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(true);
+    expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
+    expect(soundToggle(root).getAttribute('aria-label')).toBe('开启音效');
+    expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(audio.enabled).toBe(false);
+    expect(audio.volume).toBe(20);
+    expect(reloads).toBe(0);
+    expect(window.location.hash).toBe(hashBefore);
+    expect(root.dataset.route).toBe('settings');
+    expect(document.title).toBe(titleBefore);
+  });
+
+  it('re-reads the empty-storage lobby summary after a successful clear', async () => {
+    stubMotionMedia(false);
+    window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
+    window.localStorage.setItem(SETTINGS_VOLUME_KEY, '30');
+    window.localStorage.setItem(SETTINGS_MOTION_KEY, 'reduce');
+    seedDailyRecord();
+    seedReportHistory();
+    seedAchievementProgress();
+    seedGhostLedger();
+    seedPlaygroundData();
+    window.localStorage.setItem('other-app:keep', 'keep');
+    window.localStorage.setItem('playground:v10:keep', 'v10');
+    const prefixCount = prefixKeys().length;
+
+    const { root } = await startAt('#/', { now: () => dailyNoon() });
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(
+      root.querySelector('[data-testid="enter-daily"]')?.textContent,
+    ).toContain('已打');
+    expect(
+      root.querySelector('[data-testid="enter-records"]')?.textContent,
+    ).toContain('2 条');
+    expect(
+      root.querySelector('[data-testid="enter-achievements"]')?.textContent,
+    ).toContain('5/18');
+    expect(root.querySelector('[data-testid="hub-ghost"]')).not.toBeNull();
+    for (const gameId of GAME_IDS) {
+      expect(
+        root.querySelector(`[data-testid="game-card-${gameId}"]`)?.textContent,
+      ).not.toContain('还没玩过');
+    }
+
+    navigate('#/settings');
+    await waitForSettingsPage(root);
+    confirmClear(root);
+    expect(
+      root.querySelector('#view [data-testid="settings-reset-status"]')
+        ?.textContent,
+    ).toBe(`已清空 ${prefixCount} 条`);
+    expect(prefixKeys()).toEqual([]);
+    expect(storageSnapshot()).toEqual([
+      ['other-app:keep', 'keep'],
+      ['playground:v10:keep', 'v10'],
+    ]);
+
+    navigate('#/');
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(
+      root.querySelector('[data-testid="enter-daily"]')?.textContent,
+    ).toContain('未打');
+    expect(
+      root.querySelector('[data-testid="enter-records"]')?.textContent,
+    ).toContain('0 条');
+    expect(
+      root.querySelector('[data-testid="enter-achievements"]')?.textContent,
+    ).toContain('0/18');
+    expect(root.querySelector('[data-testid="hub-ghost"]')).toBeNull();
+    for (const gameId of GAME_IDS) {
+      const card = root.querySelector(`[data-testid="game-card-${gameId}"]`);
+      expect(card, `missing game card ${gameId}`).not.toBeNull();
+      expect(card?.textContent).toContain('还没玩过');
+    }
+  });
+});
+
 describe('App settings page lazy loading contract', () => {
   const APP_SOURCE = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), 'app.ts'),

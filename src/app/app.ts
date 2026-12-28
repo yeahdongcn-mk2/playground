@@ -26,6 +26,7 @@ import {
 import { formatDailyDateKey } from '../share/daily';
 import { DailyRecords } from '../share/daily-record';
 import { createGhostLedger } from '../share/ghost-ledger';
+import { resetLocalData } from '../share/local-data-reset';
 import { ReportHistory } from '../share/report-history';
 import { resolveReduceMotion } from '../share/settings';
 import { renderHub } from './hub';
@@ -663,6 +664,16 @@ export class App {
         const page = settingsModule.renderSettingsPage({
           settings: this.settings,
           audio: this.audio,
+          // Clear through the shared namespace contract; only a successful
+          // clear re-reads settings, so the subscription syncs data-motion,
+          // the header toggle and AudioService without writing defaults back.
+          clearLocalData: () => {
+            const result = resetLocalData(window.localStorage);
+            if (result.ok) {
+              this.settings.refresh();
+            }
+            return result;
+          },
         });
         this.currentSettingsPage = page;
         this.view.className = 'view view--settings';
