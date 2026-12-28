@@ -1,0 +1,310 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as networkProbe from '../e2e/network-probe';
+import {
+  NETWORK_PROBE_STORAGE_KEY,
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  readNetworkProbe,
+  resetNetworkProbe,
+  verifyNetworkProbe,
+} from '../e2e/network-probe';
+import * as snakeHelpers from '../e2e/snake-helpers';
+
+/**
+ * Guard the shared e2e network probe contract (#2153).
+ *
+ * Settings, snake and clear-local-data used to carry three copies of the same
+ * fetch / XHR / WebSocket probe, with different persistence behaviour. These
+ * tests lock the shared helper API, forbid local probe implementations from
+ * creeping back into the three modules, and prove in a jsdom document that the
+ * sessionStorage counters survive a document reload.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const HELPER_PATH = 'tests/e2e/network-probe.ts';
+
+const CONSUMERS = [
+  {
+    path: 'tests/e2e/settings-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/snake-helpers.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/clear-local-data-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+] as const;
+
+const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
+
+/** Patterns that only exist when a module still owns a private probe copy. */
+const LOCAL_PROBE_PATTERNS: readonly { pattern: RegExp; reason: string }[] = [
+  {
+    pattern: /\bXMLHttpRequest\.prototype\b/u,
+    reason: 'must not replace XMLHttpRequest.prototype',
+  },
+  {
+    pattern: /\bwindow\.fetch\s*=/u,
+    reason: 'must not wrap window.fetch',
+  },
+  {
+    pattern: /\bwindow\.WebSocket\s*=/u,
+    reason: 'must not wrap window.WebSocket',
+  },
+  {
+    pattern: /\bNativeWebSocket\b/u,
+    reason: 'must not proxy the native WebSocket',
+  },
+  {
+    pattern: /\b(?:NetworkProbeState|NetworkProbeWindow)\b/u,
+    reason: 'must not declare a local probe state type',
+  },
+  {
+    pattern: /__\w*NetworkProbe\b/u,
+    reason: 'must not keep a window-scoped probe global',
+  },
+  {
+    pattern: /\bfunction\s+(?:install|read|reset|verify)NetworkProbe\s*\(/u,
+    reason: 'must not define a local probe function',
+  },
+  {
+    pattern: /\bfunction\s+expectNoNetworkCalls\s*\(/u,
+    reason: 'must not define a local expectNoNetworkCalls function',
+  },
+];
+
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+}
+
+interface FakePage {
+  readonly page: Page;
+  /** Simulate loading a new document: fresh globals, same sessionStorage. */
+  openDocument(): void;
+  readonly baseFetch: ReturnType<typeof vi.fn>;
+  readonly baseXhrOpen: ReturnType<typeof vi.fn>;
+}
+
+/**
+ * Build the minimal `Page` surface the probe needs. `addInitScript` captures
+ * the exact function Playwright serializes; `openDocument` restores the native
+ * globals and re-runs it, which is what a reload or cross-document route switch
+ * does in a real browser.
+ */
+function createFakePage(): FakePage {
+  const baseFetch = vi.fn(() => Promise.resolve({ ok: true } as Response));
+  const baseXhrOpen = vi.fn();
+
+  class BaseWebSocket {
+    constructor(url?: string | URL) {
+      if (url === undefined) {
+        throw new TypeError('WebSocket URL is required');
+      }
+    }
+  }
+
+  let initScript: { fn: (arg: unknown) => void; arg: unknown } | undefined;
+
+  const page = {
+    addInitScript: async (fn: (arg: unknown) => void, arg: unknown) => {
+      initScript = { fn, arg };
+    },
+    evaluate: async (fn: (arg: unknown) => unknown, arg?: unknown) => fn(arg),
+  } as unknown as Page;
+
+  const openDocument = (): void => {
+    if (initScript === undefined) {
+      throw new Error('installNetworkProbe must register an init script first');
+    }
+    Object.defineProperty(window, 'fetch', {
+      configurable: true,
+      writable: true,
+      value: baseFetch,
+    });
+    XMLHttpRequest.prototype.open =
+      baseXhrOpen as unknown as typeof XMLHttpRequest.prototype.open;
+    Object.defineProperty(window, 'WebSocket', {
+      configurable: true,
+      writable: true,
+      value: BaseWebSocket,
+    });
+    initScript.fn(initScript.arg);
+  };
+
+  return { page, openDocument, baseFetch, baseXhrOpen };
+}
+
+describe('shared e2e network probe helper', () => {
+  it('exports the five shared probe functions', () => {
+    for (const name of [
+      'installNetworkProbe',
+      'readNetworkProbe',
+      'resetNetworkProbe',
+      'verifyNetworkProbe',
+      'expectNoNetworkCalls',
+    ] as const) {
+      expect(
+        typeof networkProbe[name],
+        `${name} must be exported from ${HELPER_PATH}`,
+      ).toBe('function');
+    }
+    expect(typeof NETWORK_PROBE_STORAGE_KEY).toBe('string');
+    expect(NETWORK_PROBE_STORAGE_KEY.length).toBeGreaterThan(0);
+  });
+
+  it('routes settings, snake and clear-local-data through the shared helper', () => {
+    for (const consumer of CONSUMERS) {
+      const source = read(consumer.path);
+      const clause = /import\s*\{([^}]*)\}\s*from\s*'\.\/network-probe'/u.exec(
+        source,
+      );
+      expect(
+        clause,
+        `${consumer.path} must import from ./network-probe`,
+      ).not.toBeNull();
+      const imported = new Set(
+        (clause?.[1] ?? '')
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0),
+      );
+      for (const name of consumer.imports) {
+        expect(
+          imported.has(name),
+          `${consumer.path} must import ${name} from ./network-probe`,
+        ).toBe(true);
+      }
+    }
+    expect(
+      snakeHelpers.installNetworkProbe,
+      'snake-helpers must re-export the shared installNetworkProbe',
+    ).toBe(installNetworkProbe);
+    expect(
+      snakeHelpers.verifyNetworkProbe,
+      'snake-helpers must re-export the shared verifyNetworkProbe',
+    ).toBe(verifyNetworkProbe);
+    expect(
+      snakeHelpers.expectNoNetworkCalls,
+      'snake-helpers must re-export the shared expectNoNetworkCalls',
+    ).toBe(expectNoNetworkCalls);
+  });
+
+  it('leaves no local probe implementation in the three modules', () => {
+    for (const consumer of CONSUMERS) {
+      const source = stripComments(read(consumer.path));
+      for (const { pattern, reason } of LOCAL_PROBE_PATTERNS) {
+        expect(
+          pattern.test(source),
+          `${consumer.path} ${reason}`,
+        ).toBe(false);
+      }
+      expect(
+        /\b(?:XMLHttpRequest|WebSocket|fetch)\b/u.test(source),
+        `${consumer.path} must not wrap or call fetch / XHR / WebSocket itself`,
+      ).toBe(false);
+    }
+  });
+
+  it('stores counters in sessionStorage so new documents keep them', async () => {
+    const helperSource = read(HELPER_PATH);
+    expect(helperSource).toContain('sessionStorage.getItem(probeKey)');
+    expect(helperSource).toContain(
+      'sessionStorage.setItem(probeKey, JSON.stringify(probe))',
+    );
+    expect(helperSource).toContain('addInitScript');
+    expect(helperSource).not.toMatch(/__(?:settings|snake|clear_local_data)\w*NetworkProbe/u);
+  });
+});
+
+describe('shared e2e network probe behaviour', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('keeps counts across a document reload and resets them on demand', async () => {
+    const fake = createFakePage();
+    await installNetworkProbe(fake.page);
+    fake.openDocument();
+
+    await window.fetch('/one');
+    new XMLHttpRequest().open('GET', '/two');
+    new window.WebSocket('ws://example.test/socket');
+
+    const beforeReload = await readNetworkProbe(fake.page);
+    expect(beforeReload).toEqual({
+      fetch: 1,
+      xhr: 1,
+      websocket: 1,
+      urls: ['/one', '/two', 'ws://example.test/socket'],
+    });
+
+    fake.openDocument();
+    expect(await readNetworkProbe(fake.page)).toEqual(beforeReload);
+
+    await window.fetch('/three');
+    expect(await readNetworkProbe(fake.page)).toEqual({
+      fetch: 2,
+      xhr: 1,
+      websocket: 1,
+      urls: ['/one', '/two', 'ws://example.test/socket', '/three'],
+    });
+
+    await resetNetworkProbe(fake.page);
+    expect(await readNetworkProbe(fake.page)).toEqual({
+      fetch: 0,
+      xhr: 0,
+      websocket: 0,
+      urls: [],
+    });
+  });
+
+  it('self-tests all three wrappers and rejects a recorded network call', async () => {
+    const fake = createFakePage();
+    await installNetworkProbe(fake.page);
+    fake.openDocument();
+
+    await verifyNetworkProbe(fake.page);
+    expect(await readNetworkProbe(fake.page)).toEqual({
+      fetch: 0,
+      xhr: 0,
+      websocket: 0,
+      urls: [],
+    });
+    await expectNoNetworkCalls(fake.page, 'clean flow');
+
+    await window.fetch('/leak');
+    await expect(
+      expectNoNetworkCalls(fake.page, 'leaky flow'),
+    ).rejects.toThrow('leaky flow: the app must not call fetch (/leak)');
+  });
+
+  it('starts clean from malformed persisted state and refuses reads before install', async () => {
+    const uninstalled = createFakePage();
+    await expect(readNetworkProbe(uninstalled.page)).rejects.toThrow(
+      'the network probe is not installed',
+    );
+
+    const fake = createFakePage();
+    await installNetworkProbe(fake.page);
+    sessionStorage.setItem(NETWORK_PROBE_STORAGE_KEY, 'not-json');
+    fake.openDocument();
+    await window.fetch('/fresh');
+    expect(await readNetworkProbe(fake.page)).toEqual({
+      fetch: 1,
+      xhr: 0,
+      websocket: 0,
+      urls: ['/fresh'],
+    });
+  });
+});

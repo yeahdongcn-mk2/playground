@@ -1,5 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 import type { SnakeDuelSnapshot } from '../../src/games/snake/duel';
 import type { SnakeSnapshot } from '../../src/games/snake/engine';
 
@@ -208,151 +213,8 @@ export async function writeLocalStorage(
   }, entries);
 }
 
-interface NetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow extends Window {
-  __snakeNetworkProbe?: NetworkProbeState;
-}
-
-/** Install fetch / XHR / WebSocket counters before the first navigation. */
-export async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe: NetworkProbeState = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as NetworkProbeWindow).__snakeNetworkProbe = probe;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
-function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__snakeNetworkProbe;
-    if (!probe) {
-      throw new Error('the snake network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow)
-      .__snakeNetworkProbe;
-    if (!probe) {
-      throw new Error('the snake network probe is not installed');
-    }
-    probe.fetch = 0;
-    probe.xhr = 0;
-    probe.websocket = 0;
-    probe.urls.length = 0;
-  });
-}
-
 /**
- * Prove all three counters are wired before measuring the flow. The `data:`
- * fetch and XHR `open` stay local; constructing WebSocket without arguments is
- * rejected synchronously by WebIDL after the proxy has counted it, so no
- * socket or console error is created.
+ * Re-export the shared network probe with the original snake helper names so
+ * downstream snake cases keep their existing import signatures.
  */
-export async function verifyNetworkProbe(page: Page): Promise<void> {
-  await resetNetworkProbe(page);
-  const websocketRejected = await page.evaluate(async () => {
-    await fetch('data:text/plain,snake-duel-probe').catch(() => undefined);
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,snake-duel-probe');
-    } catch {
-      // Counting happens in `open`; a platform rejecting the data: URL still
-      // proves the wrapper ran.
-    }
-    try {
-      Reflect.construct(window.WebSocket as unknown as Function, []);
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  expect(
-    websocketRejected,
-    'the WebSocket self-test must fail before it can connect',
-  ).toBe(true);
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
-  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
-  expect(
-    probe.websocket,
-    'the WebSocket probe must count the self-test construction',
-  ).toBe(1);
-  await resetNetworkProbe(page);
-}
-
-/** Assert no page-level fetch, XHR or WebSocket happened since the last reset. */
-export async function expectNoNetworkCalls(
-  page: Page,
-  label: string,
-): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(
-    probe.fetch,
-    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.xhr,
-    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
-}
+export { expectNoNetworkCalls, installNetworkProbe, verifyNetworkProbe };
