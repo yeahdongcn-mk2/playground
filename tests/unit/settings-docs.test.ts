@@ -196,7 +196,8 @@ const README_VERIFICATION_FACTS = [
   '`tests/unit/settings-docs.test.ts`',
   '`GameServices.reduceMotion` 注释',
   '取消 / Escape 不删任何键',
-  '立即恢复默认值（音效 on / 音量 100 / 动画 system）且同步外壳',
+  '立即恢复设置页默认值（音效 on / 音量 100 / 动画 system）与顶栏 `sound-toggle` 同步',
+  '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
   '不新增存储键或网络请求',
   '清空本机数据只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
   '默认值音效开 / 音量 100 / 动画跟随系统并即时同步外壳',
@@ -289,7 +290,7 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '只读写本机 `localStorage` 的 `playground:v1:settings.*` 键',
   '清空本机数据另经共享 `local-data-reset` 契约处理 `playground:v1:` 命名空间',
   '主题 / 字号 / 键位自定义仍不做',
-  '`tests/unit/settings-page.test.ts`、`src/share/local-data-reset.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts`',
+  '`tests/unit/settings-page.test.ts`、`tests/unit/local-data-reset.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts`',
   '`tests/unit/settings-docs.test.ts` 守卫本小节、第 4 / 9 节与 `README.md` 的设置文档事实',
 ] as const;
 
@@ -356,6 +357,11 @@ const FORBIDDEN_FACTS: readonly RequiredFact[] = [
   { target: 'frameworkSettings', text: '本任务不改' },
   { target: 'frameworkSettings', text: '供 #2136 接线外壳刷新' },
   { target: 'frameworkSettings', text: '设置页新增「本机数据」卡' },
+  { target: 'frameworkSettings', text: 'src/share/local-data-reset.test.ts' },
+  {
+    target: 'readmeVerification',
+    text: '同步外壳（顶栏 `sound-toggle` 与 `html[data-motion]`）',
+  },
 ];
 
 const ORIGINAL_DOCS: Docs = {
@@ -652,6 +658,26 @@ describe('设置文档守卫：改值或改路径时失败', () => {
       'readmeOverview',
       '不新增存储键或网络请求',
       '新增存储键与网络请求',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把 local-data-reset 测试写回不存在的 src/share 路径时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      'tests/unit/local-data-reset.test.ts',
+      'src/share/local-data-reset.test.ts',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把 e2e 写成断言 html[data-motion] 同步时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeVerification',
+      '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
+      '同步外壳（顶栏 `sound-toggle` 与 `html[data-motion]`）',
     );
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
   });
