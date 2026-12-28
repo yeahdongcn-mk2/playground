@@ -167,6 +167,204 @@ class ThrowingRemoveStorage extends RecordingStorage {
   }
 }
 
+interface CacheStorageStub {
+  readonly calls: string[];
+  readonly entries: Map<string, Map<string, string>>;
+  readonly api: Record<string, unknown>;
+}
+
+/**
+ * Records every Cache Storage API access and keeps an in-memory cache map so
+ * a reset that deletes or rewrites a cache is both observable and detectable.
+ */
+function createCacheStorageStub(
+  seed: ReadonlyArray<
+    readonly [string, ReadonlyArray<readonly [string, string]>]
+  > = [],
+): CacheStorageStub {
+  const calls: string[] = [];
+  const entries = new Map<string, Map<string, string>>();
+  for (const [name, initial] of seed) {
+    entries.set(name, new Map(initial));
+  }
+
+  const cache = (name: string, contents: Map<string, string>) => ({
+    async keys() {
+      calls.push(`cache.keys:${name}`);
+      return [...contents.keys()];
+    },
+    async match(request: string) {
+      calls.push(`cache.match:${name}:${request}`);
+      return contents.get(request);
+    },
+    async put(request: string, response: string) {
+      calls.push(`cache.put:${name}:${request}`);
+      contents.set(request, response);
+    },
+    async delete(request: string) {
+      calls.push(`cache.delete:${name}:${request}`);
+      return contents.delete(request);
+    },
+  });
+
+  const api: Record<string, unknown> = {
+    async keys() {
+      calls.push('caches.keys');
+      return [...entries.keys()];
+    },
+    async open(name: string) {
+      calls.push(`caches.open:${name}`);
+      let contents = entries.get(name);
+      if (contents === undefined) {
+        contents = new Map();
+        entries.set(name, contents);
+      }
+      return cache(name, contents);
+    },
+    async delete(name: string) {
+      calls.push(`caches.delete:${name}`);
+      return entries.delete(name);
+    },
+    async has(name: string) {
+      calls.push(`caches.has:${name}`);
+      return entries.has(name);
+    },
+    async match(request: string) {
+      calls.push(`caches.match:${request}`);
+      return undefined;
+    },
+  };
+
+  return { calls, entries, api };
+}
+
+interface ServiceWorkerStub {
+  readonly calls: string[];
+  readonly api: Record<string, unknown>;
+}
+
+function createServiceWorkerStub(): ServiceWorkerStub {
+  const calls: string[] = [];
+  const target: Record<PropertyKey, unknown> = {
+    controller: null,
+    ready: Promise.resolve(null),
+    register(scriptURL: string) {
+      calls.push(`navigator.serviceWorker.register:${scriptURL}`);
+      return Promise.resolve(null);
+    },
+    getRegistration(scope?: string) {
+      calls.push(`navigator.serviceWorker.getRegistration:${scope ?? ''}`);
+      return Promise.resolve(undefined);
+    },
+    getRegistrations() {
+      calls.push('navigator.serviceWorker.getRegistrations');
+      return Promise.resolve([]);
+    },
+    addEventListener(type: string) {
+      calls.push(`navigator.serviceWorker.addEventListener:${type}`);
+    },
+    removeEventListener(type: string) {
+      calls.push(`navigator.serviceWorker.removeEventListener:${type}`);
+    },
+    startMessages() {
+      calls.push('navigator.serviceWorker.startMessages');
+    },
+  };
+  const api = new Proxy(target, {
+    get(object, property, receiver) {
+      if (typeof property === 'string') {
+        calls.push(`navigator.serviceWorker.${property}`);
+      }
+      return Reflect.get(object, property, receiver);
+    },
+    has(object, property) {
+      if (typeof property === 'string') {
+        calls.push(`navigator.serviceWorker in ${property}`);
+      }
+      return Reflect.has(object, property);
+    },
+  });
+
+  return { calls, api };
+}
+
+function overrideProperty(
+  target: object,
+  key: PropertyKey,
+  descriptor: PropertyDescriptor,
+): () => void {
+  const previous = Object.getOwnPropertyDescriptor(target, key);
+  Object.defineProperty(target, key, descriptor);
+  return () => {
+    if (previous === undefined) {
+      Reflect.deleteProperty(target, key);
+    } else {
+      Object.defineProperty(target, key, previous);
+    }
+  };
+}
+
+/**
+ * Runs `run` with recording stubs for `globalThis.caches` and
+ * `navigator.serviceWorker`, restoring both afterwards. Reading either global
+ * or calling any of their methods records a call.
+ */
+function withCacheApisStubbed<T>(
+  cacheStub: CacheStorageStub,
+  serviceWorkerStub: ServiceWorkerStub,
+  run: () => T,
+): T {
+  const restoreCaches = overrideProperty(globalThis, 'caches', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      cacheStub.calls.push('globalThis.caches');
+      return cacheStub.api;
+    },
+  });
+
+  const restorers: Array<() => void> = [];
+  const serviceWorkerDescriptor: PropertyDescriptor = {
+    configurable: true,
+    enumerable: true,
+    get() {
+      serviceWorkerStub.calls.push('navigator.serviceWorker');
+      return serviceWorkerStub.api;
+    },
+  };
+  const navigatorValue = Reflect.get(globalThis, 'navigator') as
+    | object
+    | undefined;
+  if (navigatorValue === undefined) {
+    const stubNavigator: Record<string, unknown> = {};
+    Object.defineProperty(
+      stubNavigator,
+      'serviceWorker',
+      serviceWorkerDescriptor,
+    );
+    restorers.push(
+      overrideProperty(globalThis, 'navigator', {
+        configurable: true,
+        enumerable: true,
+        value: stubNavigator,
+      }),
+    );
+  } else {
+    restorers.push(
+      overrideProperty(navigatorValue, 'serviceWorker', serviceWorkerDescriptor),
+    );
+  }
+
+  try {
+    return run();
+  } finally {
+    for (const restore of restorers.reverse()) {
+      restore();
+    }
+    restoreCaches();
+  }
+}
+
 function expectFailure(result: LocalDataResetResult) {
   expect(result.ok).toBe(false);
   if (result.ok) {
@@ -386,6 +584,50 @@ describe('resetLocalData', () => {
         Object.defineProperty(globalThis, 'localStorage', descriptor);
       }
     }
+  });
+
+  it('never touches Cache Storage or Service Worker APIs while clearing prefixed keys', () => {
+    const markerName = 'playground-marker-cache';
+    const markerEntries = [
+      ['/shell', 'cached-shell'],
+      ['/index.html', 'cached-index'],
+    ] as const;
+    const cacheStub = createCacheStorageStub([[markerName, markerEntries]]);
+    const serviceWorkerStub = createServiceWorkerStub();
+    const prefixKeys = [
+      `${PREFIX}snake.best.easy`,
+      `${PREFIX}settings.sound`,
+      `${PREFIX}report.history`,
+    ] as const;
+    const keptKeys: ReadonlyArray<readonly [string, string]> = [
+      ['other-app:x', 'keep-other'],
+      ['playground:v10:x', 'keep-v10'],
+    ];
+    const storage = new RecordingStorage([
+      [prefixKeys[0], '12'],
+      keptKeys[0]!,
+      [prefixKeys[1], 'off'],
+      keptKeys[1]!,
+      [prefixKeys[2], '[]'],
+    ]);
+
+    const result = withCacheApisStubbed(cacheStub, serviceWorkerStub, () =>
+      resetLocalData(storage),
+    );
+
+    expect(result).toEqual({ ok: true, removed: prefixKeys.length });
+    expect(sortedEntries(storage)).toEqual(
+      [...keptKeys].sort(([left], [right]) => (left < right ? -1 : 1)),
+    );
+    expect(
+      storage.calls.filter((call) => call.startsWith('removeItem:')),
+    ).toEqual(prefixKeys.map((key) => `removeItem:${key}`));
+    expect(cacheStub.calls).toEqual([]);
+    expect(serviceWorkerStub.calls).toEqual([]);
+    expect([...cacheStub.entries.keys()]).toEqual([markerName]);
+    expect([...cacheStub.entries.get(markerName)!.entries()]).toEqual(
+      markerEntries.map(([request, response]) => [request, response]),
+    );
   });
 });
 
