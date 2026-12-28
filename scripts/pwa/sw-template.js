@@ -12,9 +12,10 @@
  * - install precaches exactly the generated manifest with `cache.addAll`, so a
  *   single failed file rejects the install instead of leaving a partial cache.
  * - activate deletes every older `playground-arcade-` cache and claims the
- *   clients. The worker never takes over automatically: a new worker activates
- *   once the old pages are gone, and the cache name changing is the version
- *   signal.
+ *   clients. The worker does not activate on its own: it waits until the page
+ *   sends the exact `{ type: 'PWA_SKIP_WAITING' }` message below after the user
+ *   confirms the refresh upgrade, and then calls `self.skipWaiting()` to
+ *   activate the new version. The `cacheName` changing is the version signal.
  * - message accepts only the exact page message `{ type: 'PWA_SKIP_WAITING' }`
  *   and then calls `self.skipWaiting()`. Unknown types, empty messages and null
  *   or non-object payloads are ignored. The worker never calls `skipWaiting` on
