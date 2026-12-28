@@ -136,13 +136,23 @@ export function renderSettingsPage(
     </footer>
   `;
 
-  const byId = <T extends HTMLElement = HTMLElement>(testId: string): T =>
-    element.querySelector<T>(`[data-testid="${testId}"]`)!;
-  const soundInput = byId<HTMLInputElement>('settings-sound');
-  const volumeInput = byId<HTMLInputElement>('settings-volume');
-  const volumeValue = byId<HTMLOutputElement>('settings-volume-value');
-  const motionSystem = byId<HTMLInputElement>('settings-motion-system');
-  const motionReduce = byId<HTMLInputElement>('settings-motion-reduce');
+  const soundInput = requiredInput(element, 'settings-sound');
+  const volumeInput = requiredInput(element, 'settings-volume');
+  const volumeValue = element.querySelector<HTMLOutputElement>(
+    '[data-testid="settings-volume-value"]',
+  );
+  const motionSystem = requiredInput(element, 'settings-motion-system');
+  const motionReduce = requiredInput(element, 'settings-motion-reduce');
+  if (volumeValue === null) {
+    throw new Error('settings page is missing the volume value output');
+  }
+  const byId = <T extends HTMLElement = HTMLElement>(testId: string): T => {
+    const control = element.querySelector<T>(`[data-testid="${testId}"]`);
+    if (control === null) {
+      throw new Error(`settings page is missing [data-testid="${testId}"]`);
+    }
+    return control;
+  };
   const resetButton = byId<HTMLButtonElement>('settings-reset');
   const resetConfirm = byId('settings-reset-confirm');
   const resetYes = byId<HTMLButtonElement>('settings-reset-confirm-yes');
@@ -248,6 +258,8 @@ export function renderSettingsPage(
       resetStatus.textContent = `已清空 ${result.removed} 条`;
       closeReset();
     } else {
+      resetYes.disabled = false;
+      resetYes.focus();
       resetAlert.textContent = '清空失败，请重试';
     }
   };
@@ -280,4 +292,18 @@ export function renderSettingsPage(
       unsubscribe();
     },
   };
+}
+
+/** Look up one required control by `data-testid`. */
+function requiredInput(
+  root: ParentNode,
+  testId: string,
+): HTMLInputElement {
+  const input = root.querySelector<HTMLInputElement>(
+    `input[data-testid="${testId}"]`,
+  );
+  if (input === null) {
+    throw new Error(`settings page is missing input [data-testid="${testId}"]`);
+  }
+  return input;
 }
