@@ -15,7 +15,7 @@
 
 联机扫雷已纳入范围，由独立房间服务承载（`server/room/`、`npm run server:room`、`npm run demo` / compose，详见 [联机扫雷设计](./minesweeper-online-design.md)）；单机游戏与大厅不依赖该服务，默认发布物仍是静态 `dist/`。
 
-当前**不包含**：后端账号、排行榜、关卡编辑器、SSR、公网发布。PWA 离线缓存已包含：首次在线访问后才建立缓存、六款游戏与 `#/daily` 断网冷启动可玩、联机扫雷断网只降级、关闭全部旧页面后新版本才激活，以及 `/ws` / 非 GET / 跨域不缓存；完整语义见 12.1 节的「PWA 离线语义」。
+当前**不包含**：后端账号、排行榜、关卡编辑器、SSR、公网发布。PWA 离线缓存已包含：首次在线访问后才建立缓存、六款游戏与 `#/daily` 断网冷启动可玩、联机扫雷断网只降级、等待新版本时页面显示「新版本已就绪」提示且用户点「刷新升级」才 `skipWaiting` 并只重载当前标签页（「稍后」只在当前页面会话隐藏，其他标签页不自动重载），以及 `/ws` / 非 GET / 跨域不缓存；完整语义见 12.1 节的「PWA 离线语义」。
 
 ## 2. 技术栈
 
@@ -877,7 +877,7 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 1. **首次在线访问才建立缓存**：首次必须在线访问，并等到 Service Worker 安装完成、控制页面后，缓存才可用于断网冷启动；首次就断网冷启动不可用，必须先在线打开一次。
 2. **离线可玩范围**：六款游戏（贪食蛇 / 俄罗斯方块 / 2048 / 打砖块 / 扫雷 / 镇煞）与 `#/daily` 在断网后冷启动可玩，路由所需 chunk 随安装预缓存，不要求先逐条路由在线访问。
 3. **联机扫雷只降级**：`#/online/minesweeper` 断网只显示降级提示，不自动恢复重连；恢复不在本单范围。
-4. **更新语义**：新版本要关闭所有旧页面后由新 worker 激活，`cacheName` 变化即版本信号；页面不调用 `skipWaiting`，也不自动刷新。
+4. **更新语义**：新版本安装完成并进入等待状态后，页面显示「新版本已就绪」提示；用户点「刷新升级」才向等待中的 worker 发送 `PWA_SKIP_WAITING` 消息并让它调用 `skipWaiting`，且只重载当前标签页；「稍后」只在当前页面会话隐藏提示，其他标签页不自动重载；`cacheName` 变化仍是版本信号；刷新升级后六款游戏续玩可恢复，离线冷启动不退化，且不新增存储键或页面请求。
 5. **不缓存范围**：`/ws`、非 GET 请求与跨域请求都不缓存。
 
 三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。

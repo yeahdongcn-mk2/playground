@@ -8,9 +8,11 @@
  * missing-global guards. The silent paths assert that `console.warn` was not
  * called, so swallowing an unexpected error cannot make a gate look covered.
  * Successful registration resolves to the update controller wired to the
- * returned registration (#2110). A source assertion keeps `main.ts` wiring in
- * place — one unawaited call after `app.start()` — because that ordering is
- * what keeps a slow registration off the first screen.
+ * returned registration (#2110). A source assertion keeps the documented
+ * update-prompt contract aligned with user-confirmed apply and page-session
+ * dismiss; another keeps `main.ts` wiring in place — one unawaited call after
+ * `app.start()` — because that ordering keeps a slow registration off the
+ * first screen.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -168,6 +170,8 @@ describe('registerPwa', () => {
     const update = await registerPwa();
 
     expect(update?.updateReady).toBe(true);
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
     update?.apply();
     expect(worker.postMessage).toHaveBeenCalledWith({ type: 'PWA_SKIP_WAITING' });
     expect(reload).not.toHaveBeenCalled();
@@ -246,6 +250,40 @@ describe('registerPwa', () => {
 
     expect(register).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('src/app/pwa.ts update prompt contract', () => {
+  const pwaSource = readFileSync(join(REPO_ROOT, 'src', 'app', 'pwa.ts'), 'utf8');
+
+  it('documents the user-confirmed prompt, page-session dismiss and other tabs not reloading', () => {
+    for (const term of [
+      '新版本已就绪',
+      '「刷新升级」',
+      'PWA_SKIP_WAITING',
+      '`skipWaiting()`',
+      'reloads only the',
+      'current tab once',
+      '「稍后」',
+      'for this page',
+      'session only',
+      'another tab',
+      'does not reload',
+      '`cacheName`',
+      'version signal',
+      'six games',
+      'resumable saves',
+      'offline cold start',
+      'no storage key or page request',
+    ]) {
+      expect(pwaSource, `src/app/pwa.ts 注释应包含 ${term}`).toContain(term);
+    }
+  });
+
+  it('does not bring back stale update wording', () => {
+    expect(pwaSource).not.toMatch(
+      /不调用\s*`?skipWaiting`?|页面(?:从不|不|不会)(?:主动)?提示|页面(?:从不|不|不会)(?:自动)?刷新|不自动刷新|关闭(?:所有|全部)旧页面|never calls?\s+`?skipWaiting`?/u,
+    );
   });
 });
 

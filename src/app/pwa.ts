@@ -14,8 +14,15 @@ import type { PwaUpdatePromptEnvironment } from './pwa-update-prompt';
  * offline cache is an enhancement, not a startup requirement.
  *
  * The registered worker is handed to the update controller, which observes
- * waiting versions and applies them only when the shell explicitly calls
- * `apply()`; registration itself never applies an update or reloads the page.
+ * waiting versions and never applies one on its own. In production a waiting
+ * version makes the shell show the 「新版本已就绪」 prompt; only the user's
+ * 「刷新升级」 choice calls `apply()` to send the `PWA_SKIP_WAITING` message to
+ * the waiting worker, which calls `skipWaiting()`, and reloads only the
+ * current tab once. 「稍后」 (`dismiss()`) hides the prompt for this page
+ * session only, and another tab that applies the shared worker does not reload
+ * this page. A `cacheName` change remains the version signal; after upgrading,
+ * the six games keep resumable saves, offline cold start does not regress, and
+ * the update path adds no storage key or page request.
  */
 
 /** Inputs of the side-effect-free registration decision. */
