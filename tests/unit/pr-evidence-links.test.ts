@@ -86,6 +86,7 @@ const PURE_RULE_PATHS = [
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
   'src/share/keyboard-controls.ts',
+  'src/share/local-data-reset.ts',
   'src/share/report-history.ts',
   'src/share/report-link.ts',
   'src/share/report-summary.ts',
@@ -954,6 +955,38 @@ describe('classifyPrEvidenceChangedFile', () => {
     ]) {
       expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
       const mixedFiles = [contract, storageService, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
+  it('classifies the local-data-reset pure contract as pure-rule while real UI still requires evidence', () => {
+    const contract = 'src/share/local-data-reset.ts';
+    const contractTest = 'tests/unit/local-data-reset.test.ts';
+
+    expect(PURE_RULE_PATHS).toContain(contract);
+    expect(classifyPrEvidenceChangedFile(contract)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(contractTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([contract])).toBe(false);
+    expect(
+      requiresPrEvidenceForChangedFiles([contract, contractTest]),
+    ).toBe(false);
+
+    for (const uiPath of [
+      'src/app/app.ts',
+      'src/games/snake/snake-view.ts',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [contract, contractTest, uiPath];
       const label = mixedFiles.join(', ');
       expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
       const result = validatePrEvidenceLinks('No links.', {
