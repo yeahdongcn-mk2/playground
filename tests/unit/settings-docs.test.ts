@@ -4,17 +4,21 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Structural guard for the settings documentation contract (Issue #2032 t1).
+ * Structural guard for the settings documentation contract (Issue #2032 t1,
+ * extended by the clear-local-data close-out in Issue #2138 / subtask t0).
  *
  * The three-source contract is intentionally split by location: README.md
  * must keep the user-facing settings entry, keys, defaults, invalid-value
- * fallback, network/account limits, save round trip and Before/After evidence
- * index; docs/framework.md must keep the GameServices/audio/motion/route
- * details; src/core/game.ts must keep the mount-time reduceMotion comment.
+ * fallback, network/account limits, save round trip, clear-local-data facts
+ * and Before/After evidence index; docs/framework.md must keep the
+ * GameServices/audio/motion/route/clear-local-data details; src/core/game.ts
+ * must keep the mount-time reduceMotion comment.
  *
  * `collectProblems()` is the single checker. The mutation cases at the bottom
  * delete or alter each required fact and prove the checker fails, so a
- * rewritten document cannot silently drop one of the guarantees.
+ * rewritten document cannot silently drop one of the guarantees. The
+ * forbidden-fact cases below additionally reject stale statements that are
+ * contradicted by the merged implementation.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -149,6 +153,8 @@ const README_OVERVIEW_FACTS = [
   '存档导出 / 导入往返后设置同样立即生效',
   '设置页另有「本机数据」卡',
   '`data-testid="settings-reset"` 按钮「清空本机数据」',
+  '可一键清空本机数据',
+  '只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
   '以 `aria-expanded` 标记 `data-testid="settings-reset-confirm"` 二次确认区',
   '说明会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置且不碰其他应用数据',
   '`settings-reset-confirm-yes`「确认清空」',
@@ -156,10 +162,14 @@ const README_OVERVIEW_FACTS = [
   '`src/share/local-data-reset.ts` 共享契约',
   '调用一次并立即禁用',
   '成功由 `role="status"` 的 `settings-reset-status` 播报已清空条数',
+  '立即恢复默认值（音效 on / 音量 100 / 动画 system）且同步外壳',
   '失败由 `role="alert"` 的 `settings-reset-alert` 播报失败',
   '`settings-reset-cancel`「取消」或 Escape 只收起确认区并把焦点归还 `settings-reset`',
+  '取消 / Escape 不删任何键',
   '确认前不调用清空或删除任何键',
   '全程不刷新、不导航、不发网络请求',
+  '不新增存储键或网络请求',
+  '主题 / 字号 / 键位自定义仍不做',
 ] as const;
 
 const README_SAVE_FACTS = [
@@ -185,6 +195,13 @@ const README_VERIFICATION_FACTS = [
   '[evidence/plan-2135/README.md](evidence/plan-2135/README.md)（设置页清空本机数据）',
   '`tests/unit/settings-docs.test.ts`',
   '`GameServices.reduceMotion` 注释',
+  '取消 / Escape 不删任何键',
+  '立即恢复设置页默认值（音效 on / 音量 100 / 动画 system）与顶栏 `sound-toggle` 同步',
+  '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
+  '不新增存储键或网络请求',
+  '清空本机数据只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
+  '默认值音效开 / 音量 100 / 动画跟随系统并即时同步外壳',
+  '主题 / 字号 / 键位自定义仍不做',
 ] as const;
 
 const README_LIMITS_FACTS = [
@@ -197,9 +214,13 @@ const README_LIMITS_FACTS = [
   '没有账号、云同步或跨设备自动同步',
   '「导出存档 / 导入存档」往返并在导入后立即生效',
   '全程无网络请求',
-  '清空本机数据只覆盖本应用 `playground:v1:` 命名空间，不触碰其他应用数据',
+  '清空本机数据只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
+  '不触碰其他应用数据',
   '需二次确认、不提供撤销',
-  '确认前不删键，取消或 Escape 只收起确认区并把焦点归还入口',
+  '确认前不删键，取消 / Escape 不删任何键并只收起确认区、把焦点归还入口',
+  '确认后立即恢复默认值音效开 / 音量 100 / 动画跟随系统并同步外壳',
+  '不新增存储键或网络请求',
+  '主题 / 字号 / 键位自定义仍不做',
 ] as const;
 
 const FRAMEWORK_CONTRACT_FACTS = [
@@ -244,18 +265,23 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '音量在下一次发声按新值生效',
   '刷新路径不写回省略或非法的 `settings.sound` / `settings.motion` / `settings.volume`',
   '**本机数据清空**',
-  '设置页新增「本机数据」卡',
-  '`data-testid="settings-reset"`「清空本机数据」按钮用 `aria-expanded` 标记 `data-testid="settings-reset-confirm"` 二次确认区',
+  '设置页提供「本机数据」卡',
+  '`data-testid="settings-reset"`「清空本机数据」按钮可一键清空本机数据，用 `aria-expanded` 标记 `data-testid="settings-reset-confirm"` 二次确认区',
   '说明会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置且不碰其他应用数据',
   '`settings-reset-confirm-yes`「确认清空」经可选的 `SettingsPageOptions.clearLocalData` 回调',
   '`src/share/local-data-reset.ts` 的共享 `resetLocalData` 契约',
   '禁止自行枚举 / 删除 `localStorage` 或复制前缀规则',
   '调用一次并立即禁用',
   '成功由 `role="status"` 的 `settings-reset-status` 播报已清空条数',
+  '立即恢复默认值（音效 on / 音量 100 / 动画 system）且同步外壳',
   '失败由 `role="alert"` 的 `settings-reset-alert` 播报失败',
   '取消按钮 `settings-reset-cancel`「取消」或 Escape 只收起确认区并把焦点归还 `settings-reset`',
+  '取消 / Escape 不删任何键',
   '确认前不调用清空或删除任何键，全程不刷新页面、不导航、不发网络请求',
-  '供 #2136 接线外壳刷新，`src/app/app.ts` 本任务不改',
+  '不新增存储键或网络请求',
+  '清空只删本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
+  '外壳接线已由 #2136 合入',
+  '`SettingsPageOptions.clearLocalData` 经 `src/app/app.ts` 调用共享 `resetLocalData`，成功后只读 `SettingsService.refresh()` 同步默认值与外壳（不写回默认键，也不刷新、不导航）',
   '触发 / 确认 / 取消按钮命中区均 ≥44×44 CSS px',
   '320×640 无横向滚动，确认区不遮挡现有控件且焦点顺序自然',
   'dispose 后移除 `keydown` 监听、退订 `SettingsService` 并忽略后续事件',
@@ -263,7 +289,8 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '全程零 `fetch` / XHR / WebSocket，不需要账号',
   '只读写本机 `localStorage` 的 `playground:v1:settings.*` 键',
   '清空本机数据另经共享 `local-data-reset` 契约处理 `playground:v1:` 命名空间',
-  '`tests/unit/settings-page.test.ts`、`src/share/local-data-reset.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts`',
+  '主题 / 字号 / 键位自定义仍不做',
+  '`tests/unit/settings-page.test.ts`、`tests/unit/local-data-reset.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts`',
   '`tests/unit/settings-docs.test.ts` 守卫本小节、第 4 / 9 节与 `README.md` 的设置文档事实',
 ] as const;
 
@@ -322,6 +349,21 @@ const REQUIRED_FACTS: readonly RequiredFact[] = [
   ...factsFor('gameServices', GAME_SERVICES_FACTS),
 ];
 
+/**
+ * Stale statements that the merged implementation contradicts. The guard
+ * fails when any of them reappears in its target section.
+ */
+const FORBIDDEN_FACTS: readonly RequiredFact[] = [
+  { target: 'frameworkSettings', text: '本任务不改' },
+  { target: 'frameworkSettings', text: '供 #2136 接线外壳刷新' },
+  { target: 'frameworkSettings', text: '设置页新增「本机数据」卡' },
+  { target: 'frameworkSettings', text: 'src/share/local-data-reset.test.ts' },
+  {
+    target: 'readmeVerification',
+    text: '同步外壳（顶栏 `sound-toggle` 与 `html[data-motion]`）',
+  },
+];
+
 const ORIGINAL_DOCS: Docs = {
   readme: README,
   framework: FRAMEWORK,
@@ -376,6 +418,14 @@ function collectProblems(docs: Docs): string[] {
     const body = bodies.get(fact.target) ?? '';
     if (!body.includes(fact.text)) {
       problems.push(`${label} 缺少必需事实：${fact.text}`);
+    }
+  }
+  for (const fact of FORBIDDEN_FACTS) {
+    const spec = TARGET_SPEC_BY_ID.get(fact.target);
+    const label = spec?.label ?? fact.target;
+    const body = bodies.get(fact.target) ?? '';
+    if (body.includes(fact.text)) {
+      problems.push(`${label} 仍包含过期表述：${fact.text}`);
     }
   }
   return problems;
@@ -530,5 +580,125 @@ describe('设置文档守卫：改值或改路径时失败', () => {
       '仅首次挂载',
     );
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把清空本机数据改成清空整个 localStorage 时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeOverview',
+      '只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
+      '清空整个 `localStorage` 且清空 Service Worker 缓存',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改成清空 Service Worker 缓存时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      '不清 Service Worker 缓存',
+      '同时清空 Service Worker 缓存',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把取消 / Escape 改成会删除键值时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeLimits',
+      '取消 / Escape 不删任何键',
+      '取消 / Escape 会删除部分键',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动清空后默认值（音效 on / 音量 100 / 动画 system）时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeOverview',
+      '（音效 on / 音量 100 / 动画 system）',
+      '（音效 off / 音量 50 / 动画 reduce）',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('改动默认值音效开 / 音量 100 / 动画跟随系统的中文表述时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeLimits',
+      '默认值音效开 / 音量 100 / 动画跟随系统',
+      '默认值音效开 / 音量 50 / 动画跟随系统',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把主题 / 字号 / 键位自定义改成已支持时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      '主题 / 字号 / 键位自定义仍不做',
+      '主题 / 字号 / 键位自定义已支持',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把一键清空本机数据改成两步清空时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      '一键清空本机数据',
+      '两步清空本机数据',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把不新增存储键或网络请求改成新增时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeOverview',
+      '不新增存储键或网络请求',
+      '新增存储键与网络请求',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把 local-data-reset 测试写回不存在的 src/share 路径时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      'tests/unit/local-data-reset.test.ts',
+      'src/share/local-data-reset.test.ts',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把 e2e 写成断言 html[data-motion] 同步时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'readmeVerification',
+      '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
+      '同步外壳（顶栏 `sound-toggle` 与 `html[data-motion]`）',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把外壳接线写成 #2136 尚未合入或本任务不改时失败', () => {
+    const pending = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      '外壳接线已由 #2136 合入',
+      '外壳接线待 #2136 完成',
+    );
+    expect(collectProblems(pending).length).toBeGreaterThan(0);
+
+    const stale = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkSettings',
+      '**本机数据清空**',
+      '**本机数据清空**（`src/app/app.ts` 本任务不改）',
+    );
+    expect(
+      collectProblems(stale).some((problem) => problem.includes('本任务不改')),
+    ).toBe(true);
   });
 });
