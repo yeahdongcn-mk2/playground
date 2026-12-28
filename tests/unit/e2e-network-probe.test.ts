@@ -16,13 +16,14 @@ import {
 import * as snakeHelpers from '../e2e/snake-helpers';
 
 /**
- * Guard the shared e2e network probe contract (#2153).
+ * Guard the shared e2e network probe contract (#2153, #2155).
  *
- * Settings, snake and clear-local-data used to carry three copies of the same
- * fetch / XHR / WebSocket probe, with different persistence behaviour. These
- * tests lock the shared helper API, forbid local probe implementations from
- * creeping back into the three modules, and prove in a jsdom document that the
- * sessionStorage counters survive a document reload.
+ * Settings, snake and clear-local-data were the first three modules moved to
+ * the shared fetch / XHR / WebSocket probe; #2155 moved the remaining sixteen
+ * modules so every zero-network e2e flow uses the same persistent helper.
+ * These tests lock the shared helper API, forbid local probe implementations
+ * from creeping back into any of the nineteen modules, and prove in a jsdom
+ * document that the sessionStorage counters survive reloads and route switches.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -40,6 +41,70 @@ const CONSUMERS = [
   },
   {
     path: 'tests/e2e/clear-local-data-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/about-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/achievements-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/achievements-entry.spec.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/achievements-page.spec.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/challenge-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/classic-keyboard-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/daily-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'resetNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/ghosts-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/minesweeper-keyboard-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/pwa-update-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/records-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/save-import-a11y-helpers.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/save-transfer-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/settlement-achievement-cases.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/zhen-sha-ghost.spec.ts',
+    imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
+  },
+  {
+    path: 'tests/e2e/zhen-sha-keyboard-cases.ts',
     imports: ['expectNoNetworkCalls', 'installNetworkProbe', 'verifyNetworkProbe'],
   },
 ] as const;
@@ -163,7 +228,12 @@ describe('shared e2e network probe helper', () => {
     expect(NETWORK_PROBE_STORAGE_KEY.length).toBeGreaterThan(0);
   });
 
-  it('routes settings, snake and clear-local-data through the shared helper', () => {
+  it('routes all nineteen migrated modules through the shared helper', () => {
+    expect(CONSUMERS, 'guard every migrated module').toHaveLength(19);
+    expect(
+      new Set(CONSUMERS.map((consumer) => consumer.path)).size,
+      'each migrated module must appear once',
+    ).toBe(19);
     for (const consumer of CONSUMERS) {
       const source = read(consumer.path);
       const clause = /import\s*\{([^}]*)\}\s*from\s*'\.\/network-probe'/u.exec(
@@ -200,7 +270,7 @@ describe('shared e2e network probe helper', () => {
     ).toBe(expectNoNetworkCalls);
   });
 
-  it('leaves no local probe implementation in the three modules', () => {
+  it('leaves no local probe implementation in the nineteen modules', () => {
     for (const consumer of CONSUMERS) {
       const source = stripComments(read(consumer.path));
       for (const { pattern, reason } of LOCAL_PROBE_PATTERNS) {
@@ -249,6 +319,10 @@ describe('shared e2e network probe behaviour', () => {
       urls: ['/one', '/two', 'ws://example.test/socket'],
     });
 
+    // A hash-only game route switch stays in the same document and keeps the
+    // persisted counters; a fresh document for a new route must keep them too.
+    window.location.hash = '#/games/snake';
+    expect(await readNetworkProbe(fake.page)).toEqual(beforeReload);
     fake.openDocument();
     expect(await readNetworkProbe(fake.page)).toEqual(beforeReload);
 

@@ -47,6 +47,10 @@ import {
   openDebugGame,
   playFixedWin,
 } from './zhen-sha-helpers';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+} from './network-probe';
 
 const ACHIEVEMENT_STORAGE_KEY = 'playground:v1:achievement.progress';
 const ACHIEVEMENT_SEED_MARKER_PREFIX = 'playground:e2e:settlement-achievement-seeded:';
@@ -215,86 +219,6 @@ async function waitForAsyncSync(page: Page): Promise<void> {
         requestAnimationFrame(() => resolve());
       }),
   );
-}
-
-interface NetworkProbeCounters {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow extends Window {
-  __settlementNetworkProbe?: NetworkProbeCounters;
-}
-
-/** Count every network entry point before the app boots, like the ghosts e2e. */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const network: NetworkProbeCounters = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as NetworkProbeWindow).__settlementNetworkProbe = network;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      network.fetch += 1;
-      network.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      network.xhr += 1;
-      network.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        network.websocket += 1;
-        network.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
-async function expectZeroNetwork(page: Page, label: string): Promise<void> {
-  const network = await page.evaluate(() => {
-    const probe = (window as NetworkProbeWindow).__settlementNetworkProbe;
-    if (probe === undefined) {
-      throw new Error('the settlement network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-  const detail = network.urls.length > 0 ? ` (${network.urls.join(', ')})` : '';
-  expect(network.fetch, `${label} must not call fetch${detail}`).toBe(0);
-  expect(network.xhr, `${label} must not open an XMLHttpRequest${detail}`).toBe(0);
-  expect(network.websocket, `${label} must not open a WebSocket${detail}`).toBe(0);
 }
 
 async function expectBestPersisted(
@@ -921,7 +845,7 @@ function defineSettlementAchievementCases(
       label: string,
     ): Promise<void> {
       if (adapter.assertZeroNetwork === true) {
-        await expectZeroNetwork(page, label);
+        await expectNoNetworkCalls(page, label);
       }
     }
 

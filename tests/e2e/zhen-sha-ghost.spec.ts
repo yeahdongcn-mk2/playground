@@ -8,6 +8,11 @@ import {
   type ZhenShaDebugApiWithSettlement,
   type ZhenShaDebugStateWithSettlement,
 } from './zhen-sha-helpers';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Desktop closed loop for the Zhen Sha ghost race ("幽灵同场", Issue #1053 t4/t6).
@@ -25,20 +30,12 @@ import {
 const RECORDING_URL = '/#/games/zhen-sha?debug=1&seed=7';
 const DESKTOP_VIEWPORT = { width: 1440, height: 1000 } as const;
 
-interface NetworkProbe {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
 interface GhostDrawProbe {
   /** Every `quadraticCurveTo` call, so the ghost staff can be counted. */
   arcs: Array<{ cx: number; cy: number; x: number; y: number }>;
 }
 
 interface ProbeWindow extends Window {
-  __ghostNetworkProbe?: NetworkProbe;
   __ghostDrawProbe?: GhostDrawProbe;
 }
 
@@ -48,54 +45,15 @@ interface DebugSeamWindow {
 }
 
 /**
- * Install the zero-network counters and the canvas draw observer before any
- * app script runs. Document / script / image loads are not counted; the
+ * Install the shared zero-network probe and the canvas draw observer before
+ * any app script runs. Document / script / image loads are not counted; the
  * contract is that the app never reaches the network after load. The ghost
  * staff is the only arc whose control x is 178 and whose endpoint x is 306
  * (the player's arc ends at x 318), so the counter is specific to `drawGhost`.
  */
 async function installProbes(context: BrowserContext | Page): Promise<void> {
+  await installNetworkProbe(context as Page);
   await context.addInitScript(() => {
-    const network: NetworkProbe = { fetch: 0, xhr: 0, websocket: 0, urls: [] };
-    (window as unknown as ProbeWindow).__ghostNetworkProbe = network;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      network.fetch += 1;
-      network.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      network.xhr += 1;
-      network.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        network.websocket += 1;
-        network.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-
     const draw: GhostDrawProbe = { arcs: [] };
     (window as unknown as ProbeWindow).__ghostDrawProbe = draw;
     const nativeQuadratic = CanvasRenderingContext2D.prototype.quadraticCurveTo;
@@ -132,63 +90,6 @@ async function ghostArcCount(page: Page): Promise<number> {
     }
     return probe.arcs.filter((arc) => arc.cx === 178 && arc.x === 306).length;
   });
-}
-
-/** Read the zero-network counters installed before the page loaded. */
-async function readNetworkProbe(page: Page): Promise<NetworkProbe> {
-  return page.evaluate(() => {
-    const state = (window as unknown as ProbeWindow).__ghostNetworkProbe;
-    if (state === undefined) {
-      throw new Error('network probe is not installed');
-    }
-    return { ...state, urls: [...state.urls] };
-  });
-}
-
-/** Reset the counters so one phase can be attributed. */
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const state = (window as unknown as ProbeWindow).__ghostNetworkProbe;
-    if (state === undefined) {
-      throw new Error('network probe is not installed');
-    }
-    state.fetch = 0;
-    state.xhr = 0;
-    state.websocket = 0;
-    state.urls.length = 0;
-  });
-}
-
-/**
- * Positive control: one data: fetch and one data: XHR must increment the
- * wrappers before a zero reading is trusted. The counters are reset afterwards.
- */
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  await resetNetworkProbe(page);
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,ghost-network-probe').catch(() => undefined);
-    try {
-      new XMLHttpRequest().open('GET', 'data:text/plain,ghost-network-probe');
-    } catch {
-      // Counting happens in `open`; a platform rejecting the data: URL still
-      // proves the wrapper ran.
-    }
-  });
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, 'the fetch wrapper must count the self-test fetch').toBe(1);
-  expect(probe.xhr, 'the XHR wrapper must count the self-test open').toBe(1);
-  await resetNetworkProbe(page);
-}
-
-/** Assert no fetch / XHR / WebSocket has run since the last reset. */
-async function expectNoNetwork(page: Page, label: string): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, `${label}: must not call fetch (${probe.urls.join(', ')})`).toBe(0);
-  expect(probe.xhr, `${label}: must not open an XHR (${probe.urls.join(', ')})`).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
 }
 
 /** Collect page-level console errors; Playwright's console API is page-scoped. */
@@ -324,7 +225,7 @@ test('records a ghost, copies the link and replays it with the settlement differ
   const recordingErrors = watchConsole(page);
 
   const ghostLink = await recordGhost(page, playSlowedWin);
-  await expectNoNetwork(page, 'recording');
+  await expectNoNetworkCalls(page, 'recording');
   expect(recordingErrors, 'recording console errors').toEqual([]);
 
   const { context, replay, errors } = await openGhostInFreshContext(browser, ghostLink);
@@ -380,7 +281,7 @@ test('records a ghost, copies the link and replays it with the settlement differ
     expect(await ghostArcCount(replay), 'a finished local duel hides the ghost body').toBe(0);
     await expect(replay.getByTestId('ghost-status')).toHaveText('本局已结束');
 
-    await expectNoNetwork(replay, 'replay');
+    await expectNoNetworkCalls(replay, 'replay');
     expect(errors, 'replay console / page errors').toEqual([]);
     expect(await readDebugState(replay)).toMatchObject({ status: 'won' });
   } finally {
@@ -418,7 +319,7 @@ test('offers replay and copy together on a recording settlement, and neither in 
 
   const recordingState = await readDebugState(page);
   expect(recordingState.ghost.mode).toBe('recording');
-  await expectNoNetwork(page, 'recording settlement');
+  await expectNoNetworkCalls(page, 'recording settlement');
   expect(recordingErrors, 'recording settlement console errors').toEqual([]);
 
   // Replay mode compares only: its settlement must not offer either action.
@@ -432,7 +333,7 @@ test('offers replay and copy together on a recording settlement, and neither in 
     await expect(replay.getByTestId('ghost-action')).toHaveCount(0);
     await expect(replay.getByTestId('ghost-replay')).toHaveCount(0);
     await expect(replay.getByTestId('ghost-button')).toHaveCount(0);
-    await expectNoNetwork(replay, 'replay settlement');
+    await expectNoNetworkCalls(replay, 'replay settlement');
     expect(errors, 'replay settlement console / page errors').toEqual([]);
   } finally {
     await context.close();
@@ -448,7 +349,7 @@ test('hides an overtaken ghost and reports the fallen comparison', async ({ page
   // A ghost that never taps falls on the third hit (tick 594, applied on engine
   // step 595); the local fast parry on 180 overtakes it before it scores.
   const ghostLink = await recordGhost(page, playFixedLoss);
-  await expectNoNetwork(page, 'recording');
+  await expectNoNetworkCalls(page, 'recording');
   expect(recordingErrors, 'recording console errors').toEqual([]);
 
   const { context, replay, errors } = await openGhostInFreshContext(browser, ghostLink);
@@ -518,7 +419,7 @@ test('hides an overtaken ghost and reports the fallen comparison', async ({ page
     expect(win.status).toBe('won');
     await expect(replay.getByTestId('settlement')).toBeVisible();
     await expect(replay.getByTestId('ghost-compare')).toHaveText('他先倒下');
-    await expectNoNetwork(replay, 'overtaken replay');
+    await expectNoNetworkCalls(replay, 'overtaken replay');
     expect(errors, 'overtaken replay console / page errors').toEqual([]);
   } finally {
     await context.close();
@@ -571,6 +472,6 @@ test('keeps the main game playable for empty, malformed and cross-game ghost cod
   await expect(page.getByTestId('2048-game')).toBeVisible();
   await expect(page.getByTestId('2048-game')).toHaveAttribute('data-status', 'ready');
 
-  await expectNoNetwork(page, 'invalid ghost codes');
+  await expectNoNetworkCalls(page, 'invalid ghost codes');
   expect(errors, 'invalid ghost console errors').toEqual([]);
 });

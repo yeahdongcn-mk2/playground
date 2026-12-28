@@ -8,14 +8,16 @@ import {
   expectRecordsRoute,
   expectSeededRecords,
   followNewestRecord,
-  installNetworkProbe,
   openRecords,
   readHash,
-  readNetworkCalls,
   replayFromReport,
-  resetNetworkProbe,
   seedHistory,
 } from './records-page';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Browser-level acceptance for the read-only records page (`#/records`) and the
@@ -159,24 +161,6 @@ const ACTION_TEST_IDS = [
 /** Session marker that keeps a later reload from re-seeding best scores. */
 const BEST_SCORE_SEED_MARKER_KEY = '__records_best_scores_seeded__';
 
-/**
- * Session-scoped key the full network probe uses to survive page reloads.
- * The probe counts the app's own fetch / XHR / WebSocket traffic; document,
- * module and image loads stay in the browser network stack.
- */
-const RECORDS_NETWORK_PROBE_KEY = '__records_e2e_network_probe__';
-
-interface RecordsNetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface RecordsNetworkProbeWindow extends Window {
-  __recordsZeroNetworkProbe?: RecordsNetworkProbeState;
-}
-
 interface Box {
   readonly x: number;
   readonly y: number;
@@ -301,176 +285,6 @@ async function expectBestScores(
   }
 }
 
-/**
- * Install fetch / XMLHttpRequest / WebSocket counters before the first
- * navigation, persisted through `sessionStorage` so a reload keeps counting.
- * The counters are exercised once by {@link expectNoNetworkAndVerifyProbe}
- * after the flow's zero assertion, so a zero proves live wrappers never ran.
- */
-async function installRecordsNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript((storageKey) => {
-    const empty = (): RecordsNetworkProbeState => ({
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    });
-    const read = (): RecordsNetworkProbeState => {
-      try {
-        const raw = sessionStorage.getItem(storageKey);
-        if (raw !== null) {
-          return JSON.parse(raw) as RecordsNetworkProbeState;
-        }
-      } catch {
-        // A context that denies sessionStorage still gets an in-document probe.
-      }
-      return empty();
-    };
-
-    const probe = read();
-    (window as unknown as RecordsNetworkProbeWindow).__recordsZeroNetworkProbe =
-      probe;
-    const persist = (): void => {
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(probe));
-      } catch {
-        // Persistence is a bonus; the in-document counters keep working.
-      }
-    };
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      persist();
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      persist();
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        persist();
-        return Reflect.construct(target, args);
-      },
-    });
-  }, RECORDS_NETWORK_PROBE_KEY);
-}
-
-function readRecordsNetworkProbe(
-  page: Page,
-): Promise<RecordsNetworkProbeState> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as RecordsNetworkProbeWindow)
-      .__recordsZeroNetworkProbe;
-    if (!probe) {
-      throw new Error('the records network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-async function resetRecordsNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate((storageKey) => {
-    const probe = (window as unknown as RecordsNetworkProbeWindow)
-      .__recordsZeroNetworkProbe;
-    if (probe) {
-      probe.fetch = 0;
-      probe.xhr = 0;
-      probe.websocket = 0;
-      probe.urls = [];
-    }
-    try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify({ fetch: 0, xhr: 0, websocket: 0, urls: [] }),
-      );
-    } catch {
-      // The in-document reset above still applies without sessionStorage.
-    }
-  }, RECORDS_NETWORK_PROBE_KEY);
-}
-
-/**
- * Assert the app made zero fetch / XHR / WebSocket calls, then exercise all
- * three counters once so the zeros cannot come from dead wrappers.
- */
-async function expectNoNetworkAndVerifyProbe(
-  page: Page,
-  label: string,
-): Promise<void> {
-  const before = await readRecordsNetworkProbe(page);
-  const urls = before.urls.join(', ');
-  expect(before.fetch, `${label}: the app must not call fetch (${urls})`).toBe(
-    0,
-  );
-  expect(before.xhr, `${label}: the app must not open an XHR (${urls})`).toBe(
-    0,
-  );
-  expect(
-    before.websocket,
-    `${label}: the app must not open a WebSocket (${urls})`,
-  ).toBe(0);
-
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,records-network-probe').catch(
-      () => undefined,
-    );
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,records-network-probe');
-    } catch {
-      // Counting happens in `open`; a rejected data: URL still proves it ran.
-    }
-    try {
-      // Invalid on purpose: the proxy counts the construction before the
-      // browser rejects the URL, so no connection is attempted.
-      new WebSocket('not-a-url');
-    } catch {
-      // The constructor throw is expected and is why no socket escapes.
-    }
-  });
-  const after = await readRecordsNetworkProbe(page);
-  expect(after.fetch, 'the fetch probe must count the self-test fetch').toBe(
-    before.fetch + 1,
-  );
-  expect(after.xhr, 'the XHR probe must count the self-test open').toBe(
-    before.xhr + 1,
-  );
-  expect(
-    after.websocket,
-    'the WebSocket probe must count the self-test construction',
-  ).toBe(before.websocket + 1);
-}
-
 function boxesOverlap(left: Box, right: Box): boolean {
   const overlapX =
     Math.min(left.x + left.width, right.x + right.width) -
@@ -590,7 +404,7 @@ export function defineRecordsCases(): void {
   }) => {
     await seedHistory(page);
     await seedBestScores(page, SEEDED_BEST_SCORE_VALUES);
-    await installRecordsNetworkProbe(page);
+    await installNetworkProbe(page);
     await openRecords(page);
 
     // The records page owns the only h1 on the screen.
@@ -655,20 +469,20 @@ export function defineRecordsCases(): void {
       SEEDED_BEST_SCORE_VALUES,
       'reloading records must not rewrite best-score keys',
     );
-    await expectNoNetworkAndVerifyProbe(
+    await expectNoNetworkCalls(
       page,
       'records → report → replay → records → clear → reload',
     );
+    await verifyNetworkProbe(page);
   });
 
-  test('fits 320x640 with one h1, focusable records controls, and no fetch or XHR during the flow', async ({
+  test('fits 320x640 with one h1, focusable records controls, and no network traffic during the flow', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await seedHistory(page);
     await seedBestScores(page, BOUNDARY_BEST_SCORE_VALUES);
     await installNetworkProbe(page);
-    await installRecordsNetworkProbe(page);
     await openRecords(page);
 
     await expectNoHorizontalScroll(page, 'the records page at 320x640');
@@ -692,14 +506,10 @@ export function defineRecordsCases(): void {
     await clearButton.focus();
     await expect(clearButton).toBeFocused();
 
-    // Positive control: a real request must increment the probe, so a later
-    // zero means the flow stayed offline rather than the probe never running.
-    await page.evaluate(async () => {
-      await fetch('/');
-    });
-    expect(await readNetworkCalls(page)).toBeGreaterThan(0);
-    await resetNetworkProbe(page);
-    await resetRecordsNetworkProbe(page);
+    // Positive control: self-test all three counters and clear them again, so a
+    // later zero means the flow stayed offline rather than the probe never
+    // running.
+    await verifyNetworkProbe(page);
 
     await followNewestRecord(page);
     await replayFromReport(page, SNAKE_CARD.gameId);
@@ -725,14 +535,11 @@ export function defineRecordsCases(): void {
     );
     await expectPhoneLayout(page, BOUNDARY_EXPECTED_BEST_SCORES, false);
 
-    expect(
-      await readNetworkCalls(page),
-      'fetch / XMLHttpRequest calls during record → report → replay → records → clear',
-    ).toBe(0);
-    await expectNoNetworkAndVerifyProbe(
+    await expectNoNetworkCalls(
       page,
       '320x640 record → report → replay → records → clear',
     );
+    await verifyNetworkProbe(page);
   });
 
   test('keeps the hub records entry as a focusable anchor when scrolled into view', async ({

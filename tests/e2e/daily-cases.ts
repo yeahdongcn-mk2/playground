@@ -17,6 +17,12 @@ import {
   type DifficultyGameId,
   type DifficultyTier,
 } from './difficulty-e2e';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  resetNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Browser-level closed loop for the daily page (`#/daily`) and the hub's
@@ -111,137 +117,9 @@ interface DebugSeam {
   readonly gameId?: string;
 }
 
-interface NetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow extends Window {
-  __dailyNetworkProbe?: NetworkProbeState;
-}
-
 /** Install the fixed clock before the first navigation. */
 async function installFixedClock(page: Page): Promise<void> {
   await page.clock.setFixedTime(FIXED_TIME);
-}
-
-/** Install fetch / XHR / WebSocket counters before the first navigation. */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe: NetworkProbeState = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as NetworkProbeWindow).__dailyNetworkProbe = probe;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
-function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow).__dailyNetworkProbe;
-    if (!probe) {
-      throw new Error('the network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-/** Clear the load-time counters so only the driven flow is measured. */
-async function resetNetworkProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow).__dailyNetworkProbe;
-    if (!probe) {
-      throw new Error('the network probe is not installed');
-    }
-    probe.fetch = 0;
-    probe.xhr = 0;
-    probe.websocket = 0;
-    probe.urls.length = 0;
-  });
-}
-
-/**
- * Prove the counters are wired before the measured window starts: a `data:`
- * fetch and XHR open exercise both wrappers without touching the network.
- */
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  await resetNetworkProbe(page);
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,daily-network-probe').catch(() => undefined);
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,daily-network-probe');
-    } catch {
-      // Counting happens in `open`; a rejected data: URL still proves it ran.
-    }
-  });
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
-  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
-  await resetNetworkProbe(page);
-}
-
-/** Assert no page-level fetch, XHR or WebSocket happened since the last reset. */
-async function expectNoNetworkCalls(page: Page, label: string): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(
-    probe.fetch,
-    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.xhr,
-    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
-  ).toBe(0);
-  expect(
-    probe.websocket,
-    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
-  ).toBe(0);
 }
 
 /** True when the page installed the game debug seam, whatever its shape. */

@@ -11,6 +11,11 @@ import {
 import { ghostHref, tryEncodeGhostLink } from '../../src/share/ghost-link';
 import { formatReportTimeLabel } from '../../src/share/report-time';
 import { expect, test } from './fixtures';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Browser-level acceptance for the local ghost wall (`#/ghosts`), shared by the
@@ -176,116 +181,9 @@ async function seedLedger(page: Page): Promise<void> {
   );
 }
 
-interface NetworkCounters {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface ProbeWindow extends Window {
-  __ghostsNetworkProbe?: NetworkCounters;
-}
-
-/**
- * Install fetch / XHR / WebSocket counters before the first navigation.
- *
- * The wrappers only count calls the app makes after its own scripts start; the
- * document / chunk / image loads go through the browser network stack and are
- * not counted, so a zero here means the page stayed offline rather than the
- * wrapper never running.
- */
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const network: NetworkCounters = {
-      fetch: 0,
-      xhr: 0,
-      websocket: 0,
-      urls: [],
-    };
-    (window as unknown as ProbeWindow).__ghostsNetworkProbe = network;
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      network.fetch += 1;
-      network.urls.push(String(input));
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      network.xhr += 1;
-      network.urls.push(String(url));
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        network.websocket += 1;
-        network.urls.push(String(args[0]));
-        return Reflect.construct(target, args);
-      },
-    });
-  });
-}
-
-function readNetwork(page: Page): Promise<NetworkCounters> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as ProbeWindow).__ghostsNetworkProbe;
-    if (probe === undefined) {
-      throw new Error('the ghost wall network probe is not installed');
-    }
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
 /** Fail when the flow called any of the three network APIs. */
 async function expectZeroNetwork(page: Page, label: string): Promise<void> {
-  const network = await readNetwork(page);
-  const detail = network.urls.length > 0 ? ` (${network.urls.join(', ')})` : '';
-  expect(
-    network.fetch,
-    `${label} must not call fetch${detail}`,
-  ).toBe(0);
-  expect(
-    network.xhr,
-    `${label} must not open an XMLHttpRequest${detail}`,
-  ).toBe(0);
-  expect(
-    network.websocket,
-    `${label} must not open a WebSocket${detail}`,
-  ).toBe(0);
-}
-
-/** Positive control: a real fetch must increment the probe exactly once. */
-async function expectNetworkProbeAlive(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,ghosts-network-probe').catch(() => undefined);
-  });
-  expect(
-    (await readNetwork(page)).fetch,
-    'the fetch probe must count its self-test request',
-  ).toBe(1);
+  await expectNoNetworkCalls(page, label);
 }
 
 /** Collect console errors emitted by the app during one case. */
@@ -617,7 +515,7 @@ export function defineGhostsCases(): void {
 
     await expectZeroNetwork(page, 'ghosts list → replay');
     expect(errors, 'ghosts list → replay console errors').toEqual([]);
-    await expectNetworkProbeAlive(page);
+    await verifyNetworkProbe(page);
   });
 
   test('shows the empty state and explains how to leave a first ghost', async ({
@@ -843,7 +741,7 @@ export function defineHubGhostEntryCases(): void {
 
     await expectZeroNetwork(page, 'lobby ghost entry click and Enter replay');
     expect(errors, 'lobby ghost entry console errors').toEqual([]);
-    await expectNetworkProbeAlive(page);
+    await verifyNetworkProbe(page);
   });
 
   test('fits the 320x640 lobby first screen with the secondary entries and replay usable', async ({

@@ -39,6 +39,11 @@ import {
   readStatus as readTetrisStatus,
 } from './tetris-helpers';
 import { readState as readZhenShaState } from './zhen-sha-helpers';
+import {
+  expectNoNetworkCalls,
+  installNetworkProbe,
+  verifyNetworkProbe,
+} from './network-probe';
 
 /**
  * Real Service Worker update-prompt e2e shared by all three projects.
@@ -49,23 +54,11 @@ import { readState as readZhenShaState } from './zhen-sha-helpers';
  * and asserts the complete shell update contract in one flow.
  */
 
-const NETWORK_PROBE_KEY = 'playground:pwa-update-e2e:network';
 const APPLY_DISABLED_KEY = 'playground:pwa-update-e2e:apply-disabled';
 const DESKTOP_VIEWPORT = { width: 1440, height: 1000 } as const;
 const NARROW_VIEWPORT = { width: 320, height: 640 } as const;
 const SW_TIMEOUT_MS = 30_000;
 const UPDATE_TIMEOUT_MS = 30_000;
-
-interface NetworkProbeState {
-  fetch: number;
-  xhr: number;
-  websocket: number;
-  urls: string[];
-}
-
-interface NetworkProbeWindow {
-  __pwaUpdateNetworkProbe?: NetworkProbeState;
-}
 
 interface LayoutRect {
   left: number;
@@ -92,120 +85,6 @@ interface LayoutSnapshot {
   apply: LayoutRect | null;
   dismiss: LayoutRect | null;
   overflowing: string[];
-}
-
-async function installNetworkProbe(page: Page): Promise<void> {
-  await page.addInitScript((storageKey) => {
-    interface ProbeState {
-      fetch: number;
-      xhr: number;
-      websocket: number;
-      urls: string[];
-    }
-    interface ProbeWindow {
-      __pwaUpdateNetworkProbe?: ProbeState;
-    }
-    const empty = (): ProbeState => ({ fetch: 0, xhr: 0, websocket: 0, urls: [] });
-    const read = (): ProbeState => {
-      try {
-        const raw = sessionStorage.getItem(storageKey);
-        if (raw !== null) return JSON.parse(raw) as ProbeState;
-      } catch {
-        // A context that denies sessionStorage still keeps the in-document probe.
-      }
-      return empty();
-    };
-    const probe = read();
-    (window as unknown as ProbeWindow).__pwaUpdateNetworkProbe = probe;
-    const persist = (): void => {
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(probe));
-      } catch {
-        // Persistence is a bonus; the current document still counts calls.
-      }
-    };
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      probe.fetch += 1;
-      probe.urls.push(String(input));
-      persist();
-      return originalFetch(input, init);
-    };
-
-    const originalOpen = XMLHttpRequest.prototype.open as (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async?: boolean,
-      username?: string | null,
-      password?: string | null,
-    ) => void;
-    XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async = true,
-      username?: string | null,
-      password?: string | null,
-    ): void {
-      probe.xhr += 1;
-      probe.urls.push(String(url));
-      persist();
-      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
-    } as typeof XMLHttpRequest.prototype.open;
-
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = new Proxy(NativeWebSocket, {
-      construct(target, args) {
-        probe.websocket += 1;
-        probe.urls.push(String(args[0]));
-        persist();
-        return Reflect.construct(target, args);
-      },
-    });
-  }, NETWORK_PROBE_KEY);
-}
-
-async function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as NetworkProbeWindow).__pwaUpdateNetworkProbe;
-    if (!probe) throw new Error('the pwa update network probe is not installed');
-    return {
-      fetch: probe.fetch,
-      xhr: probe.xhr,
-      websocket: probe.websocket,
-      urls: [...probe.urls],
-    };
-  });
-}
-
-async function verifyNetworkProbe(page: Page): Promise<void> {
-  const before = await readNetworkProbe(page);
-  await page.evaluate(async () => {
-    await fetch('data:text/plain,pwa-update-network-probe').catch(() => undefined);
-    try {
-      const request = new XMLHttpRequest();
-      request.open('GET', 'data:text/plain,pwa-update-network-probe');
-    } catch {
-      // Counting happens in `open`; a rejected data: URL still proves it ran.
-    }
-    try {
-      // Invalid on purpose: the proxy counts construction before rejecting it.
-      new WebSocket('not-a-url');
-    } catch {
-      // Expected: no socket ever connects.
-    }
-  });
-  const after = await readNetworkProbe(page);
-  expect(after.fetch, 'the fetch probe must count its self-test call').toBe(
-    before.fetch + 1,
-  );
-  expect(after.xhr, 'the XHR probe must count its self-test open').toBe(before.xhr + 1);
-  expect(
-    after.websocket,
-    'the WebSocket probe must count its self-test construction',
-  ).toBe(before.websocket + 1);
 }
 
 /** Wait until the shipped v1 worker is active, controlling and not waiting. */
@@ -900,11 +779,7 @@ async function expectZeroPageNetwork(
   consoleErrors: readonly string[],
   label: string,
 ): Promise<void> {
-  const probe = await readNetworkProbe(page);
-  expect(probe.fetch, `${label}: page fetch must remain zero`).toBe(0);
-  expect(probe.xhr, `${label}: page XHR must remain zero`).toBe(0);
-  expect(probe.websocket, `${label}: page WebSocket must remain zero`).toBe(0);
-  expect(probe.urls, `${label}: page network should stay idle`).toEqual([]);
+  await expectNoNetworkCalls(page, label);
   expect(consoleErrors, `${label}: console errors`).toEqual([]);
 }
 
@@ -1255,16 +1130,7 @@ export function definePwaUpdateCases(): void {
         expect(markerCached, 'the new version cache should hold its marker asset').toBe(true);
         await expect(page.getByTestId('pwa-update')).toBeHidden();
 
-        const probe = await readNetworkProbe(page);
-        expect(
-          probe.fetch,
-          `the page must not call fetch (${probe.urls.join(', ')})`,
-        ).toBe(0);
-        expect(probe.xhr, `the page must not open an XHR (${probe.urls.join(', ')})`).toBe(0);
-        expect(
-          probe.websocket,
-          `the page must not open a WebSocket (${probe.urls.join(', ')})`,
-        ).toBe(0);
+        await expectNoNetworkCalls(page, 'the upgraded page');
         expect(consoleErrors, 'no console errors are allowed').toEqual([]);
         await verifyNetworkProbe(page);
       } finally {
