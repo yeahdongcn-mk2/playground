@@ -1,0 +1,2605 @@
+{
+  "script": "evidence/plan-2135/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2135",
+  "subtask": "t0",
+  "title": "Settings local-data reset confirmation Before / After evidence for #2135/t0",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2135/capture.mjs",
+  "baselineCommit": "7f78af7e645983b9840681894e88305660d667ea",
+  "baselineShort": "7f78af7e",
+  "afterProductCommit": "eb262c4dce457349091976075e97d637a1364f11",
+  "afterProductShort": "eb262c4d",
+  "provenance": {
+    "before": {
+      "commit": "7f78af7e645983b9840681894e88305660d667ea",
+      "short": "7f78af7e",
+      "root": ".plan/plan-2135-before",
+      "productTreeSha256": "1d7f82567caf6f29d76690f07b58f37344bbb98810c13faaeb5025089ffc9eb1",
+      "fileCount": 185
+    },
+    "after": {
+      "commit": "eb262c4dce457349091976075e97d637a1364f11",
+      "short": "eb262c4d",
+      "root": ".plan/plan-2135-after",
+      "productTreeSha256": "19c531041aed00dc5c1798111f132d73c3904c03a40edd13805596d037497af7",
+      "fileCount": 185
+    }
+  },
+  "scenario": "Both fixed product trees build and serve the real settings route; Before shows the existing settings cards only, After shows the 本机数据 card and its opened two-step confirmation. No DOM or CSS is mocked.",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenes": [
+    {
+      "id": "settings",
+      "route": "#/settings"
+    }
+  ],
+  "viewports": [
+    {
+      "id": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "id": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-settings-1440x1000.png",
+      "phase": "before",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级 稍后 SETTINGS · 设置 设置 音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "reset": null,
+        "confirm": null,
+        "confirmYes": null,
+        "confirmCancel": null,
+        "status": {
+          "found": false,
+          "role": null,
+          "text": ""
+        },
+        "alert": {
+          "found": false,
+          "role": null,
+          "text": ""
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "role": "switch",
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": 155,
+              "bottom": 199,
+              "width": 104,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 406.421875,
+              "bottom": 450.421875,
+              "width": 647.6875,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 643.84375,
+              "bottom": 687.84375,
+              "width": 706,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 697.84375,
+              "bottom": 741.84375,
+              "width": 706,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 800.84375,
+              "bottom": 846.390625,
+              "width": 760,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        ],
+        "interactive": [
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 24,
+              "right": 191.609375,
+              "top": 21,
+              "bottom": 59,
+              "width": 167.609375,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1128.875,
+              "right": 1181.65625,
+              "top": 20.46875,
+              "bottom": 59.515625,
+              "width": 52.78125,
+              "height": 39.046875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1187.65625,
+              "right": 1269.21875,
+              "top": 20.46875,
+              "bottom": 59.515625,
+              "width": 81.5625,
+              "height": 39.046875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "sound-toggle",
+            "rect": {
+              "left": 1275.21875,
+              "right": 1313.21875,
+              "top": 21,
+              "bottom": 59,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1319.21875,
+              "right": 1357.21875,
+              "top": 21,
+              "bottom": 59,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "enter-settings",
+            "rect": {
+              "left": 1363.21875,
+              "right": 1416,
+              "top": 18,
+              "bottom": 62,
+              "width": 52.78125,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-sound",
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": 155,
+              "bottom": 199,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-volume",
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 406.421875,
+              "bottom": 450.421875,
+              "width": 647.6875,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-system",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 643.84375,
+              "bottom": 687.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-reduce",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 697.84375,
+              "bottom": 741.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "settings-home",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 800.84375,
+              "bottom": 846.390625,
+              "width": 760,
+              "height": 45.546875
+            }
+          }
+        ],
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "storage": {
+          "keys": [],
+          "length": 0
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "marker": null,
+        "origin": "http://127.0.0.1:4796",
+        "url": "http://127.0.0.1:4796/#/settings"
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 162592,
+      "sha256": "1459f24992d81c327818821e2f3241e0cfd032ba6eebdd45bac8a2eeaf6a3a26",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page itself issued no fetch, XHR or WebSocket",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered its existing controls",
+          "pass": true,
+          "detail": "settingsPage=true, existing=true, keys=[]"
+        },
+        {
+          "name": "baseline has no local-data reset entry or confirmation panel",
+          "pass": true,
+          "detail": "reset=false, confirm=false, hasCopy=false"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-settings-320x640.png",
+      "phase": "before",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级 稍后 SETTINGS · 设置 设置 音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "reset": null,
+        "confirm": null,
+        "confirmYes": null,
+        "confirmCancel": null,
+        "status": {
+          "found": false,
+          "role": null,
+          "text": ""
+        },
+        "alert": {
+          "found": false,
+          "role": null,
+          "text": ""
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "role": "switch",
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -239.46875,
+              "bottom": -195.46875,
+              "width": 104,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -4.046875,
+              "bottom": 39.953125,
+              "width": 199.6875,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 239.390625,
+              "bottom": 283.390625,
+              "width": 258,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 293.390625,
+              "bottom": 337.390625,
+              "width": 258,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 376.390625,
+              "bottom": 421.9375,
+              "width": 296,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        ],
+        "interactive": [
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 12,
+              "right": 163.921875,
+              "top": 14,
+              "bottom": 52,
+              "width": 151.921875,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "sound-toggle",
+            "rect": {
+              "left": 179.21875,
+              "right": 217.21875,
+              "top": 14,
+              "bottom": 52,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 221.21875,
+              "right": 259.21875,
+              "top": 14,
+              "bottom": 52,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "enter-settings",
+            "rect": {
+              "left": 263.21875,
+              "right": 308,
+              "top": 11,
+              "bottom": 55,
+              "width": 44.78125,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-sound",
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -239.46875,
+              "bottom": -195.46875,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-volume",
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -4.046875,
+              "bottom": 39.953125,
+              "width": 199.6875,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-system",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 239.390625,
+              "bottom": 283.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-reduce",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 293.390625,
+              "bottom": 337.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "settings-home",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 376.390625,
+              "bottom": 421.9375,
+              "width": 296,
+              "height": 45.546875
+            }
+          }
+        ],
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "storage": {
+          "keys": [],
+          "length": 0
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "marker": null,
+        "origin": "http://127.0.0.1:4796",
+        "url": "http://127.0.0.1:4796/#/settings"
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 56263,
+      "sha256": "d99d9ff6fc11bc6e02c1eff10713d8ed158f6a3f9be1001c8766920e774d3ba1",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page itself issued no fetch, XHR or WebSocket",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered its existing controls",
+          "pass": true,
+          "detail": "settingsPage=true, existing=true, keys=[]"
+        },
+        {
+          "name": "baseline has no local-data reset entry or confirmation panel",
+          "pass": true,
+          "detail": "reset=false, confirm=false, hasCopy=false"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-1440x1000.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级 稍后 SETTINGS · 设置 设置 音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "reset": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset",
+          "text": "清空本机数据",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 367,
+            "right": 493.3125,
+            "top": 696.28125,
+            "bottom": 741.828125,
+            "width": 126.3125,
+            "height": 45.546875
+          },
+          "visible": true,
+          "expanded": "false",
+          "hidden": false
+        },
+        "confirm": {
+          "tagName": "DIV",
+          "type": null,
+          "testId": "settings-reset-confirm",
+          "text": "会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消",
+          "role": null,
+          "disabled": null,
+          "tabIndex": -1,
+          "rect": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visible": false,
+          "hidden": true
+        },
+        "confirmYes": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-confirm-yes",
+          "text": "确认清空",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visible": false
+        },
+        "confirmCancel": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-cancel",
+          "text": "取消",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visible": false
+        },
+        "status": {
+          "found": true,
+          "role": "status",
+          "text": ""
+        },
+        "alert": {
+          "found": true,
+          "role": "alert",
+          "text": ""
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "role": "switch",
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -8,
+              "bottom": 36,
+              "width": 104,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 243.421875,
+              "bottom": 287.421875,
+              "width": 647.6875,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 480.84375,
+              "bottom": 524.84375,
+              "width": 706,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 534.84375,
+              "bottom": 578.84375,
+              "width": 706,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 800.828125,
+              "bottom": 846.375,
+              "width": 760,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        ],
+        "interactive": [
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 24,
+              "right": 191.609375,
+              "top": 21,
+              "bottom": 59,
+              "width": 167.609375,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1128.875,
+              "right": 1181.65625,
+              "top": 20.46875,
+              "bottom": 59.515625,
+              "width": 52.78125,
+              "height": 39.046875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1187.65625,
+              "right": 1269.21875,
+              "top": 20.46875,
+              "bottom": 59.515625,
+              "width": 81.5625,
+              "height": 39.046875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "sound-toggle",
+            "rect": {
+              "left": 1275.21875,
+              "right": 1313.21875,
+              "top": 21,
+              "bottom": 59,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1319.21875,
+              "right": 1357.21875,
+              "top": 21,
+              "bottom": 59,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "enter-settings",
+            "rect": {
+              "left": 1363.21875,
+              "right": 1416,
+              "top": 18,
+              "bottom": 62,
+              "width": 52.78125,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-sound",
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -8,
+              "bottom": 36,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-volume",
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 243.421875,
+              "bottom": 287.421875,
+              "width": 647.6875,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-system",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 480.84375,
+              "bottom": 524.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-reduce",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 534.84375,
+              "bottom": 578.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset",
+            "rect": {
+              "left": 367,
+              "right": 493.3125,
+              "top": 696.28125,
+              "bottom": 741.828125,
+              "width": 126.3125,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "settings-home",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 800.828125,
+              "bottom": 846.375,
+              "width": 760,
+              "height": 45.546875
+            }
+          }
+        ],
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "storage": {
+          "keys": [],
+          "length": 0
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "marker": null,
+        "origin": "http://127.0.0.1:4797",
+        "url": "http://127.0.0.1:4797/#/settings"
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 129073,
+      "sha256": "1e781593a060c467857c7dd9fa904d9de5a75e7efc1d690a7db5f5b22524f9a5",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page itself issued no fetch, XHR or WebSocket",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered its existing controls",
+          "pass": true,
+          "detail": "settingsPage=true, existing=true, keys=[]"
+        },
+        {
+          "name": "After default renders the 本机数据 card entry with collapsed confirmation",
+          "pass": true,
+          "detail": "{\"reset\":{\"tagName\":\"BUTTON\",\"type\":\"button\",\"testId\":\"settings-reset\",\"text\":\"清空本机数据\",\"role\":null,\"disabled\":false,\"tabIndex\":0,\"rect\":{\"left\":367,\"right\":493.3125,\"top\":696.28125,\"bottom\":741.828125,\"width\":126.3125,\"height\":45.546875},\"visible\":true,\"expanded\":\"false\",\"hidden\":false},\"confirmHidden\":true,\"yes\":\"确认清空\",\"cancel\":\"取消\"}"
+        },
+        {
+          "name": "status and alert live regions exist with their roles and stay empty",
+          "pass": true,
+          "detail": "{\"status\":{\"found\":true,\"role\":\"status\",\"text\":\"\"},\"alert\":{\"found\":true,\"role\":\"alert\",\"text\":\"\"}}"
+        },
+        {
+          "name": "Reset trigger hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "126.3125x45.546875"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-confirm-1440x1000.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "confirm",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级 稍后 SETTINGS · 设置 设置 音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "reset": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset",
+          "text": "清空本机数据",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 367,
+            "right": 493.3125,
+            "top": 695.28125,
+            "bottom": 740.828125,
+            "width": 126.3125,
+            "height": 45.546875
+          },
+          "visible": true,
+          "expanded": "true",
+          "hidden": false
+        },
+        "confirm": {
+          "tagName": "DIV",
+          "type": null,
+          "testId": "settings-reset-confirm",
+          "text": "会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消",
+          "role": null,
+          "disabled": null,
+          "tabIndex": -1,
+          "rect": {
+            "left": 367,
+            "right": 1073,
+            "top": 759.828125,
+            "bottom": 879.390625,
+            "width": 706,
+            "height": 119.5625
+          },
+          "visible": true,
+          "hidden": false
+        },
+        "confirmYes": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-confirm-yes",
+          "text": "确认清空",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 388,
+            "right": 715,
+            "top": 812.84375,
+            "bottom": 858.390625,
+            "width": 327,
+            "height": 45.546875
+          },
+          "visible": true
+        },
+        "confirmCancel": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-cancel",
+          "text": "取消",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 725,
+            "right": 1052,
+            "top": 812.84375,
+            "bottom": 858.390625,
+            "width": 327,
+            "height": 45.546875
+          },
+          "visible": true
+        },
+        "status": {
+          "found": true,
+          "role": "status",
+          "text": ""
+        },
+        "alert": {
+          "found": true,
+          "role": "alert",
+          "text": ""
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "role": "switch",
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -8,
+              "bottom": 36,
+              "width": 104,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 243.421875,
+              "bottom": 287.421875,
+              "width": 647.6875,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 480.84375,
+              "bottom": 524.84375,
+              "width": 706,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 534.84375,
+              "bottom": 578.84375,
+              "width": 706,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 938.390625,
+              "bottom": 983.9375,
+              "width": 760,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        ],
+        "interactive": [
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 24,
+              "right": 191.609375,
+              "top": 21,
+              "bottom": 59,
+              "width": 167.609375,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1128.875,
+              "right": 1181.65625,
+              "top": 20.46875,
+              "bottom": 59.515625,
+              "width": 52.78125,
+              "height": 39.046875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1187.65625,
+              "right": 1269.21875,
+              "top": 20.46875,
+              "bottom": 59.515625,
+              "width": 81.5625,
+              "height": 39.046875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "sound-toggle",
+            "rect": {
+              "left": 1275.21875,
+              "right": 1313.21875,
+              "top": 21,
+              "bottom": 59,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 1319.21875,
+              "right": 1357.21875,
+              "top": 21,
+              "bottom": 59,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "enter-settings",
+            "rect": {
+              "left": 1363.21875,
+              "right": 1416,
+              "top": 18,
+              "bottom": 62,
+              "width": 52.78125,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-sound",
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -8,
+              "bottom": 36,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-volume",
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 243.421875,
+              "bottom": 287.421875,
+              "width": 647.6875,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-system",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 480.84375,
+              "bottom": 524.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-reduce",
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 534.84375,
+              "bottom": 578.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset",
+            "rect": {
+              "left": 367,
+              "right": 493.3125,
+              "top": 695.28125,
+              "bottom": 740.828125,
+              "width": 126.3125,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset-confirm-yes",
+            "rect": {
+              "left": 388,
+              "right": 715,
+              "top": 812.84375,
+              "bottom": 858.390625,
+              "width": 327,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset-cancel",
+            "rect": {
+              "left": 725,
+              "right": 1052,
+              "top": 812.84375,
+              "bottom": 858.390625,
+              "width": 327,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "settings-home",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 938.390625,
+              "bottom": 983.9375,
+              "width": 760,
+              "height": 45.546875
+            }
+          }
+        ],
+        "activeElement": {
+          "tagName": "BUTTON",
+          "testId": "settings-reset"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "storage": {
+          "keys": [
+            "playground:v1:report.history",
+            "playground:v1:snake.best.normal"
+          ],
+          "length": 2
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "marker": null,
+        "origin": "http://127.0.0.1:4797",
+        "url": "http://127.0.0.1:4797/#/settings"
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 108730,
+      "sha256": "f6efc4116d6192c874772f0476fbe1e2947b0bc23577690a93a1c086b3ba97ae",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page itself issued no fetch, XHR or WebSocket",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered its existing controls",
+          "pass": true,
+          "detail": "settingsPage=true, existing=true, keys=[\"playground:v1:report.history\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "opened confirmation explains the deleted data and keeps the reset trigger marked",
+          "pass": true,
+          "detail": "expanded=true, hidden=false, text=\"会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消\""
+        },
+        {
+          "name": "confirmation buttons are native enabled buttons named 确认清空 and 取消",
+          "pass": true,
+          "detail": "{\"yes\":{\"tagName\":\"BUTTON\",\"type\":\"button\",\"testId\":\"settings-reset-confirm-yes\",\"text\":\"确认清空\",\"role\":null,\"disabled\":false,\"tabIndex\":0,\"rect\":{\"left\":388,\"right\":715,\"top\":812.84375,\"bottom\":858.390625,\"width\":327,\"height\":45.546875},\"visible\":true},\"cancel\":{\"tagName\":\"BUTTON\",\"type\":\"button\",\"testId\":\"settings-reset-cancel\",\"text\":\"取消\",\"role\":null,\"disabled\":false,\"tabIndex\":0,\"rect\":{\"left\":725,\"right\":1052,\"top\":812.84375,\"bottom\":858.390625,\"width\":327,\"height\":45.546875},\"visible\":true}}"
+        },
+        {
+          "name": "status and alert live regions keep their roles and stay empty before confirmation",
+          "pass": true,
+          "detail": "{\"status\":{\"found\":true,\"role\":\"status\",\"text\":\"\"},\"alert\":{\"found\":true,\"role\":\"alert\",\"text\":\"\"}}"
+        },
+        {
+          "name": "Reset trigger hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "126.3125x45.546875"
+        },
+        {
+          "name": "Confirm button hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "327x45.546875"
+        },
+        {
+          "name": "Cancel button hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "327x45.546875"
+        },
+        {
+          "name": "opening the confirmation keeps focus on the reset trigger",
+          "pass": true,
+          "detail": "active=BUTTON testid=settings-reset"
+        },
+        {
+          "name": "confirmation panel does not overlap existing settings controls",
+          "pass": true,
+          "detail": "checked 5 controls"
+        },
+        {
+          "name": "opening the confirmation deleted no local storage keys",
+          "pass": true,
+          "detail": "[\"playground:v1:report.history\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-320x640.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级 稍后 SETTINGS · 设置 设置 音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "reset": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset",
+          "text": "清空本机数据",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 31,
+            "right": 289,
+            "top": 291.828125,
+            "bottom": 337.375,
+            "width": 258,
+            "height": 45.546875
+          },
+          "visible": true,
+          "expanded": "false",
+          "hidden": false
+        },
+        "confirm": {
+          "tagName": "DIV",
+          "type": null,
+          "testId": "settings-reset-confirm",
+          "text": "会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消",
+          "role": null,
+          "disabled": null,
+          "tabIndex": -1,
+          "rect": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visible": false,
+          "hidden": true
+        },
+        "confirmYes": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-confirm-yes",
+          "text": "确认清空",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visible": false
+        },
+        "confirmCancel": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-cancel",
+          "text": "取消",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visible": false
+        },
+        "status": {
+          "found": true,
+          "role": "status",
+          "text": ""
+        },
+        "alert": {
+          "found": true,
+          "role": "alert",
+          "text": ""
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "role": "switch",
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -386.46875,
+              "bottom": -342.46875,
+              "width": 104,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -151.046875,
+              "bottom": -107.046875,
+              "width": 199.6875,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 92.390625,
+              "bottom": 136.390625,
+              "width": 258,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 146.390625,
+              "bottom": 190.390625,
+              "width": 258,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 376.375,
+              "bottom": 421.921875,
+              "width": 296,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        ],
+        "interactive": [
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 12,
+              "right": 163.921875,
+              "top": 14,
+              "bottom": 52,
+              "width": 151.921875,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "sound-toggle",
+            "rect": {
+              "left": 179.21875,
+              "right": 217.21875,
+              "top": 14,
+              "bottom": 52,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 221.21875,
+              "right": 259.21875,
+              "top": 14,
+              "bottom": 52,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "enter-settings",
+            "rect": {
+              "left": 263.21875,
+              "right": 308,
+              "top": 11,
+              "bottom": 55,
+              "width": 44.78125,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-sound",
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -386.46875,
+              "bottom": -342.46875,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-volume",
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -151.046875,
+              "bottom": -107.046875,
+              "width": 199.6875,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-system",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 92.390625,
+              "bottom": 136.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-reduce",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 146.390625,
+              "bottom": 190.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 291.828125,
+              "bottom": 337.375,
+              "width": 258,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "settings-home",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 376.375,
+              "bottom": 421.921875,
+              "width": 296,
+              "height": 45.546875
+            }
+          }
+        ],
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "storage": {
+          "keys": [],
+          "length": 0
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "marker": null,
+        "origin": "http://127.0.0.1:4797",
+        "url": "http://127.0.0.1:4797/#/settings"
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 53547,
+      "sha256": "79ea28bb1f28cc9b8d9a9ba9dc70f5c42d8251be57c1adb7f9243590b6dcbc09",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page itself issued no fetch, XHR or WebSocket",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered its existing controls",
+          "pass": true,
+          "detail": "settingsPage=true, existing=true, keys=[]"
+        },
+        {
+          "name": "After default renders the 本机数据 card entry with collapsed confirmation",
+          "pass": true,
+          "detail": "{\"reset\":{\"tagName\":\"BUTTON\",\"type\":\"button\",\"testId\":\"settings-reset\",\"text\":\"清空本机数据\",\"role\":null,\"disabled\":false,\"tabIndex\":0,\"rect\":{\"left\":31,\"right\":289,\"top\":291.828125,\"bottom\":337.375,\"width\":258,\"height\":45.546875},\"visible\":true,\"expanded\":\"false\",\"hidden\":false},\"confirmHidden\":true,\"yes\":\"确认清空\",\"cancel\":\"取消\"}"
+        },
+        {
+          "name": "status and alert live regions exist with their roles and stay empty",
+          "pass": true,
+          "detail": "{\"status\":{\"found\":true,\"role\":\"status\",\"text\":\"\"},\"alert\":{\"found\":true,\"role\":\"alert\",\"text\":\"\"}}"
+        },
+        {
+          "name": "Reset trigger hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x45.546875"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-confirm-320x640.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "confirm",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级 稍后 SETTINGS · 设置 设置 音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "reset": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset",
+          "text": "清空本机数据",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 31,
+            "right": 289,
+            "top": 290.828125,
+            "bottom": 336.375,
+            "width": 258,
+            "height": 45.546875
+          },
+          "visible": true,
+          "expanded": "true",
+          "hidden": false
+        },
+        "confirm": {
+          "tagName": "DIV",
+          "type": null,
+          "testId": "settings-reset-confirm",
+          "text": "会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消",
+          "role": null,
+          "disabled": null,
+          "tabIndex": -1,
+          "rect": {
+            "left": 31,
+            "right": 289,
+            "top": 355.375,
+            "bottom": 506.96875,
+            "width": 258,
+            "height": 151.59375
+          },
+          "visible": true,
+          "hidden": false
+        },
+        "confirmYes": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-confirm-yes",
+          "text": "确认清空",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 46,
+            "right": 155,
+            "top": 446.421875,
+            "bottom": 491.96875,
+            "width": 109,
+            "height": 45.546875
+          },
+          "visible": true
+        },
+        "confirmCancel": {
+          "tagName": "BUTTON",
+          "type": "button",
+          "testId": "settings-reset-cancel",
+          "text": "取消",
+          "role": null,
+          "disabled": false,
+          "tabIndex": 0,
+          "rect": {
+            "left": 165,
+            "right": 274,
+            "top": 446.421875,
+            "bottom": 491.96875,
+            "width": 109,
+            "height": 45.546875
+          },
+          "visible": true
+        },
+        "status": {
+          "found": true,
+          "role": "status",
+          "text": ""
+        },
+        "alert": {
+          "found": true,
+          "role": "alert",
+          "text": ""
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "role": "switch",
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -386.46875,
+              "bottom": -342.46875,
+              "width": 104,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -151.046875,
+              "bottom": -107.046875,
+              "width": 199.6875,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 92.390625,
+              "bottom": 136.390625,
+              "width": 258,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 146.390625,
+              "bottom": 190.390625,
+              "width": 258,
+              "height": 44
+            },
+            "visible": true
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "role": null,
+            "disabled": null,
+            "tabIndex": 0,
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 545.96875,
+              "bottom": 591.515625,
+              "width": 296,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        ],
+        "interactive": [
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 12,
+              "right": 163.921875,
+              "top": 14,
+              "bottom": 52,
+              "width": 151.921875,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "sound-toggle",
+            "rect": {
+              "left": 179.21875,
+              "right": 217.21875,
+              "top": 14,
+              "bottom": 52,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": null,
+            "rect": {
+              "left": 221.21875,
+              "right": 259.21875,
+              "top": 14,
+              "bottom": 52,
+              "width": 38,
+              "height": 38
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "enter-settings",
+            "rect": {
+              "left": 263.21875,
+              "right": 308,
+              "top": 11,
+              "bottom": 55,
+              "width": 44.78125,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-sound",
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -386.46875,
+              "bottom": -342.46875,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-volume",
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -151.046875,
+              "bottom": -107.046875,
+              "width": 199.6875,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-system",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 92.390625,
+              "bottom": 136.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "INPUT",
+            "testId": "settings-motion-reduce",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 146.390625,
+              "bottom": 190.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset",
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 290.828125,
+              "bottom": 336.375,
+              "width": 258,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset-confirm-yes",
+            "rect": {
+              "left": 46,
+              "right": 155,
+              "top": 446.421875,
+              "bottom": 491.96875,
+              "width": 109,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "BUTTON",
+            "testId": "settings-reset-cancel",
+            "rect": {
+              "left": 165,
+              "right": 274,
+              "top": 446.421875,
+              "bottom": 491.96875,
+              "width": 109,
+              "height": 45.546875
+            }
+          },
+          {
+            "tagName": "A",
+            "testId": "settings-home",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 545.96875,
+              "bottom": 591.515625,
+              "width": 296,
+              "height": 45.546875
+            }
+          }
+        ],
+        "activeElement": {
+          "tagName": "BUTTON",
+          "testId": "settings-reset"
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "storage": {
+          "keys": [
+            "playground:v1:report.history",
+            "playground:v1:snake.best.normal"
+          ],
+          "length": 2
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "marker": null,
+        "origin": "http://127.0.0.1:4797",
+        "url": "http://127.0.0.1:4797/#/settings"
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 56517,
+      "sha256": "2577b35a5de05d1824adb285d2c44bac7136706bfd126dc5c98baa623f8b4c45",
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page itself issued no fetch, XHR or WebSocket",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered its existing controls",
+          "pass": true,
+          "detail": "settingsPage=true, existing=true, keys=[\"playground:v1:report.history\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "opened confirmation explains the deleted data and keeps the reset trigger marked",
+          "pass": true,
+          "detail": "expanded=true, hidden=false, text=\"会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消\""
+        },
+        {
+          "name": "confirmation buttons are native enabled buttons named 确认清空 and 取消",
+          "pass": true,
+          "detail": "{\"yes\":{\"tagName\":\"BUTTON\",\"type\":\"button\",\"testId\":\"settings-reset-confirm-yes\",\"text\":\"确认清空\",\"role\":null,\"disabled\":false,\"tabIndex\":0,\"rect\":{\"left\":46,\"right\":155,\"top\":446.421875,\"bottom\":491.96875,\"width\":109,\"height\":45.546875},\"visible\":true},\"cancel\":{\"tagName\":\"BUTTON\",\"type\":\"button\",\"testId\":\"settings-reset-cancel\",\"text\":\"取消\",\"role\":null,\"disabled\":false,\"tabIndex\":0,\"rect\":{\"left\":165,\"right\":274,\"top\":446.421875,\"bottom\":491.96875,\"width\":109,\"height\":45.546875},\"visible\":true}}"
+        },
+        {
+          "name": "status and alert live regions keep their roles and stay empty before confirmation",
+          "pass": true,
+          "detail": "{\"status\":{\"found\":true,\"role\":\"status\",\"text\":\"\"},\"alert\":{\"found\":true,\"role\":\"alert\",\"text\":\"\"}}"
+        },
+        {
+          "name": "Reset trigger hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x45.546875"
+        },
+        {
+          "name": "Confirm button hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "109x45.546875"
+        },
+        {
+          "name": "Cancel button hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "109x45.546875"
+        },
+        {
+          "name": "opening the confirmation keeps focus on the reset trigger",
+          "pass": true,
+          "detail": "active=BUTTON testid=settings-reset"
+        },
+        {
+          "name": "confirmation panel does not overlap existing settings controls",
+          "pass": true,
+          "detail": "checked 5 controls"
+        },
+        {
+          "name": "opening the confirmation deleted no local storage keys",
+          "pass": true,
+          "detail": "[\"playground:v1:report.history\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "phase": "after",
+      "scene": "settings",
+      "viewportId": "1440x1000",
+      "assertions": [
+        {
+          "name": "opening the confirmation does not delete any storage key and leaves focus on the trigger",
+          "pass": true,
+          "detail": "expanded=true, hidden=false, active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\",\"playground:v1:report.history\",\"playground:v1:settings.volume\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "natural focus order runs reset trigger -> 确认清空 -> 取消 -> 返回大厅",
+          "pass": true,
+          "detail": "tab1=settings-reset-confirm-yes, tab2=settings-reset-cancel, tab3=settings-home"
+        },
+        {
+          "name": "Cancel collapses only the confirmation, returns focus and deletes no key",
+          "pass": true,
+          "detail": "expanded=false, hidden=true, active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\",\"playground:v1:report.history\",\"playground:v1:settings.volume\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "Escape collapses only the confirmation, returns focus and deletes no key",
+          "pass": true,
+          "detail": "expanded=false, hidden=true, active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\",\"playground:v1:report.history\",\"playground:v1:settings.volume\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "Confirm disables the button immediately, clears only playground:v1 keys and announces the removed count",
+          "pass": true,
+          "detail": "expanded=false, hidden=true, disabled=true, status=\"已清空 3 条\", alert=\"\", active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\"]"
+        },
+        {
+          "name": "interactions do not refresh, navigate or issue page fetch/XHR/WebSocket requests",
+          "pass": true,
+          "detail": "urlUnchanged=true, marker=alive, navigations=0, fetch=0, xhr=0, ws=0, networkRequests=0, pageErrors=0, consoleErrors=0"
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "scene": "settings",
+      "viewportId": "320x640",
+      "assertions": [
+        {
+          "name": "opening the confirmation does not delete any storage key and leaves focus on the trigger",
+          "pass": true,
+          "detail": "expanded=true, hidden=false, active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\",\"playground:v1:report.history\",\"playground:v1:settings.volume\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "natural focus order runs reset trigger -> 确认清空 -> 取消 -> 返回大厅",
+          "pass": true,
+          "detail": "tab1=settings-reset-confirm-yes, tab2=settings-reset-cancel, tab3=settings-home"
+        },
+        {
+          "name": "Cancel collapses only the confirmation, returns focus and deletes no key",
+          "pass": true,
+          "detail": "expanded=false, hidden=true, active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\",\"playground:v1:report.history\",\"playground:v1:settings.volume\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "Escape collapses only the confirmation, returns focus and deletes no key",
+          "pass": true,
+          "detail": "expanded=false, hidden=true, active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\",\"playground:v1:report.history\",\"playground:v1:settings.volume\",\"playground:v1:snake.best.normal\"]"
+        },
+        {
+          "name": "Confirm disables the button immediately, clears only playground:v1 keys and announces the removed count",
+          "pass": true,
+          "detail": "expanded=false, hidden=true, disabled=true, status=\"已清空 3 条\", alert=\"\", active=settings-reset, keys=[\"other-app:keep\",\"playground:v10:keep\"]"
+        },
+        {
+          "name": "interactions do not refresh, navigate or issue page fetch/XHR/WebSocket requests",
+          "pass": true,
+          "detail": "urlUnchanged=true, marker=alive, navigations=0, fetch=0, xhr=0, ws=0, networkRequests=0, pageErrors=0, consoleErrors=0"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "scenario": "settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-settings-1440x1000.png",
+      "afterFile": "after-settings-1440x1000.png",
+      "beforeSha256": "1459f24992d81c327818821e2f3241e0cfd032ba6eebdd45bac8a2eeaf6a3a26",
+      "afterSha256": "1e781593a060c467857c7dd9fa904d9de5a75e7efc1d690a7db5f5b22524f9a5",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-settings-320x640.png",
+      "afterFile": "after-settings-320x640.png",
+      "beforeSha256": "d99d9ff6fc11bc6e02c1eff10713d8ed158f6a3f9be1001c8766920e774d3ba1",
+      "afterSha256": "79ea28bb1f28cc9b8d9a9ba9dc70f5c42d8251be57c1adb7f9243590b6dcbc09",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    }
+  ],
+  "assertions": [
+    {
+      "name": "all six screenshots pass their DOM, layout, accessibility and overlap assertions",
+      "pass": true,
+      "detail": "6 shots across 2 phases x 2 viewports plus After opened confirmation"
+    },
+    {
+      "name": "both After interaction runs pass Cancel, Escape, focus order, confirmation and side-effect checks",
+      "pass": true,
+      "detail": "2 interaction runs"
+    },
+    {
+      "name": "every Before / After settings pair shows the new local-data entry",
+      "pass": true,
+      "detail": "settings@1440x1000: different, settings@320x640: different"
+    }
+  ]
+}

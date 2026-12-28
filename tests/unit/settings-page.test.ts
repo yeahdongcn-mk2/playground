@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../src/core/audio';
 import { SettingsService } from '../../src/core/settings';
 import { createBrowserStorage } from '../../src/core/storage';
+import type { LocalDataResetResult } from '../../src/share/local-data-reset';
 import {
   SETTINGS_PAGE_TITLE,
   renderSettingsPage,
@@ -39,14 +40,32 @@ interface Harness {
 
 const rendered: RenderedSettingsPage[] = [];
 
-function mount(): Harness {
+interface MountOptions {
+  readonly clearLocalData?: () => LocalDataResetResult;
+}
+
+function mount(options: MountOptions = {}): Harness {
   const storage = createBrowserStorage();
   const settings = new SettingsService(storage);
   const audio = new AudioService(storage);
-  const page = renderSettingsPage({ settings, audio });
+  const page = renderSettingsPage({
+    settings,
+    audio,
+    clearLocalData: options.clearLocalData,
+  });
   document.body.append(page.element);
   rendered.push(page);
   return { page, settings, audio };
+}
+
+function pressEscape(target: EventTarget = document): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
 }
 
 function byTestId<T extends HTMLElement = HTMLElement>(
@@ -186,6 +205,366 @@ describe('settings page rendering', () => {
     expect(inputByTestId('settings-motion-reduce').getAttribute('aria-checked')).toBe(
       'true',
     );
+  });
+});
+
+describe('settings page clear-local-data confirmation', () => {
+  const RESET_KEY = 'playground:v1:snake.best.easy';
+  const VOLUME_KEY_LOCAL = 'playground:v1:settings.volume';
+  const REPORT_KEY = 'playground:v1:report.history';
+  const OTHER_KEY = 'other-app:keep';
+  const OTHER_PREFIX_KEY = 'playground:v10:keep';
+
+  function resetButton(page: RenderedSettingsPage): HTMLButtonElement {
+    return byTestId<HTMLButtonElement>(page.element, 'settings-reset');
+  }
+
+  function confirmPanel(page: RenderedSettingsPage): HTMLElement {
+    return byTestId(page.element, 'settings-reset-confirm');
+  }
+
+  it('renders the reset card and does not clear anything before confirmation', () => {
+    window.localStorage.setItem(RESET_KEY, '12');
+    window.localStorage.setItem(OTHER_KEY, 'keep');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    const clearLocalData = vi.fn(() => ({ ok: true, removed: 1 }) as const);
+    const { page } = mount({ clearLocalData });
+
+    const trigger = resetButton(page);
+    const panel = confirmPanel(page);
+    expect(trigger.textContent).toBe('清空本机数据');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
+    expect(
+      byTestId(page.element, 'settings-home').closest('footer'),
+    ).not.toBeNull();
+
+    trigger.click();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
+    expect(panel.textContent).toContain('最高分');
+    expect(panel.textContent).toContain('战绩册');
+    expect(panel.textContent).toContain('每日打卡');
+    expect(panel.textContent).toContain('成就');
+    expect(panel.textContent).toContain('幽灵');
+    expect(panel.textContent).toContain('未完成续玩');
+    expect(panel.textContent).toContain('设置');
+    expect(panel.textContent).toContain('不会碰其他应用的数据');
+    expect(
+      byTestId(page.element, 'settings-reset-confirm-yes').textContent,
+    ).toBe('确认清空');
+    expect(byTestId(page.element, 'settings-reset-cancel').textContent).toBe(
+      '取消',
+    );
+    expect(clearLocalData).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(RESET_KEY)).toBe('12');
+    expect(window.localStorage.getItem(OTHER_KEY)).toBe('keep');
+  });
+
+  it('collapses without deleting or clearing on cancel and Escape, restoring focus', () => {
+    window.localStorage.setItem(RESET_KEY, '12');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    const clearLocalData = vi.fn(() => ({ ok: true, removed: 1 }) as const);
+    const { page } = mount({ clearLocalData });
+    const trigger = resetButton(page);
+    const panel = confirmPanel(page);
+    const cancel = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-cancel',
+    );
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+
+    trigger.click();
+    cancel.focus();
+    cancel.click();
+    expect(panel.hidden).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    expect(clearLocalData).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(RESET_KEY)).toBe('12');
+
+    trigger.click();
+    yes.focus();
+    pressEscape();
+    expect(panel.hidden).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    expect(clearLocalData).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(RESET_KEY)).toBe('12');
+  });
+
+  it('calls the clear seam once, disables immediately and announces the removed count', () => {
+    let yes: HTMLButtonElement | null = null;
+    let disabledWhileClearing: boolean | null = null;
+    const clearLocalData = vi.fn(() => {
+      disabledWhileClearing = yes?.disabled ?? null;
+      return { ok: true, removed: 3 } as const;
+    });
+    const { page } = mount({ clearLocalData });
+    const trigger = resetButton(page);
+    yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+
+    trigger.click();
+    expect(clearLocalData).not.toHaveBeenCalled();
+    yes.click();
+    yes.click();
+
+    expect(clearLocalData).toHaveBeenCalledTimes(1);
+    expect(disabledWhileClearing).toBe(true);
+    expect(yes.disabled).toBe(true);
+    const status = byTestId(page.element, 'settings-reset-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('已清空 3 条');
+    expect(byTestId(page.element, 'settings-reset-alert').textContent).toBe('');
+    expect(confirmPanel(page).hidden).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('announces failures through the alert region without claiming success', () => {
+    const clearLocalData = vi.fn(
+      (): LocalDataResetResult => ({
+        ok: false,
+        code: 'storage-remove-failed',
+        reason: 'storage remove denied',
+        removed: 1,
+      }),
+    );
+    const { page } = mount({ clearLocalData });
+    const trigger = resetButton(page);
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+
+    trigger.click();
+    yes.click();
+
+    expect(clearLocalData).toHaveBeenCalledTimes(1);
+    expect(yes.disabled).toBe(false);
+    expect(document.activeElement).toBe(yes);
+    const alert = byTestId(page.element, 'settings-reset-alert');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('失败');
+    expect(byTestId(page.element, 'settings-reset-status').textContent).toBe('');
+  });
+
+  it('resets the disabled confirm button and announcements when reopened after success', () => {
+    const clearLocalData = vi.fn(() => ({ ok: true, removed: 2 }) as const);
+    const { page } = mount({ clearLocalData });
+    const trigger = resetButton(page);
+    const panel = confirmPanel(page);
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+    const status = byTestId(page.element, 'settings-reset-status');
+    const alert = byTestId(page.element, 'settings-reset-alert');
+
+    trigger.click();
+    yes.click();
+    expect(yes.disabled).toBe(true);
+    expect(status.textContent).toBe('已清空 2 条');
+    expect(panel.hidden).toBe(true);
+
+    trigger.click();
+    expect(panel.hidden).toBe(false);
+    expect(yes.disabled).toBe(false);
+    expect(status.textContent).toBe('');
+    expect(alert.textContent).toBe('');
+  });
+
+  it('re-enables retry and clears the alert when reopened after a failure', () => {
+    const clearLocalData = vi.fn(
+      (): LocalDataResetResult => ({
+        ok: false,
+        code: 'storage-remove-failed',
+        reason: 'storage remove denied',
+        removed: 0,
+      }),
+    );
+    const { page } = mount({ clearLocalData });
+    const trigger = resetButton(page);
+    const panel = confirmPanel(page);
+    const cancel = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-cancel',
+    );
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+    const status = byTestId(page.element, 'settings-reset-status');
+    const alert = byTestId(page.element, 'settings-reset-alert');
+
+    trigger.click();
+    yes.click();
+    expect(yes.disabled).toBe(false);
+    expect(document.activeElement).toBe(yes);
+    expect(alert.textContent).toContain('失败');
+
+    cancel.click();
+    expect(panel.hidden).toBe(true);
+    trigger.click();
+    expect(panel.hidden).toBe(false);
+    expect(yes.disabled).toBe(false);
+    expect(alert.textContent).toBe('');
+    expect(status.textContent).toBe('');
+
+    yes.click();
+    expect(alert.textContent).toContain('失败');
+    pressEscape();
+    expect(panel.hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    trigger.click();
+    expect(panel.hidden).toBe(false);
+    expect(yes.disabled).toBe(false);
+    expect(alert.textContent).toBe('');
+    expect(status.textContent).toBe('');
+  });
+
+  it('treats a throwing injected clear seam as a failure', () => {
+    const clearLocalData = vi.fn((): LocalDataResetResult => {
+      throw new Error('clear seam exploded');
+    });
+    const { page } = mount({ clearLocalData });
+    resetButton(page).click();
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+    yes.click();
+
+    expect(clearLocalData).toHaveBeenCalledTimes(1);
+    expect(yes.disabled).toBe(false);
+    expect(
+      byTestId(page.element, 'settings-reset-alert').textContent,
+    ).toContain('失败');
+    expect(byTestId(page.element, 'settings-reset-status').textContent).toBe('');
+  });
+
+  it('uses the shared reset contract when no clear callback is injected', () => {
+    window.localStorage.setItem(RESET_KEY, '12');
+    window.localStorage.setItem(VOLUME_KEY_LOCAL, '80');
+    window.localStorage.setItem(REPORT_KEY, '[]');
+    window.localStorage.setItem(OTHER_KEY, 'keep');
+    window.localStorage.setItem(OTHER_PREFIX_KEY, 'v10');
+    const { page } = mount();
+
+    resetButton(page).click();
+    byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    ).click();
+
+    expect(window.localStorage.getItem(RESET_KEY)).toBeNull();
+    expect(window.localStorage.getItem(VOLUME_KEY_LOCAL)).toBeNull();
+    expect(window.localStorage.getItem(REPORT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(OTHER_KEY)).toBe('keep');
+    expect(window.localStorage.getItem(OTHER_PREFIX_KEY)).toBe('v10');
+    expect(byTestId(page.element, 'settings-reset-status').textContent).toBe(
+      '已清空 3 条',
+    );
+    expect(byTestId(page.element, 'settings-reset-alert').textContent).toBe('');
+  });
+
+  it('announces failure when the shared reset contract cannot remove storage', () => {
+    window.localStorage.setItem(RESET_KEY, '12');
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('storage remove denied');
+    });
+    const { page } = mount();
+
+    resetButton(page).click();
+    byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    ).click();
+
+    const alert = byTestId(page.element, 'settings-reset-alert');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('失败');
+    expect(byTestId(page.element, 'settings-reset-status').textContent).toBe('');
+    expect(window.localStorage.getItem(RESET_KEY)).toBe('12');
+    expect(
+      byTestId<HTMLButtonElement>(
+        page.element,
+        'settings-reset-confirm-yes',
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it('ignores Escape while the confirmation panel is closed', () => {
+    const { page } = mount();
+    const home = byTestId<HTMLAnchorElement>(page.element, 'settings-home');
+    home.focus();
+
+    const event = pressEscape();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(home);
+    expect(confirmPanel(page).hidden).toBe(true);
+    expect(resetButton(page).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('removes the document keydown listener once on dispose', () => {
+    const addListener = vi.spyOn(document, 'addEventListener');
+    const removeListener = vi.spyOn(document, 'removeEventListener');
+    const { page } = mount();
+    const keydownCall = addListener.mock.calls.find(
+      ([type]) => type === 'keydown',
+    );
+    expect(keydownCall).toBeDefined();
+    if (keydownCall === undefined) {
+      throw new Error('settings page did not register a keydown listener');
+    }
+    const handler = keydownCall[1];
+    expect(addListener).toHaveBeenCalledWith('keydown', handler);
+
+    page.dispose();
+    expect(removeListener).toHaveBeenCalledWith('keydown', handler);
+    expect(removeListener).toHaveBeenCalledTimes(1);
+
+    page.dispose();
+    expect(removeListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('cleans up the settings subscription and ignores reset events after dispose', () => {
+    const unsubscribe = vi.fn();
+    const subscribe = vi
+      .spyOn(SettingsService.prototype, 'subscribe')
+      .mockReturnValue(unsubscribe);
+    const clearLocalData = vi.fn(() => ({ ok: true, removed: 0 }) as const);
+    const { page } = mount({ clearLocalData });
+    const trigger = resetButton(page);
+    const panel = confirmPanel(page);
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'settings-reset-confirm-yes',
+    );
+
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    trigger.click();
+    page.dispose();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    yes.click();
+    pressEscape();
+    trigger.click();
+    expect(clearLocalData).not.toHaveBeenCalled();
+    expect(yes.disabled).toBe(false);
+    expect(panel.hidden).toBe(false);
+    page.dispose();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -387,13 +766,24 @@ describe('settings page boundaries', () => {
     expect(PAGE_SOURCE).toContain("from '../core/settings'");
     expect(PAGE_SOURCE).toContain("from '../core/audio'");
     expect(PAGE_SOURCE).toContain("from '../share/settings'");
+    expect(PAGE_SOURCE).toContain("from '../share/local-data-reset'");
+    expect(PAGE_SOURCE).toContain('resetLocalData');
     expect(PAGE_SOURCE).not.toMatch(/playground:v1/);
     expect(PAGE_SOURCE).not.toMatch(/settings\.(?:sound|volume|motion)/);
     expect(PAGE_SOURCE).not.toMatch(/SETTINGS_DEFAULTS/);
-    expect(PAGE_SOURCE).not.toMatch(/\blocalStorage\b/);
     expect(PAGE_SOURCE).not.toMatch(/\bsessionStorage\b/);
+    expect(PAGE_SOURCE).not.toMatch(/\bindexedDB\b/);
     expect(PAGE_SOURCE).not.toMatch(/\bDate\b/);
     expect(PAGE_SOURCE).not.toMatch(/\bperformance\.now\b/);
+    // Raw browser storage is only handed to the shared reset contract; the
+    // page must never enumerate or delete keys itself.
+    expect(PAGE_SOURCE).toMatch(/window\.localStorage/);
+    expect(PAGE_SOURCE).not.toMatch(
+      /localStorage\s*\.\s*(?:key|removeItem|clear|length)/,
+    );
+    expect(PAGE_SOURCE).not.toMatch(/\.key\s*\(/);
+    expect(PAGE_SOURCE).not.toMatch(/removeItem\s*\(/);
+    expect(PAGE_SOURCE).not.toMatch(/\.clear\s*\(/);
     for (const forbidden of [
       /\bfetch\s*\(/,
       /\bXMLHttpRequest\b/,
@@ -437,6 +827,24 @@ describe('settings page boundaries', () => {
     expect(PAGE_CSS).toMatch(/\.settings-choice\s*\{[^}]*min-height:\s*44px/s);
     expect(PAGE_CSS).toMatch(/\.settings-choice__input\s*\{[^}]*inset:\s*-1px/s);
     expect(PAGE_CSS).toMatch(/\.settings-volume__input\s*\{[^}]*min-height:\s*44px/s);
+    expect(PAGE_CSS).toMatch(
+      /\.settings-card\s*>\s*\[data-testid="settings-reset"\]\s*\{[^}]*min-width:\s*44px/s,
+    );
+    expect(PAGE_CSS).toMatch(
+      /\.settings-card\s*>\s*\[data-testid="settings-reset"\]\s*\{[^}]*min-height:\s*44px/s,
+    );
+    expect(PAGE_CSS).toMatch(
+      /\[data-testid="settings-reset-confirm"\]\s+\.button\s*\{[^}]*min-width:\s*44px/s,
+    );
+    expect(PAGE_CSS).toMatch(
+      /\[data-testid="settings-reset-confirm"\]\s+\.button\s*\{[^}]*min-height:\s*44px/s,
+    );
+    expect(PAGE_CSS).toMatch(
+      /\[data-testid="settings-reset-confirm"\]\[hidden\]\s*\{[^}]*display:\s*none/s,
+    );
+    expect(PAGE_CSS).toMatch(
+      /\[data-testid="settings-reset-confirm"\]\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s,
+    );
     expect(PAGE_CSS).toMatch(/@media \(max-width: 560px\)/);
     // The app shell's global reduced-motion rules (including its
     // html[data-motion="reduce"] mirror) cover this page, so it must not add a
