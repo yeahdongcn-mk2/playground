@@ -82,11 +82,17 @@ import { encodeReportLink, reportHref } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
 import type { SaveFileStorage } from '../share/save-file';
 import {
+  actionsMarkup,
+  announceStatus,
+  emptyMarkup,
+  entryMarkup,
   formatNumber,
+  isRenderableEntry,
+  listMarkup,
+  liveRegionMarkup,
   requireDocument,
   resultLabel,
   sortedEntries,
-  type RenderableEntry,
 } from './page-shared';
 import { saveExportFailureMessage } from './save-export-messages';
 import {
@@ -132,7 +138,7 @@ const BEST_SCORE_GAME_TITLES: Readonly<Record<BestScoreGameId, string>> = {
 export type RecordsHistory = Pick<ReportHistory, 'list' | 'clear'>;
 
 /** Export seam; the real one is {@link downloadSaveFile}. */
-export type RecordsSaveExporter = (
+type RecordsSaveExporter = (
   storage: SaveFileStorage | null,
   options?: SaveExportOptions,
 ) => SaveExportResult;
@@ -218,20 +224,24 @@ interface EntryContent {
   readonly time: string;
 }
 
+function safeText(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
 /**
  * True when a history entry can be rendered without touching invalid values.
  *
  * `ReportHistory.list()` already returns validated entries, but the page is
  * also fed by an injectable seam, so a stale or hostile implementation must not
- * be able to throw through it.
+ * be able to throw through it. The shared guard owns the finite timestamp
+ * check; only the page-specific `card` shape stays here.
  */
-function isHistoryEntry(entry: RenderableEntry): entry is ReportHistoryEntry {
-  const card = (entry as { readonly card?: unknown }).card;
+function isHistoryEntry(value: unknown): value is ReportHistoryEntry {
+  if (!isRenderableEntry(value)) {
+    return false;
+  }
+  const card = (value as { readonly card?: unknown }).card;
   return typeof card === 'object' && card !== null;
-}
-
-function safeText(value: unknown, fallback: string): string {
-  return typeof value === 'string' ? value : fallback;
 }
 
 /**
@@ -291,40 +301,44 @@ function entryMainMarkup(content: EntryContent): string {
 }
 
 /** One non-clickable row for an unknown game or an unencodable saved card. */
-function unavailableMarkup(content: EntryContent | null): string {
-  const body =
-    content === null
-      ? '<span class="records-page__title">这条战绩无法显示。</span>'
-      : entryMainMarkup(content);
-  return `<li class="records-page__item">
-    <div class="records-page__entry records-page__entry--unavailable" data-testid="records-entry" aria-disabled="true">
-      ${body}
-      <span class="records-page__unavailable">这条战绩无法生成战报链接，<a class="records-page__home-inline" href="#/">返回大厅</a>。</span>
-    </div>
-  </li>`;
+function unavailableEntryMarkup(content: EntryContent | null): string {
+  return entryMarkup({
+    className: 'records-page__entry',
+    itemClassName: 'records-page__item',
+    testId: 'records-entry',
+    content:
+      content === null
+        ? '<span class="records-page__title">这条战绩无法显示。</span>'
+        : entryMainMarkup(content),
+    unavailableContent:
+      '<span class="records-page__unavailable">这条战绩无法生成战报链接，<a class="records-page__home-inline" href="#/">返回大厅</a>。</span>',
+  });
 }
 
-function entryMarkup(entry: ReportHistoryEntry): string {
+function entryRowMarkup(entry: ReportHistoryEntry): string {
   let content: EntryContent;
   let href: string | null;
   try {
     content = entryContent(entry);
     href = reportHrefForEntry(entry);
   } catch {
-    return unavailableMarkup(null);
+    return unavailableEntryMarkup(null);
   }
 
   if (href === null) {
-    return unavailableMarkup(content);
+    return unavailableEntryMarkup(content);
   }
 
-  const gameId = escapeHtml(safeText(entry.card.gameId, 'unknown'));
-  return `<li class="records-page__item">
-    <a class="records-page__entry" href="${escapeHtml(href)}" data-testid="records-entry" data-game-id="${gameId}">
-      ${entryMainMarkup(content)}
-      <span class="records-page__open" aria-hidden="true">查看战报 →</span>
-    </a>
-  </li>`;
+  return entryMarkup({
+    className: 'records-page__entry',
+    itemClassName: 'records-page__item',
+    testId: 'records-entry',
+    content: entryMainMarkup(content),
+    href,
+    openContent:
+      '<span class="records-page__open" aria-hidden="true">查看战报 →</span>',
+    attributes: { 'data-game-id': safeText(entry.card.gameId, 'unknown') },
+  });
 }
 
 /** Ids shared by the export button, its disabled reason and its live regions. */
@@ -359,9 +373,19 @@ function exportFeedbackMarkup(probe: SaveStorageProbe): string {
     : `<p class="records-page__export-reason" id="${EXPORT_REASON_ID}" data-testid="save-export-reason">${escapeHtml(
         probe.reason,
       )}</p>`;
-  return `${reason}
-    <p class="records-page__export-status" id="${EXPORT_STATUS_ID}" data-testid="save-export-status" role="status"></p>
-    <p class="records-page__export-alert" id="${EXPORT_ALERT_ID}" data-testid="save-export-alert" role="alert"></p>`;
+  const status = liveRegionMarkup({
+    role: 'status',
+    className: 'records-page__export-status',
+    id: EXPORT_STATUS_ID,
+    testId: 'save-export-status',
+  });
+  const alert = liveRegionMarkup({
+    role: 'alert',
+    className: 'records-page__export-alert',
+    id: EXPORT_ALERT_ID,
+    testId: 'save-export-alert',
+  });
+  return `${reason}${status}${alert}`;
 }
 
 /** Ids shared by the import button, its disabled reason and its live regions. */
@@ -426,8 +450,19 @@ function importReasonMarkup(probe: SaveStorageProbe): string {
  * an export never repaints the page.
  */
 function importLiveRegionMarkup(): string {
-  return `<p class="records-page__import-status" id="${IMPORT_STATUS_ID}" data-testid="save-import-status" role="status"></p>
-    <p class="records-page__import-alert" id="${IMPORT_ALERT_ID}" data-testid="save-import-alert" role="alert"></p>`;
+  const status = liveRegionMarkup({
+    role: 'status',
+    className: 'records-page__import-status',
+    id: IMPORT_STATUS_ID,
+    testId: 'save-import-status',
+  });
+  const alert = liveRegionMarkup({
+    role: 'alert',
+    className: 'records-page__import-alert',
+    id: IMPORT_ALERT_ID,
+    testId: 'save-import-alert',
+  });
+  return `${status}${alert}`;
 }
 
 /**
@@ -490,36 +525,26 @@ function bestScoresMarkup(storage: StorageService): string {
  * even though the always-rendered best-scores board now sits on the same page.
  * The clear action exists only when there is history to clear.
  */
-function actionsMarkup(
+function actionAreaMarkup(
   hasEntries: boolean,
   probe: SaveStorageProbe,
 ): string {
   const clear = hasEntries
     ? '<button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>'
-    : '';
+    : null;
   const homeClass = hasEntries ? 'button button--ghost' : 'button button--primary';
-  return `<div class="records-page__actions">
-    ${exportButtonMarkup(probe)}
-    ${importControlsMarkup(probe)}
-    ${clear}
-    ${achievementsEntryMarkup()}
-    <a class="${homeClass}" href="#/" data-testid="records-home">返回大厅</a>
-    ${exportFeedbackMarkup(probe)}
-    ${importReasonMarkup(probe)}
-  </div>`;
-}
-
-function emptyMarkup(): string {
-  return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
-    <p class="records-page__empty-title">还没有战绩</p>
-    <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
-  </div>`;
-}
-
-function listMarkup(entries: readonly ReportHistoryEntry[]): string {
-  return `<ul class="records-page__list" data-testid="records-list">
-    ${entries.map(entryMarkup).join('')}
-  </ul>`;
+  return actionsMarkup({
+    className: 'records-page__actions',
+    items: [
+      exportButtonMarkup(probe),
+      importControlsMarkup(probe),
+      clear,
+      achievementsEntryMarkup(),
+      `<a class="${homeClass}" href="#/" data-testid="records-home">返回大厅</a>`,
+      exportFeedbackMarkup(probe),
+      importReasonMarkup(probe),
+    ],
+  });
 }
 
 /** Everything one painted body needs to bind its actions. */
@@ -539,23 +564,30 @@ interface PaintContext {
 }
 
 /** Replace both live-region texts so a new outcome never leaves stale copy. */
+function paintFeedbackRegions(
+  body: HTMLElement,
+  region: 'export' | 'import',
+  kind: 'status' | 'alert' | null,
+  text: string,
+): void {
+  // Both live regions are single text nodes; `announceStatus` is the shared
+  // single-region writer for either role, so one helper covers both.
+  announceStatus(
+    body.querySelector<HTMLElement>(`[data-testid="save-${region}-status"]`),
+    kind === 'status' ? text : '',
+  );
+  announceStatus(
+    body.querySelector<HTMLElement>(`[data-testid="save-${region}-alert"]`),
+    kind === 'alert' ? text : '',
+  );
+}
+
 function paintExportFeedback(
   body: HTMLElement,
   kind: 'status' | 'alert' | null,
   text: string,
 ): void {
-  const status = body.querySelector<HTMLElement>(
-    '[data-testid="save-export-status"]',
-  );
-  const alert = body.querySelector<HTMLElement>(
-    '[data-testid="save-export-alert"]',
-  );
-  if (status !== null) {
-    status.textContent = kind === 'status' ? text : '';
-  }
-  if (alert !== null) {
-    alert.textContent = kind === 'alert' ? text : '';
-  }
+  paintFeedbackRegions(body, 'export', kind, text);
 }
 
 /** Replace both import live-region texts, leaving the export regions alone. */
@@ -564,18 +596,7 @@ function paintImportFeedback(
   kind: 'status' | 'alert' | null,
   text: string,
 ): void {
-  const status = body.querySelector<HTMLElement>(
-    '[data-testid="save-import-status"]',
-  );
-  const alert = body.querySelector<HTMLElement>(
-    '[data-testid="save-import-alert"]',
-  );
-  if (status !== null) {
-    status.textContent = kind === 'status' ? text : '';
-  }
-  if (alert !== null) {
-    alert.textContent = kind === 'alert' ? text : '';
-  }
+  paintFeedbackRegions(body, 'import', kind, text);
 }
 
 /**
@@ -835,9 +856,23 @@ function paintBody(
   // list or empty state. Clearing keeps the action area and best-scores section
   // in place and repaints the list as the empty state; a confirmed import
   // repaint refreshes best scores from the same storage.
-  const actions = actionsMarkup(entries.length > 0, probe);
+  const actions = actionAreaMarkup(entries.length > 0, probe);
   const best = bestScoresMarkup(context.storage);
-  const tail = entries.length === 0 ? emptyMarkup() : listMarkup(entries);
+  const tail =
+    entries.length === 0
+      ? emptyMarkup({
+          className: 'records-page__empty',
+          title: '还没有战绩',
+          text: '玩完一局后，战报会自动保存在本机，方便随时回看。',
+          testId: 'records-empty',
+          tabIndex: -1,
+        })
+      : listMarkup({
+          className: 'records-page__list',
+          items: entries,
+          item: entryRowMarkup,
+          testId: 'records-list',
+        });
   content.innerHTML = `${actions}${best}${tail}`;
   content
     .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')

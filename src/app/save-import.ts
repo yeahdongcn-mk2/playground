@@ -50,6 +50,7 @@ import {
   type SaveFileErrorCode,
   type SaveFileStorage,
 } from '../share/save-file';
+import { failure } from './page-shared';
 
 /** The save-file ceiling expressed in KiB, for the user-facing copy. */
 const SAVE_FILE_MAX_KIB = SAVE_FILE_MAX_BYTES / 1024;
@@ -74,20 +75,20 @@ export interface SaveImportFile {
  * `file-unreadable` covers a `text()` read that rejected, and `cancelled`
  * covers the player closing the confirmation layer.
  */
-export type SaveImportErrorCode =
+type SaveImportErrorCode =
   | SaveFileErrorCode
   | 'file-unreadable'
   | 'cancelled';
 
 /** A failed or cancelled import; `reason` is always non-empty Chinese copy. */
-export interface SaveImportFailure {
+interface SaveImportFailure {
   readonly ok: false;
   readonly code: SaveImportErrorCode;
   readonly reason: string;
 }
 
 /** A completed import, measured on the real storage. */
-export interface SaveImportSuccess {
+interface SaveImportSuccess {
   readonly ok: true;
   /** Number of `playground:v1:` keys written from the save file. */
   readonly keyCount: number;
@@ -153,13 +154,6 @@ const FALLBACK_REASON = '导入存档失败，请重试。';
 
 /** Per-document counter so every confirmation layer gets unique element ids. */
 let confirmationSequence = 0;
-
-function failure(
-  code: SaveImportErrorCode,
-  reason: string,
-): SaveImportFailure {
-  return { ok: false, code, reason };
-}
 
 /**
  * Return the user-facing Chinese reason for one save-contract code.
