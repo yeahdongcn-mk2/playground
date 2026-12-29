@@ -611,6 +611,172 @@ describe('service worker template', () => {
     expect(harness.put).not.toHaveBeenCalled();
   });
 
+  const DIRECTORY_NAVIGATIONS = [
+    {
+      label: 'the root base with a trailing slash',
+      url: `${ORIGIN}/playbook/`,
+      precache: ['/index.html', '/playbook/index.html'],
+      shellUrl: '/index.html',
+      expected: '/playbook/index.html',
+    },
+    {
+      label: 'the root base without a trailing slash',
+      url: `${ORIGIN}/playbook`,
+      precache: ['/index.html', '/playbook/index.html'],
+      shellUrl: '/index.html',
+      expected: '/playbook/index.html',
+    },
+    {
+      label: 'the /playground/ base with a trailing slash',
+      url: `${ORIGIN}/playground/playbook/`,
+      precache: ['/playground/index.html', '/playground/playbook/index.html'],
+      shellUrl: '/playground/index.html',
+      expected: '/playground/playbook/index.html',
+    },
+    {
+      label: 'the /playground/ base without a trailing slash',
+      url: `${ORIGIN}/playground/playbook`,
+      precache: ['/playground/index.html', '/playground/playbook/index.html'],
+      shellUrl: '/playground/index.html',
+      expected: '/playground/playbook/index.html',
+    },
+  ];
+
+  it.each(DIRECTORY_NAVIGATIONS)(
+    'serves a precached directory navigation offline under $label',
+    async ({ url, precache, shellUrl, expected }) => {
+      const harness = loadWorker({ precache, shellUrl });
+      await installPrecache(harness);
+      harness.fetchMock.mockRejectedValue(new Error('offline'));
+
+      const fetchEvent = createFetchEvent(
+        makeRequest({ url, mode: 'navigate' }),
+      );
+      harness.scope.onfetch?.(fetchEvent.event);
+      await fetchEvent.settle();
+
+      const response = await fetchEvent.response();
+      expect(response.url).toBe(`${ORIGIN}${expected}`);
+      expect(harness.match).toHaveBeenCalledTimes(1);
+      expect(harness.match).toHaveBeenCalledWith(expected, { ignoreVary: true });
+      expect(harness.fetchMock).not.toHaveBeenCalled();
+      expect(harness.put).not.toHaveBeenCalled();
+    },
+  );
+
+  it('fetches a directory navigation on a cache miss and caches the resolved index page', async () => {
+    const precache = ['/index.html', '/playbook/index.html'];
+    const harness = loadWorker({ precache });
+    const network = makeResponse({ url: `${ORIGIN}/playbook/index.html` });
+    harness.fetchMock.mockResolvedValue(network);
+
+    const request = makeRequest({
+      url: `${ORIGIN}/playbook/`,
+      mode: 'navigate',
+    });
+    const fetchEvent = createFetchEvent(request);
+    harness.scope.onfetch?.(fetchEvent.event);
+    await fetchEvent.settle();
+
+    await expect(fetchEvent.response()).resolves.toBe(network);
+    expect(harness.match).toHaveBeenCalledWith('/playbook/index.html', {
+      ignoreVary: true,
+    });
+    expect(harness.fetchMock).toHaveBeenCalledWith(request);
+    expect(harness.put).toHaveBeenCalledTimes(1);
+    const [key, stored] = harness.put.mock.calls[0] ?? [];
+    expect(key).toBe('/playbook/index.html');
+    expect(stored).not.toBe(network);
+    expect(stored).toEqual(network);
+    expect(harness.put).not.toHaveBeenCalledWith('/index.html', expect.anything());
+  });
+
+  const UNKNOWN_DIRECTORY_NAVIGATIONS = [
+    {
+      label: 'the root base with a trailing slash',
+      url: `${ORIGIN}/unknown/`,
+      precache: ['/index.html', '/playbook/index.html'],
+      shellUrl: '/index.html',
+      shell: '/index.html',
+    },
+    {
+      label: 'the root base without a trailing slash',
+      url: `${ORIGIN}/unknown`,
+      precache: ['/index.html', '/playbook/index.html'],
+      shellUrl: '/index.html',
+      shell: '/index.html',
+    },
+    {
+      label: 'the /playground/ base',
+      url: `${ORIGIN}/playground/unknown/`,
+      precache: ['/playground/index.html', '/playground/playbook/index.html'],
+      shellUrl: '/playground/index.html',
+      shell: '/playground/index.html',
+    },
+  ];
+
+  it.each(UNKNOWN_DIRECTORY_NAVIGATIONS)(
+    'falls back to the shell for an unknown directory under $label',
+    async ({ url, precache, shellUrl, shell }) => {
+      const harness = loadWorker({ precache, shellUrl });
+      await installPrecache(harness);
+      harness.fetchMock.mockRejectedValue(new Error('offline'));
+
+      const fetchEvent = createFetchEvent(
+        makeRequest({ url, mode: 'navigate' }),
+      );
+      harness.scope.onfetch?.(fetchEvent.event);
+      await fetchEvent.settle();
+
+      const response = await fetchEvent.response();
+      expect(response.url).toBe(`${ORIGIN}${shell}`);
+      expect(harness.match.mock.calls).toEqual([[shell]]);
+      expect(harness.fetchMock).toHaveBeenCalledTimes(1);
+      expect(harness.put).not.toHaveBeenCalled();
+    },
+  );
+
+  const ROOT_DIRECTORY_NAVIGATIONS = [
+    {
+      label: 'the root base',
+      url: `${ORIGIN}/`,
+      precache: ['/index.html', '/playbook/index.html'],
+      shellUrl: '/index.html',
+    },
+    {
+      label: 'the /playground/ base',
+      url: `${ORIGIN}/playground/#/snake`,
+      precache: ['/playground/index.html', '/playground/playbook/index.html'],
+      shellUrl: '/playground/index.html',
+    },
+    {
+      label: 'the /playground/ base without a trailing slash',
+      url: `${ORIGIN}/playground`,
+      precache: ['/playground/index.html', '/playground/playbook/index.html'],
+      shellUrl: '/playground/index.html',
+    },
+  ];
+
+  it.each(ROOT_DIRECTORY_NAVIGATIONS)(
+    'keeps a root directory navigation network first under $label',
+    async ({ url, precache, shellUrl }) => {
+      const harness = loadWorker({ precache, shellUrl });
+      await installPrecache(harness);
+      const network = makeResponse({ url: `${ORIGIN}${shellUrl}` });
+      harness.fetchMock.mockResolvedValue(network);
+
+      const request = makeRequest({ url, mode: 'navigate' });
+      const fetchEvent = createFetchEvent(request);
+      harness.scope.onfetch?.(fetchEvent.event);
+      await fetchEvent.settle();
+
+      await expect(fetchEvent.response()).resolves.toBe(network);
+      expect(harness.match).not.toHaveBeenCalled();
+      expect(harness.fetchMock).toHaveBeenCalledWith(request);
+      expect(harness.put).toHaveBeenCalledWith(shellUrl, expect.anything());
+    },
+  );
+
   it('falls back to network-first shell handling when a precached page misses the cache', async () => {
     const precache = ['/index.html', '/playbook/index.html'];
     const harness = loadWorker({ precache });
@@ -994,6 +1160,12 @@ describe('service worker template', () => {
 
     expect(header).toContain(
       'a navigation whose pathname is in the precache manifest is cache first',
+    );
+    expect(header).toContain(
+      'A directory navigation (`/playbook/`) or its slashless form (`/playbook`) is normalized to `<path>index.html` only when that index is in the manifest',
+    );
+    expect(header).toContain(
+      'the deployment root directory (`/` or `/playground/`) and unknown directories keep the network-first shell behaviour',
     );
     expect(header).toContain(
       'other navigations are network first with a cached shell fallback',

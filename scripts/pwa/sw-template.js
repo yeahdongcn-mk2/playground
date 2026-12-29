@@ -22,13 +22,17 @@
  *   its own.
  * - fetch handles same-origin GET requests only: a navigation whose pathname
  *   is in the precache manifest is cache first and returns the precached page
- *   directly, falling back to the network on a cache miss; the fetched page is
- *   stored under its own pathname instead of the shell key, so a miss never
- *   replaces the installed shell, and an offline miss still falls back to the
- *   cached shell; other navigations are network first with a cached shell
- *   fallback. Manifest entries are cache first, and other same-origin statics
- *   are network first with a cache fallback. `/ws`, range requests and
- *   cross-origin traffic pass through untouched.
+ *   directly, falling back to the network on a cache miss. A directory
+ *   navigation (`/playbook/`) or its slashless form (`/playbook`) is
+ *   normalized to `<path>index.html` only when that index is in the manifest;
+ *   the deployment root directory (`/` or `/playground/`) and unknown
+ *   directories keep the network-first shell behaviour. On a cache miss the
+ *   fetched page is stored under the resolved manifest pathname instead of the
+ *   shell key, so a miss never replaces the installed shell, and an offline
+ *   miss still falls back to the cached shell; other navigations are network
+ *   first with a cached shell fallback. Manifest entries are cache first, and
+ *   other same-origin statics are network first with a cache fallback. `/ws`,
+ *   range requests and cross-origin traffic pass through untouched.
  * - only manifest lookups ignore `Vary`. The install step stores every
  *   manifest URL with `cache.addAll`, whose requests carry no `Origin`, while a
  *   module-script fetch does. Hosts commonly answer those files with
@@ -100,23 +104,48 @@ function cacheFirst(event) {
 }
 
 /**
+ * Resolve a navigation pathname to the precache entry it addresses.
+ *
+ * A directory URL (`/playbook/`) or its slashless form (`/playbook`) resolves
+ * to `<path>index.html`, but only when that index file is in the precache
+ * manifest. The deployment root directory (the directory holding `SHELL_URL`)
+ * keeps the network-first shell strategy instead, and an unknown directory
+ * also returns `null` so it falls back to the shell. The resolved key is used
+ * by both the cache lookup and cache-miss store, so a directory navigation
+ * can never overwrite the installed shell entry.
+ */
+function resolvePrecacheNavigation(pathname) {
+  if (PRECACHE_URLS.has(pathname)) {
+    return pathname;
+  }
+  const shellDirectory = SHELL_URL.slice(0, SHELL_URL.lastIndexOf('/') + 1);
+  if (pathname === shellDirectory || `${pathname}/` === shellDirectory) {
+    return null;
+  }
+  const directory = pathname.endsWith('/') ? pathname : `${pathname}/`;
+  const index = `${directory}index.html`;
+  return PRECACHE_URLS.has(index) ? index : null;
+}
+
+/**
  * Precached page navigation: serve the installed page first, and fetch it on
  * a cache miss.
  *
- * The precache lookup is a manifest lookup, so it ignores `Vary` like the
- * other manifest entries. On a miss the fetched page is stored under its own
- * pathname rather than the shell key, so a different precached page can never
- * replace the installed shell. Among precached page navigations, only a
- * navigation to the shell path itself can refresh that entry; non-precached
- * navigations use the shell strategy directly. The offline shell fallback
- * stays strict.
+ * `key` is the resolved manifest pathname: a direct precache entry or the
+ * normalized `<path>index.html` for a directory navigation. The precache
+ * lookup is a manifest lookup, so it ignores `Vary` like the other manifest
+ * entries. On a miss the fetched page is stored under `key` rather than the
+ * shell key, so a different precached page can never replace the installed
+ * shell. Among precached page navigations, only a navigation to the shell path
+ * itself can refresh that entry; non-precached navigations use the shell
+ * strategy directly. The offline shell fallback stays strict.
  */
-function precachedNavigation(event, url) {
-  return caches.match(url.pathname, { ignoreVary: true }).then(function (cached) {
+function precachedNavigation(event, key) {
+  return caches.match(key, { ignoreVary: true }).then(function (cached) {
     if (cached !== undefined) {
       return cached;
     }
-    return networkFirst(event, url.pathname, SHELL_URL);
+    return networkFirst(event, key, SHELL_URL);
   });
 }
 
@@ -204,8 +233,9 @@ self.onfetch = function (event) {
   }
 
   if (request.mode === 'navigate') {
-    if (PRECACHE_URLS.has(url.pathname)) {
-      event.respondWith(precachedNavigation(event, url));
+    const precacheKey = resolvePrecacheNavigation(url.pathname);
+    if (precacheKey !== null) {
+      event.respondWith(precachedNavigation(event, precacheKey));
     } else {
       event.respondWith(networkFirst(event, SHELL_URL, SHELL_URL));
     }
