@@ -50,6 +50,7 @@ import {
   ZhenShaEngine,
   type ZhenShaAction,
 } from './engine';
+import { GhostReplayError } from './ghost';
 import { createGhostSession } from './ghost-session';
 import { ALL_ACHIEVEMENTS_UNLOCKED_TEXT } from '../achievement-settlement';
 import { zhenShaGame } from './index';
@@ -72,6 +73,73 @@ import {
   TUTORIAL_HINT_TEXT,
   TUTORIAL_STORAGE_KEY,
 } from './tutorial';
+
+/**
+ * Controllable failure injected into the ghost session's `finishLocal`, so the
+ * settlement's contract-error boundary can be exercised directly. The default
+ * is `null`, leaving every other test on the real session behaviour.
+ */
+const ghostFinishError = vi.hoisted(() => ({ current: null as unknown }));
+
+type SettlementExtraFactory = (context: {
+  readonly state: {
+    readonly status: 'won' | 'lost';
+    readonly settlement: {
+      readonly elapsedMs: number;
+      readonly perfects: number;
+    };
+  };
+  readonly settledAt: Date;
+}) => unknown;
+
+/** The view's `createExtraActions` callback captured from the shared controller. */
+const settlementExtraActions = vi.hoisted(() => ({
+  current: null as SettlementExtraFactory | null,
+}));
+
+vi.mock('./ghost-session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./ghost-session')>();
+  return {
+    ...actual,
+    createGhostSession: (
+      options?: Parameters<typeof actual.createGhostSession>[0],
+    ) => {
+      const session = actual.createGhostSession(options);
+      return new Proxy(session, {
+        get(target, property) {
+          if (
+            property === 'finishLocal' &&
+            ghostFinishError.current !== null
+          ) {
+            const error = ghostFinishError.current;
+            return () => {
+              throw error;
+            };
+          }
+          const value = Reflect.get(target, property, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    },
+  };
+});
+
+vi.mock('../game-view-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-shared')>();
+  return {
+    ...actual,
+    createSettlementActions: (...args: unknown[]) => {
+      const options = args[6] as { createExtraActions?: unknown } | undefined;
+      if (typeof options?.createExtraActions === 'function') {
+        settlementExtraActions.current =
+          options.createExtraActions as SettlementExtraFactory;
+      }
+      return (
+        actual.createSettlementActions as (...params: unknown[]) => unknown
+      )(...args);
+    },
+  };
+});
 
 /**
  * Explicit budget for the long-input recording and ghost-replay cases. These
@@ -4270,6 +4338,8 @@ describe('zhen-sha settlement achievement feedback', () => {
     const view = mountDebugView(undefined, services);
     playWin(requiredApi());
 
+    // The shared settlement controller skips the after-write read when the
+    // before snapshot failed, matching the pre-migration two-read behavior.
     expect(achievementReads).toBe(2);
     expect(achievementFeedbacks(view.root)).toHaveLength(0);
     expect(
@@ -6095,4 +6165,156 @@ describe('zhen-sha gamepad controls', () => {
       expect(gamepadHints(view.root)).toHaveLength(0);
     },
   );
+
+  it('reinserts the single hint while a controller stays connected and removes it on destroy', () => {
+    const gamepad = new FakeGamepadService();
+    const view = mountDebugView(undefined, servicesWithGamepad(gamepad));
+    gamepad.connect(0);
+    const hint = gamepadHints(view.root)[0];
+    if (hint === undefined) {
+      throw new Error('expected the gamepad connection hint');
+    }
+    hint.remove();
+    expect(gamepadHints(view.root)).toHaveLength(0);
+
+    // Reconnecting asks the shared gamepad view to reconcile the same item
+    // back into the gesture-hint list instead of appending a second copy.
+    gamepad.connect(1);
+    const hints = gamepadHints(view.root);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]?.tagName).toBe('LI');
+    expect(hints[0]?.textContent).toBe(gamepadHintFor('zhen-sha'));
+    expect(hints[0]?.className).toBe('zhen-sha-gamepad-hint');
+    const gestureHints = required<HTMLElement>(
+      view.root,
+      '[data-testid="gesture-hints"]',
+    );
+    expect(hints[0]?.parentElement).toBe(gestureHints);
+    expect(gestureHints.lastElementChild).toBe(hints[0]);
+
+    view.handle.destroy();
+    expect(gamepadHints(view.root)).toHaveLength(0);
+    expect(gamepad.subscriptions.size).toBe(0);
+  });
+});
+
+describe('zhen-sha shared view skeleton integration', () => {
+  it('uses its static seal save and appends the shared actions in the existing order', () => {
+    const view = mountDebugView();
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const actions = required<HTMLElement>(
+      view.root,
+      '.zhen-sha-overlay-actions',
+    );
+    const dynamic = Array.from(actions.children)
+      .map((child) => (child as HTMLElement).dataset.testid)
+      .filter(
+        (id): id is string =>
+          id === 'challenge-action' ||
+          id === 'ghost-action' ||
+          id === 'achievement-feedback',
+      );
+    expect(dynamic).toEqual([
+      'challenge-action',
+      'ghost-action',
+      'achievement-feedback',
+    ]);
+    // The view's own static "保存战绩符" replaces the shared save action, so
+    // the settlement never shows two save entries.
+    expect(
+      actions.querySelectorAll('[data-testid="overlay-save-seal"]'),
+    ).toHaveLength(1);
+    expect(view.root.querySelector('[data-testid="report-save-action"]')).toBeNull();
+    // The achievement feedback keeps the shared controller's compact layout.
+    const feedback = required<HTMLElement>(
+      view.root,
+      '[data-testid="achievement-feedback"]',
+    );
+    expect(feedback.dataset.compact).toBe('true');
+  });
+
+  it('wires the shared resume, settlement and gamepad controllers without local duplicates', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha-view.ts'),
+      'utf8',
+    );
+    expect(source).toContain('createResumeController<ZhenShaRunState>(');
+    expect(source).toContain('createSettlementActions<ZhenShaReportState>(');
+    expect(source).toContain('createGamepadView(');
+    for (const duplicate of [
+      'clearResumableRun',
+      'clearChallengeSettlement',
+      'clearAchievementSettlement',
+      'clearGhostSettlement',
+      'readAchievementSnapshot',
+      'recordReportCard',
+      'recordDaily',
+      'createAchievementSettlement',
+      'createChallengeSettlement',
+      'writeRunSave',
+      'readRunSave',
+      'clearRunSave',
+    ]) {
+      expect(source, `legacy helper ${duplicate} stays removed`).not.toContain(
+        duplicate,
+      );
+    }
+  });
+});
+
+describe('zhen-sha ghost settlement error handling', () => {
+  beforeEach(() => {
+    ghostFinishError.current = null;
+    settlementExtraActions.current = null;
+  });
+
+  afterEach(() => {
+    ghostFinishError.current = null;
+    settlementExtraActions.current = null;
+  });
+
+  function mountedExtraFactory(): SettlementExtraFactory {
+    mountDebugView();
+    const factory = settlementExtraActions.current;
+    if (factory === null) {
+      throw new Error('createSettlementActions did not receive createExtraActions');
+    }
+    return factory;
+  }
+
+  function terminalContext() {
+    return {
+      state: {
+        status: 'won' as const,
+        settlement: { elapsedMs: 700, perfects: 3 },
+      },
+      settledAt: new Date('2026-01-01T00:00:00Z'),
+    };
+  }
+
+  it('rethrows non-contract finishLocal errors instead of dropping the ghost run', () => {
+    const factory = mountedExtraFactory();
+    ghostFinishError.current = new Error('programming failure');
+    expect(() => factory(terminalContext())).toThrow('programming failure');
+  });
+
+  it('degrades a recorder RangeError to a null extra action', () => {
+    const factory = mountedExtraFactory();
+    ghostFinishError.current = new RangeError('recorder limit');
+    expect(factory(terminalContext())).toBeNull();
+  });
+
+  it('degrades a GhostReplayError to a null extra action', () => {
+    const factory = mountedExtraFactory();
+    ghostFinishError.current = new GhostReplayError(
+      'result-mismatch',
+      'ghost does not reproduce',
+    );
+    expect(factory(terminalContext())).toBeNull();
+  });
 });

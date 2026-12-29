@@ -1,37 +1,26 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
-import type { GamepadEvent } from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import {
-  hasRecordedAchievementProgress,
-  readAchievementProgressSnapshot,
-  type AchievementProgress,
-} from '../../share/achievements';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { createGhostLedger } from '../../share/ghost-ledger';
-import { gamepadHintFor } from '../../share/gamepad-controls';
+import {
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import {
   INTERACTIVE_FOCUS_SELECTOR,
   keyboardActionForCode,
   keyboardKeycapsFor,
 } from '../../share/keyboard-controls';
-import { formatReportTimeLabel } from '../../share/report-time';
-import { createAchievementSettlement } from '../achievement-settlement';
 import {
-  createChallengeSettlement,
-  type ChallengeSettlement,
-} from '../challenge-settlement';
-import { createGhostLinkAction, type GhostLinkAction } from '../ghost-link-action';
-import { recordDaily, recordReportCard } from '../report-record';
-import { toReportSummary } from '../report-summary';
-import {
-  clearRunSave,
-  readRunSave,
-  runSaveModeForStart,
-  writeRunSave,
-  type RunSaveExpected,
-} from '../../share/run-save';
+  createGamepadView,
+  createResumeController,
+  createSettlementActions,
+  type GamepadViewPhase,
+} from '../game-view-shared';
+import { createGhostLinkAction } from '../ghost-link-action';
+import type { ZhenShaReportState } from './report';
 import {
   FIXED_STEP_MS,
   MAX_HITS,
@@ -67,7 +56,6 @@ import {
   MAX_DEBUG_STEP_TICKS,
   parseDebugQuery,
   type ZhenShaDebugApi,
-  type ZhenShaDebugOptions,
   type ZhenShaDebugState,
   type ZhenShaDebugWindow,
 } from './debug';
@@ -109,9 +97,6 @@ const TAU = Math.PI * 2;
 /** Hint ring pulse; keep in sync with the @keyframes name in zhen-sha.css. */
 const TUTORIAL_PULSE_ANIMATION = 'zhen-sha-tutorial-pulse 1100ms ease-in-out infinite';
 
-/** Keyboard game id used to look up the shared press / release bindings. */
-const KEYBOARD_GAME_ID = 'zhen-sha';
-/** Shared game id used to look up the gamepad action filter and hint. */
 const GAMEPAD_GAME_ID = 'zhen-sha';
 const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);
 
@@ -119,9 +104,9 @@ const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);
  * Keys and action copy come straight from the shared keyboard contract so the
  * hints, CONTROLS panel and key handling cannot drift from the other games.
  */
-const KEYBOARD_KEYCAPS = keyboardKeycapsFor(KEYBOARD_GAME_ID);
-const KEYBOARD_CODES: readonly string[] = Object.freeze(
-  KEYBOARD_KEYCAPS.map((entry) => entry.code),
+const KEYBOARD_KEYCAPS = keyboardKeycapsFor(GAMEPAD_GAME_ID);
+const KEYBOARD_CODES: readonly string[] = KEYBOARD_KEYCAPS.map(
+  (entry) => entry.code,
 );
 const KEYBOARD_LABEL = KEYBOARD_KEYCAPS.map((entry) => entry.keycap).join(' / ');
 const KEYBOARD_KEYCAP_HTML = KEYBOARD_KEYCAPS.map(
@@ -131,7 +116,7 @@ const KEYBOARD_KEYCAP_HTML = KEYBOARD_KEYCAPS.map(
 function keyboardCopyFor(phase: 'press' | 'release'): string {
   const actions: string[] = [];
   for (const code of KEYBOARD_CODES) {
-    const action = keyboardActionForCode(KEYBOARD_GAME_ID, code, phase);
+    const action = keyboardActionForCode(GAMEPAD_GAME_ID, code, phase);
     if (action !== null && !actions.includes(action)) {
       actions.push(action);
     }
@@ -176,130 +161,30 @@ const SOUND_BY_EVENT: Readonly<Record<ZhenShaEventType, SoundEvent | null>> = {
   lose: 'lose',
 };
 
-const VIEW_HTML = `<section class="zhen-sha-game" data-testid="zhen-sha-game" data-status="playing">
-<div class="game-heading">
-<a class="back-link" href="#/">
-<span aria-hidden="true">←</span> 返回大厅
-</a>
-<div class="game-heading-copy">
-<p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> DOM · 动作 · 弹反</p>
-<h1>镇煞 <span>Zhen Sha</span></h1>
-</div>
-<dl class="zhen-sha-hud" aria-label="游戏数据">
-<div class="zhen-sha-stat">
-<dt>势</dt>
-<dd class="zhen-sha-momentum" data-testid="momentum" data-filled="0"
-aria-label="势 0 / 3">
-<span class="zhen-sha-pip" aria-hidden="true"></span>
-<span class="zhen-sha-pip" aria-hidden="true"></span>
-<span class="zhen-sha-pip" aria-hidden="true"></span>
-</dd>
-</div>
-<div class="zhen-sha-stat">
-<dt>完美</dt>
-<dd data-testid="perfects">0</dd>
-</div>
-<div class="zhen-sha-stat">
-<dt>中招</dt>
-<dd data-testid="hits">0 / ${MAX_HITS}</dd>
-</div>
-</dl>
-</div>
-<div class="zhen-sha-layout">
-<div class="zhen-sha-main">
-<div class="zhen-sha-stage" data-testid="zhen-sha-stage">
-<canvas class="zhen-sha-canvas" data-testid="zhen-sha-canvas"
-role="img" aria-label="${CANVAS_LABEL}"></canvas>
-<div class="zhen-sha-tutorial" data-testid="tutorial-hint"
-data-motion="animated" hidden>
-<span class="zhen-sha-tutorial-ring" data-testid="tutorial-ring" aria-hidden="true"></span>
-<span class="zhen-sha-tutorial-copy" data-testid="tutorial-copy">${TUTORIAL_HINT_TEXT}</span>
-</div>
-<div class=zhen-sha-marks aria-hidden=true><span class=zhen-sha-wordmark>镇煞</span><span class=zhen-sha-seal>镇煞</span><span class=zhen-sha-arc-glow></span><span class=zhen-sha-arc-edge></span></div>
-<div class="zhen-sha-overlay" data-testid="overlay" role="dialog" aria-modal="true"
-aria-labelledby="zhen-sha-overlay-title" aria-describedby="zhen-sha-overlay-body" hidden>
-<div class="zhen-sha-overlay-card zhen-sha-settlement" data-testid="settlement">
-<p class="panel-kicker" data-testid="overlay-kicker">RESULT</p>
-<h2 id="zhen-sha-overlay-title" data-testid="overlay-title">对决结束</h2>
-<canvas class="zhen-sha-settlement-canvas" data-testid="settlement-canvas"
+const VIEW_HTML = `<section class="zhen-sha-game" data-testid="zhen-sha-game" data-status="playing"><div class="game-heading"><a class="back-link" href="#/"><span aria-hidden="true">←</span> 返回大厅
+</a><div class="game-heading-copy"><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> DOM · 动作 · 弹反<h1>镇煞 <span>Zhen Sha</span></h1></div><dl class="zhen-sha-hud" aria-label="游戏数据"><div class="zhen-sha-stat"><dt>势<dd class="zhen-sha-momentum" data-testid="momentum" data-filled="0"
+aria-label="势 0 / 3"><span class="zhen-sha-pip" aria-hidden="true"></span><span class="zhen-sha-pip" aria-hidden="true"></span><span class="zhen-sha-pip" aria-hidden="true"></span></div><div class="zhen-sha-stat"><dt>完美<dd data-testid="perfects">0</div><div class="zhen-sha-stat"><dt>中招<dd data-testid="hits">0 / ${MAX_HITS}</div></dl></div><div class="zhen-sha-layout"><div class="zhen-sha-main"><div class="zhen-sha-stage" data-testid="zhen-sha-stage"><canvas class="zhen-sha-canvas" data-testid="zhen-sha-canvas"
+role="img" aria-label="${CANVAS_LABEL}"></canvas><div class="zhen-sha-tutorial" data-testid="tutorial-hint"
+data-motion="animated" hidden><span class="zhen-sha-tutorial-ring" data-testid="tutorial-ring" aria-hidden="true"></span><span class="zhen-sha-tutorial-copy" data-testid="tutorial-copy">${TUTORIAL_HINT_TEXT}</span></div><div class=zhen-sha-marks aria-hidden=true><span class=zhen-sha-wordmark>镇煞</span><span class=zhen-sha-seal>镇煞</span><span class=zhen-sha-arc-glow></span><span class=zhen-sha-arc-edge></span></div><div class="zhen-sha-overlay" data-testid="overlay" role="dialog" aria-modal="true"
+aria-labelledby="zhen-sha-overlay-title" aria-describedby="zhen-sha-overlay-body" hidden><div class="zhen-sha-overlay-card zhen-sha-settlement" data-testid="settlement"><p class="panel-kicker" data-testid="overlay-kicker">RESULT<h2 id="zhen-sha-overlay-title" data-testid="overlay-title">对决结束</h2><canvas class="zhen-sha-settlement-canvas" data-testid="settlement-canvas"
 data-stamps="0"
 width="${SETTLEMENT_WIDTH}" height="${SETTLEMENT_HEIGHT}" role="img"
-aria-label="战绩符：朱印、完美数、用时、首领阶段与弹回刀光"></canvas>
-<dl class="zhen-sha-settlement-stats" id="zhen-sha-overlay-body">
-<div><dt>完美</dt><dd data-testid="settlement-perfects">0</dd></div>
-<div><dt>用时</dt><dd data-testid="settlement-elapsed">0.0s</dd></div>
-<div><dt>刀光</dt><dd data-testid="settlement-slashes">0 道</dd></div>
-<div><dt>首领</dt><dd data-testid="settlement-boss">—</dd></div>
-</dl>
-<p class="zhen-sha-ghost-compare" data-testid="ghost-compare" role="status"
-aria-live="polite" hidden></p>
-<div class="zhen-sha-overlay-actions">
-<button class="button button--primary" type="button" data-action="restart"
-data-testid="overlay-restart">再来一局</button>
-<button class="button button--ghost" type="button" data-action="save-seal"
-data-testid="overlay-save-seal">保存战绩符</button>
-<a class="button button--ghost" href="#/" data-testid="overlay-lobby">返回大厅</a>
-</div>
-</div>
-</div>
-</div>
-<ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="手势与键盘键位">
-<li><span>轻点 / 长按 / 松手</span>格挡 / 蓄势 / 棍击</li>
-<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_PRESS_COPY}</li>
-<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_RELEASE_COPY}</li>
-</ul>
-<p class="zhen-sha-gesture-note" data-testid="gesture-note">
+aria-label="战绩符：朱印、完美数、用时、首领阶段与弹回刀光"></canvas><dl class="zhen-sha-settlement-stats" id="zhen-sha-overlay-body"><div><dt>完美<dd data-testid="settlement-perfects">0</div><div><dt>用时<dd data-testid="settlement-elapsed">0.0s</div><div><dt>刀光<dd data-testid="settlement-slashes">0 道</div><div><dt>首领<dd data-testid="settlement-boss">—</div></dl><p class="zhen-sha-ghost-compare" data-testid="ghost-compare" role="status"
+aria-live="polite" hidden><div class="zhen-sha-overlay-actions"><button class="button button--primary" type="button" data-action="restart"
+data-testid="overlay-restart">再来一局</button><button class="button button--ghost" type="button" data-action="save-seal"
+data-testid="overlay-save-seal">保存战绩符</button><a class="button button--ghost" href="#/" data-testid="overlay-lobby">返回大厅</a></div></div></div></div><ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="手势与键盘键位"><li><span>轻点 / 长按 / 松手</span>格挡 / 蓄势 / 棍击<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_PRESS_COPY}<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_RELEASE_COPY}</ul><p class="zhen-sha-gesture-note" data-testid="gesture-note">
 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。
-</p>
-</div>
-<aside class="zhen-sha-panel" aria-label="操作与状态">
-<div class="panel-card">
-<p class="panel-kicker">CONTROLS</p>
-<h2>手势与键位</h2>
-<dl class="control-list" data-testid="control-list">
-<div><dt>轻点</dt><dd>格挡杀招</dd></div>
-<div><dt>长按</dt><dd>蓄起金棍</dd></div>
-<div><dt>松手</dt><dd>一棍击出</dd></div>
-<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
-<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
-</dl>
-</div>
-<div class="panel-card">
-<p class="panel-kicker">STATUS</p>
-<h2>本局</h2>
-<p class="zhen-sha-row"><span>判定</span><strong data-testid="judgement">等待出手</strong></p>
-<p class="zhen-sha-row"><span>得分</span><strong data-testid="score">0</strong></p>
-<p class="zhen-sha-row"><span>状态</span><strong data-testid="status">进行中</strong></p>
-<p class="zhen-sha-row" data-testid="ghost-row" hidden><span>幽灵</span><strong
-data-testid="ghost-status" role="status" aria-live="polite">—</strong></p>
-<div class="panel-actions">
-<button class="button button--ghost" type="button" data-action="restart"
-data-testid="restart-button">重开</button>
-</div>
-</div>
-<p class="zhen-sha-note" data-testid="sidebar-note">
+</div><aside class="zhen-sha-panel" aria-label="操作与状态"><div class="panel-card"><p class="panel-kicker">CONTROLS<h2>手势与键位</h2><dl class="control-list" data-testid="control-list"><div><dt>轻点<dd>格挡杀招</div><div><dt>长按<dd>蓄起金棍</div><div><dt>松手<dd>一棍击出</div><div><dt>${KEYBOARD_KEYCAP_HTML}<dd>${KEYBOARD_PRESS_COPY}</div><div><dt>${KEYBOARD_KEYCAP_HTML}<dd>${KEYBOARD_RELEASE_COPY}</div></dl></div><div class="panel-card"><p class="panel-kicker">STATUS<h2>本局</h2><p class="zhen-sha-row"><span>判定</span><strong data-testid="judgement">等待出手</strong><p class="zhen-sha-row"><span>得分</span><strong data-testid="score">0</strong><p class="zhen-sha-row"><span>状态</span><strong data-testid="status">进行中</strong><p class="zhen-sha-row" data-testid="ghost-row" hidden><span>幽灵</span><strong
+data-testid="ghost-status" role="status" aria-live="polite">—</strong><div class="panel-actions"><button class="button button--ghost" type="button" data-action="restart"
+data-testid="restart-button">重开</button></div></div><p class="zhen-sha-note" data-testid="sidebar-note">
 首领只有一招：长枪突刺。看准枪尖亮起的时机轻点，三次完美便破防。
-</p>
-<p class="sr-only" data-testid="announcer" aria-live="polite"></p>
-</aside>
-</div>
-</section>`;
+<p class="sr-only" data-testid="announcer" aria-live="polite"></aside></div></section>`;
 
 /**
  * Debug seam: only an explicit `?debug=1` after the hash route enables it.
  * The dev server does not turn it on implicitly, so a normal entry never
  * installs `window.__playground` and never loses its live frame loop.
  */
-function currentDebugOptions(): ZhenShaDebugOptions {
-  return parseDebugQuery(
-    debugQueryFromHash(window.location.hash, window.location.search),
-  );
-}
-
-function debugWindow(): ZhenShaDebugWindow {
-  return window as unknown as ZhenShaDebugWindow;
-}
-
 /** Metadata elements that cannot receive focus and should not be made inert. */
 const NON_RENDERED_TAGS = new Set(['LINK', 'META', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TEMPLATE']);
 
@@ -311,38 +196,24 @@ const NON_RENDERED_TAGS = new Set(['LINK', 'META', 'NOSCRIPT', 'SCRIPT', 'STYLE'
  */
 function collectPageShell(root: HTMLElement): HTMLElement[] {
   const shell: HTMLElement[] = [];
-  let node: HTMLElement = root;
-  while (node.parentElement !== null && node.parentElement !== document.documentElement) {
-    const parent: HTMLElement = node.parentElement;
-    for (const sibling of parent.children) {
-      if (
-        sibling !== node
-        && sibling instanceof HTMLElement
-        && !NON_RENDERED_TAGS.has(sibling.tagName)
-      ) {
-        shell.push(sibling);
-      }
+  for (let node: HTMLElement = root; node.parentElement && node.parentElement !== document.documentElement; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node && sibling instanceof HTMLElement && !NON_RENDERED_TAGS.has(sibling.tagName)) shell.push(sibling);
     }
-    node = parent;
   }
   return shell;
 }
 
 function removeDebugApi(owner: () => void): void {
-  const win = debugWindow();
+  const win = window as unknown as ZhenShaDebugWindow;
   const api = win.__playground;
-  if (api !== undefined && api.gameId === 'zhen-sha' && api.destroy === owner) {
+  if (api !== undefined && api.gameId === GAMEPAD_GAME_ID && api.destroy === owner) {
     delete win.__playground;
   }
 }
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
-}
-
-/** Only a pending tutorial overrides the chart's opening; done keeps it. */
-function tutorialTiming(state: TutorialState): ZhenShaTimingOverride {
-  return state.pending ? { firstTelegraphTicks: state.firstTelegraphTicks } : {};
 }
 
 interface Flash {
@@ -476,7 +347,9 @@ export function mountZhenSha(
   settlementCanvas.height = SETTLEMENT_HEIGHT;
   const settlementContext = settlementCanvas.getContext('2d');
 
-  const debugOptions = currentDebugOptions();
+  const debugOptions = parseDebugQuery(
+    debugQueryFromHash(window.location.hash, window.location.search),
+  );
   /**
    * Seed recorded in this round's challenge link. A validated challenge start
    * wins over the debug `?seed=` value; every other mount records the debug
@@ -495,24 +368,24 @@ export function mountZhenSha(
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
   /**
-   * Local date key of the daily round this mount settles for. Captured once so
-   * a restart keeps writing the same date, and null for ordinary and challenge
-   * rounds, which never touch the daily check-in list.
+   * Shared resume-save entry: reads `zhen-sha.run` with the expected mode / day,
+   * owns the pending snapshot and persists unfinished rounds. Captured once so
+   * a restart keeps writing the same date; an ordinary / daily mount carries a
+   * mode, while challenge and ghost starts have mode `null` and never read,
+   * write or clear another round's resume key.
    */
-  const dailyDate = start?.daily ?? null;
-  const runMode = runSaveModeForStart(start);
-  const runExpected: RunSaveExpected | undefined =
-    runMode === 'daily'
-      ? { mode: 'daily', daily: dailyDate ?? undefined }
-      : runMode === 'normal'
-        ? { mode: 'normal' }
-        : undefined;
-  // Read once before the first tick. Challenge and ghost starts have no mode
-  // and never read, write or clear another round's resume key.
-  const savedRun =
-    runMode === null || runExpected === undefined
-      ? null
-      : readRunSave(services.storage, 'zhen-sha', parseZhenShaRunState, runExpected);
+  const [
+    runMode,
+    dailyDate,
+    initialPendingResume,
+    writeResume,
+    clearResume,
+  ] = createResumeController<ZhenShaRunState>(
+    services.storage,
+    GAMEPAD_GAME_ID,
+    start,
+    parseZhenShaRunState,
+  );
   // The debug seam promises `seed + inputs` fully describes a run. Absolute
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
@@ -536,7 +409,9 @@ export function mountZhenSha(
     if (ghostRun !== undefined) {
       return { firstTelegraphTicks: ghostRun.firstTelegraphTicks };
     }
-    return tutorialTiming(state);
+    return state.pending
+      ? { firstTelegraphTicks: state.firstTelegraphTicks }
+      : {};
   }
   let engine = new ZhenShaEngine(undefined, roundTiming(tutorial));
   /**
@@ -578,11 +453,11 @@ export function mountZhenSha(
 
   let lastStatus: ZhenShaStatus = engine.currentStatus;
   /** Whether the opening resume prompt is blocking the duel. */
-  let resumePending = savedRun !== null;
+  let resumePending = initialPendingResume !== null;
   /** Validated snapshot waiting behind the resume prompt. */
-  let pendingResumeState: ZhenShaRunState | null = savedRun?.state ?? null;
+  let pendingResumeState: ZhenShaRunState | null = initialPendingResume;
   /** Whether this duel has had its first effective input or tick. */
-  let runStarted = savedRun !== null;
+  let runStarted = initialPendingResume !== null;
   let resumePromptElement: HTMLElement | null = null;
   let resumePromptButton: HTMLButtonElement | null = null;
   let discardPromptButton: HTMLButtonElement | null = null;
@@ -593,8 +468,6 @@ export function mountZhenSha(
   let activeKeyboardCode: string | null = null;
   /** Controller index driving a held A press, so its release can end it. */
   let activeGamepadIndex: number | null = null;
-  /** The single connection hint, present only while a controller is connected. */
-  let gamepadHintElement: HTMLElement | null = null;
   let unsubscribeGamepad: (() => void) | null = null;
   let charged = false;
   let holdMs = 0;
@@ -606,21 +479,6 @@ export function mountZhenSha(
   let duelEvents: ZhenShaEvent[] = [];
   /** Created once when the duel ends; later frames never rebuild or redraw it. */
   let settlement: ZhenShaSettlement | null = null;
-  /**
-   * The "发起挑战" action for the current finished duel. It is kept across
-   * repeated terminal syncs so the link is created exactly once per round, and
-   * removed when the round leaves its result (restart, leaving, destroy).
-   */
-  let challengeSettlement: ChallengeSettlement | null = null;
-  /** The shared achievement feedback created with the same finished duel. */
-  let achievementSettlement: HTMLElement | null = null;
-  /**
-   * The recording settlement's ghost actions ("再打这个影子" + "复制幽灵链接")
-   * for the current recorded duel. Like the challenge action it is built once
-   * per settlement and removed when the round leaves its result; a replay never
-   * creates one because it records no local run.
-   */
-  let ghostSettlement: GhostLinkAction | null = null;
   /** Latest local-versus-ghost comparison; null while recording or playing. */
   let ghostComparison: GhostComparison | null = null;
   /** Latest ghost visibility decision, null while recording or without a body. */
@@ -650,6 +508,83 @@ export function mountZhenSha(
   let savingSeal = false;
   /** Bumped on restart so an in-flight save cannot announce over the new duel. */
   let duelGeneration = 0;
+
+  /**
+   * Shared settlement actions for the terminal overlay: the view's static
+   * "保存战绩符" stays in the markup (`createSaveAction` returns null), the
+   * ghost share actions ride on the extra slot, the achievement feedback uses
+   * compact layout, and the challenge action keeps its first position in the
+   * dynamically appended group. Report, daily and ghost-ledger writes and the
+   * settlement time all come from the shared controller.
+   */
+  const [ensureSettlement, clearSettlement] =
+    createSettlementActions<ZhenShaReportState>(
+      GAMEPAD_GAME_ID,
+      services.storage,
+      overlayActions,
+      announcer,
+      dailyDate,
+      friendCard,
+      {
+        createSaveAction: () => null,
+        createExtraActions: ({ state: reportState, settledAt }) => {
+          if (reportState.status === 'playing') {
+            return null;
+          }
+          // Freeze the race at the same settlement instant. Recording builds
+          // the shareable run and its copy action; replay only verifies the
+          // replayed ghost and compares it, so it never records this duel.
+          const result: GhostRunResult = {
+            status: reportState.status,
+            elapsedMs: reportState.settlement.elapsedMs,
+            perfects: reportState.settlement.perfects,
+          };
+          let finishedRun: GhostRun | null = null;
+          let ghostVerified = true;
+          if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
+            try {
+              finishedRun = ghostSession.finishLocal(result);
+            } catch (error) {
+              // Freezing the recording can fail at the contract limit
+              // (RangeError) and verifying a replayed ghost can fail when it
+              // does not reproduce (GhostReplayError). Neither may take down
+              // the local result page, so drop only the ghost run. Any other
+              // error is a programming error and must stay visible.
+              if (
+                !(error instanceof RangeError) &&
+                !(error instanceof GhostReplayError)
+              ) {
+                throw error;
+              }
+              ghostVerified = false;
+              pendingRecordings = [];
+              if (ghostSession.mode === 'recording') {
+                ghostRecordingStopped = true;
+              }
+            }
+          }
+          ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
+          setText(ghostCompare, ghostComparison?.label ?? '');
+          ghostCompare.hidden = ghostComparison === null;
+          if (ghostSession.mode !== 'recording' || finishedRun === null) {
+            return null;
+          }
+          // The record and the seal share one settlement instant, so the
+          // ledger entry is stamped with the same time as the report card.
+          // This is the only write: a replay never enters this branch, a failed
+          // freeze leaves `finishedRun` null, and a repeated terminal sync
+          // reuses the frozen settlement instead of settling again.
+          ghostLedger.append(finishedRun, settledAt.getTime());
+          // The action never throws for a codec rejection: an invalid or
+          // oversized recording returns a visible failure element instead, so
+          // the settlement only needs to append it.
+          return createGhostLinkAction(finishedRun).element;
+        },
+        compactAchievement: true,
+        skipAfterFailedRead: true,
+        actionOrder: ['save', 'challenge', 'extra', 'achievement'],
+      },
+    );
 
   /**
    * Queue one logical action and remember its effective absolute tick for the
@@ -728,16 +663,12 @@ export function mountZhenSha(
     if (ghostSession.mode === 'recording') {
       ghostSnapshot = null;
       ghostDisplay = null;
-      if (!ghostRow.hidden) {
-        ghostRow.hidden = true;
-      }
+      ghostRow.hidden = true;
       return;
     }
     ghostSnapshot = ghostSession.ghostSnapshot();
     ghostDisplay = ghostSession.displayFor(state);
-    if (ghostRow.hidden) {
-      ghostRow.hidden = false;
-    }
+    ghostRow.hidden = false;
     const label = ghostDisplay === null ? '—' : GHOST_STATE_LABELS[ghostDisplay.state];
     if (label === ghostLabel) {
       return;
@@ -784,145 +715,47 @@ export function mountZhenSha(
     lastStatus = state.status;
     if (state.status === 'playing') {
       closeSettlement();
-      clearChallengeSettlement();
-      clearAchievementSettlement();
-      clearGhostSettlement();
+      clearSettlement();
       ghostComparison = null;
       ghostCompare.hidden = true;
       overlay.hidden = true;
     } else {
-      clearResumableRun();
+      clearResume();
       overlay.hidden = false;
-      if (settlement === null) {
+      if (!settlement) {
         // One stamp per duel: the model freezes this snapshot and the whole
         // event list, the seal canvas is drawn exactly once and the same
         // settlement time labels and timestamps this duel's one history
-        // record. A daily start additionally writes the day's first check-in;
-        // the store's first-write-wins rule keeps a replay from changing it.
-        // The shared challenge action rides on the same summary, so its link
-        // always matches the recorded result card.
+        // record. The shared controller owns the report, daily, ghost-ledger
+        // and achievement writes and keeps every action pinned to that time.
+        // Calling it only while the settlement is created keeps the writes
+        // one-shot even if building an action throws before the shared
+        // controller records its elements.
         settlement = createSettlement(state, duelEvents);
-        const settledAt = new Date();
-        const summary = toReportSummary(
-          'zhen-sha',
-          { settlement, status: state.status },
-          formatReportTimeLabel(settledAt),
-        );
-        // Snapshot the achievement progress before this settlement advances
-        // it, so the shared feedback lists exactly the badges this round
-        // unlocked. A failed read silently hides the feedback instead of
-        // blocking the report, daily, seal, challenge or ghost writes/actions.
-        const achievementBefore = readAchievementSnapshot();
-        recordReportCard(summary, services.storage, settledAt.getTime());
-        if (dailyDate !== null) {
-          recordDaily(dailyDate, 'zhen-sha', summary, services.storage);
-        }
         stampSeal(settlement);
         showSettlement(settlement);
-        challengeSettlement = createChallengeSettlement({
-          gameId: 'zhen-sha',
-          seed: roundSeed,
-          config: roundConfig,
-          card: summary,
-          friendCard,
-        });
-        overlayActions.append(challengeSettlement.element);
-
-        // Freeze the race at the same instant. Recording builds the shareable
-        // run and its copy action; replay only verifies the replayed ghost and
-        // compares it, so it never offers to record this duel.
-        const result: GhostRunResult = {
-          status: state.status,
-          elapsedMs: state.elapsedMs,
-          perfects: state.perfects,
-        };
-        // Freezing the recording can fail at the contract limit (RangeError)
-        // and verifying a replayed ghost can fail when it does not reproduce
-        // (GhostReplayError). Neither may take down the local result page: the
-        // seal, report and challenge action are already settled, so drop only
-        // the ghost run. An unverified replay also hides the comparison, since
-        // that comparison would describe a run this device could not reproduce.
-        let finishedRun: GhostRun | null = null;
-        let ghostVerified = true;
-        if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
-          try {
-            finishedRun = ghostSession.finishLocal(result);
-          } catch (error) {
-            if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
-              throw error;
-            }
-            ghostVerified = false;
-            pendingRecordings = [];
-            if (ghostSession.mode === 'recording') {
-              ghostRecordingStopped = true;
-            }
-          }
-        }
-        ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
-        if (ghostComparison !== null) {
-          setText(ghostCompare, ghostComparison.label);
-          ghostCompare.hidden = false;
-        } else {
-          setText(ghostCompare, '');
-          ghostCompare.hidden = true;
-        }
-        if (ghostSession.mode === 'recording' && finishedRun !== null) {
-          // The record and the seal share one settlement instant, so the ledger
-          // entry is stamped with the same time as the report card. This is
-          // the only write: a replay never enters this branch, a failed freeze
-          // leaves `finishedRun` null, and a repeated terminal sync reuses the
-          // frozen settlement instead of settling again.
-          ghostLedger.append(finishedRun, settledAt.getTime());
-          // The action never throws for a codec rejection: an invalid or
-          // oversized recording returns a visible failure element instead, so
-          // the settlement only needs to append it.
-          ghostSettlement = createGhostLinkAction(finishedRun);
-          overlayActions.append(ghostSettlement.element);
-        }
-        // Every settlement write (report, daily, ghost ledger) has finished;
-        // read the progress afterwards and append one shared feedback block.
-        // A failed read silently hides the feedback without disturbing the
-        // existing save, challenge or ghost actions.
-        const achievementAfter =
-          achievementBefore === null ? null : readAchievementSnapshot();
-        if (
-          achievementBefore !== null &&
-          achievementAfter !== null &&
-          hasRecordedAchievementProgress(achievementAfter)
-        ) {
-          try {
-            const feedback = createAchievementSettlement(
-              achievementBefore,
-              achievementAfter,
-              { compact: true },
-            );
-            achievementSettlement = feedback;
-            overlayActions.append(feedback);
-          } catch {
-            achievementSettlement = null;
-          }
-        }
+        ensureSettlement(
+          { settlement, status: state.status },
+          roundSeed,
+          roundConfig,
+        );
       }
-      if (state.status === 'won') {
-        setText(overlayKicker, 'VICTORY');
-        setText(overlayTitle, '一棍定魂');
-      } else {
-        setText(overlayKicker, 'DEFEAT');
-        setText(overlayTitle, '被黑煞击倒');
-      }
+      setText(overlayKicker, state.status === 'won' ? 'VICTORY' : 'DEFEAT');
+      setText(overlayTitle, state.status === 'won' ? '一棍定魂' : '被黑煞击倒');
       if (previousStatus === 'playing') {
         settlementFocus.open();
       }
     }
 
     if (previousStatus !== state.status) {
-      if (state.status === 'won') {
-        setText(announcer, '你赢了，一棍定魂');
-      } else if (state.status === 'lost') {
-        setText(announcer, '你被黑煞击倒');
-      } else {
-        setText(announcer, '新的一局开始');
-      }
+      setText(
+        announcer,
+        state.status === 'won'
+          ? '你赢了，一棍定魂'
+          : state.status === 'lost'
+            ? '你被黑煞击倒'
+            : '新的一局开始',
+      );
     }
 
     // The first-visit hint replaces the long gesture/sidebar copy while the
@@ -935,7 +768,7 @@ export function mountZhenSha(
 
   /** Paint the battle seal once and bump the observable stamp counter. */
   function stampSeal(model: ZhenShaSettlement): void {
-    if (settlementContext === null) {
+    if (!settlementContext) {
       return;
     }
     drawSettlement(settlementContext, model, {
@@ -953,62 +786,6 @@ export function mountZhenSha(
     setText(settlementElapsed, formatSettlementElapsed(model.elapsedMs));
     setText(settlementSlashes, `${model.slashes.length} 道`);
     setText(settlementBoss, `${model.boss.name} · 第 ${model.boss.phase} 阶段`);
-  }
-
-  /**
-   * Remove the finished duel's "发起挑战" action, if any, and reset the slot so
-   * the next terminal state builds a fresh link instead of appending a second
-   * button. Safe to call on every playing frame.
-   */
-  function clearChallengeSettlement(): void {
-    if (challengeSettlement === null) {
-      return;
-    }
-    challengeSettlement.element.remove();
-    challengeSettlement = null;
-  }
-
-  /**
-   * Read one achievement progress snapshot, or `null` when the read fails.
-   *
-   * A `failed` snapshot means the backing store could not be read, so the view
-   * hides the feedback rather than showing a misleading next-badge line. An
-   * unexpected throw is treated the same way so a broken read can never block
-   * the settlement.
-   */
-  function readAchievementSnapshot(): AchievementProgress | null {
-    try {
-      const snapshot = readAchievementProgressSnapshot(services.storage);
-      return snapshot.status === 'failed' ? null : snapshot.progress;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Remove the shared achievement feedback for the finished duel, if any, so a
-   * restart, route leave or destroy never leaves a stale feedback node behind.
-   */
-  function clearAchievementSettlement(): void {
-    if (achievementSettlement === null) {
-      return;
-    }
-    achievementSettlement.remove();
-    achievementSettlement = null;
-  }
-
-  /**
-   * Remove the recorded duel's ghost actions ("再打这个影子" +
-   * "复制幽灵链接"), if any, so the next terminal state builds a fresh run
-   * instead of appending a second pair. Safe to call on every playing frame and
-   * on restart, leave and destroy.
-   */
-  function clearGhostSettlement(): void {
-    if (ghostSettlement === null) {
-      return;
-    }
-    ghostSettlement.element.remove();
-    ghostSettlement = null;
   }
 
   /**
@@ -1135,7 +912,7 @@ export function mountZhenSha(
     if (events.length > 0) {
       handleEvents(events);
     }
-    if (flash !== null) {
+    if (flash) {
       flash.remainingMs -= delta;
       if (flash.remainingMs <= 0) {
         flash = null;
@@ -1176,27 +953,19 @@ export function mountZhenSha(
     lastFrameMs = null;
   }
 
-  /** Remove only `zhen-sha.run`; challenge and ghost mounts never call it. */
-  function clearResumableRun(): void {
-    if (runMode === null) {
-      return;
-    }
-    clearRunSave(services.storage, 'zhen-sha');
-  }
-
   /**
    * Save the active duel, never before the first input or tick and never
    * while the resume prompt is waiting for a choice. A finished duel is cleared
-   * by {@link sync} before settlement actions are built.
+   * by {@link sync} before settlement actions are built. With `force` the same
+   * state is still rewritten, refreshing `savedAt` on destroy / page hide.
    */
-  function persistRun(): void {
-    if (runMode === null || resumePending || !runStarted) {
-      return;
-    }
-    if (engine.currentStatus !== 'playing') {
-      return;
-    }
-    if (runMode === 'daily' && dailyDate === null) {
+  function persistRun(force = false): void {
+    if (
+      resumePending ||
+      !runStarted ||
+      engine.currentStatus !== 'playing' ||
+      (runMode === 'daily' && dailyDate === null)
+    ) {
       return;
     }
     const state: ZhenShaRunState = {
@@ -1205,29 +974,14 @@ export function mountZhenSha(
         .slice(-MAX_PERSISTED_DUEL_EVENTS)
         .map((event) => ({ ...event })),
     };
-    writeRunSave(services.storage, 'zhen-sha', {
-      mode: runMode,
-      ...(runMode === 'daily' && dailyDate !== null ? { daily: dailyDate } : {}),
-      savedAt: Date.now(),
-      state,
-    });
+    writeResume(state, force);
   }
 
   function removeResumePrompt(): void {
-    resumePromptButton?.removeEventListener('click', onResumePromptClick);
-    discardPromptButton?.removeEventListener('click', onDiscardPromptClick);
-    resumePromptButton = null;
-    discardPromptButton = null;
     resumePromptElement?.remove();
     resumePromptElement = null;
-  }
-
-  function onResumePromptClick(): void {
-    resumeRound();
-  }
-
-  function onDiscardPromptClick(): void {
-    discardResume();
+    resumePromptButton = null;
+    discardPromptButton = null;
   }
 
   /**
@@ -1235,35 +989,18 @@ export function mountZhenSha(
    * runs and nothing is written until the player chooses one of its buttons.
    */
   function showResumePrompt(saved: ZhenShaRunState): void {
-    const prompt = document.createElement('div');
-    prompt.className = 'zhen-sha-overlay zhen-sha-resume';
-    prompt.dataset.testid = 'run-resume-prompt';
-    prompt.setAttribute('role', 'dialog');
-    prompt.setAttribute('aria-modal', 'true');
-    prompt.setAttribute('aria-labelledby', 'zhen-sha-resume-title');
     const elapsedSeconds = Math.floor(
       (saved.engine.stepIndex * FIXED_STEP_MS) / 1000,
     );
-    prompt.innerHTML = `
-      <div class="zhen-sha-overlay-card zhen-sha-resume-card">
-        <p class="panel-kicker">RESUME</p>
-        <h2 id="zhen-sha-resume-title">继续上一局？</h2>
-        <p class="zhen-sha-overlay-body">上一局已进行 ${elapsedSeconds} 秒，势 ${
-          saved.engine.momentum
-        } / ${MOMENTUM_FOR_BREAK}。</p>
-        <div class="zhen-sha-overlay-actions zhen-sha-resume-actions">
-          <button class="button button--primary" type="button"
-            data-testid="run-resume">继续上一局</button>
-          <button class="button button--ghost" type="button"
-            data-testid="run-discard">重新开始</button>
-        </div>
-      </div>`;
-    resumePromptElement = prompt;
-    resumePromptButton = query<HTMLButtonElement>(prompt, '[data-testid="run-resume"]');
-    discardPromptButton = query<HTMLButtonElement>(prompt, '[data-testid="run-discard"]');
-    resumePromptButton.addEventListener('click', onResumePromptClick);
-    discardPromptButton.addEventListener('click', onDiscardPromptClick);
-    stage.append(prompt);
+    stage.insertAdjacentHTML(
+      'beforeend',
+      `<div class="zhen-sha-overlay zhen-sha-resume" data-testid="run-resume-prompt" role="dialog" aria-modal="true" aria-labelledby="zhen-sha-resume-title"><div class="zhen-sha-overlay-card zhen-sha-resume-card"><p class="panel-kicker">RESUME<h2 id="zhen-sha-resume-title">继续上一局？</h2><p class="zhen-sha-overlay-body">上一局已进行 ${elapsedSeconds} 秒，势 ${saved.engine.momentum} / ${MOMENTUM_FOR_BREAK}。<div class="zhen-sha-overlay-actions zhen-sha-resume-actions"><button class="button button--primary" type="button" data-testid="run-resume">继续上一局</button><button class="button button--ghost" type="button" data-testid="run-discard">重新开始</button></div></div></div>`,
+    );
+    resumePromptElement = query<HTMLElement>(stage, '[data-testid="run-resume-prompt"]');
+    resumePromptButton = query<HTMLButtonElement>(resumePromptElement, '[data-testid="run-resume"]');
+    discardPromptButton = query<HTMLButtonElement>(resumePromptElement, '[data-testid="run-discard"]');
+    resumePromptButton.addEventListener('click', resumeRound);
+    discardPromptButton.addEventListener('click', discardResume);
     resumePromptButton.focus({ preventScroll: true });
   }
 
@@ -1276,8 +1013,8 @@ export function mountZhenSha(
     resumePending = false;
     pendingResumeState = null;
     removeResumePrompt();
-    if (restored === null) {
-      clearResumableRun();
+    if (!restored) {
+      clearResume();
       restart();
       return;
     }
@@ -1291,9 +1028,7 @@ export function mountZhenSha(
     resetPointer();
     flash = null;
     settlement = null;
-    clearChallengeSettlement();
-    clearAchievementSettlement();
-    clearGhostSettlement();
+    clearSettlement();
     ghostCompare.hidden = true;
     ghostCompare.textContent = '';
     duelGeneration += 1;
@@ -1314,7 +1049,7 @@ export function mountZhenSha(
     resumePending = false;
     pendingResumeState = null;
     removeResumePrompt();
-    clearResumableRun();
+    clearResume();
     restart();
   }
 
@@ -1329,10 +1064,13 @@ export function mountZhenSha(
       }
       flash = {
         type: event.type,
-        remainingMs: isResultFlash(event.type) ? RESULT_FLASH_MS : FLASH_MS,
+        remainingMs:
+          event.type === 'finisher' || event.type === 'win' || event.type === 'lose'
+            ? RESULT_FLASH_MS
+            : FLASH_MS,
       };
       const sound = SOUND_BY_EVENT[event.type];
-      if (sound !== null) {
+      if (sound) {
         audio.play(sound);
       }
     }
@@ -1398,12 +1136,7 @@ export function mountZhenSha(
     event.preventDefault();
     endPress();
     try {
-      if (
-        typeof stage.hasPointerCapture === 'function' &&
-        stage.hasPointerCapture(event.pointerId)
-      ) {
-        stage.releasePointerCapture(event.pointerId);
-      }
+      stage.releasePointerCapture(event.pointerId);
     } catch {
       // The capture may already be gone.
     }
@@ -1439,50 +1172,38 @@ export function mountZhenSha(
   }
 
   /**
-   * Keep exactly one `gamepad-hint` in the gesture hints while any controller
-   * is connected, and restore the untouched DOM once every controller leaves.
+   * Shared gamepad view: the single `gamepad-hint` item while any controller
+   * is connected, and press / release routing mapped onto the same held-press
+   * lifecycle as pointer and keyboard input. A press / release drives block /
+   * charge / strike, Y runs the existing restart, and `tap` is ignored so a
+   * held action never double-fires. No DOM events are synthesised.
    */
-  function syncGamepadHint(connected: boolean): void {
-    if (!connected) {
-      gamepadHintElement?.remove();
-      gamepadHintElement = null;
-      return;
-    }
-    if (gamepadHintElement !== null || GAMEPAD_HINT === null) {
-      return;
-    }
-    const hint = document.createElement('li');
-    hint.className = 'zhen-sha-gamepad-hint';
-    hint.dataset.testid = 'gamepad-hint';
-    hint.textContent = GAMEPAD_HINT;
-    gestureHints.append(hint);
-    gamepadHintElement = hint;
-  }
+  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] = createGamepadView(
+    gestureHints,
+    'zhen-sha-gamepad-hint',
+    GAMEPAD_HINT,
+    handleGamepadAction,
+    { hintTag: 'li', hintPlacement: 'append', phases: ['press', 'release'] },
+  );
 
-  /**
-   * Map the shared gamepad contract onto the same press lifecycle as pointer
-   * and keyboard input: A press / release drives block / charge / strike, Y
-   * runs the existing restart, and `tap` is ignored so a held action never
-   * double-fires. No DOM events are synthesised for either action.
-   */
-  function onGamepadEvent(event: GamepadEvent): void {
+  function handleGamepadAction(
+    action: GamepadAction,
+    index: number,
+    phase: GamepadViewPhase,
+  ): void {
     if (!running) {
       return;
     }
-    if (event.type === 'connection') {
-      syncGamepadHint(event.connectedIndices.length > 0);
-      return;
-    }
-    if (event.action === 'restart') {
-      if (event.phase === 'press') {
+    if (action === 'restart') {
+      if (phase === 'press') {
         restart();
       }
       return;
     }
-    if (event.action !== 'primary') {
+    if (action !== 'primary') {
       return;
     }
-    if (event.phase === 'press') {
+    if (phase === 'press') {
       // Space / Enter keep native activation on interactive controls; A must
       // not start a duel press while focus sits on one of them either.
       if (
@@ -1494,23 +1215,19 @@ export function mountZhenSha(
         return;
       }
       pressSource = 'gamepad';
-      activeGamepadIndex = event.index;
+      activeGamepadIndex = index;
       beginPress();
     } else if (
-      event.phase === 'release' &&
+      phase === 'release' &&
       pressSource === 'gamepad' &&
-      activeGamepadIndex === event.index
+      activeGamepadIndex === index
     ) {
       endPress();
     }
   }
 
-  function isZhenShaKeyboardCode(code: string): boolean {
-    return KEYBOARD_CODES.includes(code);
-  }
-
   function onKeyDown(event: KeyboardEvent): void {
-    if (!isZhenShaKeyboardCode(event.code)) {
+    if (!KEYBOARD_CODES.includes(event.code)) {
       return;
     }
     // Buttons, links and other interactive controls keep their native
@@ -1542,7 +1259,7 @@ export function mountZhenSha(
   }
 
   function onKeyUp(event: KeyboardEvent): void {
-    if (!isZhenShaKeyboardCode(event.code)) {
+    if (!KEYBOARD_CODES.includes(event.code)) {
       return;
     }
     if (pressSource !== 'keyboard' || activeKeyboardCode !== event.code) {
@@ -1566,7 +1283,7 @@ export function mountZhenSha(
     if (resumePending) {
       return;
     }
-    clearResumableRun();
+    clearResume();
     runStarted = false;
     audio.unlock();
     audio.play('reset');
@@ -1583,9 +1300,7 @@ export function mountZhenSha(
     flash = null;
     duelEvents = [];
     settlement = null;
-    clearChallengeSettlement();
-    clearAchievementSettlement();
-    clearGhostSettlement();
+    clearSettlement();
     ghostCompare.hidden = true;
     ghostCompare.textContent = '';
     duelGeneration += 1;
@@ -1639,7 +1354,7 @@ export function mountZhenSha(
     if (events.length > 0) {
       handleEvents(events);
     }
-    if (flash !== null) {
+    if (flash) {
       // Age the flash from the tick that raised it. One `step(n)` call can
       // cross its event by hundreds of ticks; charging that whole span against
       // a flash that only appeared on the last tick would hide it entirely.
@@ -1660,7 +1375,7 @@ export function mountZhenSha(
 
   function onVisibilityChange(): void {
     if (document.hidden) {
-      persistRun();
+      persistRun(true);
       resetPointer();
       stopLoop();
     } else if (!resumePending) {
@@ -1669,18 +1384,13 @@ export function mountZhenSha(
   }
 
   function onPageHide(): void {
-    persistRun();
+    persistRun(true);
     resetPointer();
     render();
   }
 
   function onAbort(): void {
     destroy();
-  }
-
-  /** Keep the click handler a plain callback; the export promise owns errors. */
-  function onSaveSeal(): void {
-    void saveSeal();
   }
 
   function detachListeners(): void {
@@ -1696,10 +1406,10 @@ export function mountZhenSha(
     window.removeEventListener('blur', onWindowBlur);
     restartButton.removeEventListener('click', restart);
     overlayRestart.removeEventListener('click', restart);
-    saveSealButton.removeEventListener('click', onSaveSeal);
+    saveSealButton.removeEventListener('click', saveSeal);
     unsubscribeGamepad?.();
     unsubscribeGamepad = null;
-    syncGamepadHint(false);
+    disposeGamepadView();
   }
 
   stage.addEventListener('pointerdown', onPointerDown);
@@ -1713,12 +1423,12 @@ export function mountZhenSha(
   window.addEventListener('blur', onWindowBlur);
   restartButton.addEventListener('click', restart);
   overlayRestart.addEventListener('click', restart);
-  saveSealButton.addEventListener('click', onSaveSeal);
+  saveSealButton.addEventListener('click', saveSeal);
   mountSignal.addEventListener('abort', onAbort, { once: true });
 
   render();
-  if (resumePending && savedRun !== null) {
-    showResumePrompt(savedRun.state);
+  if (pendingResumeState !== null) {
+    showResumePrompt(pendingResumeState);
   }
   startLoop();
   if (services.gamepad !== undefined) {
@@ -1745,12 +1455,10 @@ export function mountZhenSha(
     destroyed = true;
     // Leaving the route flushes the latest active duel; settled, pre-start
     // and prompt-blocked duels are no-ops inside persistRun.
-    persistRun();
+    persistRun(true);
     running = false;
     closeSettlement();
-    clearChallengeSettlement();
-    clearAchievementSettlement();
-    clearGhostSettlement();
+    clearSettlement();
     teardownGhost();
     removeResumePrompt();
     resetPointer();
@@ -1761,7 +1469,7 @@ export function mountZhenSha(
 
   if (debugOptions.enabled) {
     const api: ZhenShaDebugApiWithSettlement = {
-      gameId: 'zhen-sha',
+      gameId: GAMEPAD_GAME_ID,
       getState: (): ZhenShaDebugStateWithSettlement => ({
         ...engine.snapshot(),
         seed: roundSeed,
@@ -1783,7 +1491,7 @@ export function mountZhenSha(
       restart,
       destroy,
     };
-    debugWindow().__playground = api;
+    (window as unknown as ZhenShaDebugWindow).__playground = api;
   }
 
   return { destroy };
@@ -1814,10 +1522,6 @@ function judgementText(state: ZhenShaSnapshot): string {
   return '等待出手';
 }
 
-function isResultFlash(type: ZhenShaEventType): boolean {
-  return type === 'finisher' || type === 'win' || type === 'lose';
-}
-
 function draw(
   context: CanvasRenderingContext2D | null,
   state: ZhenShaSnapshot,
@@ -1833,7 +1537,12 @@ function draw(
   const flashAlpha =
     flash === null || reduceMotion
       ? 0
-      : clamp01(flash.remainingMs / (isResultFlash(flash.type) ? RESULT_FLASH_MS : FLASH_MS));
+      : clamp01(
+        flash.remainingMs /
+          (flash.type === 'finisher' || flash.type === 'win' || flash.type === 'lose'
+            ? RESULT_FLASH_MS
+            : FLASH_MS),
+      );
 
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 

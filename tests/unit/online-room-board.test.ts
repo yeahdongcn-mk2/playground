@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createBoardRenderer,
@@ -740,5 +742,77 @@ describe('online board lifecycle', () => {
       reason: null,
       message: null,
     } satisfies BoardActionGate);
+  });
+});
+
+describe('online board terminal wording', () => {
+  it('matches the shared online wording for an exploded cell and a flagged mine', () => {
+    const finalBoard = makeFinalBoard().map((row, rowIndex) =>
+      row.map((entry, colIndex) =>
+        rowIndex === 0 && colIndex === 0
+          ? { ...entry, mine: true, revealed: true, flagged: false }
+          : entry,
+      ),
+    );
+    const harness = mount(
+      makeView({ status: 'lost' }),
+      makeContext({ phase: 'finished', isMyTurn: false, finalBoard }),
+    );
+
+    const exploded = cell(harness.container, 0, 0);
+    expect(exploded.dataset.state).toBe('exploded');
+    expect(exploded.dataset.revealed).toBe('true');
+    expect(exploded.dataset.mine).toBe('true');
+    expect(exploded.textContent).toBe('✹');
+    expect(exploded.getAttribute('aria-label')).toBe('第 1 行第 1 列，踩中的地雷');
+
+    const flaggedMine = cell(harness.container, 0, 2);
+    expect(flaggedMine.dataset.state).toBe('flagged');
+    expect(flaggedMine.textContent).toBe('⚑');
+    expect(flaggedMine.getAttribute('aria-label')).toBe(
+      '第 1 行第 3 列，已插旗，地雷',
+    );
+  });
+});
+
+describe('online board shared board-shared integration', () => {
+  it('wires the shared visual, copy, roving-focus and click-suppression helpers without local duplicates', () => {
+    const source = readFileSync(
+      join(
+        process.cwd(),
+        'src',
+        'games',
+        'minesweeper',
+        'online',
+        'client',
+        'board.ts',
+      ),
+      'utf8',
+    );
+    expect(source).toContain("from '../../board-shared'");
+    for (const helper of [
+      'onlineCellVisual(',
+      'cellContent(',
+      'cellLabel(',
+      'createRovingFocus(',
+      'createClickSuppressor(',
+    ]) {
+      expect(source, `online board uses shared ${helper}`).toContain(helper);
+    }
+    for (const duplicate of [
+      'function visualFor',
+      'function cellContent',
+      'function cellLabel',
+      'function applyRovingTabindex',
+      'function focusCell',
+      'function moveFocus',
+      'function focusRowEdge',
+      'function suppressNextClick',
+      'suppressClickAt',
+    ]) {
+      expect(source, `legacy helper ${duplicate} stays removed`).not.toContain(
+        duplicate,
+      );
+    }
   });
 });
