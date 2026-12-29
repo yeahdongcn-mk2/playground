@@ -1,39 +1,21 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import type { GamepadEvent } from '../../core/gamepad';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import { gamepadHintFor, type GamepadAction } from '../../share/gamepad-controls';
-import {
-  hasRecordedAchievementProgress,
-  readAchievementProgressSnapshot,
-  type AchievementProgress,
-} from '../../share/achievements';
-import { createAchievementSettlement } from '../achievement-settlement';
-import {
-  createChallengeSettlement,
-  type ChallengeSettlement,
-} from '../challenge-settlement';
-import {
-  createReportSaveAction,
-  formatReportTimeLabel,
-  type ReportSaveAction,
-} from '../report-save-action';
-import { recordDaily, recordReportCard } from '../report-record';
 import {
   announcerMessageFor,
   keyboardControlFor,
   keyboardControlsFor,
   type KeyboardControl,
 } from '../../share/keyboard-controls';
-import { toReportSummary } from '../report-summary';
-import { abortError, debugEnabled, debugParams, nextSeed } from '../view-runtime';
+import type { ReportCard } from '../../share/report-card';
 import {
-  clearRunSave,
-  readRunSave,
-  runSaveModeForStart,
-  writeRunSave,
-  type RunSaveExpected,
-} from '../../share/run-save';
+  createGamepadView,
+  createResumeController,
+  createSettlementActions,
+  syncDifficultySelector,
+} from '../game-view-shared';
+import { abortError, debugEnabled, debugParams, nextSeed } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
@@ -663,20 +645,20 @@ export async function mountMinesweeper(
   // A daily start names the local calendar day this mount settles for. Capture
   // it once here so a restart or a difficulty switch keeps writing the same
   // date even though the board rebuild drops the round's other start context.
-  const dailyDate = start?.daily ?? null;
-  const runMode = runSaveModeForStart(start);
-  const runExpected: RunSaveExpected | undefined =
-    runMode === 'daily'
-      ? { mode: 'daily', daily: dailyDate ?? undefined }
-      : runMode === 'normal'
-        ? { mode: 'normal' }
-        : undefined;
-  // Read once before the first board is built. A challenge or ghost start has
-  // no mode and never touches the run-save key at all.
-  const savedRun =
-    runMode === null || runExpected === undefined
-      ? null
-      : readRunSave(services.storage, 'minesweeper', parseMinesweeperRunState, runExpected);
+  // The shared resume controller owns the run-save read / write / clear rules:
+  // a challenge or ghost start has no mode and never touches the run-save key.
+  const [
+    runMode,
+    dailyDate,
+    initialPendingResume,
+    writeResume,
+    clearResume,
+  ] = createResumeController<MinesweeperRunState>(
+    services.storage,
+    'minesweeper',
+    start,
+    parseMinesweeperRunState,
+  );
   // A challenge start outranks the debug query and the default board, so a
   // shared link always opens the round it names.
   const startConfig = start === undefined ? null : resolveStartConfig(start);
@@ -764,22 +746,34 @@ export async function mountMinesweeper(
   let focusRow = 0;
   let focusCol = 0;
   /** Whether the opening resume prompt is blocking every game action. */
-  let resumePending = savedRun !== null;
+  let resumePending = initialPendingResume !== null;
   /** Validated snapshot waiting behind the resume prompt. */
-  let pendingResumeState: MinesweeperRunState | null = savedRun?.state ?? null;
+  let pendingResumeState: MinesweeperRunState | null = initialPendingResume;
   /** Prompt element while waiting for the player's choice. */
   let resumePromptElement: HTMLElement | null = null;
   /**
-   * The save action for the current finished game. It is created once on the
-   * first won / lost sync so the settlement time cannot change, and replaced
-   * only when a new game finishes again.
+   * Shared settlement actions for the finished overlay. The controller owns the
+   * report save action, the challenge action, the achievement feedback and the
+   * report / daily writes, all pinned to the first sync that sees this finished
+   * game. It is rebuilt only when a local board rebuild drops the mount's
+   * challenge context so the new round is not compared with a friend's card.
    */
-  let reportSaveAction: ReportSaveAction | null = null;
-  let reportSaveStatus: MinesweeperStatus | null = null;
-  /** The "发起挑战" action created with the same finished game, if any. */
-  let challengeSettlement: ChallengeSettlement | null = null;
-  /** The shared achievement feedback created with the same finished game. */
-  let achievementSettlement: HTMLElement | null = null;
+  function createSettlementFor(friend: ReportCard | null) {
+    return createSettlementActions<MinesweeperSnapshot>(
+      'minesweeper',
+      services.storage,
+      overlayActions,
+      announcer,
+      dailyDate,
+      friend,
+      {
+        actionOrder: ['save', 'challenge', 'achievement'],
+        skipAfterFailedRead: true,
+      },
+    );
+  }
+  let [ensureSettlementActions, clearSettlementActions] =
+    createSettlementFor(friendCard);
 
   interface TouchGesture {
     readonly pointerId: number;
@@ -879,20 +873,14 @@ export async function mountMinesweeper(
     }, CLOCK_INTERVAL_MS);
   }
 
-  /** Remove only `minesweeper.run`; challenge and ghost mounts never call it. */
-  function clearResumableRun(): void {
-    if (runMode === null) {
-      return;
-    }
-    clearRunSave(services.storage, 'minesweeper');
-  }
-
   /**
    * Save the current unfinished round, never before the player starts it and
    * never while the resume prompt is waiting for a choice. A settled round is
-   * cleared by {@link syncResumableRun} instead.
+   * cleared by {@link syncResumableRun} instead. The shared controller skips
+   * unchanged snapshots and refreshes `savedAt` when `force` is set on pause,
+   * page hide and destroy.
    */
-  function persistRun(): void {
+  function persistRun(force = false): void {
     if (runMode === null || resumePending) {
       return;
     }
@@ -906,12 +894,7 @@ export async function mountMinesweeper(
       seed: roundSeed >>> 0,
       engine: engine.exportState(),
     };
-    writeRunSave(services.storage, 'minesweeper', {
-      mode: runMode,
-      ...(runMode === 'daily' && dailyDate !== null ? { daily: dailyDate } : {}),
-      savedAt: Date.now(),
-      state,
-    });
+    writeResume(state, force);
   }
 
   /**
@@ -923,7 +906,7 @@ export async function mountMinesweeper(
     if (status === 'playing') {
       persistRun();
     } else if (status === 'won' || status === 'lost') {
-      clearResumableRun();
+      clearResume();
     }
   }
 
@@ -977,7 +960,7 @@ export async function mountMinesweeper(
     pendingResumeState = null;
     removeResumePrompt();
     if (restored === null) {
-      clearResumableRun();
+      clearResume();
       restart();
       return;
     }
@@ -997,7 +980,7 @@ export async function mountMinesweeper(
     resumePending = false;
     pendingResumeState = null;
     removeResumePrompt();
-    clearResumableRun();
+    clearResume();
     restart();
   }
 
@@ -1019,13 +1002,11 @@ export async function mountMinesweeper(
    * mines. A custom board equal to a preset therefore lights that preset up.
    */
   function syncDifficultyControls(): void {
-    const active = findDifficultyForConfig(currentConfig);
-    for (const button of presetButtons) {
-      button.setAttribute(
-        'aria-pressed',
-        String(button.dataset.difficulty === active),
-      );
-    }
+    syncDifficultySelector(
+      root,
+      findDifficultyForConfig(currentConfig),
+      '[data-testid="difficulty-presets"]',
+    );
     rowsInput.value = String(currentConfig.rows);
     colsInput.value = String(currentConfig.cols);
     minesInput.value = String(currentConfig.mines);
@@ -1124,7 +1105,7 @@ export async function mountMinesweeper(
       config = DEFAULT_MINESWEEPER_CONFIG;
     }
     if (options.clearResumable !== false) {
-      clearResumableRun();
+      clearResume();
     }
     const focusWasInOverlay = overlay.contains(document.activeElement);
     const focusWasInBoard = boardElement.contains(document.activeElement);
@@ -1143,7 +1124,13 @@ export async function mountMinesweeper(
     stopClock();
     // A rebuilt board is a fresh game: drop the finished game's settlement
     // actions before the new engine so they cannot leak into the next board.
+    // The shared settlement controller captured the mount's friend card, so a
+    // local rebuild also starts a fresh controller without that context.
     clearSettlementActions();
+    if (!keepChallenge) {
+      [ensureSettlementActions, clearSettlementActions] =
+        createSettlementFor(null);
+    }
     // Like restart, a rebuild must keep the suppression that cancelTouchGesture
     // adds: the finger is still down and its release click will target the
     // rebuilt board. Rows / columns may change, so the token is detached from
@@ -1214,8 +1201,8 @@ export async function mountMinesweeper(
   }
 
   applyConfig(initialConfig, initialSeed, true, { clearResumable: false });
-  if (savedRun !== null) {
-    showResumePrompt(savedRun.state);
+  if (initialPendingResume !== null) {
+    showResumePrompt(initialPendingResume);
   }
 
   function announce(message: string): void {
@@ -1317,7 +1304,7 @@ export async function mountMinesweeper(
     // action and one challenge action; ready / playing overlays never keep
     // either from a previous game.
     if (finished) {
-      ensureSettlementActions(state, state.status);
+      ensureSettlementActions(state, roundSeed, roundConfig);
     } else {
       clearSettlementActions();
     }
@@ -1352,113 +1339,6 @@ export async function mountMinesweeper(
         primaryButton.focus({ preventScroll: true });
       }
     }
-  }
-
-  /**
-   * Read one achievement progress snapshot, or `null` when the read fails.
-   *
-   * A `failed` snapshot means the backing store could not be read, so the view
-   * treats the progress as unavailable and hides the feedback instead of
-   * showing a misleading next-badge line. An unexpected throw is treated the
-   * same way so a broken read can never block the settlement.
-   */
-  function readAchievementSnapshot(): AchievementProgress | null {
-    try {
-      const snapshot = readAchievementProgressSnapshot(services.storage);
-      return snapshot.status === 'failed' ? null : snapshot.progress;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Build the report summary, the shared save action, the "发起挑战" action,
-   * the shared achievement feedback and one report-history record for the
-   * first sync that observes this game's finished state. A daily start
-   * additionally writes the day's first check-in; the store's
-   * first-write-wins rule keeps a replay from changing it. The settlement time
-   * is read here and nowhere else, so repeated syncs keep the same label and
-   * cannot append a second record, action or feedback node; a different
-   * outcome replaces the previous set.
-   *
-   * The achievement feedback snapshots the progress before the settlement
-   * writes, lets those writes finish, then snapshots the progress afterwards,
-   * so the block lists exactly the badges this round unlocked. A failed read
-   * silently hides the feedback without disturbing the existing actions.
-   *
-   * The history and daily check-in are recorded before the challenge link is
-   * encoded, so a link problem can never lose the finished run's record.
-   */
-  function ensureSettlementActions(
-    state: MinesweeperSnapshot,
-    status: MinesweeperStatus,
-  ): void {
-    if (reportSaveAction !== null && reportSaveStatus === status) {
-      return;
-    }
-    clearSettlementActions();
-    const settledAt = new Date();
-    const summary = toReportSummary(
-      'minesweeper',
-      state,
-      formatReportTimeLabel(settledAt),
-    );
-    const action = createReportSaveAction(summary, { announcer });
-    reportSaveAction = action;
-    reportSaveStatus = status;
-    overlayActions.append(action.element);
-    // Snapshot progress before this settlement advances it, so the feedback
-    // below lists exactly the badges this round unlocked.
-    const achievementBefore = readAchievementSnapshot();
-    recordReportCard(summary, services.storage, settledAt.getTime());
-    if (dailyDate !== null) {
-      // First write for the date wins, so a replay or a later finished round on
-      // the same day leaves the stored check-in untouched.
-      recordDaily(dailyDate, 'minesweeper', summary, services.storage);
-    }
-    // Read progress after every settlement write; a failed read hides the
-    // feedback without disturbing the save action, challenge link or writes.
-    const achievementAfter =
-      achievementBefore === null ? null : readAchievementSnapshot();
-    const challenge = createChallengeSettlement({
-      gameId: 'minesweeper',
-      seed: roundSeed,
-      config: roundConfig,
-      card: summary,
-      friendCard,
-    });
-    challengeSettlement = challenge;
-    overlayActions.append(challenge.element);
-    if (
-      achievementBefore !== null &&
-      achievementAfter !== null &&
-      hasRecordedAchievementProgress(achievementAfter)
-    ) {
-      try {
-        const feedback = createAchievementSettlement(
-          achievementBefore,
-          achievementAfter,
-        );
-        achievementSettlement = feedback;
-        overlayActions.append(feedback);
-      } catch {
-        achievementSettlement = null;
-      }
-    }
-  }
-
-  /**
-   * Remove the finished game's settlement actions so the next game starts
-   * fresh and cannot keep a stale challenge link or achievement feedback.
-   */
-  function clearSettlementActions(): void {
-    reportSaveAction?.element.remove();
-    reportSaveAction = null;
-    reportSaveStatus = null;
-    challengeSettlement?.element.remove();
-    challengeSettlement = null;
-    achievementSettlement?.remove();
-    achievementSettlement = null;
   }
 
   function currentCell(target: EventTarget | null): { row: number; col: number } | null {
@@ -1545,7 +1425,7 @@ export async function mountMinesweeper(
     if (resumePending) {
       return;
     }
-    clearResumableRun();
+    clearResume();
     // A restart from another finger must not let a held cell's timer flag the
     // fresh board a moment later. Restart keeps the board layout, but it
     // cancels the gesture while the finger is down, so detach the token: a
@@ -2032,50 +1912,25 @@ export async function mountMinesweeper(
 
   const onVisibilityChange = (): void => {
     if (document.hidden) {
-      persistRun();
+      persistRun(true);
       stopClock();
     } else if (!resumePending && engine.currentStatus === 'playing') {
       startClock();
     }
   };
   const onPageHide = (): void => {
-    persistRun();
+    persistRun(true);
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pagehide', onPageHide);
 
   let destroyed = false;
-  let gamepadActive = false;
   let unsubscribeGamepad: (() => void) | null = null;
-  let gamepadHintElement: HTMLElement | null = null;
-  /** Press edges already handled, so a runtime's paired tap cannot repeat them. */
-  const handledGamepadPresses = new Set<string>();
 
   function cleanupGamepad(): void {
-    gamepadActive = false;
     unsubscribeGamepad?.();
     unsubscribeGamepad = null;
-    handledGamepadPresses.clear();
-    gamepadHintElement?.remove();
-    gamepadHintElement = null;
-  }
-
-  function syncGamepadHint(connected: boolean): void {
-    if (!connected) {
-      gamepadHintElement?.remove();
-      gamepadHintElement = null;
-      return;
-    }
-    const hintText = gamepadHintFor('minesweeper');
-    if (gamepadHintElement !== null || hintText === null) {
-      return;
-    }
-    const hint = document.createElement('p');
-    hint.className = 'minesweeper-hint';
-    hint.dataset.testid = 'gamepad-hint';
-    hint.textContent = hintText;
-    controlsCard.append(hint);
-    gamepadHintElement = hint;
+    disposeGamepadView();
   }
 
   function applyGamepadAction(action: GamepadAction): void {
@@ -2113,34 +1968,20 @@ export async function mountMinesweeper(
     }
   }
 
-  function onGamepadEvent(event: GamepadEvent): void {
-    if (destroyed || !gamepadActive) {
-      return;
-    }
-    if (event.type === 'connection') {
-      syncGamepadHint(event.connectedIndices.length > 0);
-      return;
-    }
-    const key = `${event.index}:${event.action}`;
-    if (event.phase === 'release') {
-      handledGamepadPresses.delete(key);
-      return;
-    }
-    if (event.phase === 'tap' && handledGamepadPresses.has(key)) {
-      return;
-    }
-    if (event.phase === 'press') {
-      if (handledGamepadPresses.has(key)) {
-        return;
-      }
-      handledGamepadPresses.add(key);
-    }
-    applyGamepadAction(event.action);
-  }
+  // Shared gamepad view: the single connection hint appended to the controls
+  // card while any controller is connected, plus press / tap routing. `tap`
+  // keeps the tap-only service fallback, while a press/tap pair still fires
+  // once. The view keeps its one-line gameId subscription and abort cleanup.
+  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] = createGamepadView(
+    controlsCard,
+    'minesweeper-hint',
+    gamepadHintFor('minesweeper'),
+    applyGamepadAction,
+    { hintPlacement: 'append', tap: true },
+  );
 
   const gamepad = services.gamepad;
   if (gamepad !== undefined) {
-    gamepadActive = true;
     unsubscribeGamepad = gamepad.subscribe(onGamepadEvent, {
       gameId: 'minesweeper',
     });
@@ -2155,7 +1996,7 @@ export async function mountMinesweeper(
     cleanupGamepad();
     // Leaving the route flushes the latest elapsed state; settled, ready and
     // prompt-blocked rounds are no-ops inside persistRun.
-    persistRun();
+    persistRun(true);
     // The board and restart listeners are signal-bound; the clock and the
     // mountSignal bridge are not, so both are released explicitly here.
     document.removeEventListener('visibilitychange', onVisibilityChange);
