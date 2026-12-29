@@ -443,7 +443,7 @@ describe('playbook renderer body blocks', () => {
     expect(html).toContain('<li>步骤一</li>');
     expect(html).toContain('<li>步骤二</li>');
     expect(html).toContain(
-      '<li><a href="#/games/snake">去玩贪食蛇</a></li>',
+      '<li><a href="/#/games/snake">去玩贪食蛇</a></li>',
     );
     expect(html).toContain('<li><a href="#game-2048">看 2048</a></li>');
   });
@@ -579,7 +579,7 @@ describe('playbook renderer base path', () => {
     });
   }
 
-  it('rebases root paths while leaving fragments, hash routes and relative links intact', () => {
+  it('rebases root paths and SPA hash routes while leaving in-page fragments and relative links intact', () => {
     const html = renderPlaybookPage({
       content: linksContent([
         { href: '#game-snake', label: '章节' },
@@ -596,13 +596,85 @@ describe('playbook renderer base path', () => {
     const hrefs = extractHrefs(html);
 
     expect(hrefs).toContain('#game-snake');
-    expect(hrefs).toContain('#/games/snake');
+    expect(hrefs).toContain('/playground/#/games/snake');
     expect(hrefs).toContain('/playground/games/snake');
     expect(hrefs).toContain('/playground/');
     expect(hrefs).toContain('games/snake');
     expect(hrefs).toContain('?tab=controls');
     expect(hrefs).not.toContain('/games/snake');
+    expect(hrefs).not.toContain('#/games/snake');
     expect(hrefs).not.toContain('/playground');
+  });
+
+  const SPA_ROUTE_HREFS = [
+    '#/daily',
+    '#/records',
+    '#/achievements',
+    '#/ghosts',
+    '#/settings',
+    '#/about',
+    '#/games/snake',
+    '#/games/tetris',
+    '#/games/2048',
+    '#/games/breakout',
+    '#/games/minesweeper',
+    '#/games/zhen-sha',
+  ] as const;
+
+  const IN_PAGE_ANCHOR_HREFS = [
+    '#system-daily',
+    '#system-records',
+    '#system-save',
+    '#system-settings',
+    '#game-snake',
+    '#game-2048',
+  ] as const;
+
+  for (const basePath of ['/', '/playground/'] as const) {
+    it(`resolves SPA hash routes under ${basePath} and keeps in-page anchors unchanged`, () => {
+      const html = renderPlaybookPage({
+        content: linksContent([
+          ...SPA_ROUTE_HREFS.map((href) => ({ href, label: `route ${href}` })),
+          ...IN_PAGE_ANCHOR_HREFS.map((href) => ({ href, label: `anchor ${href}` })),
+        ]),
+        basePath,
+      });
+      const hrefs = extractHrefs(html);
+
+      for (const route of SPA_ROUTE_HREFS) {
+        expect(hrefs).toContain(`${basePath}${route}`);
+        expect(hrefs).not.toContain(route);
+      }
+      for (const anchor of IN_PAGE_ANCHOR_HREFS) {
+        expect(hrefs).toContain(anchor);
+      }
+      expect(hrefs).toContain(basePath);
+      for (const href of hrefs) {
+        expect(href).not.toMatch(/^[a-z][a-z0-9+.-]*:/i);
+        expect(href.startsWith('//')).toBe(false);
+        const resolved = new URL(
+          href,
+          `https://pages.invalid${basePath}playbook/`,
+        );
+        expect(resolved.origin).toBe('https://pages.invalid');
+        expect(resolved.pathname.startsWith(basePath)).toBe(true);
+      }
+    });
+  }
+
+  it('keeps SPA route prefixing deterministic and escapes route hrefs', () => {
+    const content = linksContent([
+      { href: '#/games/snake?q="x"', label: '带引号的路由' },
+      { href: '#game-snake', label: '页内锚点' },
+    ]);
+    const first = renderPlaybookPage({ content, basePath: '/playground/' });
+    const second = renderPlaybookPage({ content, basePath: '/playground/' });
+
+    expect(second).toBe(first);
+    expect(first).toContain(
+      'href="/playground/#/games/snake?q=&quot;x&quot;"',
+    );
+    expect(first).toContain('href="#game-snake"');
   });
 
   it('rejects content links that leave the site', () => {
@@ -714,7 +786,7 @@ describe('playbook renderer safety and determinism', () => {
 
     expectSelfContainedDocument(html);
     expect(html).toContain('href="/playground/games/snake"');
-    expect(html).toContain('href="#/games/snake"');
+    expect(html).toContain('href="/playground/#/games/snake"');
   });
 
   it('renders byte-identical output for the same input', () => {

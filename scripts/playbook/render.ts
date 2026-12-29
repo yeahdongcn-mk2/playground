@@ -12,10 +12,12 @@
  * The return-to-arcade link is built from `basePath` (default `/`) using the
  * same validation and normalization as the Pages deployment contract, so a
  * `/playground/` build keeps that link inside the published base. Content
- * links are rebased into the same base, rejected when they would leave it, and
- * table of contents and anchor links stay as in-page `#id` fragments. Output
- * is a pure function of the arguments: no timestamps, random numbers, absolute
- * paths or module state can change the bytes between two renders.
+ * links are rebased into the same base and rejected when they would leave it;
+ * SPA hash routes (`#/...`) are emitted as `${basePath}#/...` so they land on
+ * the site's SPA entry under any deployment base, while table of contents and
+ * in-page anchor links stay as `#id` fragments. Output is a pure function of
+ * the arguments: no timestamps, random numbers, absolute paths or module state
+ * can change the bytes between two renders.
  */
 
 import { resolvePagesBasePath } from '../lib/pages-deploy.mjs';
@@ -299,7 +301,11 @@ function assertSiteTarget(
 /**
  * Resolve one content link href into a safe, base-aware target.
  *
- * - In-page fragments and hash routes (`#...`) stay on the playbook page.
+ * - Hash routes (`#/...`) address the site's SPA entry and are emitted as
+ *   `${basePath}#/...`, so `/` and `/playground/` builds both land on the
+ *   same shell route instead of a fragment of the static playbook page.
+ * - Other in-page fragments (`#...`, for example `#game-snake`) stay on the
+ *   playbook page unchanged.
  * - Root-relative site paths are rebased under the deployment base path.
  * - Relative paths stay relative (they resolve inside the page's base).
  * - Protocol-relative URLs, any scheme (`https:`, `javascript:`, ...) and
@@ -307,6 +313,7 @@ function assertSiteTarget(
  *   `PlaybookLink` is defined as an internal link.
  */
 function resolvePlaybookHref(href: string, basePath: string): string {
+  if (href.startsWith('#/')) return `${basePath}${href}`;
   if (href.startsWith('#')) return href;
   if (href.startsWith('//')) {
     throw new PlaybookRenderError(
