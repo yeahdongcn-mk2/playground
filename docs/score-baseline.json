@@ -1,7 +1,7 @@
 {
   "unitTests": 9890,
-  "entryGzipBytes": 28221,
-  "totalJsGzipBytes": 184547,
+  "entryGzipBytes": 28228,
+  "totalJsGzipBytes": 184287,
   "checks": {
     "lint": "pass",
     "check:budget": "pass",

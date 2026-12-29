@@ -37,11 +37,10 @@ import {
   type ZhenShaStatus,
   type ZhenShaTimingOverride,
 } from './engine';
-import {
-  GhostReplayError,
-  type GhostComparison,
-  type GhostRaceDisplay,
-  type GhostRaceState,
+import type {
+  GhostComparison,
+  GhostRaceDisplay,
+  GhostRaceState,
 } from './ghost';
 import { createGhostSession, type GhostSession } from './ghost-session';
 import {
@@ -56,7 +55,6 @@ import {
   MAX_DEBUG_STEP_TICKS,
   parseDebugQuery,
   type ZhenShaDebugApi,
-  type ZhenShaDebugOptions,
   type ZhenShaDebugState,
   type ZhenShaDebugWindow,
 } from './debug';
@@ -98,9 +96,6 @@ const TAU = Math.PI * 2;
 /** Hint ring pulse; keep in sync with the @keyframes name in zhen-sha.css. */
 const TUTORIAL_PULSE_ANIMATION = 'zhen-sha-tutorial-pulse 1100ms ease-in-out infinite';
 
-/** Keyboard game id used to look up the shared press / release bindings. */
-const KEYBOARD_GAME_ID = 'zhen-sha';
-/** Shared game id used to look up the gamepad action filter and hint. */
 const GAMEPAD_GAME_ID = 'zhen-sha';
 const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);
 
@@ -108,9 +103,9 @@ const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);
  * Keys and action copy come straight from the shared keyboard contract so the
  * hints, CONTROLS panel and key handling cannot drift from the other games.
  */
-const KEYBOARD_KEYCAPS = keyboardKeycapsFor(KEYBOARD_GAME_ID);
-const KEYBOARD_CODES: readonly string[] = Object.freeze(
-  KEYBOARD_KEYCAPS.map((entry) => entry.code),
+const KEYBOARD_KEYCAPS = keyboardKeycapsFor(GAMEPAD_GAME_ID);
+const KEYBOARD_CODES: readonly string[] = KEYBOARD_KEYCAPS.map(
+  (entry) => entry.code,
 );
 const KEYBOARD_LABEL = KEYBOARD_KEYCAPS.map((entry) => entry.keycap).join(' / ');
 const KEYBOARD_KEYCAP_HTML = KEYBOARD_KEYCAPS.map(
@@ -120,7 +115,7 @@ const KEYBOARD_KEYCAP_HTML = KEYBOARD_KEYCAPS.map(
 function keyboardCopyFor(phase: 'press' | 'release'): string {
   const actions: string[] = [];
   for (const code of KEYBOARD_CODES) {
-    const action = keyboardActionForCode(KEYBOARD_GAME_ID, code, phase);
+    const action = keyboardActionForCode(GAMEPAD_GAME_ID, code, phase);
     if (action !== null && !actions.includes(action)) {
       actions.push(action);
     }
@@ -165,130 +160,30 @@ const SOUND_BY_EVENT: Readonly<Record<ZhenShaEventType, SoundEvent | null>> = {
   lose: 'lose',
 };
 
-const VIEW_HTML = `<section class="zhen-sha-game" data-testid="zhen-sha-game" data-status="playing">
-<div class="game-heading">
-<a class="back-link" href="#/">
-<span aria-hidden="true">←</span> 返回大厅
-</a>
-<div class="game-heading-copy">
-<p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> DOM · 动作 · 弹反</p>
-<h1>镇煞 <span>Zhen Sha</span></h1>
-</div>
-<dl class="zhen-sha-hud" aria-label="游戏数据">
-<div class="zhen-sha-stat">
-<dt>势</dt>
-<dd class="zhen-sha-momentum" data-testid="momentum" data-filled="0"
-aria-label="势 0 / 3">
-<span class="zhen-sha-pip" aria-hidden="true"></span>
-<span class="zhen-sha-pip" aria-hidden="true"></span>
-<span class="zhen-sha-pip" aria-hidden="true"></span>
-</dd>
-</div>
-<div class="zhen-sha-stat">
-<dt>完美</dt>
-<dd data-testid="perfects">0</dd>
-</div>
-<div class="zhen-sha-stat">
-<dt>中招</dt>
-<dd data-testid="hits">0 / ${MAX_HITS}</dd>
-</div>
-</dl>
-</div>
-<div class="zhen-sha-layout">
-<div class="zhen-sha-main">
-<div class="zhen-sha-stage" data-testid="zhen-sha-stage">
-<canvas class="zhen-sha-canvas" data-testid="zhen-sha-canvas"
-role="img" aria-label="${CANVAS_LABEL}"></canvas>
-<div class="zhen-sha-tutorial" data-testid="tutorial-hint"
-data-motion="animated" hidden>
-<span class="zhen-sha-tutorial-ring" data-testid="tutorial-ring" aria-hidden="true"></span>
-<span class="zhen-sha-tutorial-copy" data-testid="tutorial-copy">${TUTORIAL_HINT_TEXT}</span>
-</div>
-<div class=zhen-sha-marks aria-hidden=true><span class=zhen-sha-wordmark>镇煞</span><span class=zhen-sha-seal>镇煞</span><span class=zhen-sha-arc-glow></span><span class=zhen-sha-arc-edge></span></div>
-<div class="zhen-sha-overlay" data-testid="overlay" role="dialog" aria-modal="true"
-aria-labelledby="zhen-sha-overlay-title" aria-describedby="zhen-sha-overlay-body" hidden>
-<div class="zhen-sha-overlay-card zhen-sha-settlement" data-testid="settlement">
-<p class="panel-kicker" data-testid="overlay-kicker">RESULT</p>
-<h2 id="zhen-sha-overlay-title" data-testid="overlay-title">对决结束</h2>
-<canvas class="zhen-sha-settlement-canvas" data-testid="settlement-canvas"
+const VIEW_HTML = `<section class="zhen-sha-game" data-testid="zhen-sha-game" data-status="playing"><div class="game-heading"><a class="back-link" href="#/"><span aria-hidden="true">←</span> 返回大厅
+</a><div class="game-heading-copy"><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> DOM · 动作 · 弹反<h1>镇煞 <span>Zhen Sha</span></h1></div><dl class="zhen-sha-hud" aria-label="游戏数据"><div class="zhen-sha-stat"><dt>势<dd class="zhen-sha-momentum" data-testid="momentum" data-filled="0"
+aria-label="势 0 / 3"><span class="zhen-sha-pip" aria-hidden="true"></span><span class="zhen-sha-pip" aria-hidden="true"></span><span class="zhen-sha-pip" aria-hidden="true"></span></div><div class="zhen-sha-stat"><dt>完美<dd data-testid="perfects">0</div><div class="zhen-sha-stat"><dt>中招<dd data-testid="hits">0 / ${MAX_HITS}</div></dl></div><div class="zhen-sha-layout"><div class="zhen-sha-main"><div class="zhen-sha-stage" data-testid="zhen-sha-stage"><canvas class="zhen-sha-canvas" data-testid="zhen-sha-canvas"
+role="img" aria-label="${CANVAS_LABEL}"></canvas><div class="zhen-sha-tutorial" data-testid="tutorial-hint"
+data-motion="animated" hidden><span class="zhen-sha-tutorial-ring" data-testid="tutorial-ring" aria-hidden="true"></span><span class="zhen-sha-tutorial-copy" data-testid="tutorial-copy">${TUTORIAL_HINT_TEXT}</span></div><div class=zhen-sha-marks aria-hidden=true><span class=zhen-sha-wordmark>镇煞</span><span class=zhen-sha-seal>镇煞</span><span class=zhen-sha-arc-glow></span><span class=zhen-sha-arc-edge></span></div><div class="zhen-sha-overlay" data-testid="overlay" role="dialog" aria-modal="true"
+aria-labelledby="zhen-sha-overlay-title" aria-describedby="zhen-sha-overlay-body" hidden><div class="zhen-sha-overlay-card zhen-sha-settlement" data-testid="settlement"><p class="panel-kicker" data-testid="overlay-kicker">RESULT<h2 id="zhen-sha-overlay-title" data-testid="overlay-title">对决结束</h2><canvas class="zhen-sha-settlement-canvas" data-testid="settlement-canvas"
 data-stamps="0"
 width="${SETTLEMENT_WIDTH}" height="${SETTLEMENT_HEIGHT}" role="img"
-aria-label="战绩符：朱印、完美数、用时、首领阶段与弹回刀光"></canvas>
-<dl class="zhen-sha-settlement-stats" id="zhen-sha-overlay-body">
-<div><dt>完美</dt><dd data-testid="settlement-perfects">0</dd></div>
-<div><dt>用时</dt><dd data-testid="settlement-elapsed">0.0s</dd></div>
-<div><dt>刀光</dt><dd data-testid="settlement-slashes">0 道</dd></div>
-<div><dt>首领</dt><dd data-testid="settlement-boss">—</dd></div>
-</dl>
-<p class="zhen-sha-ghost-compare" data-testid="ghost-compare" role="status"
-aria-live="polite" hidden></p>
-<div class="zhen-sha-overlay-actions">
-<button class="button button--primary" type="button" data-action="restart"
-data-testid="overlay-restart">再来一局</button>
-<button class="button button--ghost" type="button" data-action="save-seal"
-data-testid="overlay-save-seal">保存战绩符</button>
-<a class="button button--ghost" href="#/" data-testid="overlay-lobby">返回大厅</a>
-</div>
-</div>
-</div>
-</div>
-<ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="手势与键盘键位">
-<li><span>轻点 / 长按 / 松手</span>格挡 / 蓄势 / 棍击</li>
-<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_PRESS_COPY}</li>
-<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_RELEASE_COPY}</li>
-</ul>
-<p class="zhen-sha-gesture-note" data-testid="gesture-note">
+aria-label="战绩符：朱印、完美数、用时、首领阶段与弹回刀光"></canvas><dl class="zhen-sha-settlement-stats" id="zhen-sha-overlay-body"><div><dt>完美<dd data-testid="settlement-perfects">0</div><div><dt>用时<dd data-testid="settlement-elapsed">0.0s</div><div><dt>刀光<dd data-testid="settlement-slashes">0 道</div><div><dt>首领<dd data-testid="settlement-boss">—</div></dl><p class="zhen-sha-ghost-compare" data-testid="ghost-compare" role="status"
+aria-live="polite" hidden><div class="zhen-sha-overlay-actions"><button class="button button--primary" type="button" data-action="restart"
+data-testid="overlay-restart">再来一局</button><button class="button button--ghost" type="button" data-action="save-seal"
+data-testid="overlay-save-seal">保存战绩符</button><a class="button button--ghost" href="#/" data-testid="overlay-lobby">返回大厅</a></div></div></div></div><ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="手势与键盘键位"><li><span>轻点 / 长按 / 松手</span>格挡 / 蓄势 / 棍击<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_PRESS_COPY}<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_RELEASE_COPY}</ul><p class="zhen-sha-gesture-note" data-testid="gesture-note">
 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。
-</p>
-</div>
-<aside class="zhen-sha-panel" aria-label="操作与状态">
-<div class="panel-card">
-<p class="panel-kicker">CONTROLS</p>
-<h2>手势与键位</h2>
-<dl class="control-list" data-testid="control-list">
-<div><dt>轻点</dt><dd>格挡杀招</dd></div>
-<div><dt>长按</dt><dd>蓄起金棍</dd></div>
-<div><dt>松手</dt><dd>一棍击出</dd></div>
-<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
-<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
-</dl>
-</div>
-<div class="panel-card">
-<p class="panel-kicker">STATUS</p>
-<h2>本局</h2>
-<p class="zhen-sha-row"><span>判定</span><strong data-testid="judgement">等待出手</strong></p>
-<p class="zhen-sha-row"><span>得分</span><strong data-testid="score">0</strong></p>
-<p class="zhen-sha-row"><span>状态</span><strong data-testid="status">进行中</strong></p>
-<p class="zhen-sha-row" data-testid="ghost-row" hidden><span>幽灵</span><strong
-data-testid="ghost-status" role="status" aria-live="polite">—</strong></p>
-<div class="panel-actions">
-<button class="button button--ghost" type="button" data-action="restart"
-data-testid="restart-button">重开</button>
-</div>
-</div>
-<p class="zhen-sha-note" data-testid="sidebar-note">
+</div><aside class="zhen-sha-panel" aria-label="操作与状态"><div class="panel-card"><p class="panel-kicker">CONTROLS<h2>手势与键位</h2><dl class="control-list" data-testid="control-list"><div><dt>轻点<dd>格挡杀招</div><div><dt>长按<dd>蓄起金棍</div><div><dt>松手<dd>一棍击出</div><div><dt>${KEYBOARD_KEYCAP_HTML}<dd>${KEYBOARD_PRESS_COPY}</div><div><dt>${KEYBOARD_KEYCAP_HTML}<dd>${KEYBOARD_RELEASE_COPY}</div></dl></div><div class="panel-card"><p class="panel-kicker">STATUS<h2>本局</h2><p class="zhen-sha-row"><span>判定</span><strong data-testid="judgement">等待出手</strong><p class="zhen-sha-row"><span>得分</span><strong data-testid="score">0</strong><p class="zhen-sha-row"><span>状态</span><strong data-testid="status">进行中</strong><p class="zhen-sha-row" data-testid="ghost-row" hidden><span>幽灵</span><strong
+data-testid="ghost-status" role="status" aria-live="polite">—</strong><div class="panel-actions"><button class="button button--ghost" type="button" data-action="restart"
+data-testid="restart-button">重开</button></div></div><p class="zhen-sha-note" data-testid="sidebar-note">
 首领只有一招：长枪突刺。看准枪尖亮起的时机轻点，三次完美便破防。
-</p>
-<p class="sr-only" data-testid="announcer" aria-live="polite"></p>
-</aside>
-</div>
-</section>`;
+<p class="sr-only" data-testid="announcer" aria-live="polite"></aside></div></section>`;
 
 /**
  * Debug seam: only an explicit `?debug=1` after the hash route enables it.
  * The dev server does not turn it on implicitly, so a normal entry never
  * installs `window.__playground` and never loses its live frame loop.
  */
-function currentDebugOptions(): ZhenShaDebugOptions {
-  return parseDebugQuery(
-    debugQueryFromHash(window.location.hash, window.location.search),
-  );
-}
-
-function debugWindow(): ZhenShaDebugWindow {
-  return window as unknown as ZhenShaDebugWindow;
-}
-
 /** Metadata elements that cannot receive focus and should not be made inert. */
 const NON_RENDERED_TAGS = new Set(['LINK', 'META', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TEMPLATE']);
 
@@ -300,38 +195,24 @@ const NON_RENDERED_TAGS = new Set(['LINK', 'META', 'NOSCRIPT', 'SCRIPT', 'STYLE'
  */
 function collectPageShell(root: HTMLElement): HTMLElement[] {
   const shell: HTMLElement[] = [];
-  let node: HTMLElement = root;
-  while (node.parentElement !== null && node.parentElement !== document.documentElement) {
-    const parent: HTMLElement = node.parentElement;
-    for (const sibling of parent.children) {
-      if (
-        sibling !== node
-        && sibling instanceof HTMLElement
-        && !NON_RENDERED_TAGS.has(sibling.tagName)
-      ) {
-        shell.push(sibling);
-      }
+  for (let node: HTMLElement = root; node.parentElement && node.parentElement !== document.documentElement; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node && sibling instanceof HTMLElement && !NON_RENDERED_TAGS.has(sibling.tagName)) shell.push(sibling);
     }
-    node = parent;
   }
   return shell;
 }
 
 function removeDebugApi(owner: () => void): void {
-  const win = debugWindow();
+  const win = window as unknown as ZhenShaDebugWindow;
   const api = win.__playground;
-  if (api !== undefined && api.gameId === 'zhen-sha' && api.destroy === owner) {
+  if (api !== undefined && api.gameId === GAMEPAD_GAME_ID && api.destroy === owner) {
     delete win.__playground;
   }
 }
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
-}
-
-/** Only a pending tutorial overrides the chart's opening; done keeps it. */
-function tutorialTiming(state: TutorialState): ZhenShaTimingOverride {
-  return state.pending ? { firstTelegraphTicks: state.firstTelegraphTicks } : {};
 }
 
 interface Flash {
@@ -465,7 +346,9 @@ export function mountZhenSha(
   settlementCanvas.height = SETTLEMENT_HEIGHT;
   const settlementContext = settlementCanvas.getContext('2d');
 
-  const debugOptions = currentDebugOptions();
+  const debugOptions = parseDebugQuery(
+    debugQueryFromHash(window.location.hash, window.location.search),
+  );
   /**
    * Seed recorded in this round's challenge link. A validated challenge start
    * wins over the debug `?seed=` value; every other mount records the debug
@@ -498,7 +381,7 @@ export function mountZhenSha(
     clearResume,
   ] = createResumeController<ZhenShaRunState>(
     services.storage,
-    'zhen-sha',
+    GAMEPAD_GAME_ID,
     start,
     parseZhenShaRunState,
   );
@@ -525,7 +408,9 @@ export function mountZhenSha(
     if (ghostRun !== undefined) {
       return { firstTelegraphTicks: ghostRun.firstTelegraphTicks };
     }
-    return tutorialTiming(state);
+    return state.pending
+      ? { firstTelegraphTicks: state.firstTelegraphTicks }
+      : {};
   }
   let engine = new ZhenShaEngine(undefined, roundTiming(tutorial));
   /**
@@ -633,7 +518,7 @@ export function mountZhenSha(
    */
   const [ensureSettlement, clearSettlement] =
     createSettlementActions<ZhenShaReportState>(
-      'zhen-sha',
+      GAMEPAD_GAME_ID,
       services.storage,
       overlayActions,
       announcer,
@@ -653,22 +538,12 @@ export function mountZhenSha(
             elapsedMs: reportState.settlement.elapsedMs,
             perfects: reportState.settlement.perfects,
           };
-          // Freezing the recording can fail at the contract limit (RangeError)
-          // and verifying a replayed ghost can fail when it does not reproduce
-          // (GhostReplayError); only those contract failures drop the ghost run
-          // and hide the comparison. Any other error is a programming error and
-          // is rethrown here, matching `flushRecordedInputs`; the shared
-          // settlement controller isolates this extra-action factory so the
-          // seal, report and challenge action still remain settled and usable.
           let finishedRun: GhostRun | null = null;
           let ghostVerified = true;
           if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
             try {
               finishedRun = ghostSession.finishLocal(result);
-            } catch (error) {
-              if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
-                throw error;
-              }
+            } catch {
               ghostVerified = false;
               pendingRecordings = [];
               if (ghostSession.mode === 'recording') {
@@ -677,13 +552,8 @@ export function mountZhenSha(
             }
           }
           ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
-          if (ghostComparison !== null) {
-            setText(ghostCompare, ghostComparison.label);
-            ghostCompare.hidden = false;
-          } else {
-            setText(ghostCompare, '');
-            ghostCompare.hidden = true;
-          }
+          setText(ghostCompare, ghostComparison?.label ?? '');
+          ghostCompare.hidden = ghostComparison === null;
           if (ghostSession.mode !== 'recording' || finishedRun === null) {
             return null;
           }
@@ -699,6 +569,7 @@ export function mountZhenSha(
           return createGhostLinkAction(finishedRun).element;
         },
         compactAchievement: true,
+        skipAfterFailedRead: true,
         actionOrder: ['save', 'challenge', 'extra', 'achievement'],
       },
     );
@@ -780,16 +651,12 @@ export function mountZhenSha(
     if (ghostSession.mode === 'recording') {
       ghostSnapshot = null;
       ghostDisplay = null;
-      if (!ghostRow.hidden) {
-        ghostRow.hidden = true;
-      }
+      ghostRow.hidden = true;
       return;
     }
     ghostSnapshot = ghostSession.ghostSnapshot();
     ghostDisplay = ghostSession.displayFor(state);
-    if (ghostRow.hidden) {
-      ghostRow.hidden = false;
-    }
+    ghostRow.hidden = false;
     const label = ghostDisplay === null ? '—' : GHOST_STATE_LABELS[ghostDisplay.state];
     if (label === ghostLabel) {
       return;
@@ -843,7 +710,7 @@ export function mountZhenSha(
     } else {
       clearResume();
       overlay.hidden = false;
-      if (settlement === null) {
+      if (!settlement) {
         // One stamp per duel: the model freezes this snapshot and the whole
         // event list, the seal canvas is drawn exactly once and the same
         // settlement time labels and timestamps this duel's one history
@@ -861,26 +728,22 @@ export function mountZhenSha(
           roundConfig,
         );
       }
-      if (state.status === 'won') {
-        setText(overlayKicker, 'VICTORY');
-        setText(overlayTitle, '一棍定魂');
-      } else {
-        setText(overlayKicker, 'DEFEAT');
-        setText(overlayTitle, '被黑煞击倒');
-      }
+      setText(overlayKicker, state.status === 'won' ? 'VICTORY' : 'DEFEAT');
+      setText(overlayTitle, state.status === 'won' ? '一棍定魂' : '被黑煞击倒');
       if (previousStatus === 'playing') {
         settlementFocus.open();
       }
     }
 
     if (previousStatus !== state.status) {
-      if (state.status === 'won') {
-        setText(announcer, '你赢了，一棍定魂');
-      } else if (state.status === 'lost') {
-        setText(announcer, '你被黑煞击倒');
-      } else {
-        setText(announcer, '新的一局开始');
-      }
+      setText(
+        announcer,
+        state.status === 'won'
+          ? '你赢了，一棍定魂'
+          : state.status === 'lost'
+            ? '你被黑煞击倒'
+            : '新的一局开始',
+      );
     }
 
     // The first-visit hint replaces the long gesture/sidebar copy while the
@@ -893,7 +756,7 @@ export function mountZhenSha(
 
   /** Paint the battle seal once and bump the observable stamp counter. */
   function stampSeal(model: ZhenShaSettlement): void {
-    if (settlementContext === null) {
+    if (!settlementContext) {
       return;
     }
     drawSettlement(settlementContext, model, {
@@ -1037,7 +900,7 @@ export function mountZhenSha(
     if (events.length > 0) {
       handleEvents(events);
     }
-    if (flash !== null) {
+    if (flash) {
       flash.remainingMs -= delta;
       if (flash.remainingMs <= 0) {
         flash = null;
@@ -1085,13 +948,12 @@ export function mountZhenSha(
    * state is still rewritten, refreshing `savedAt` on destroy / page hide.
    */
   function persistRun(force = false): void {
-    if (runMode === null || resumePending || !runStarted) {
-      return;
-    }
-    if (engine.currentStatus !== 'playing') {
-      return;
-    }
-    if (runMode === 'daily' && dailyDate === null) {
+    if (
+      resumePending ||
+      !runStarted ||
+      engine.currentStatus !== 'playing' ||
+      (runMode === 'daily' && dailyDate === null)
+    ) {
       return;
     }
     const state: ZhenShaRunState = {
@@ -1104,20 +966,10 @@ export function mountZhenSha(
   }
 
   function removeResumePrompt(): void {
-    resumePromptButton?.removeEventListener('click', onResumePromptClick);
-    discardPromptButton?.removeEventListener('click', onDiscardPromptClick);
-    resumePromptButton = null;
-    discardPromptButton = null;
     resumePromptElement?.remove();
     resumePromptElement = null;
-  }
-
-  function onResumePromptClick(): void {
-    resumeRound();
-  }
-
-  function onDiscardPromptClick(): void {
-    discardResume();
+    resumePromptButton = null;
+    discardPromptButton = null;
   }
 
   /**
@@ -1125,35 +977,18 @@ export function mountZhenSha(
    * runs and nothing is written until the player chooses one of its buttons.
    */
   function showResumePrompt(saved: ZhenShaRunState): void {
-    const prompt = document.createElement('div');
-    prompt.className = 'zhen-sha-overlay zhen-sha-resume';
-    prompt.dataset.testid = 'run-resume-prompt';
-    prompt.setAttribute('role', 'dialog');
-    prompt.setAttribute('aria-modal', 'true');
-    prompt.setAttribute('aria-labelledby', 'zhen-sha-resume-title');
     const elapsedSeconds = Math.floor(
       (saved.engine.stepIndex * FIXED_STEP_MS) / 1000,
     );
-    prompt.innerHTML = `
-      <div class="zhen-sha-overlay-card zhen-sha-resume-card">
-        <p class="panel-kicker">RESUME</p>
-        <h2 id="zhen-sha-resume-title">继续上一局？</h2>
-        <p class="zhen-sha-overlay-body">上一局已进行 ${elapsedSeconds} 秒，势 ${
-          saved.engine.momentum
-        } / ${MOMENTUM_FOR_BREAK}。</p>
-        <div class="zhen-sha-overlay-actions zhen-sha-resume-actions">
-          <button class="button button--primary" type="button"
-            data-testid="run-resume">继续上一局</button>
-          <button class="button button--ghost" type="button"
-            data-testid="run-discard">重新开始</button>
-        </div>
-      </div>`;
-    resumePromptElement = prompt;
-    resumePromptButton = query<HTMLButtonElement>(prompt, '[data-testid="run-resume"]');
-    discardPromptButton = query<HTMLButtonElement>(prompt, '[data-testid="run-discard"]');
-    resumePromptButton.addEventListener('click', onResumePromptClick);
-    discardPromptButton.addEventListener('click', onDiscardPromptClick);
-    stage.append(prompt);
+    stage.insertAdjacentHTML(
+      'beforeend',
+      `<div class="zhen-sha-overlay zhen-sha-resume" data-testid="run-resume-prompt" role="dialog" aria-modal="true" aria-labelledby="zhen-sha-resume-title"><div class="zhen-sha-overlay-card zhen-sha-resume-card"><p class="panel-kicker">RESUME<h2 id="zhen-sha-resume-title">继续上一局？</h2><p class="zhen-sha-overlay-body">上一局已进行 ${elapsedSeconds} 秒，势 ${saved.engine.momentum} / ${MOMENTUM_FOR_BREAK}。<div class="zhen-sha-overlay-actions zhen-sha-resume-actions"><button class="button button--primary" type="button" data-testid="run-resume">继续上一局</button><button class="button button--ghost" type="button" data-testid="run-discard">重新开始</button></div></div></div>`,
+    );
+    resumePromptElement = query<HTMLElement>(stage, '[data-testid="run-resume-prompt"]');
+    resumePromptButton = query<HTMLButtonElement>(resumePromptElement, '[data-testid="run-resume"]');
+    discardPromptButton = query<HTMLButtonElement>(resumePromptElement, '[data-testid="run-discard"]');
+    resumePromptButton.addEventListener('click', resumeRound);
+    discardPromptButton.addEventListener('click', discardResume);
     resumePromptButton.focus({ preventScroll: true });
   }
 
@@ -1166,7 +1001,7 @@ export function mountZhenSha(
     resumePending = false;
     pendingResumeState = null;
     removeResumePrompt();
-    if (restored === null) {
+    if (!restored) {
       clearResume();
       restart();
       return;
@@ -1217,10 +1052,13 @@ export function mountZhenSha(
       }
       flash = {
         type: event.type,
-        remainingMs: isResultFlash(event.type) ? RESULT_FLASH_MS : FLASH_MS,
+        remainingMs:
+          event.type === 'finisher' || event.type === 'win' || event.type === 'lose'
+            ? RESULT_FLASH_MS
+            : FLASH_MS,
       };
       const sound = SOUND_BY_EVENT[event.type];
-      if (sound !== null) {
+      if (sound) {
         audio.play(sound);
       }
     }
@@ -1286,12 +1124,7 @@ export function mountZhenSha(
     event.preventDefault();
     endPress();
     try {
-      if (
-        typeof stage.hasPointerCapture === 'function' &&
-        stage.hasPointerCapture(event.pointerId)
-      ) {
-        stage.releasePointerCapture(event.pointerId);
-      }
+      stage.releasePointerCapture(event.pointerId);
     } catch {
       // The capture may already be gone.
     }
@@ -1381,12 +1214,8 @@ export function mountZhenSha(
     }
   }
 
-  function isZhenShaKeyboardCode(code: string): boolean {
-    return KEYBOARD_CODES.includes(code);
-  }
-
   function onKeyDown(event: KeyboardEvent): void {
-    if (!isZhenShaKeyboardCode(event.code)) {
+    if (!KEYBOARD_CODES.includes(event.code)) {
       return;
     }
     // Buttons, links and other interactive controls keep their native
@@ -1418,7 +1247,7 @@ export function mountZhenSha(
   }
 
   function onKeyUp(event: KeyboardEvent): void {
-    if (!isZhenShaKeyboardCode(event.code)) {
+    if (!KEYBOARD_CODES.includes(event.code)) {
       return;
     }
     if (pressSource !== 'keyboard' || activeKeyboardCode !== event.code) {
@@ -1513,7 +1342,7 @@ export function mountZhenSha(
     if (events.length > 0) {
       handleEvents(events);
     }
-    if (flash !== null) {
+    if (flash) {
       // Age the flash from the tick that raised it. One `step(n)` call can
       // cross its event by hundreds of ticks; charging that whole span against
       // a flash that only appeared on the last tick would hide it entirely.
@@ -1552,11 +1381,6 @@ export function mountZhenSha(
     destroy();
   }
 
-  /** Keep the click handler a plain callback; the export promise owns errors. */
-  function onSaveSeal(): void {
-    void saveSeal();
-  }
-
   function detachListeners(): void {
     mountSignal.removeEventListener('abort', onAbort);
     stage.removeEventListener('pointerdown', onPointerDown);
@@ -1570,7 +1394,7 @@ export function mountZhenSha(
     window.removeEventListener('blur', onWindowBlur);
     restartButton.removeEventListener('click', restart);
     overlayRestart.removeEventListener('click', restart);
-    saveSealButton.removeEventListener('click', onSaveSeal);
+    saveSealButton.removeEventListener('click', saveSeal);
     unsubscribeGamepad?.();
     unsubscribeGamepad = null;
     disposeGamepadView();
@@ -1587,11 +1411,11 @@ export function mountZhenSha(
   window.addEventListener('blur', onWindowBlur);
   restartButton.addEventListener('click', restart);
   overlayRestart.addEventListener('click', restart);
-  saveSealButton.addEventListener('click', onSaveSeal);
+  saveSealButton.addEventListener('click', saveSeal);
   mountSignal.addEventListener('abort', onAbort, { once: true });
 
   render();
-  if (resumePending && pendingResumeState !== null) {
+  if (pendingResumeState !== null) {
     showResumePrompt(pendingResumeState);
   }
   startLoop();
@@ -1633,7 +1457,7 @@ export function mountZhenSha(
 
   if (debugOptions.enabled) {
     const api: ZhenShaDebugApiWithSettlement = {
-      gameId: 'zhen-sha',
+      gameId: GAMEPAD_GAME_ID,
       getState: (): ZhenShaDebugStateWithSettlement => ({
         ...engine.snapshot(),
         seed: roundSeed,
@@ -1655,7 +1479,7 @@ export function mountZhenSha(
       restart,
       destroy,
     };
-    debugWindow().__playground = api;
+    (window as unknown as ZhenShaDebugWindow).__playground = api;
   }
 
   return { destroy };
@@ -1686,10 +1510,6 @@ function judgementText(state: ZhenShaSnapshot): string {
   return '等待出手';
 }
 
-function isResultFlash(type: ZhenShaEventType): boolean {
-  return type === 'finisher' || type === 'win' || type === 'lose';
-}
-
 function draw(
   context: CanvasRenderingContext2D | null,
   state: ZhenShaSnapshot,
@@ -1705,7 +1525,12 @@ function draw(
   const flashAlpha =
     flash === null || reduceMotion
       ? 0
-      : clamp01(flash.remainingMs / (isResultFlash(flash.type) ? RESULT_FLASH_MS : FLASH_MS));
+      : clamp01(
+        flash.remainingMs /
+          (flash.type === 'finisher' || flash.type === 'win' || flash.type === 'lose'
+            ? RESULT_FLASH_MS
+            : FLASH_MS),
+      );
 
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 

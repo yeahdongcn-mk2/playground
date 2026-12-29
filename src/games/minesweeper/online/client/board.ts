@@ -160,10 +160,8 @@ function cellStateBlockReason(
  */
 function defaultActionGate(
   board: BoardViewModel,
-  finalBoard: RevealedBoard | null,
   row: number,
   col: number,
-  kind: ActionKind,
 ): BoardActionGate {
   if (board.status !== 'playing') {
     return blocked('room-not-playing');
@@ -171,16 +169,10 @@ function defaultActionGate(
   if (board.selfId === null || board.selfId !== board.turnPlayerId) {
     return blocked('not-your-turn');
   }
-  if (finalBoard !== null) {
-    return blocked('room-not-playing');
-  }
   const reason = cellStateBlockReason(board, row, col);
   if (reason !== null) {
     return blocked(reason);
   }
-  // Both reveal and flag share the same board gate; `kind` is kept so the
-  // signature cannot drift from the selectors' contract.
-  void kind;
   return allowed();
 }
 
@@ -206,7 +198,7 @@ export function deriveBoardContext(board: BoardViewModel): OnlineBoardContext {
     phase,
     isMyTurn,
     finalBoard: null,
-    actionGate: (row, col, kind) => defaultActionGate(board, null, row, col, kind),
+    actionGate: (row, col) => defaultActionGate(board, row, col),
   };
 }
 
@@ -249,10 +241,6 @@ function normaliseContext(
     finalBoard,
     actionGate,
   };
-}
-
-function isCoordinates(value: CellCoordinates | null): value is CellCoordinates {
-  return value !== null;
 }
 
 let boardInstanceCounter = 0;
@@ -354,44 +342,34 @@ export function createBoardRenderer(
     grid.setAttribute('aria-rowcount', String(rows));
     grid.setAttribute('aria-colcount', String(cols));
 
-    const nextButtons: HTMLButtonElement[][] = [];
-    const rowsFragment: HTMLElement[] = [];
-    for (let row = 0; row < rows; row += 1) {
-      const rowElement = document.createElement('div');
-      rowElement.className = 'online-board__row';
-      rowElement.setAttribute('role', 'row');
-      rowElement.setAttribute('aria-rowindex', String(row + 1));
-      rowElement.dataset.testid = `online-board-row-${row}`;
-      const buttons: HTMLButtonElement[] = [];
-      for (let col = 0; col < cols; col += 1) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'online-board__cell';
-        button.setAttribute('role', 'gridcell');
-        button.setAttribute('aria-colindex', String(col + 1));
-        button.dataset.testid = `online-cell-${row}-${col}`;
-        button.dataset.cell = '';
-        button.dataset.row = String(row);
-        button.dataset.col = String(col);
-        button.tabIndex = -1;
-        buttons.push(button);
-        rowElement.append(button);
-      }
-      nextButtons.push(buttons);
-      rowsFragment.push(rowElement);
-    }
-    grid.replaceChildren(...rowsFragment);
-    cellButtons = nextButtons;
+    grid.innerHTML = Array.from(
+      { length: rows },
+      (_, row) =>
+        `<div class=online-board__row role=row aria-rowindex=${row + 1} data-testid=online-board-row-${row}>${Array.from(
+          { length: cols },
+          (_, col) =>
+            `<button type=button class=online-board__cell role=gridcell aria-colindex=${col + 1} data-testid=online-cell-${row}-${col} data-cell data-row=${row} data-col=${col} tabindex=-1></button>`,
+        ).join('')}</div>`,
+    ).join('');
+    cellButtons = Array.from(
+      grid.querySelectorAll<HTMLElement>('.online-board__row'),
+      (rowElement) =>
+        Array.from(
+          rowElement.querySelectorAll<HTMLButtonElement>('button[data-cell]'),
+        ),
+    );
   }
 
   function refresh(): void {
     if (!board || !context || !grid || !shell) {
       return;
     }
+    const finalBoard = context.finalBoard;
+    const ended = finalBoard !== null;
     const canAct =
       context.phase === 'playing' &&
       context.isMyTurn &&
-      context.finalBoard === null &&
+      finalBoard === null &&
       board.status === 'playing';
     shell.dataset.phase = context.phase;
     shell.dataset.canAct = String(canAct);
@@ -415,11 +393,10 @@ export function createBoardRenderer(
           continue;
         }
         const cell = board.cells[row]?.[col];
-        const finalCell = context.finalBoard?.[row]?.[col];
-        const ended = context.finalBoard !== null;
+        const finalCell = finalBoard?.[row]?.[col];
         const visual = onlineCellVisual(cell, finalCell, ended);
         const adjacentMines = finalCell?.adjacentMines ?? cell?.adjacentMines ?? 0;
-        const pending = context.finalBoard === null && cell?.pending === true;
+        const pending = finalBoard === null && cell?.pending === true;
         const revealGate = context.actionGate(row, col, 'reveal');
         const flagGate = context.actionGate(row, col, 'flag');
         const blockedNow = !canAct || pending || !(revealGate.allowed || flagGate.allowed);
@@ -503,7 +480,7 @@ export function createBoardRenderer(
       return;
     }
     const position = coordinatesOf(button);
-    if (!isCoordinates(position)) {
+    if (position === null) {
       return;
     }
     emit(flagMode ? 'flag' : 'reveal', position.row, position.col);
@@ -552,7 +529,7 @@ export function createBoardRenderer(
       return;
     }
     const position = coordinatesOf(button);
-    if (!isCoordinates(position)) {
+    if (position === null) {
       return;
     }
     emit('flag', position.row, position.col);
@@ -572,7 +549,7 @@ export function createBoardRenderer(
       return;
     }
     const position = coordinatesOf(button);
-    if (!isCoordinates(position)) {
+    if (position === null) {
       return;
     }
     const gesture: LongPressGesture = {
@@ -627,7 +604,7 @@ export function createBoardRenderer(
       return;
     }
     const position = coordinatesOf(button);
-    if (!isCoordinates(position)) {
+    if (position === null) {
       return;
     }
     switch (event.key) {
@@ -673,7 +650,7 @@ export function createBoardRenderer(
       return;
     }
     const position = coordinatesOf(button);
-    if (!isCoordinates(position)) {
+    if (position === null) {
       return;
     }
     rovingFocus.setCurrent(position.row, position.col);
@@ -703,31 +680,13 @@ export function createBoardRenderer(
     const nextShell = document.createElement('div');
     nextShell.className = 'online-board-shell';
     nextShell.dataset.testid = 'online-board-shell';
-
-    const toolbar = document.createElement('div');
-    toolbar.className = 'online-board__toolbar';
-
-    const nextFlagButton = document.createElement('button');
-    nextFlagButton.type = 'button';
-    nextFlagButton.className = 'online-board__flag-mode';
-    nextFlagButton.dataset.testid = 'online-board-flag-mode';
-    nextFlagButton.setAttribute('aria-pressed', 'false');
-    nextFlagButton.textContent = '插旗模式';
-
-    const hint = document.createElement('p');
-    hint.className = 'online-board__hint';
-    hint.id = hintId;
-    hint.textContent =
-      '左键翻开；右键或长按插旗。键盘方向键移动，Enter 翻开，F 插旗。';
-    toolbar.append(nextFlagButton, hint);
-
-    const nextGrid = document.createElement('div');
-    nextGrid.className = 'online-board';
-    nextGrid.setAttribute('role', 'grid');
-    nextGrid.setAttribute('aria-describedby', hintId);
-    nextGrid.dataset.testid = 'online-board';
-
-    nextShell.append(toolbar, nextGrid);
+    nextShell.innerHTML = `<div class="online-board__toolbar"><button type="button" class="online-board__flag-mode" data-testid="online-board-flag-mode" aria-pressed="false">插旗模式</button><p class="online-board__hint" id="${hintId}">左键翻开；右键或长按插旗。键盘方向键移动，Enter 翻开，F 插旗。</p></div><div class="online-board" role="grid" aria-describedby="${hintId}" data-testid="online-board"></div>`;
+    const nextFlagButton = nextShell.querySelector<HTMLButtonElement>(
+      '[data-testid="online-board-flag-mode"]',
+    ) as HTMLButtonElement;
+    const nextGrid = nextShell.querySelector<HTMLElement>(
+      '[data-testid="online-board"]',
+    ) as HTMLElement;
     nextShell.addEventListener('click', handleClick, { signal });
     nextShell.addEventListener('contextmenu', handleContextMenu, { signal });
     nextShell.addEventListener('pointerdown', handlePointerDown, { signal });

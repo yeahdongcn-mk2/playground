@@ -4270,10 +4270,9 @@ describe('zhen-sha settlement achievement feedback', () => {
     const view = mountDebugView(undefined, services);
     playWin(requiredApi());
 
-    // The shared settlement controller still reads the progress after every
-    // write even when the before snapshot failed; the null before snapshot is
-    // what hides the feedback.
-    expect(achievementReads).toBe(3);
+    // The shared settlement controller skips the after-write read when the
+    // before snapshot failed, matching the pre-migration two-read behavior.
+    expect(achievementReads).toBe(2);
     expect(achievementFeedbacks(view.root)).toHaveLength(0);
     expect(
       required(view.root, '.zhen-sha-overlay-actions').textContent,
