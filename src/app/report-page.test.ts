@@ -394,6 +394,33 @@ describe('report page canvas fallback', () => {
     expect(summary?.textContent).not.toContain('附加数字');
     expect(summary?.textContent).toContain('主数字 120');
   });
+
+  it('escapes a hostile game title inside the fallback summary', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      writable: true,
+      value: () => null,
+    });
+
+    const hostile: ReportCard = {
+      ...SNAKE,
+      gameTitle: '<img src=x onerror=alert(1)>',
+    };
+    const page = renderReportPage(
+      `#/report/snake/${encodeReportLink(hostile)}`,
+    );
+    const summary = page.element.querySelector<HTMLElement>(
+      '[data-testid="report-text-summary"]',
+    );
+
+    expect(page.canvas).toBeNull();
+    expect(summary).not.toBeNull();
+    // The fallback builds its summary with a template string, so dropping
+    // escapeHtml at this one call site would inject a live img node here.
+    expect(summary?.querySelector('img')).toBeNull();
+    expect(summary?.textContent).toContain(hostile.gameTitle);
+  });
 });
 
 describe('report page error state', () => {
