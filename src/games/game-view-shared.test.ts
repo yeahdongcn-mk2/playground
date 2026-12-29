@@ -1349,25 +1349,38 @@ describe('gamepad view helper', () => {
     dispose();
   });
 
-  it('routes a tap-only fallback once and dedupes the paired press and tap', () => {
+  it('routes a tap-only fallback repeatably and dedupes paired press and tap edges', () => {
     const context = setup(null, { tap: true });
 
     context.view.handleEvent(actionEvent('left', 'press'));
     context.view.handleEvent(actionEvent('left', 'tap'));
+    context.view.handleEvent(actionEvent('left', 'release'));
+    // Press, release, press fires again.
+    context.view.handleEvent(actionEvent('left', 'press'));
     context.view.handleEvent(actionEvent('left', 'release'));
     // A duplicate press without a release is ignored as already handled.
     context.view.handleEvent(actionEvent('down', 'press'));
     context.view.handleEvent(actionEvent('down', 'press'));
     context.view.handleEvent(actionEvent('down', 'tap'));
     context.view.handleEvent(actionEvent('down', 'release'));
-    // A tap edge with no press edge still fires exactly one action.
+    // Consecutive tap-only edges have no press/release pair, so each fires.
     context.view.handleEvent(actionEvent('up', 'tap'));
+    context.view.handleEvent(actionEvent('up', 'tap'));
+    // A press after a tap-only edge still fires without an intervening release.
+    context.view.handleEvent(actionEvent('right', 'tap'));
+    context.view.handleEvent(actionEvent('right', 'press'));
+    context.view.handleEvent(actionEvent('right', 'release'));
+    // The tap-only fallback is still filtered to the first controller.
     context.view.handleEvent(actionEvent('primary', 'tap', 2));
 
     expect(context.actions).toEqual([
       ['left', 0],
+      ['left', 0],
       ['down', 0],
       ['up', 0],
+      ['up', 0],
+      ['right', 0],
+      ['right', 0],
       ['primary', 2],
     ]);
   });

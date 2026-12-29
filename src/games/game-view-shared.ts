@@ -224,21 +224,17 @@ export function createSettlementActions<TState>(
     slot: SettlementActionSlot,
     action: SettlementActionInput,
   ): void {
-    if (action != null) {
-      for (const element of Array.isArray(action) ? action : [action]) {
-        if (element) {
-          slots[slot].push(element);
-        }
+    for (const element of [action].flat()) {
+      if (element) {
+        slots[slot].push(element);
       }
     }
   }
 
-  const slots: Record<SettlementActionSlot, HTMLElement[]> = {
-    save: [],
-    extra: [],
-    achievement: [],
-    challenge: [],
-  };
+  const slots = {} as Record<SettlementActionSlot, HTMLElement[]>;
+  for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
+    slots[slot] = [];
+  }
 
   function addSaveAction(
     context: SettlementActionContext<TState>,
@@ -399,9 +395,9 @@ export function createBestScoreTracker(
     score: number,
     difficulty: BestScoreDifficulty,
   ): PendingBestWrite | undefined =>
-    pendingBestWrites.filter(
+    pendingBestWrites.find(
       (write) => write.d === difficulty && write.s === score,
-    )[0];
+    );
 
   function beginRound(
     difficulty: BestScoreDifficulty,
@@ -624,7 +620,12 @@ export function createGamepadView(
       ) {
         return;
       }
-      owners[action] = index;
+      // Only a real press edge holds the action until release. A tap-only
+      // fallback has no release edge, so it must stay repeatable and must not
+      // swallow a later press or tap for the same action.
+      if (phase === 'press') {
+        owners[action] = index;
+      }
       phase = 'press';
     } else {
       return;
