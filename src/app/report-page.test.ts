@@ -493,8 +493,6 @@ describe('report page shared helpers', () => {
       'buttonMarkup',
       'canvasTextAlternative',
       'cardMarkup',
-      'html',
-      'rawHtml',
       'requireDocument',
       'resultLabel',
     ]) {
@@ -502,6 +500,11 @@ describe('report page shared helpers', () => {
         new RegExp(`\\b${helper}\\b`),
       );
     }
+    // page-shared is reachable from the eager shell, so pulling its generic
+    // html/rawHtml template helpers into this lazy page would retain their
+    // implementation in the entry chunk and push total JS over the budget.
+    expect(bindings).not.toMatch(/\bhtml\b/);
+    expect(bindings).not.toMatch(/\brawHtml\b/);
 
     // Call sites, not just names in the import list, prove the shared helpers
     // actually build the page, its cards/buttons and the text fallback.
@@ -512,13 +515,12 @@ describe('report page shared helpers', () => {
       /\bactionsMarkup\s*\(/,
       /\bcanvasTextAlternative\s*\(/,
       /\bresultLabel\s*\(/,
-      /\bhtml`/,
-      /\brawHtml\s*\(/,
     ]) {
       expect(REPORT_PAGE_SOURCE, `missing shared call ${call}`).toMatch(call);
     }
 
-    expect(REPORT_PAGE_SOURCE).not.toContain("from '../core/dom'");
+    expect(REPORT_PAGE_SOURCE).toContain("from '../core/dom'");
+    expect(REPORT_PAGE_SOURCE).toContain('escapeHtml(');
     expect(REPORT_PAGE_SOURCE).not.toContain('class="button');
     expect(REPORT_PAGE_SOURCE).not.toContain('<section class="report-page');
     expect(REPORT_PAGE_SOURCE).not.toContain('data-testid="report-');

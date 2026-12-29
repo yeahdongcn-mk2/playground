@@ -16,6 +16,7 @@
  * `blank` example has no result to report).
  */
 
+import { escapeHtml } from '../core/dom';
 import {
   REPORT_CARD_HEIGHT,
   REPORT_CARD_WIDTH,
@@ -30,8 +31,6 @@ import {
   buttonMarkup,
   canvasTextAlternative,
   cardMarkup,
-  html,
-  rawHtml,
   requireDocument,
   resultLabel,
 } from './page-shared';
@@ -173,11 +172,11 @@ function buildErrorElement(doc: Document, message: string): HTMLElement {
       }),
     ],
   });
-  const content = html`
+  const content = `
     <p class="panel-kicker">REPORT · 战报</p>
     <h1 id="report-title">${REPORT_PAGE_ERROR_TITLE}</h1>
-    <p class="report-page__error-detail">${message}</p>
-    ${rawHtml(actions)}
+    <p class="report-page__error-detail">${escapeHtml(message)}</p>
+    ${actions}
     <p class="report-page__meta">战报只读取链接本身，不会读取或修改你的存档。</p>
   `;
   return elementFromMarkup(
@@ -209,17 +208,17 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
       }),
     ],
   });
-  const content = html`
+  const content = `
     <p class="panel-kicker">REPORT · 战报</p>
-    <h1 id="report-title">${card.gameTitle}</h1>
-    <p class="report-page__result">结果：<strong>${resultLabel(card.result)}</strong></p>
+    <h1 id="report-title">${escapeHtml(card.gameTitle)}</h1>
+    <p class="report-page__result">结果：<strong>${escapeHtml(resultLabel(card.result))}</strong></p>
     <figure class="report-page__card">
       <canvas class="report-page__canvas" role="img"
         width="${REPORT_CARD_WIDTH}" height="${REPORT_CARD_HEIGHT}"
-        aria-label="${canvasTextAlternative(card)}"></canvas>
+        aria-label="${escapeHtml(canvasTextAlternative(card))}"></canvas>
     </figure>
-    ${rawHtml(actions)}
-    <p class="report-page__meta">分享时间：${card.timeLabel}</p>
+    ${actions}
+    <p class="report-page__meta">分享时间：${escapeHtml(card.timeLabel)}</p>
   `;
   return elementFromMarkup(
     doc,
@@ -246,7 +245,7 @@ function buildCardFallback(doc: Document, card: ReportPageCard): HTMLElement {
   return elementFromMarkup(
     doc,
     cardMarkup({
-      content: html`<p class="report-page__fallback-kicker">战报卡文字摘要</p><p class="report-page__fallback-summary">${canvasTextAlternative(card)}</p>`,
+      content: `<p class="report-page__fallback-kicker">战报卡文字摘要</p><p class="report-page__fallback-summary">${escapeHtml(canvasTextAlternative(card))}</p>`,
       tag: 'div',
       className: 'report-page__fallback',
       testId: 'report-text-summary',
