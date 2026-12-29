@@ -19,7 +19,6 @@ import {
   type Canvas2DSize,
 } from '../../engine/canvas2d';
 import { isEditableTarget } from '../../core/input';
-import type { Direction } from './engine';
 import type {
   DuelPlayer,
   DuelPlayerSnapshot,
@@ -32,6 +31,14 @@ import {
   type SnakeDuelSnapshotSource,
 } from './duel-view-contract';
 import { advanceFixedTicks } from './fixed-ticks';
+import {
+  drawSnakeBoard,
+  drawSnakeFood,
+  drawSnakeHead,
+  lerpColor,
+  snakeBoardMetrics,
+  type SnakeBoardMetrics,
+} from './render';
 
 const COLORS = {
   canvas: 0x070b14,
@@ -41,7 +48,6 @@ const COLORS = {
   eye: 0x0a101d,
   food: 0xfb7185,
   foodGlow: 0xfb7185,
-  foodHighlight: 0xffffff,
   leaf: 0x4ade80,
 } as const;
 
@@ -75,16 +81,6 @@ const PLAYER_PALETTES: Readonly<Record<DuelPlayer, PlayerPalette>> = Object.free
 const MAX_FRAME_DELTA = 250;
 const MAX_TICKS_PER_FRAME = 8;
 const DEAD_ALPHA = 0.4;
-
-interface BoardMetrics {
-  readonly size: number;
-  readonly pad: number;
-  readonly board: number;
-  readonly offsetX: number;
-  readonly offsetY: number;
-  readonly cellW: number;
-  readonly cellH: number;
-}
 
 /**
  * Canvas 2D scene for one `SnakeDuel` round.
@@ -336,121 +332,23 @@ export class SnakeDuelScene implements SnakeDuelSnapshotSource {
     this.handledKeyEvents = new WeakSet<KeyboardEvent>();
   }
 
-  private metrics(state: SnakeDuelSnapshot): BoardMetrics {
-    const width = this.size.width;
-    const height = this.size.height;
-    const size = Math.max(1, Math.min(width, height));
-    const pad = Math.max(12, Math.round(size * 0.0625));
-    const board = Math.max(1, size - pad * 2);
-    return {
-      size,
-      pad,
-      board,
-      offsetX: (width - size) / 2,
-      offsetY: (height - size) / 2,
-      cellW: board / state.width,
-      cellH: board / state.height,
-    };
+  private metrics(state: SnakeDuelSnapshot): SnakeBoardMetrics {
+    return snakeBoardMetrics(this.size.width, this.size.height, state);
   }
 
   private drawBoard(
     runtime: Canvas2DRuntime,
     state: SnakeDuelSnapshot,
-    view: BoardMetrics,
+    view: SnakeBoardMetrics,
   ): void {
-    runtime.clear(cssColor(COLORS.canvas));
-
-    const frame = {
-      x: view.offsetX + view.pad - 10,
-      y: view.offsetY + view.pad - 10,
-      width: view.board + 20,
-      height: view.board + 20,
-    };
-    const frameRadius = Math.min(20, view.board * 0.05);
-
-    runtime.drawRoundedRect(frame, frameRadius, {
-      fill: cssColor(COLORS.board),
-    });
-
-    for (let x = 0; x <= state.width; x += 1) {
-      runtime.drawRect(
-        {
-          x: view.offsetX + view.pad + x * view.cellW,
-          y: view.offsetY + view.pad,
-          width: 1,
-          height: view.board,
-        },
-        { fill: cssColor(COLORS.grid, 0.75) },
-      );
-    }
-    for (let y = 0; y <= state.height; y += 1) {
-      runtime.drawRect(
-        {
-          x: view.offsetX + view.pad,
-          y: view.offsetY + view.pad + y * view.cellH,
-          width: view.board,
-          height: 1,
-        },
-        { fill: cssColor(COLORS.grid, 0.75) },
-      );
-    }
-
-    runtime.drawRoundedRect(frame, frameRadius, {
-      stroke: cssColor(COLORS.border, 0.9),
-      lineWidth: 1,
-    });
-  }
-
-  private drawFood(
-    runtime: Canvas2DRuntime,
-    state: SnakeDuelSnapshot,
-    view: BoardMetrics,
-    time: number,
-  ): void {
-    if (!state.food) {
-      return;
-    }
-    const centerX = view.offsetX + view.pad + (state.food.x + 0.5) * view.cellW;
-    const centerY = view.offsetY + view.pad + (state.food.y + 0.5) * view.cellH;
-    const pulse = this.reduceMotion
-      ? 0
-      : Math.sin(time / 220) * Math.max(1, view.cellW * 0.22);
-    runtime.drawCircle(
-      { x: centerX, y: centerY, radius: Math.min(view.cellW, view.cellH) * 0.55 + pulse },
-      { fill: cssColor(COLORS.foodGlow, 0.16) },
-    );
-    runtime.drawCircle(
-      {
-        x: centerX,
-        y: centerY,
-        radius: Math.min(view.cellW, view.cellH) * 0.3 + pulse * 0.4,
-      },
-      { fill: cssColor(COLORS.food) },
-    );
-    runtime.drawCircle(
-      {
-        x: centerX - view.cellW * 0.08,
-        y: centerY - view.cellH * 0.08,
-        radius: Math.max(1.5, Math.min(view.cellW, view.cellH) * 0.07),
-      },
-      { fill: cssColor(COLORS.foodHighlight, 0.55) },
-    );
-    runtime.drawEllipse(
-      {
-        x: centerX + view.cellW * 0.1,
-        y: centerY - view.cellH * 0.33,
-        radiusX: view.cellW * 0.1,
-        radiusY: view.cellH * 0.05,
-      },
-      { fill: cssColor(COLORS.leaf) },
-    );
+    drawSnakeBoard(runtime, state, view, COLORS);
   }
 
   private drawSnake(
     runtime: Canvas2DRuntime,
     player: DuelPlayerSnapshot,
     owner: DuelPlayer,
-    view: BoardMetrics,
+    view: SnakeBoardMetrics,
   ): void {
     const palette = PLAYER_PALETTES[owner];
     const segments = player.snake;
@@ -490,28 +388,13 @@ export class SnakeDuelScene implements SnakeDuelSnapshotSource {
     if (!head) {
       return;
     }
-    const x = view.offsetX + view.pad + head.x * view.cellW;
-    const y = view.offsetY + view.pad + head.y * view.cellH;
-    const radius = Math.max(1.8, view.cellW * 0.075);
-    runtime.drawRoundedRect(
-      {
-        x: x + view.cellW * 0.18,
-        y: y + view.cellH * 0.18,
-        width: view.cellW * 0.64,
-        height: view.cellH * 0.64,
-      },
-      Math.min(8, view.cellW * 0.25),
-      { fill: cssColor(palette.head, aliveAlpha) },
-    );
-
-    const eyes = eyePositions(player.direction, x, y, view.cellW, view.cellH);
-    runtime.drawCircle(
-      { x: eyes[0].x, y: eyes[0].y, radius },
-      { fill: cssColor(COLORS.eye, aliveAlpha) },
-    );
-    runtime.drawCircle(
-      { x: eyes[1].x, y: eyes[1].y, radius },
-      { fill: cssColor(COLORS.eye, aliveAlpha) },
+    drawSnakeHead(
+      runtime,
+      head,
+      player.direction,
+      view,
+      { head: palette.head, eye: COLORS.eye },
+      aliveAlpha,
     );
   }
 
@@ -559,53 +442,8 @@ export class SnakeDuelScene implements SnakeDuelSnapshotSource {
     }
     const view = this.metrics(state);
     this.drawBoard(runtime, state, view);
-    this.drawFood(runtime, state, view, time);
+    drawSnakeFood(runtime, state, view, time, this.reduceMotion, COLORS);
     this.drawSnake(runtime, state.player2, 'player2', view);
     this.drawSnake(runtime, state.player1, 'player1', view);
   }
-}
-
-function eyePositions(
-  direction: Direction,
-  x: number,
-  y: number,
-  cellW: number,
-  cellH: number,
-): readonly [{ x: number; y: number }, { x: number; y: number }] {
-  switch (direction) {
-    case 'right':
-      return [
-        { x: x + cellW * 0.72, y: y + cellH * 0.36 },
-        { x: x + cellW * 0.72, y: y + cellH * 0.64 },
-      ];
-    case 'left':
-      return [
-        { x: x + cellW * 0.28, y: y + cellH * 0.36 },
-        { x: x + cellW * 0.28, y: y + cellH * 0.64 },
-      ];
-    case 'up':
-      return [
-        { x: x + cellW * 0.36, y: y + cellH * 0.28 },
-        { x: x + cellW * 0.64, y: y + cellH * 0.28 },
-      ];
-    case 'down':
-      return [
-        { x: x + cellW * 0.36, y: y + cellH * 0.72 },
-        { x: x + cellW * 0.64, y: y + cellH * 0.72 },
-      ];
-  }
-}
-
-function lerpColor(from: number, to: number, t: number): number {
-  const clamped = Math.min(1, Math.max(0, t));
-  const fromR = (from >> 16) & 0xff;
-  const fromG = (from >> 8) & 0xff;
-  const fromB = from & 0xff;
-  const toR = (to >> 16) & 0xff;
-  const toG = (to >> 8) & 0xff;
-  const toB = to & 0xff;
-  const r = Math.round(fromR + (toR - fromR) * clamped);
-  const g = Math.round(fromG + (toG - fromG) * clamped);
-  const b = Math.round(fromB + (toB - fromB) * clamped);
-  return (r << 16) | (g << 8) | b;
 }

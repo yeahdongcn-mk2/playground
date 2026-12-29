@@ -17,6 +17,7 @@
 import {
   reportSummaryPlaceholder,
   type ReportSummaryAdapter,
+  isRecord,
 } from '../../share/report-summary';
 import { toReportCard } from './report-card-adapter';
 import type { ZhenShaStatus } from './engine';
@@ -31,10 +32,6 @@ import type { ZhenShaSettlement } from './settlement';
 export interface ZhenShaReportState {
   readonly settlement: ZhenShaSettlement;
   readonly status: ZhenShaStatus;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**

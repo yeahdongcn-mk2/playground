@@ -41,6 +41,7 @@ import {
   type AchievementGameId,
   type AchievementProgress,
 } from '../share/achievements';
+import { requireDocument } from './page-shared';
 import './achievements-page.css';
 
 /** Page heading; the shell appends its own `· Playground Arcade` suffix. */
@@ -106,16 +107,6 @@ interface BadgeGroup {
   readonly key: string;
   readonly title: string;
   readonly badges: readonly BadgeView[];
-}
-
-function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('成就墙页面需要在浏览器文档中渲染');
-  }
-  return document;
 }
 
 /** A locked-at-zero fallback if an evaluation ever omits a catalogue entry. */
@@ -262,7 +253,7 @@ function groupMarkup(group: BadgeGroup, index: number): string {
 export function renderAchievementsPage(
   options: AchievementsPageOptions,
 ): RenderedAchievementsPage {
-  const doc = requireDocument(options.document);
+  const doc = requireDocument(options.document, '成就墙页面');
   const views = badgeViews(options.progress);
   const groups = badgeGroups(views);
   const summary = `已解锁 ${unlockedAchievementCount(options.progress)} / ${ACHIEVEMENT_TOTAL}`;

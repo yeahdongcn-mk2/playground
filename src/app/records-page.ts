@@ -81,6 +81,13 @@ import {
 import { encodeReportLink, reportHref } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
 import type { SaveFileStorage } from '../share/save-file';
+import {
+  formatNumber,
+  requireDocument,
+  resultLabel,
+  sortedEntries,
+  type RenderableEntry,
+} from './page-shared';
 import { saveExportFailureMessage } from './save-export-messages';
 import {
   downloadSaveFile,
@@ -99,13 +106,6 @@ import './records-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link RenderedRecordsPage.title}. */
 export const RECORDS_PAGE_TITLE = '战绩册';
-
-/** Visible result copy, matching the shared card and the report page. */
-const RESULT_LABELS: Readonly<Record<ReportCard['result'], string>> = {
-  won: '胜利',
-  lost: '失败',
-  ended: '结束',
-};
 
 /** Games that can render a report deep link (the blank example has no result). */
 const REPORTABLE_GAMES: ReadonlySet<string> = new Set(REPORT_SUMMARY_GAME_IDS);
@@ -218,20 +218,6 @@ interface EntryContent {
   readonly time: string;
 }
 
-function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('战绩册页面需要在浏览器文档中渲染');
-  }
-  return document;
-}
-
-function isFiniteTime(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
 /**
  * True when a history entry can be rendered without touching invalid values.
  *
@@ -239,55 +225,13 @@ function isFiniteTime(value: unknown): value is number {
  * also fed by an injectable seam, so a stale or hostile implementation must not
  * be able to throw through it.
  */
-function isRenderableEntry(value: unknown): value is ReportHistoryEntry {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const entry = value as { readonly at?: unknown; readonly card?: unknown };
-  return (
-    isFiniteTime(entry.at) &&
-    typeof entry.card === 'object' &&
-    entry.card !== null
-  );
-}
-
-/** Read the injected history newest-first, falling back to an empty list. */
-function sortedEntries(history: RecordsHistory): ReportHistoryEntry[] {
-  let raw: readonly unknown[];
-  try {
-    raw = history.list();
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  return [...raw].filter(isRenderableEntry).sort((left, right) => right.at - left.at);
-}
-
-/**
- * Format one card number exactly as the shared renderer paints it.
- *
- * Keep in sync with `displayNumber` in `src/app/report-page.ts` and
- * `formatNumber` in `src/share/report-card-renderer.ts`.
- */
-function formatNumber(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return '0';
-  }
-  if (Number.isInteger(value)) {
-    return `${value}`;
-  }
-  return `${Math.round(value * 1000) / 1000}`;
+function isHistoryEntry(entry: RenderableEntry): entry is ReportHistoryEntry {
+  const card = (entry as { readonly card?: unknown }).card;
+  return typeof card === 'object' && card !== null;
 }
 
 function safeText(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
-}
-
-function resultLabel(value: unknown): string {
-  const labels: Readonly<Record<string, string>> = RESULT_LABELS;
-  return labels[String(value)] ?? '结果未知';
 }
 
 /**
@@ -882,7 +826,9 @@ function paintBody(
   if (content === null) {
     throw new Error('战绩册页面缺少重绘容器');
   }
-  const entries = sortedEntries(context.history);
+  const entries = sortedEntries<ReportHistoryEntry>(context.history, {
+    validate: isHistoryEntry,
+  });
   const probe = probeSaveStorage(context.saveStorage);
   // The action area comes first so the export / import CTAs stay in the first
   // 320 x 640 screen, then the always-rendered best-scores section, then the
@@ -927,7 +873,7 @@ function paintBody(
 export function renderRecordsPage(
   options: RecordsPageOptions = {},
 ): RenderedRecordsPage {
-  const doc = requireDocument(options.document);
+  const doc = requireDocument(options.document, '战绩册页面');
   const storage = options.storage ?? createBrowserStorage();
   const history =
     options.history ?? createReportHistory(storage, options.now ?? null);

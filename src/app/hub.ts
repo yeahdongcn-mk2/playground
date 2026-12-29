@@ -10,6 +10,7 @@ import {
 import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import type { GhostLedgerEntry } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
+import { formatCount, formatDuration } from './page-shared';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
 import {
   aboutHref,
@@ -226,7 +227,7 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
               data-testid="hub-ghost-result">${resultLabel}</span>
             <span class="hub-ghost__duration" data-testid="hub-ghost-duration"
               data-elapsed-ms="${escapeHtml(String(elapsedMs))}">${escapeHtml(
-                formatGhostDuration(elapsedMs),
+                formatDuration(elapsedMs),
               )}</span>
           </p>
         </div>
@@ -234,26 +235,6 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
           data-testid="hub-ghost-replay">再打一局 <span aria-hidden="true">→</span></a>
       </section>
     `;
-}
-
-/**
- * Format one recorded duration as `用时 n 秒`, matching the ghost wall.
- *
- * Intentionally duplicated from `ghosts-page.ts`'s `formatDuration`: the hub is
- * part of the initial shell, so importing the lazy ghost wall would pull that
- * chunk into the entry bundle. Production passes only ledger-validated entries,
- * so `elapsedMs` is finite and non-negative and the wall's `用时未知` guard has
- * no input to catch here.
- */
-function formatGhostDuration(elapsedMs: number): string {
-  const seconds = Math.round(elapsedMs / 10) / 100;
-  const text = Number.isInteger(seconds)
-    ? String(seconds)
-    : seconds
-        .toFixed(2)
-        .replace(/0+$/, '')
-        .replace(/\.$/, '');
-  return `用时 ${text} 秒`;
 }
 
 function renderGameCard(
@@ -331,20 +312,6 @@ function renderSecondaryEntries(
             ${renderRecordsEntry(today.recordCount)}
             ${renderAchievementsEntry(today)}
             ${renderGhostsEntry()}</div>`;
-}
-
-/**
- * Format a shell-supplied count as a non-negative integer for display.
- *
- * The shell reads counts from storage, which is already validated, but the
- * renderer is a public function and must not paint `NaN`, a fraction or a
- * negative number if a caller passes one. An unusable value degrades to zero.
- */
-function formatCount(value: number): string {
-  if (!Number.isFinite(value) || value < 0) {
-    return '0';
-  }
-  return String(Math.floor(value));
 }
 
 /**

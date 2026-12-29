@@ -25,6 +25,7 @@ import type {
   ProtocolValidator,
   ServerToClientMessage,
 } from './types';
+import { isRecord } from '../../../core/validation';
 
 const ACTION_KINDS = ['reveal', 'flag'] as const;
 const ROOM_STATES = ['idle', 'waiting', 'ready', 'playing', 'finished', 'dissolved'] as const;
@@ -147,10 +148,6 @@ export function protocolErrorFromResult(
     retryable: options.retryable ?? result.retryable,
     currentSeq: options.currentSeq === undefined ? result.currentSeq : options.currentSeq,
   });
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function describeValue(value: unknown): string {

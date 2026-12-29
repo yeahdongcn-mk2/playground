@@ -26,6 +26,11 @@ import { drawReportCard } from '../share/report-card-renderer';
 import type { ReportLinkErrorCode } from '../share/report-link';
 import { decodeReportLink } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
+import {
+  canvasTextAlternative,
+  requireDocument,
+  resultLabel,
+} from './page-shared';
 import { gameHref, parseReportRoute } from './router';
 
 /** One of the six games that publish a report summary. */
@@ -53,13 +58,6 @@ const LINK_ERROR_MESSAGES: Readonly<Record<ReportLinkErrorCode, string>> = {
   'unsupported-version': '战报链接版本不受支持。',
   'unknown-game': '战报链接中的游戏暂不支持战报。',
   'invalid-field': '战报链接内容不完整或格式有误。',
-};
-
-/** Visible result copy, matching the three shared card outcomes. */
-const RESULT_LABELS: Readonly<Record<ReportCard['result'], string>> = {
-  won: '胜利',
-  lost: '失败',
-  ended: '结束',
 };
 
 /** A card the page can render: its game id is one of the six reportable games. */
@@ -101,16 +99,6 @@ export interface RenderedReportPage {
 
 function isReportSummaryGameId(value: string): value is ReportSummaryGameId {
   return (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(value);
-}
-
-function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('战报页面需要在浏览器文档中渲染');
-  }
-  return document;
 }
 
 /**
@@ -159,41 +147,6 @@ export function resolveReportPageState(hash: string): ReportPageState {
   return { kind: 'ready', card: { ...card, gameId: card.gameId } };
 }
 
-/**
- * Format one card number exactly as the shared renderer paints it.
- *
- * The renderer rounds fractions to at most three decimals, so the text
- * alternative must say the same value a sighted reader sees instead of echoing
- * the raw JSON float. Keep in sync with `formatNumber` in
- * src/share/report-card-renderer.ts.
- */
-function displayNumber(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
-  if (Number.isInteger(value)) {
-    return `${value}`;
-  }
-  return `${Math.round(value * 1000) / 1000}`;
-}
-
-/**
- * Text alternative for the visual card; it repeats every visible summary value,
- * including the up-to-three supporting numbers that otherwise exist only in
- * the canvas pixels.
- */
-function canvasTextAlternative(card: ReportPageCard): string {
-  const secondary =
-    card.secondaryNumbers.length === 0
-      ? ''
-      : `，附加数字 ${card.secondaryNumbers.map(displayNumber).join('、')}`;
-  return [
-    `${card.gameTitle}战报：结果${RESULT_LABELS[card.result]}`,
-    `主数字 ${displayNumber(card.primaryNumber)}${secondary}`,
-    `时间 ${card.timeLabel}`,
-  ].join('，');
-}
-
 function buildErrorElement(doc: Document, message: string): HTMLElement {
   const section = doc.createElement('section');
   section.className = 'report-page report-page--error';
@@ -217,7 +170,7 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
   section.innerHTML = `
     <p class="panel-kicker">REPORT · 战报</p>
     <h1 id="report-title">${escapeHtml(card.gameTitle)}</h1>
-    <p class="report-page__result">结果：<strong>${escapeHtml(RESULT_LABELS[card.result])}</strong></p>
+    <p class="report-page__result">结果：<strong>${escapeHtml(resultLabel(card.result))}</strong></p>
     <figure class="report-page__card">
       <canvas class="report-page__canvas" role="img"
         width="${REPORT_CARD_WIDTH}" height="${REPORT_CARD_HEIGHT}"
@@ -273,7 +226,7 @@ export function renderReportPage(
   hash: string,
   options: ReportPageRenderOptions = {},
 ): RenderedReportPage {
-  const doc = requireDocument(options.document);
+  const doc = requireDocument(options.document, '战报页面');
   const state = resolveReportPageState(hash);
 
   if (state.kind === 'error') {

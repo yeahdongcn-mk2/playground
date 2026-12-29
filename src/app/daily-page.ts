@@ -41,17 +41,17 @@ import {
   type ReportCard,
 } from '../share/report-card';
 import { drawReportCard } from '../share/report-card-renderer';
+import {
+  actionsMarkup,
+  canvasTextAlternative,
+  formatNumber,
+  requireDocument,
+  resultLabel,
+} from './page-shared';
 import './daily-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link DAILY_PAGE_TITLE}. */
 export const DAILY_PAGE_TITLE = '每日一局';
-
-/** Visible result copy, matching the shared card and the report page. */
-const RESULT_LABELS: Readonly<Record<ReportCard['result'], string>> = {
-  won: '胜利',
-  lost: '失败',
-  ended: '结束',
-};
 
 /** Fallback game name when the registry no longer knows a daily game id. */
 const GAME_TITLE_FALLBACK: Readonly<Record<DailyGameId, string>> = {
@@ -64,7 +64,7 @@ const GAME_TITLE_FALLBACK: Readonly<Record<DailyGameId, string>> = {
 };
 
 /** Options for {@link renderDailyPage}; every dependency can be injected. */
-export interface DailyPageOptions {
+interface DailyPageOptions {
   /**
    * The caller's local `YYYY-MM-DD` date key. The page never asks for the
    * current time itself, so a fixed date renders the same page in tests.
@@ -77,7 +77,7 @@ export interface DailyPageOptions {
 }
 
 /** Today's round has not been played yet. */
-export interface DailyUnplayedState {
+interface DailyUnplayedState {
   readonly kind: 'unplayed';
   readonly date: string;
   readonly gameId: DailyGameId;
@@ -89,7 +89,7 @@ export interface DailyUnplayedState {
 }
 
 /** Today's round has been played and its first saved card is shown. */
-export interface DailyPlayedState {
+interface DailyPlayedState {
   readonly kind: 'played';
   readonly date: string;
   readonly gameId: DailyGameId;
@@ -102,14 +102,14 @@ export interface DailyPlayedState {
 }
 
 /** The injected date is not a real `YYYY-MM-DD` calendar day. */
-export interface DailyInvalidState {
+interface DailyInvalidState {
   readonly kind: 'invalid-date';
   readonly date: string;
   readonly message: string;
 }
 
 /** Resolved page state, ready to render. */
-export type DailyPageState =
+type DailyPageState =
   | DailyUnplayedState
   | DailyPlayedState
   | DailyInvalidState;
@@ -130,16 +130,6 @@ export interface RenderedDailyPage {
   readonly canvas: HTMLCanvasElement | null;
 }
 
-function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('每日一局页面需要在浏览器文档中渲染');
-  }
-  return document;
-}
-
 /** A real game name from the registry, with a stable fallback per game id. */
 function gameTitleFor(gameId: DailyGameId): string {
   return findGame(gameId)?.meta.title ?? GAME_TITLE_FALLBACK[gameId] ?? gameId;
@@ -158,26 +148,6 @@ export function dailyStartHref(gameId: DailyGameId, date: string): string {
  */
 function streakText(streak: number): string {
   return streak > 0 ? `连续 ${streak} 天` : '今天开个头，明天就能连起来';
-}
-
-/**
- * Format one card number exactly as the shared renderer paints it.
- *
- * Keep in sync with `formatNumber` in `src/share/report-card-renderer.ts` and
- * `src/app/report-page.ts`.
- */
-function formatNumber(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
-  if (Number.isInteger(value)) {
-    return `${value}`;
-  }
-  return `${Math.round(value * 1000) / 1000}`;
-}
-
-function resultLabel(value: ReportCard['result']): string {
-  return RESULT_LABELS[value] ?? '结果未知';
 }
 
 /** Visible result and numbers for the saved card, escaped for a template. */
@@ -209,22 +179,6 @@ function scoreMarkup(card: ReportCard): string {
       </div>
     </dl>
   `;
-}
-
-/** Text alternative for the canvas, repeating every visible card value. */
-function canvasTextAlternative(card: ReportCard): string {
-  const secondary = Array.isArray(card.secondaryNumbers)
-    ? card.secondaryNumbers
-    : [];
-  const secondaryText =
-    secondary.length === 0
-      ? ''
-      : `，附加数字 ${secondary.map(formatNumber).join('、')}`;
-  return [
-    `${card.gameTitle}战报：结果${resultLabel(card.result)}`,
-    `主数字 ${formatNumber(card.primaryNumber)}${secondaryText}`,
-    `时间 ${card.timeLabel}`,
-  ].join('，');
 }
 
 /**
@@ -283,17 +237,6 @@ function todayMarkup(
   `;
 }
 
-function actionsMarkup(primaryHref: string, primaryTestId: string): string {
-  return `
-    <div class="daily-page__actions">
-      <a class="button button--primary daily-page__cta" href="${escapeHtml(
-        primaryHref,
-      )}" data-testid="${primaryTestId}">开打今天这一局</a>
-      <a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>
-    </div>
-  `;
-}
-
 function unplayedMarkup(state: DailyUnplayedState): string {
   const status = `
       <div class="daily-page__status daily-page__status--unplayed" data-testid="daily-unplayed">
@@ -304,7 +247,15 @@ function unplayedMarkup(state: DailyUnplayedState): string {
         <p class="daily-page__hint">打一局今天的 ${escapeHtml(
           state.gameTitle,
         )} 就算打卡。</p>
-        ${actionsMarkup(state.startHref, 'daily-start')}
+        ${actionsMarkup({
+          className: 'daily-page__actions',
+          items: [
+            `<a class="button button--primary daily-page__cta" href="${escapeHtml(
+              state.startHref,
+            )}" data-testid="daily-start">开打今天这一局</a>`,
+            `<a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>`,
+          ],
+        })}
       </div>
   `;
   return `${headerMarkup()}${todayMarkup(state, status)}`;
@@ -313,7 +264,7 @@ function unplayedMarkup(state: DailyUnplayedState): string {
 function playedMarkup(state: DailyPlayedState): string {
   const challenge =
     state.challengeHref === null
-      ? ''
+      ? null
       : `<a class="button button--primary daily-page__cta" href="${escapeHtml(
           state.challengeHref,
         )}" data-testid="daily-challenge">再去挑战朋友</a>`;
@@ -329,10 +280,13 @@ function playedMarkup(state: DailyPlayedState): string {
             width="${REPORT_CARD_WIDTH}" height="${REPORT_CARD_HEIGHT}"
             aria-label="${escapeHtml(canvasTextAlternative(state.card))}"></canvas>
         </figure>
-        <div class="daily-page__actions">
-          ${challenge}
-          <a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>
-        </div>
+        ${actionsMarkup({
+          className: 'daily-page__actions',
+          items: [
+            challenge,
+            `<a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>`,
+          ],
+        })}
       </div>
   `;
   return `${headerMarkup()}${todayMarkup(state, status)}`;
@@ -418,7 +372,7 @@ function readToday(
 export function renderDailyPage(
   options: DailyPageOptions,
 ): RenderedDailyPage {
-  const doc = requireDocument(options.document);
+  const doc = requireDocument(options.document, '每日一局页面');
   const plan = dailyPlanFor(options.today);
 
   if (!plan.ok) {

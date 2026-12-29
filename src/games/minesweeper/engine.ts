@@ -17,6 +17,9 @@
  * rejected instead of clamped or silently corrected.
  */
 
+import { isPlainObject } from '../../core/validation';
+import { createSeededRngWithOptions } from '../seeded-rng';
+
 /** Board rows on the default beginner board, counted from the top. */
 export const ROWS = 9;
 
@@ -249,22 +252,7 @@ export interface SeededMinesweeperRng {
 
 /** Small, fast, deterministic PRNG (mulberry32). */
 export function createSeededRng(seed: number): SeededMinesweeperRng {
-  let state = seed >>> 0;
-  const rng = (() => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  }) as SeededMinesweeperRng;
-  rng.getState = (): number => state >>> 0;
-  rng.setState = (next: number): void => {
-    if (!Number.isInteger(next) || next < 0 || next > 0xffffffff) {
-      throw new RangeError('Seeded RNG state must be a uint32 integer.');
-    }
-    state = next >>> 0;
-  };
-  return rng;
+  return createSeededRngWithOptions(seed, { range: true });
 }
 
 /** Version of the serialized engine state. */
@@ -300,14 +288,6 @@ export interface MinesweeperSavedState {
   readonly initialMineIndexes: readonly number[] | null;
   /** True when a safe first click relocated at least one injected mine. */
   readonly minesMigrated: boolean;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value) as unknown;
-  return prototype === Object.prototype || prototype === null;
 }
 
 function parseSavedConfig(value: unknown): MinesweeperConfig | null {

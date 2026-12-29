@@ -48,6 +48,9 @@ import {
 import {
   abortError,
   blurActiveElement,
+  debugEnabled,
+  debugParams,
+  nextSeed,
   queryAll,
   waitForReady,
 } from '../view-runtime';
@@ -246,24 +249,6 @@ function debugWindow(): BreakoutDebugWindow {
   return window as unknown as BreakoutDebugWindow;
 }
 
-/** Test seam: enabled on the dev server, or with `?debug=1` in a build. */
-function debugEnabled(): boolean {
-  if (import.meta.env.DEV) {
-    return true;
-  }
-  const hashQuery = window.location.hash.split('?')[1];
-  return hashQuery ? new URLSearchParams(hashQuery).has('debug') : false;
-}
-
-/** Query string after the hash route, e.g. `#/games/breakout?debug=1&lives=1`. */
-function debugParams(): URLSearchParams {
-  const hash = window.location.hash;
-  const queryIndex = hash.indexOf('?');
-  return new URLSearchParams(
-    queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
-  );
-}
-
 function readDebugInt(raw: string | null, min: number, max: number): number | undefined {
   if (!raw) {
     return undefined;
@@ -344,10 +329,6 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
 }
 
 /** Fresh random seed for one ordinary round. */
-function nextSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-}
-
 /**
  * Seed that actually opens this round.
  *

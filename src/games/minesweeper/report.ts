@@ -24,6 +24,9 @@ import {
   reportSummaryPlaceholder,
   type ReportSummary,
   type ReportSummaryAdapter,
+  isRecord,
+  isCount,
+  isElapsedMs,
 } from '../../share/report-summary';
 import type { MinesweeperSnapshot, MinesweeperStatus } from './engine';
 
@@ -53,23 +56,9 @@ interface SnapshotFacts {
   readonly remainingMines: number;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** True for a whole, safe integer. */
 function isSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
-}
-
-/** True for a whole safe integer, optionally with a minimum. */
-function isCount(value: unknown, minimum = 0): value is number {
-  return isSafeInteger(value) && value >= minimum;
-}
-
-/** True for a non-negative, finite duration in milliseconds. */
-function isElapsedMs(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 /** True for a status the engine can actually report. */

@@ -38,6 +38,19 @@ import {
 } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
 import { formatReportTimeLabel } from '../share/report-time';
+import {
+  actionsMarkup,
+  announceStatus,
+  emptyMarkup,
+  entryMarkup,
+  formatDuration,
+  liveRegionMarkup,
+  listMarkup,
+  requireDocument,
+  resultLabel,
+  sortedEntries,
+  type RenderableEntry,
+} from './page-shared';
 import './ghosts-page.css';
 
 /** Page heading; the shell appends its own `· Playground Arcade` suffix. */
@@ -68,7 +81,7 @@ const UNPLAYABLE_TEXT = '这条幽灵无法生成回放链接。';
  * seam is treated as untrusted just like storage: entries are re-checked before
  * they are painted.
  */
-export type GhostsLedger = Pick<GhostLedger, 'list' | 'clear'>;
+type GhostsLedger = Pick<GhostLedger, 'list' | 'clear'>;
 
 /** Options for {@link renderGhostsPage}; every dependency can be injected. */
 export interface GhostsPageOptions {
@@ -123,16 +136,6 @@ interface PageState {
   confirmationCount: number;
 }
 
-function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('幽灵墙页面需要在浏览器文档中渲染');
-  }
-  return document;
-}
-
 function requireElement<T extends Element>(
   root: ParentNode,
   selector: string,
@@ -145,53 +148,30 @@ function requireElement<T extends Element>(
 }
 
 /**
- * True when an entry can be painted without touching invalid values.
+ * Page-specific guard passed to the shared entry validator.
  *
  * `GhostLedger.list()` already returns validated entries, but the page also
  * accepts an injectable seam, so a stale or hostile implementation must not be
- * able to throw through rendering. A missing result object is rejected here;
- * individual result fields are still tolerated below so one odd value degrades
- * to a label instead of dropping the whole row.
+ * able to throw through rendering. The shared helper checks the base shape
+ * (finite `at`); this guard additionally requires this game's id and a result
+ * object. Individual result fields are still tolerated below so one odd value
+ * degrades to a label instead of dropping the whole row.
  */
-function isRenderableEntry(value: unknown): value is GhostLedgerEntry {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const entry = value as {
+function isGhostEntry(entry: RenderableEntry): entry is GhostLedgerEntry {
+  const candidate = entry as {
     readonly game?: unknown;
-    readonly at?: unknown;
     readonly run?: unknown;
   };
   // The real ledger already drops another game's entry; checking the id here
   // keeps an injected seam from turning it into a Zhen Sha replay link.
-  if (entry.game !== GHOST_LEDGER_GAME_ID) {
+  if (candidate.game !== GHOST_LEDGER_GAME_ID) {
     return false;
   }
-  if (typeof entry.at !== 'number' || !Number.isFinite(entry.at)) {
+  if (typeof candidate.run !== 'object' || candidate.run === null) {
     return false;
   }
-  if (typeof entry.run !== 'object' || entry.run === null) {
-    return false;
-  }
-  const result = (entry.run as { readonly result?: unknown }).result;
+  const result = (candidate.run as { readonly result?: unknown }).result;
   return typeof result === 'object' && result !== null;
-}
-
-/** Read the ledger newest-first without letting a throwing seam escape. */
-function sortedEntries(ledger: GhostsLedger): GhostLedgerEntry[] {
-  let raw: readonly unknown[];
-  try {
-    raw = ledger.list();
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  // The ledger already sorts, but the injectable seam may not; sorting here
-  // keeps the visible order the page promises. `sort` is stable, so equal
-  // save times keep their list order.
-  return [...raw].filter(isRenderableEntry).sort((left, right) => right.at - left.at);
 }
 
 /** A Chinese result label plus the class-safe state name for one recorded run. */
@@ -200,38 +180,12 @@ function resultOf(entry: GhostLedgerEntry): {
   readonly label: string;
 } {
   const status: unknown = entry.run.result.status;
-  if (status === 'won') {
-    return { kind: 'won', label: '胜利' };
+  if (status === 'won' || status === 'lost') {
+    return { kind: status, label: resultLabel(status) };
   }
-  if (status === 'lost') {
-    return { kind: 'lost', label: '失败' };
-  }
-  return { kind: 'unknown', label: '结果未知' };
-}
-
-/**
- * Format one recorded duration as `用时 n 秒`.
- *
- * The ledger contract stores milliseconds; the wall shows seconds with at most
- * two decimals so a saved duel is readable at a glance. A value outside the
- * contract degrades to `用时未知` instead of painting `NaN`.
- */
-function formatDuration(elapsedMs: unknown): string {
-  if (
-    typeof elapsedMs !== 'number' ||
-    !Number.isFinite(elapsedMs) ||
-    elapsedMs < 0
-  ) {
-    return '用时未知';
-  }
-  const seconds = Math.round(elapsedMs / 10) / 100;
-  const text = Number.isInteger(seconds)
-    ? String(seconds)
-    : seconds
-        .toFixed(2)
-        .replace(/0+$/, '')
-        .replace(/\.$/, '');
-  return `用时 ${text} 秒`;
+  // The ghost contract only records won/lost; anything else stays unknown
+  // instead of taking a report-only label such as `ended`.
+  return { kind: 'unknown', label: resultLabel(undefined) };
 }
 
 /** Escaped display view of one entry, including its replay link when encodable. */
@@ -270,33 +224,42 @@ function metaMarkup(view: GhostView): string {
 }
 
 /** One row: a replay link when the run encodes, otherwise a labelled dead row. */
-function entryMarkup(view: GhostView): string {
+function rowMarkup(view: GhostView): string {
   const at = escapeHtml(String(view.at));
-  if (view.href === null) {
-    return `<li class="ghosts-page__item" data-testid="ghosts-row">
-      <div class="ghosts-page__entry ghosts-page__entry--unavailable" data-testid="ghosts-entry" data-at="${at}" aria-disabled="true">
-        ${metaMarkup(view)}
-        <span class="ghosts-page__unavailable">${escapeHtml(UNPLAYABLE_TEXT)}</span>
-      </div>
-    </li>`;
-  }
-  return `<li class="ghosts-page__item" data-testid="ghosts-row">
-    <a class="ghosts-page__entry" href="${escapeHtml(view.href)}" data-testid="ghosts-entry" data-at="${at}" data-result="${view.resultKind}">
-      ${metaMarkup(view)}
-      <span class="ghosts-page__open" data-testid="ghosts-replay">再打一局 <span aria-hidden="true">→</span></span>
-    </a>
-  </li>`;
+  return entryMarkup({
+    className: 'ghosts-page__entry',
+    itemClassName: 'ghosts-page__item',
+    content: metaMarkup(view),
+    href: view.href,
+    testId: 'ghosts-entry',
+    itemTestId: 'ghosts-row',
+    openContent: `<span class="ghosts-page__open" data-testid="ghosts-replay">再打一局 <span aria-hidden="true">→</span></span>`,
+    unavailableContent: `<span class="ghosts-page__unavailable">${escapeHtml(UNPLAYABLE_TEXT)}</span>`,
+    attributes:
+      view.href === null
+        ? { 'data-at': at }
+        : { 'data-at': at, 'data-result': view.resultKind },
+  });
 }
 
-function listMarkup(views: readonly GhostView[], confirmationOpen: boolean): string {
-  return `<ul class="ghosts-page__list" data-testid="ghosts-list">
-    ${views.map(entryMarkup).join('')}
-  </ul>
-  <div class="ghosts-page__actions">
-    <button class="button button--ghost" type="button" data-testid="ghosts-clear" aria-expanded="${confirmationOpen ? 'true' : 'false'}">清空幽灵墙</button>
-    <a class="button button--ghost" href="#/" data-testid="ghosts-home">返回大厅</a>
-  </div>
-  ${confirmationOpen ? confirmationMarkup(views.length) : ''}`;
+function pageListMarkup(
+  views: readonly GhostView[],
+  confirmationOpen: boolean,
+): string {
+  const list = listMarkup({
+    className: 'ghosts-page__list',
+    items: views,
+    item: rowMarkup,
+    testId: 'ghosts-list',
+  });
+  const actions = actionsMarkup({
+    className: 'ghosts-page__actions',
+    items: [
+      `<button class="button button--ghost" type="button" data-testid="ghosts-clear" aria-expanded="${confirmationOpen ? 'true' : 'false'}">清空幽灵墙</button>`,
+      `<a class="button button--ghost" href="#/" data-testid="ghosts-home">返回大厅</a>`,
+    ],
+  });
+  return `${list}${actions}${confirmationOpen ? confirmationMarkup(views.length) : ''}`;
 }
 
 /** In-page second confirmation; only its confirm button clears the ledger. */
@@ -312,15 +275,16 @@ function confirmationMarkup(count: number): string {
 }
 
 /** The empty state, including how to leave a first ghost and a way back home. */
-function emptyMarkup(): string {
-  return `<div class="ghosts-page__empty" data-testid="ghosts-empty" tabindex="-1">
-    <p class="ghosts-page__empty-title">${escapeHtml(EMPTY_TITLE)}</p>
-    <p class="ghosts-page__empty-text">${escapeHtml(EMPTY_TEXT)}</p>
-    <div class="ghosts-page__empty-actions">
-      <a class="button button--primary" href="#/games/zhen-sha" data-testid="ghosts-start">去镇煞打一局</a>
-      <a class="button button--ghost" href="#/" data-testid="ghosts-home">返回大厅</a>
-    </div>
-  </div>`;
+function pageEmptyMarkup(): string {
+  return emptyMarkup({
+    className: 'ghosts-page__empty',
+    testId: 'ghosts-empty',
+    tabIndex: -1,
+    title: EMPTY_TITLE,
+    text: EMPTY_TEXT,
+    actions: `<a class="button button--primary" href="#/games/zhen-sha" data-testid="ghosts-start">去镇煞打一局</a>
+      <a class="button button--ghost" href="#/" data-testid="ghosts-home">返回大厅</a>`,
+  });
 }
 
 /**
@@ -334,7 +298,7 @@ function emptyMarkup(): string {
 export function renderGhostsPage(
   options: GhostsPageOptions = {},
 ): RenderedGhostsPage {
-  const doc = requireDocument(options.document);
+  const doc = requireDocument(options.document, '幽灵墙页面');
   const ledger =
     options.ledger ??
     createGhostLedger(options.storage ?? createBrowserStorage());
@@ -347,6 +311,12 @@ export function renderGhostsPage(
   section.className = 'ghosts-page';
   section.setAttribute('aria-labelledby', 'ghosts-title');
   section.setAttribute('data-testid', 'ghosts-page');
+  const statusMarkup = liveRegionMarkup({
+    role: 'status',
+    className: 'ghosts-page__status',
+    testId: 'ghosts-status',
+    live: 'polite',
+  });
   section.innerHTML = `
     <header class="ghosts-page__header">
       <p class="panel-kicker">ECHOES · 幽灵墙</p>
@@ -355,7 +325,7 @@ export function renderGhostsPage(
     </header>
     <div class="ghosts-page__body" data-testid="ghosts-body">
       <div class="ghosts-page__content" data-testid="ghosts-content"></div>
-      <p class="ghosts-page__status" data-testid="ghosts-status" role="status" aria-live="polite"></p>
+      ${statusMarkup}
     </div>
   `;
 
@@ -382,7 +352,9 @@ export function renderGhostsPage(
   function readViews(): GhostView[] {
     let entries: GhostLedgerEntry[];
     try {
-      entries = sortedEntries(ledger);
+      entries = sortedEntries<GhostLedgerEntry>(ledger, {
+        validate: isGhostEntry,
+      });
     } catch {
       // `GhostLedger.list()` never throws: it falls back to an empty list when
       // storage is unavailable. This catch only covers an injected seam and
@@ -401,14 +373,14 @@ export function renderGhostsPage(
   }
 
   function renderViews(views: readonly GhostView[]): void {
-    content.innerHTML = listMarkup(views, state.confirmationOpen);
+    content.innerHTML = pageListMarkup(views, state.confirmationOpen);
     bindActions();
   }
 
   function paintEmpty(): void {
     state.confirmationOpen = false;
     state.confirmationCount = 0;
-    content.innerHTML = emptyMarkup();
+    content.innerHTML = pageEmptyMarkup();
   }
 
   function paintList(): void {
@@ -431,7 +403,7 @@ export function renderGhostsPage(
     }
     state.confirmationOpen = true;
     state.confirmationCount = views.length;
-    status.textContent = '';
+    announceStatus(status, '');
     // One read supplies both the list and the confirmation count, so the
     // panel always names the same rows the player is looking at.
     renderViews(views);
@@ -470,7 +442,7 @@ export function renderGhostsPage(
     const remaining = readViews();
     if (cleared && remaining.length === 0) {
       paintEmpty();
-      status.textContent = `已清空 ${count} 条幽灵`;
+      announceStatus(status, `已清空 ${count} 条幽灵`);
       focusIfConnected(content.querySelector('[data-testid="ghosts-empty"]'));
       return;
     }
@@ -482,7 +454,7 @@ export function renderGhostsPage(
     } else {
       renderViews(remaining);
     }
-    status.textContent = '清空失败，请重试';
+    announceStatus(status, '清空失败，请重试');
     focusIfConnected(content.querySelector('[data-testid="ghosts-clear"]'));
   }
 

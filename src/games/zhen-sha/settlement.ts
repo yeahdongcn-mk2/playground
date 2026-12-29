@@ -15,6 +15,10 @@
  */
 
 import { downloadBlob } from '../../share/download-blob';
+import {
+  dataUrlToBlob,
+  defaultCreateCanvas,
+} from '../../share/report-card-renderer';
 import type { ZhenShaEvent, ZhenShaEventType, ZhenShaSnapshot } from './engine';
 
 /** Design width of the exported battle seal (3:4 portrait). */
@@ -268,13 +272,6 @@ export function settlementPngFilename(timestamp: number): string {
   return `zhen-sha-seal-${timestamp}.png`;
 }
 
-function defaultCreateCanvas(width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
-}
-
 /** Draw the settlement on an offscreen canvas sized for PNG export. */
 function renderSettlementCanvas(
   settlement: ZhenShaSettlement,
@@ -291,22 +288,6 @@ function renderSettlementCanvas(
   }
   drawSettlement(context, settlement);
   return canvas;
-}
-
-/** Decode the base64 PNG payload of a `canvas.toDataURL` result into bytes. */
-function dataUrlToBlob(dataUrl: string): Blob {
-  const comma = dataUrl.indexOf(',');
-  const header = comma < 0 ? dataUrl : dataUrl.slice(0, comma);
-  if (comma < 0 || !header.includes(';base64')) {
-    throw new Error('canvas.toDataURL 未返回 base64 编码的 PNG data URL');
-  }
-
-  const binary = atob(dataUrl.slice(comma + 1));
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return new Blob([bytes], { type: PNG_MIME });
 }
 
 /**

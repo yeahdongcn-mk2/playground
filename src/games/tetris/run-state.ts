@@ -26,6 +26,7 @@ import {
   type TetrisEngineSnapshot,
 } from './engine';
 import type { TetrisScene, TetrisSceneTimingSnapshot } from './scene';
+import { isPlainObject } from '../../core/validation';
 
 /**
  * Engine snapshot with resumable RNG progress recorded.
@@ -57,20 +58,6 @@ export interface TetrisRunRestore {
 }
 
 const MAX_RUN_SEED = 0xffff_ffff;
-
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
 
 function isTetrisDifficulty(value: unknown): value is TetrisDifficulty {
   return (

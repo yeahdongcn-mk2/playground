@@ -34,6 +34,26 @@ const PAGE_CSS = readFileSync(
   'utf8',
 );
 
+/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
+function sharedPageImports(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
+  )) {
+    for (const entry of match[1]?.split(',') ?? []) {
+      const name = entry
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name !== undefined && name.length > 0) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
 const NAMESPACE = 'playground:v1';
 const LEDGER_KEY = `${NAMESPACE}:${GHOST_LEDGER_STORAGE_KEY}`;
 const UNRELATED_KEY = `${NAMESPACE}:snake.best`;
@@ -506,7 +526,7 @@ describe('ghost wall escaping', () => {
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(formatReportTimeLabel\(/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(formatDuration\(/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(result\.label\)/);
-    expect(PAGE_SOURCE).toMatch(/escapeHtml\(view\.href\)/);
+    expect(PAGE_SOURCE).toMatch(/href:\s*view\.href,/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(String\(view\.at\)\)/);
   });
 
@@ -744,6 +764,61 @@ describe('ghost wall route lifetime', () => {
     expect(
       removeListener.mock.calls.some(([type]) => type === 'keydown'),
     ).toBe(true);
+  });
+});
+
+describe('ghost wall shared page helpers', () => {
+  it('imports the shared page helpers instead of keeping local copies', () => {
+    const imports = sharedPageImports(PAGE_SOURCE);
+    for (const helper of [
+      'requireDocument',
+      'sortedEntries',
+      'formatDuration',
+      'resultLabel',
+      'entryMarkup',
+      'listMarkup',
+      'emptyMarkup',
+      'actionsMarkup',
+      'liveRegionMarkup',
+      'announceStatus',
+    ]) {
+      expect(imports, `ghosts-page should import shared ${helper}`).toContain(
+        helper,
+      );
+      expect(
+        PAGE_SOURCE,
+        `ghosts-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*(?:<[^>]*>\\s*)?\\(`));
+      expect(
+        PAGE_SOURCE,
+        `ghosts-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
+      );
+    }
+    expect(PAGE_SOURCE).not.toMatch(
+      /\b(?:function|const|let|var)\s+isRenderableEntry\b/,
+    );
+  });
+
+  it('keeps report-only statuses unknown while delegating labels to the shared helper', () => {
+    const ended = {
+      game: 'zhen-sha',
+      at: NOW,
+      run: {
+        ...makeRun({ seed: 81 }),
+        result: { status: 'ended', elapsedMs: 1000, perfects: 0 },
+      },
+    } as unknown as GhostLedgerEntry;
+    const page = renderGhostsPage({
+      document,
+      signal: testSignal(),
+      ledger: { list: () => [ended], clear: vi.fn() },
+    });
+
+    const result = byTestId(page.element, 'ghosts-entry-result');
+    expect(result.textContent).toBe('结果未知');
+    expect(result.className).toContain('ghosts-page__result--unknown');
   });
 });
 
