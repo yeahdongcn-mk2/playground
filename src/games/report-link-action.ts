@@ -18,6 +18,7 @@ import type { ReportCard } from '../share/report-card';
 import { encodeReportLink, reportHref } from '../share/report-link';
 import { createClipboardCopyHandler } from './clipboard-copy';
 import './report-link-action.css';
+import { resolveDocument } from '../core/dom';
 
 /** Visible text on the copy button. */
 export const REPORT_LINK_ACTION_LABEL = '复制战报链接';
@@ -80,13 +81,7 @@ export interface ReportLinkAction {
 
 /** The document the action uses when no explicit one is injected. */
 function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('复制战报链接需要在浏览器文档中创建');
-  }
-  return document;
+  return resolveDocument(candidate, '复制战报链接需要在浏览器文档中创建');
 }
 
 /**

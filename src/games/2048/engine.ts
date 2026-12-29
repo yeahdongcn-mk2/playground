@@ -8,6 +8,9 @@
  * one state machine.
  */
 
+import { isPlainObject } from '../../core/validation';
+import { createSeededRngWithOptions } from '../seeded-rng';
+
 /** Number of rows and columns on the fixed 4x4 board. */
 export const BOARD_SIZE = 4;
 
@@ -186,23 +189,10 @@ export function canMove(board: Board): boolean {
 
 /** Small, fast, deterministic PRNG (mulberry32). */
 export function createSeededRng(seed: number): SeededRng {
-  let state = seed >>> 0;
-  const rng = (() => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  return createSeededRngWithOptions(seed, {
+    range: true,
+    brand: SEEDED_RNG_BRAND,
   }) as BrandedSeededRng;
-  rng.getState = (): number => state;
-  rng.setState = (next: number): void => {
-    if (!Number.isInteger(next) || next < 0 || next > 0xffff_ffff) {
-      throw new RangeError('Seeded RNG state must be a uint32 integer.');
-    }
-    state = next >>> 0;
-  };
-  Object.defineProperty(rng, SEEDED_RNG_BRAND, { value: true });
-  return rng;
 }
 
 function isSeededRng(rng: () => number): rng is BrandedSeededRng {
@@ -270,18 +260,6 @@ function validateBoard(board: Board): void {
   }
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
-
 function isBoardCell(value: unknown): value is BoardCell {
   return value === null || (typeof value === 'number' && isPowerOfTwo(value));
 }
@@ -329,7 +307,7 @@ export function parseGame2048RunState(state: unknown): Game2048RunState | null {
 }
 
 function parseRunStateValue(state: unknown): Game2048RunState | null {
-  if (!isPlainRecord(state)) {
+  if (!isPlainObject(state)) {
     return null;
   }
   if (state.version !== GAME_2048_RUN_STATE_VERSION) {

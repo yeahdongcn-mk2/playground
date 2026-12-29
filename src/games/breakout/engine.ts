@@ -16,6 +16,9 @@
  * by simply not calling `update()` and resumes with the next call.
  */
 
+import { isRecord } from '../../core/validation';
+import { createSeededRngWithOptions } from '../seeded-rng';
+
 /** The simulation always advances in steps of this many milliseconds. */
 export const FIXED_STEP_MS = 1000 / 120;
 
@@ -274,19 +277,7 @@ export interface BreakoutRng {
 
 /** Small, fast, deterministic PRNG (mulberry32). */
 export function createSeededRng(seed: number): BreakoutRng {
-  let state = seed >>> 0;
-  const rng = (() => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  }) as BreakoutRng;
-  rng.getState = () => state;
-  rng.setState = (next: number) => {
-    state = normalizeRngState(next);
-  };
-  return rng;
+  return createSeededRngWithOptions(seed, { label: 'Breakout RNG state' });
 }
 
 function isBreakoutRng(rng: () => number): rng is BreakoutRng {
@@ -295,18 +286,6 @@ function isBreakoutRng(rng: () => number): rng is BreakoutRng {
     typeof candidate.getState === 'function' &&
     typeof candidate.setState === 'function'
   );
-}
-
-function normalizeRngState(value: unknown, label = 'Breakout RNG state'): number {
-  if (
-    typeof value !== 'number' ||
-    !Number.isInteger(value) ||
-    value < 0 ||
-    value > 0xffff_ffff
-  ) {
-    throw new Error(`${label} must be a uint32.`);
-  }
-  return value;
 }
 
 /** Clamp one numeric value into an inclusive range. */
@@ -1152,10 +1131,6 @@ export class BreakoutEngine {
     }
     return clamp(value, 0, 1 - Number.EPSILON);
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function invalidSnapshot(message: string): Error {

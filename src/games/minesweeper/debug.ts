@@ -6,11 +6,8 @@
  * is used as-is; a missing, blank, non-numeric or non-finite value falls
  * back to 1.
  */
+import { resolveDebugSeedOrDefault } from '../view-runtime';
+
 export function resolveDebugSeed(raw: string | null): number {
-  const token = raw?.trim() ?? '';
-  if (token === '') {
-    return 1;
-  }
-  const seed = Number(token);
-  return Number.isFinite(seed) ? seed : 1;
+  return resolveDebugSeedOrDefault(raw, 1);
 }

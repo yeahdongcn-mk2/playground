@@ -17,6 +17,9 @@ import {
   reportSummaryPlaceholder,
   type ReportCardResult,
   type ReportSummaryAdapter,
+  isRecord,
+  isCount,
+  isTimeLabel,
 } from '../../share/report-summary';
 import type { TetrisSnapshot, TetrisStatus } from './engine';
 
@@ -34,17 +37,6 @@ const VALID_STATUSES: readonly TetrisStatus[] = [
   'gameover',
 ];
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** True for a whole, non-negative number such as a score or line count. */
-function isCount(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-  );
-}
-
 /** True for a level the engine can actually be on. */
 function isLevel(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
@@ -56,11 +48,6 @@ function isStatus(value: unknown): value is TetrisStatus {
     typeof value === 'string' &&
     (VALID_STATUSES as readonly string[]).includes(value)
   );
-}
-
-/** True for a caller-formatted label that carries at least one character. */
-function isTimeLabel(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /** Map a finished or still-running Tetris round to the shared result. */

@@ -19,6 +19,7 @@ import {
   type DifficultyId,
 } from './difficulty';
 import { validateConfig, type MinesweeperConfig } from './engine';
+import { isRecord } from '../../core/validation';
 
 /** Namespaced key that holds the whole best-time table. */
 export const SCORES_STORAGE_KEY = 'minesweeper.scores';
@@ -58,10 +59,6 @@ const ABSENT_VALUE = '\u0000absent';
 const PRESET_ORDER: ReadonlyMap<string, number> = new Map(
   DIFFICULTY_PRESETS.map((preset, index) => [preset.id, index]),
 );
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isValidElapsed(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -161,11 +158,11 @@ function decodeScores(raw: string): DecodedScores {
     return { ok: false };
   }
 
-  if (!isPlainObject(parsed) || parsed.version !== SCORES_VERSION) {
+  if (!isRecord(parsed) || parsed.version !== SCORES_VERSION) {
     return { ok: false };
   }
   const rawRecords = parsed.records;
-  if (!isPlainObject(rawRecords)) {
+  if (!isRecord(rawRecords)) {
     return { ok: false };
   }
 

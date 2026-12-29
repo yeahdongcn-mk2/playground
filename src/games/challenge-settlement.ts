@@ -36,6 +36,7 @@ import {
 import type { ReportCard } from '../share/report-card';
 import { createClipboardCopyHandler } from './clipboard-copy';
 import './challenge-settlement.css';
+import { resolveDocument } from '../core/dom';
 
 /** Visible text on the "发起挑战" button. */
 export const CHALLENGE_ACTION_LABEL = '发起挑战';
@@ -122,13 +123,7 @@ export interface ChallengeSettlement {
 
 /** The document the action uses when no explicit one is injected. */
 function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('发起挑战需要在浏览器文档中创建');
-  }
-  return document;
+  return resolveDocument(candidate, '发起挑战需要在浏览器文档中创建');
 }
 
 /** Read the document's Clipboard implementation, or `null` when absent. */

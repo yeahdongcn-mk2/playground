@@ -41,6 +41,7 @@ import {
   type GhostInput,
   type GhostRun,
 } from './ghost-contract';
+import { resolveDocument } from '../core/dom';
 
 /** Schema version written to and accepted from a ghost link. */
 export const GHOST_LINK_VERSION = GHOST_RUN_VERSION;
@@ -418,13 +419,7 @@ export function ghostReplayHref(run: GhostRun): string | null {
 
 /** The document the settlement URL helper uses when none is injected. */
 function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('生成幽灵链接需要在浏览器文档中创建');
-  }
-  return document;
+  return resolveDocument(candidate, '生成幽灵链接需要在浏览器文档中创建');
 }
 
 /**

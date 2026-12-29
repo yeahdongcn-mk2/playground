@@ -19,6 +19,7 @@
  * - the accent is the game's own gold.
  */
 
+import { isRecord, isCount, isElapsedMs, isTimeLabel } from '../../share/report-summary';
 import {
   REPORT_CARD_PLACEHOLDER,
   normalizeReportCard,
@@ -48,34 +49,12 @@ interface SettlementNumbers {
   readonly slashCount: number;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** True for a whole, non-negative count such as perfect parries. */
-function isCount(value: unknown, minimum = 0): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= minimum
-  );
-}
-
-/** True for a non-negative, finite duration in milliseconds. */
-function isElapsedMs(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
 /** True for a status the engine can actually report. */
 function isStatus(value: unknown): value is ZhenShaStatus {
   return (
     typeof value === 'string' &&
     (VALID_STATUSES as readonly string[]).includes(value)
   );
-}
-
-function isTimeLabel(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /** Map a finished or still-running duel to the shared result. */

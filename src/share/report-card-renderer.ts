@@ -264,7 +264,7 @@ export function drawReportCard(
 }
 
 /** Default offscreen-canvas factory; the module's only platform access. */
-function defaultCreateCanvas(
+export function defaultCreateCanvas(
   width: number,
   height: number,
 ): HTMLCanvasElement {
@@ -275,7 +275,7 @@ function defaultCreateCanvas(
 }
 
 /** Decode the base64 payload of a `toDataURL` PNG into a typed blob. */
-function dataUrlToBlob(dataUrl: string): Blob {
+export function dataUrlToBlob(dataUrl: string): Blob {
   const comma = dataUrl.indexOf(',');
   const header = comma < 0 ? dataUrl : dataUrl.slice(0, comma);
   if (comma < 0 || !header.includes(';base64')) {

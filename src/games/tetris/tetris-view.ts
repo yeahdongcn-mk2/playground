@@ -62,7 +62,15 @@ import {
 } from '../report-save-action';
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
-import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
+import {
+  abortError,
+  blurActiveElement,
+  debugParams,
+  nextSeed,
+  resolveDebugSeed,
+  resolveDebugTicks,
+  waitForReady,
+} from '../view-runtime';
 import { tetrisConfigForDifficulty } from './difficulty';
 import { TETROMINO_COLORS } from './palette';
 import {
@@ -292,10 +300,6 @@ function isTetrisAction(value: string | undefined): value is TetrisAction {
 }
 
 /** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
-function nextSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-}
-
 /**
  * Seed that opens the mounted round.
  *
@@ -2109,21 +2113,6 @@ function debugEnabled(): boolean {
   return query ? new URLSearchParams(query).has('debug') : false;
 }
 
-/** Query string after the hash route, e.g. `#/games/tetris?debug=1&piece=O`. */
-function debugParams(): URLSearchParams {
-  const hash = window.location.hash;
-  const queryIndex = hash.indexOf('?');
-  return new URLSearchParams(
-    queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
-  );
-}
-
-/** Upper bound for `createSeededRng`, which truncates its input to 32 bits. */
-const MAX_DEBUG_SEED = 0xffffffff;
-
-/** Keep a mistyped debug URL from freezing the page for an absurd step count. */
-const MAX_DEBUG_TICKS = 100_000;
-
 /** Seed that opens a duel round; a debug `?seed=` pins both players' draws. */
 function openingDuelSeed(): number {
   const debugSeed = debugSeedFromHash();
@@ -2135,15 +2124,7 @@ function debugTicksFromHash(): number | undefined {
   if (!debugEnabled()) {
     return undefined;
   }
-  const token = debugParams().get('ticks')?.trim() ?? '';
-  if (token === '') {
-    return undefined;
-  }
-  const value = Number(token);
-  if (!Number.isInteger(value) || value < 0 || value > MAX_DEBUG_TICKS) {
-    return undefined;
-  }
-  return value;
+  return resolveDebugTicks(debugParams().get('ticks'));
 }
 
 /** Test seam used by tests to pin the piece bag deterministically. */
@@ -2151,15 +2132,7 @@ function debugSeedFromHash(): number | undefined {
   if (!debugEnabled()) {
     return undefined;
   }
-  const token = debugParams().get('seed')?.trim() ?? '';
-  if (token === '') {
-    return undefined;
-  }
-  const value = Number(token);
-  if (!Number.isInteger(value) || value < 0 || value > MAX_DEBUG_SEED) {
-    return undefined;
-  }
-  return value;
+  return resolveDebugSeed(debugParams().get('seed'));
 }
 
 function debugEngineOptions(): Pick<TetrisEngineOptions, 'initialBoard' | 'initialPiece'> {

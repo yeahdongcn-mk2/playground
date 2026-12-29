@@ -78,3 +78,35 @@ export function reportSummaryPlaceholder(): ReportSummary {
     secondaryNumbers: [...REPORT_SUMMARY_PLACEHOLDER.secondaryNumbers],
   };
 }
+
+/**
+ * True for a non-null, non-array object. Report adapters validate untrusted
+ * snapshots with this loose record guard before reading fields.
+ */
+export function isRecord(
+  value: unknown,
+): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** True for a whole safe integer, optionally with a minimum. */
+export function isCount(
+  value: unknown,
+  minimum = 0,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= minimum
+  );
+}
+
+/** True for a non-negative, finite duration in milliseconds. */
+export function isElapsedMs(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+/** True for a caller-formatted label that carries at least one character. */
+export function isTimeLabel(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}

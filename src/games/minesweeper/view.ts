@@ -26,7 +26,7 @@ import {
   type KeyboardControl,
 } from '../../share/keyboard-controls';
 import { toReportSummary } from '../report-summary';
-import { abortError } from '../view-runtime';
+import { abortError, debugEnabled, debugParams, nextSeed } from '../view-runtime';
 import {
   clearRunSave,
   readRunSave,
@@ -355,24 +355,6 @@ function debugWindow(): MinesweeperDebugWindow {
   return window as unknown as MinesweeperDebugWindow;
 }
 
-/** Test seam, enabled on the dev server or with `?debug=1` in a build. */
-function debugEnabled(): boolean {
-  if (import.meta.env.DEV) {
-    return true;
-  }
-  const query = window.location.hash.split('?')[1];
-  return query ? new URLSearchParams(query).has('debug') : false;
-}
-
-/** Query string after the hash route, e.g. `#/games/minesweeper?debug=1&mines=...`. */
-function debugParams(): URLSearchParams {
-  const hash = window.location.hash;
-  const queryIndex = hash.indexOf('?');
-  return new URLSearchParams(
-    queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
-  );
-}
-
 /** Read one integer debug parameter, or null when the supplied token is invalid. */
 function parseDebugInteger(raw: string | null, fallback: number): number | null {
   if (raw === null) {
@@ -495,10 +477,6 @@ function resolveStartConfig(start: GameStart): Readonly<MinesweeperConfig> {
 }
 
 /** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
-function nextSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-}
-
 /**
  * Seed that opens one round.
  *

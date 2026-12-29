@@ -22,6 +22,7 @@ import {
   validateReportCard,
   type ReportCard,
 } from './report-card';
+import { isRecord } from '../core/validation';
 
 /** Namespaced key that holds the whole record list. */
 export const REPORT_HISTORY_STORAGE_KEY = 'report.history';
@@ -53,10 +54,6 @@ interface StoredReportHistory {
 
 /** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
 const ABSENT_VALUE = '\u0000absent';
-
-function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isUsableTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -131,7 +128,7 @@ function decodeEntries(raw: string): ReportHistoryEntry[] | null {
     return null;
   }
 
-  if (!isPlainObject(parsed) || parsed.version !== REPORT_HISTORY_VERSION) {
+  if (!isRecord(parsed) || parsed.version !== REPORT_HISTORY_VERSION) {
     return null;
   }
   const rawEntries = parsed.entries;
@@ -141,7 +138,7 @@ function decodeEntries(raw: string): ReportHistoryEntry[] | null {
 
   const entries: ReportHistoryEntry[] = [];
   for (const rawEntry of rawEntries as readonly unknown[]) {
-    if (!isPlainObject(rawEntry)) {
+    if (!isRecord(rawEntry)) {
       return null;
     }
     if (!isUsableTime(rawEntry.at)) {

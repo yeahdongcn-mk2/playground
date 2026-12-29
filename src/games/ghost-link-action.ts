@@ -32,6 +32,7 @@ import {
 } from '../share/ghost-link';
 import { createClipboardCopyHandler } from './clipboard-copy';
 import './ghost-link-action.css';
+import { resolveDocument } from '../core/dom';
 
 /** Visible text on the copy button. */
 export const GHOST_ACTION_LABEL = '复制幽灵链接';
@@ -130,13 +131,7 @@ export interface GhostLinkAction {
 
 /** The document the action uses when no explicit one is injected. */
 function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('复制幽灵链接需要在浏览器文档中创建');
-  }
-  return document;
+  return resolveDocument(candidate, '复制幽灵链接需要在浏览器文档中创建');
 }
 
 /** Read the document's Clipboard implementation, or `null` when absent. */
