@@ -33,7 +33,7 @@ import {
   createSettlementActions,
   syncDifficultySelector,
   syncResumePrompt,
-} from '../game-view';
+} from '../game-view-shared';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
 import { difficultyConfigFor } from './difficulty';
@@ -260,19 +260,25 @@ function nextSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
+function hashParams(fallback: string): URLSearchParams {
+  const hash = location.hash;
+  const queryIndex = hash.indexOf('?');
+  return new URLSearchParams(
+    queryIndex < 0 ? fallback : hash.slice(queryIndex + 1),
+  );
+}
+
 /** Test seam: enabled on the dev server, or with `?debug=1` in a build. */
 function debugEnabled(): boolean {
   if (import.meta.env.DEV) {
     return true;
   }
-  return new URLSearchParams(window.location.hash.split('?')[1]).has('debug');
+  return hashParams('').has('debug');
 }
 
 /** Query string after the hash route, e.g. `#/games/2048?debug=1&board=...`. */
 function debugParams(): URLSearchParams {
-  return new URLSearchParams(
-    window.location.hash.split('?')[1] ?? window.location.search,
-  );
+  return hashParams(location.search);
 }
 
 /**

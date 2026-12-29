@@ -28,7 +28,7 @@ import {
   readAchievementSnapshot,
   syncDifficultySelector,
   syncResumePrompt,
-} from './game-view';
+} from './game-view-shared';
 
 class MemoryStore implements KeyValueStore {
   readonly values = new Map<string, string>();

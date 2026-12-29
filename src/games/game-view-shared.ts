@@ -69,10 +69,7 @@ export function syncDifficultySelector(
   for (const button of root.querySelectorAll<HTMLButtonElement>(
     '[data-testid="difficulty-selector"] [data-difficulty]',
   )) {
-    button.setAttribute(
-      'aria-pressed',
-      String(button.dataset.difficulty === difficulty),
-    );
+    button.ariaPressed = `${button.dataset.difficulty === difficulty}`;
   }
 }
 
@@ -80,19 +77,14 @@ export function syncDifficultySelector(
  * Read one achievement snapshot, or `null` when the read fails.
  *
  * The shared snapshot reader reports a failed backing-store read as
- * `status: 'failed'`; an unexpected throw is treated the same way. Either
- * failure hides the settlement feedback while the existing save, challenge
- * and best-score paths still proceed.
+ * `status: 'failed'` with a `null` progress value, so a failed read hides the
+ * settlement feedback while the existing save, challenge and best-score paths
+ * still proceed.
  */
 export function readAchievementSnapshot(
   storage: GameServices['storage'],
 ): AchievementProgress | null {
-  try {
-    const snapshot = readAchievementProgressSnapshot(storage);
-    return snapshot.status === 'failed' ? null : snapshot.progress;
-  } catch {
-    return null;
-  }
+  return readAchievementProgressSnapshot(storage).progress;
 }
 
 /**
@@ -136,9 +128,7 @@ export function createSettlementActions<TState>(
   const elements: HTMLElement[] = [];
 
   function clear(): void {
-    for (const element of elements) {
-      element.remove();
-    }
+    elements.forEach((element) => element.remove());
     elements.length = 0;
   }
 
@@ -166,11 +156,9 @@ export function createSettlementActions<TState>(
       hasRecordedAchievementProgress(achievementAfter)
     ) {
       try {
-        const feedback = createAchievementSettlement(
-          achievementBefore,
-          achievementAfter,
+        elements.push(
+          createAchievementSettlement(achievementBefore, achievementAfter),
         );
-        elements.push(feedback);
       } catch {
         // A malformed achievement entry never blocks the other actions.
       }
@@ -263,32 +251,30 @@ export function createBestScoreTracker(
     // keeps the stale settle from touching this round's recorded score or
     // clearing its optimistic new-record flag while this round's own write is
     // still pending.
-    if (token === runToken) {
-      if (recorded && score > runRecordedBest) {
-        runRecordedBest = score;
-      }
-      if (stateScore === score) {
-        if (storedBest > score) {
-          best = storedBest;
-          runRaisedBest = false;
-        } else {
-          // Another tab holds exactly this score, so only an own write raises it.
-          best = score;
-          runRaisedBest = recorded || storedBest < score;
-        }
-        onChange();
-        return;
-      }
+    const sameRound = token === runToken;
+    if (sameRound && recorded && score > runRecordedBest) {
+      runRecordedBest = score;
     }
-    // A higher score arrived while this write was queued, or a stale round's
-    // write settled: the stored record still wins when another tab raised it
-    // above the current score, while the in-flight write for the new maximum
-    // owns the new-record flag.
-    if (storedBest > best) {
-      best = storedBest;
-    }
-    if (storedBest > stateScore) {
-      runRaisedBest = false;
+    if (sameRound && stateScore === score) {
+      if (storedBest > score) {
+        best = storedBest;
+        runRaisedBest = false;
+      } else {
+        // Another tab holds exactly this score, so only an own write raises it.
+        best = score;
+        runRaisedBest = recorded || storedBest < score;
+      }
+    } else {
+      // A higher score arrived while this write was queued, or a stale round's
+      // write settled: the stored record still wins when another tab raised it
+      // above the current score, while the in-flight write for the new maximum
+      // owns the new-record flag.
+      if (storedBest > best) {
+        best = storedBest;
+      }
+      if (storedBest > stateScore) {
+        runRaisedBest = false;
+      }
     }
     onChange();
   }
@@ -348,17 +334,16 @@ export function createBestScoreTracker(
     // itself, including while that asynchronous write is still pending; a
     // higher stored record, or an equal one after this run's write failed,
     // belongs to another tab and is only a tie.
-    const ownWritePending = pendingBestWrites.some(
-      (write) =>
-        write.t === runToken &&
-        write.d === difficulty &&
-        write.s === score,
-    );
     if (
       storedBest > score ||
       (storedBest === score &&
         runRecordedBest !== score &&
-        !ownWritePending)
+        !pendingBestWrites.some(
+          (write) =>
+            write.t === runToken &&
+            write.d === difficulty &&
+            write.s === score,
+        ))
     ) {
       runRaisedBest = false;
     }
@@ -414,7 +399,7 @@ export function createGamepadView(
   let disposed: boolean | undefined;
 
   function syncHint(connected: boolean): void {
-    if (connected && hintText) {
+    if (hintText && connected) {
       if (!hintElement) {
         const hint = document.createElement('p');
         hint.className = hintClassName;
@@ -435,9 +420,7 @@ export function createGamepadView(
     }
     if (event.type === 'connection') {
       syncHint(event.connectedIndices.length > 0);
-      return;
-    }
-    if (event.phase === 'press') {
+    } else if (event.phase === 'press') {
       onAction(event.action, event.index);
     }
   }
@@ -491,12 +474,10 @@ export function createResumeController<TState>(
 ): ResumeController<TState> {
   const mode = runSaveModeForStart(start);
   const daily = start?.daily;
-  let pending: TState | null = null;
-  if (mode) {
-    pending =
-      readRunSave<TState>(storage, gameId, validateState, { mode, daily })
-        ?.state ?? null;
-  }
+  const pending = mode
+    ? (readRunSave<TState>(storage, gameId, validateState, { mode, daily })
+        ?.state ?? null)
+    : null;
   let lastSavedFingerprint: string | null = null;
 
   function write(state: TState, force = false): boolean {
@@ -543,13 +524,12 @@ export function syncResumePrompt(
   discardButton: HTMLButtonElement,
   gameRoot: HTMLElement,
 ): void {
+  discardButton.hidden = !active;
   if (active) {
     primaryButton.dataset.testid = 'run-resume';
-    discardButton.hidden = false;
     gameRoot.dataset.runSave = 'resume';
   } else {
     delete primaryButton.dataset.testid;
-    discardButton.hidden = true;
     delete gameRoot.dataset.runSave;
   }
 }

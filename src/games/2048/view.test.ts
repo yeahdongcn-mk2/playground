@@ -2119,6 +2119,12 @@ describe('2048 challenge settlement', () => {
     expect(saveButtons(root)).toHaveLength(1);
   });
 
+  it('keeps debug params after a question mark inside an earlier value', async () => {
+    await mountHash(`#/games/2048?debug=1&note=a?b&seed=${DEBUG_SEED}`);
+
+    expect(debugState().seed).toBe(Number(DEBUG_SEED));
+  });
+
   it('renders no friend comparison block for an ordinary opening', async () => {
     const root = await mount(STUCK_BOARD);
 

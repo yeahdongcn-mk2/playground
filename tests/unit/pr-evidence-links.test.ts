@@ -150,11 +150,6 @@ const NON_VISUAL_PAIRS = [
     importPath: './view',
   },
   {
-    source: 'src/games/game-view.ts',
-    test: 'src/games/game-view.test.ts',
-    importPath: './game-view',
-  },
-  {
     source: 'src/games/minesweeper/view.ts',
     test: 'src/games/minesweeper/view.test.ts',
     importPath: './view',
