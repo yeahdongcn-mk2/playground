@@ -2119,6 +2119,12 @@ describe('2048 challenge settlement', () => {
     expect(saveButtons(root)).toHaveLength(1);
   });
 
+  it('keeps debug params after a question mark inside an earlier value', async () => {
+    await mountHash(`#/games/2048?debug=1&note=a?b&seed=${DEBUG_SEED}`);
+
+    expect(debugState().seed).toBe(Number(DEBUG_SEED));
+  });
+
   it('renders no friend comparison block for an ordinary opening', async () => {
     const root = await mount(STUCK_BOARD);
 
@@ -5329,5 +5335,76 @@ describe('2048 gamepad contract', () => {
         window.removeEventListener(type, record);
       }
     }
+  });
+});
+
+describe('2048 shared view skeleton integration', () => {
+  function pressedDifficulties(root: ParentNode): string[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    )
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.dataset.difficulty ?? '');
+  }
+
+  it('reinserts the single gamepad hint while a controller stays connected and removes it on destroy', async () => {
+    const runtime = new FakeGamepadRuntime();
+    const root = await mount(MERGE_BOARD, new MemoryStore(), undefined, runtime);
+    runtime.connect(0);
+    const hint = root.querySelector<HTMLElement>('[data-testid="gamepad-hint"]');
+    if (!hint) {
+      throw new Error('Expected the gamepad connection hint');
+    }
+    hint.remove();
+
+    // A connection event asks the shared helper to reconcile the hint again.
+    runtime.connect(1);
+    const hints = root.querySelectorAll<HTMLElement>(
+      '[data-testid="gamepad-hint"]',
+    );
+    expect(hints).toHaveLength(1);
+    expect(hints[0]?.textContent?.trim()).toBe(gamepadHintFor('2048'));
+    expect(hints[0]?.closest('.game-2048-panel')).not.toBeNull();
+
+    closeMounted();
+    expect(
+      root.querySelectorAll('[data-testid="gamepad-hint"]'),
+    ).toHaveLength(0);
+    expect(runtime.subscriberCount).toBe(0);
+  });
+
+  it('keeps the shared resume entry and difficulty selector tied to the saved round tier', async () => {
+    const store = new MemoryStore();
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    let root = await mount(MERGE_BOARD, store, start);
+    expect(pressedDifficulties(root)).toEqual(['hard']);
+    press('ArrowRight');
+    expect(textOf(root, 'status')).toBe('进行中');
+    closeMounted();
+
+    root = await mount(MERGE_BOARD, store, start);
+    expect(pressedDifficulties(root)).toEqual(['hard']);
+    expect(overlays(root).primary.dataset.testid).toBe('run-resume');
+    const discard = root.querySelector<HTMLButtonElement>(
+      '[data-testid="run-discard"]',
+    );
+    expect(discard?.hidden).toBe(false);
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="2048-game"]')?.dataset
+        .runSave,
+    ).toBe('resume');
+
+    discard?.click();
+    expect(pressedDifficulties(root)).toEqual(['hard']);
+    expect(overlays(root).primary.dataset.testid).toBeUndefined();
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="2048-game"]')?.dataset
+        .runSave,
+    ).toBeUndefined();
   });
 });
