@@ -1059,6 +1059,77 @@ describe('minesweeper keyboard controls', () => {
   });
 });
 
+describe('minesweeper shared view skeleton wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', 'minesweeper', 'view.ts'),
+    'utf8',
+  );
+
+  it('delegates settlement actions to the shared controller in the existing order', () => {
+    expect(viewSource).toContain(
+      'createSettlementActions<MinesweeperSnapshot>(',
+    );
+    expect(viewSource).toContain(
+      "actionOrder: ['save', 'challenge', 'achievement']",
+    );
+    expect(viewSource).toContain('skipAfterFailedRead: true');
+    for (const local of [
+      'function ensureSettlementActions(',
+      'function clearSettlementActions(',
+      'function readAchievementSnapshot(',
+      'createAchievementSettlement(',
+      'createChallengeSettlement(',
+      'createReportSaveAction(',
+      'recordReportCard(',
+      'recordDaily(',
+      'toReportSummary(',
+    ]) {
+      expect(viewSource, local).not.toContain(local);
+    }
+  });
+
+  it('delegates resume-save reads, writes and clears to the shared controller', () => {
+    expect(viewSource).toContain(
+      'createResumeController<MinesweeperRunState>(',
+    );
+    for (const local of [
+      'readRunSave(',
+      'writeRunSave(',
+      'clearRunSave(',
+      'runSaveModeForStart(',
+    ]) {
+      expect(viewSource, local).not.toContain(local);
+    }
+  });
+
+  it('delegates difficulty pressed state and gamepad plumbing to shared helpers', () => {
+    expect(viewSource).toMatch(
+      /syncDifficultySelector\(\s*root,\s*findDifficultyForConfig\(currentConfig\),\s*'\[data-testid="difficulty-presets"\]',\s*\)/,
+    );
+    expect(viewSource).toMatch(
+      /createGamepadView\(\s*controlsCard,\s*'minesweeper-hint',\s*gamepadHintFor\('minesweeper'\),\s*applyGamepadAction,\s*\{ hintPlacement: 'append', tap: true \},\s*\)/,
+    );
+    expect(viewSource).toContain('.subscribe(');
+    expect(viewSource).toContain("gameId: 'minesweeper'");
+    expect(viewSource).not.toContain("dataset.testid = 'gamepad-hint'");
+    expect(viewSource).not.toContain('handledGamepadPresses');
+    expect(viewSource).not.toContain('gamepadHintElement');
+  });
+
+  it('reuses the shared debug helpers from view-runtime without local duplicates', () => {
+    expect(viewSource).toMatch(
+      /import \{[^}]*\babortError\b[^}]*\bdebugEnabled\b[^}]*\bdebugParams\b[^}]*\bnextSeed\b[^}]*\} from '\.\.\/view-runtime';/,
+    );
+    for (const local of [
+      'function debugEnabled(',
+      'function debugParams(',
+      'function nextSeed(',
+    ]) {
+      expect(viewSource, local).not.toContain(local);
+    }
+  });
+});
+
 describe('minesweeper gamepad controls', () => {
   function gamepadHint(root: HTMLElement): HTMLElement | null {
     return root.querySelector<HTMLElement>('[data-testid="gamepad-hint"]');

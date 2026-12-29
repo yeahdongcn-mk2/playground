@@ -329,8 +329,10 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
 
     // The After captures come from 4de690f6, whose product source matches the
     // historical 77ca00c1 tree and the current hint implementation: the shared
-    // contract still yields the captured copy, and the view renders exactly one
-    // `gamepad-hint` with it.
+    // contract still yields the captured copy, and the shared gamepad view
+    // renders exactly one `gamepad-hint` with it. The Minesweeper view wires
+    // that shared view with append placement instead of creating the node
+    // itself.
     expect(gamepadHintFor('minesweeper'), 'shared minesweeper hint copy').toBe(
       HINT_COPY,
     );
@@ -341,12 +343,36 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
     expect(currentView, 'view derives its hint copy from gamepadHintFor').toContain(
       "gamepadHintFor('minesweeper')",
     );
+    expect(currentView, 'view mounts the shared gamepad view').toContain(
+      'createGamepadView(',
+    );
+    expect(
+      currentView,
+      'view anchors the shared gamepad view to the controls card',
+    ).toMatch(/createGamepadView\(\s*controlsCard,/);
+    expect(currentView, 'view appends the shared hint to the controls card').toContain(
+      "hintPlacement: 'append'",
+    );
+    expect(currentView, 'view keeps its shared gamepad subscription').toContain(
+      '.subscribe(',
+    );
+    expect(currentView, 'view keeps its minesweeper gamepad filter').toContain(
+      "gameId: 'minesweeper'",
+    );
     expect(
       currentView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
-      'view renders a single gamepad-hint test id',
+      'view no longer renders a local gamepad-hint test id',
+    ).toHaveLength(0);
+    const sharedView = readFileSync(
+      join(ROOT, 'src/games/game-view-shared.ts'),
+      'utf8',
+    );
+    expect(
+      sharedView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
+      'shared gamepad view renders a single gamepad-hint test id',
     ).toHaveLength(1);
-    expect(currentView, 'view appends the hint to the controls card').toContain(
-      'controlsCard.append(hint);',
+    expect(sharedView, 'shared gamepad view renders the passed hint copy').toContain(
+      'hint.textContent = hintText;',
     );
 
     for (const expected of [
