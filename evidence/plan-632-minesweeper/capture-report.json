@@ -27,7 +27,9 @@
       "scripts/lib/pages-deploy.mjs",
       "scripts/generate-pwa.mjs",
       "scripts/lib/pwa-build.mjs",
-      "scripts/pwa"
+      "scripts/pwa",
+      "scripts/generate-playbook.ts",
+      "scripts/playbook"
     ]
   },
   "afterBuildTree": {

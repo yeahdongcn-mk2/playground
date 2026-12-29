@@ -70,6 +70,8 @@ const FIXTURE_FILES = {
   'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
   'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
   'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
+  'scripts/generate-playbook.ts': 'export const fixture = "generate-playbook";\n',
+  'scripts/playbook/render.ts': 'export const fixture = "playbook-render";\n',
 } as const;
 
 interface ExpectedTree {
@@ -177,6 +179,8 @@ describe('scripts/lib/product-tree-provenance', () => {
       'scripts/generate-pwa.mjs',
       'scripts/lib/pwa-build.mjs',
       'scripts/pwa',
+      'scripts/generate-playbook.ts',
+      'scripts/playbook',
     ]);
     expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(64))).toBe(true);
     expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(63))).toBe(false);
@@ -185,6 +189,8 @@ describe('scripts/lib/product-tree-provenance', () => {
       'scripts/generate-pwa.mjs',
       'scripts/lib/pwa-build.mjs',
       'scripts/pwa',
+      'scripts/generate-playbook.ts',
+      'scripts/playbook',
     ]);
     expect(PRODUCT_TREE_ROOTS).not.toContain('scripts');
     expect(PRODUCT_TREE_ROOTS).not.toContain('scripts/lib');
@@ -200,6 +206,8 @@ describe('scripts/lib/product-tree-provenance', () => {
         'scripts/generate-pwa.mjs',
         'scripts/lib/pwa-build.mjs',
         'scripts/pwa/sw-template.js',
+        'scripts/generate-playbook.ts',
+        'scripts/playbook/render.ts',
       ];
       for (const file of buildScripts) {
         expect(Object.keys(expected.files)).toContain(file);
@@ -235,6 +243,17 @@ describe('scripts/lib/product-tree-provenance', () => {
       });
       unlinkSync(join(root, extra));
 
+      const playbookExtra = 'scripts/playbook/extra.ts';
+      writeFileSync(join(root, playbookExtra), 'export const extra = 1;\n');
+      const playbookAdded = computeProductTreeDigest(root);
+      expect(playbookAdded.sha256).not.toBe(expected.sha256);
+      expect(diffProductTree(expected.files, playbookAdded.files)).toEqual({
+        added: [playbookExtra],
+        removed: [],
+        modified: [],
+      });
+      unlinkSync(join(root, playbookExtra));
+
       // Historical archives predate some build scripts; a missing optional root
       // is skipped, while deleting a file listed in an existing tree still
       // shows up as a removal.
@@ -248,6 +267,25 @@ describe('scripts/lib/product-tree-provenance', () => {
         modified: [],
       });
     });
+  });
+
+  it('skips playbook roots that historical archives predate without changing their digest', () => {
+    const historical: Record<string, string> = { ...FIXTURE_FILES };
+    delete historical['scripts/generate-playbook.ts'];
+    delete historical['scripts/playbook/render.ts'];
+    const root = mkdtempSync(join(tmpdir(), 'product-tree-provenance-'));
+    try {
+      writeFixture(root, historical);
+      const expectedHistorical = expectedTreeOf(historical);
+      const actual = computeProductTreeDigest(root);
+      expect(actual.files).toEqual(expectedHistorical.files);
+      expect(actual.sha256).toBe(expectedHistorical.sha256);
+      expect(actual.files).not.toHaveProperty('scripts/generate-playbook.ts');
+      expect(actual.files).not.toHaveProperty('scripts/playbook/render.ts');
+      expect(actual.sha256).not.toBe(expectedTreeOf(FIXTURE_FILES).sha256);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('excludes non-build scripts from the product-tree digest', () => {
@@ -276,6 +314,9 @@ describe('scripts/lib/product-tree-provenance', () => {
     expect(scriptPaths.some((file) => file.startsWith('scripts/pwa/'))).toBe(
       true,
     );
+    expect(
+      scriptPaths.some((file) => file.startsWith('scripts/playbook/')),
+    ).toBe(true);
     expect(
       scriptPaths.every((file) =>
         BUILD_SCRIPT_ROOTS.some(
