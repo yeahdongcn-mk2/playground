@@ -108,14 +108,92 @@ export type SettlementActions<TState> = readonly [
 ];
 
 /**
+ * Frozen facts passed to a view's custom settlement action factories, so every
+ * custom action uses the same summary and settlement instant as the shared
+ * actions and records.
+ */
+export interface SettlementActionContext<TState> {
+  readonly state: TState;
+  readonly seed: number;
+  readonly config: ChallengeStartConfig;
+  readonly summary: ReportCard;
+  readonly settledAt: Date;
+}
+
+/** One custom action: an element (or list) the lifecycle appends and clears. */
+export type SettlementActionInput =
+  | HTMLElement
+  | readonly (HTMLElement | null | undefined)[]
+  | null
+  | undefined;
+
+/** Build one custom settlement action from the frozen round context. */
+export type SettlementActionFactory<TState> = (
+  context: SettlementActionContext<TState>,
+) => SettlementActionInput;
+
+/** Settlement action slots whose DOM order a view can customize. */
+export type SettlementActionSlot =
+  | 'save'
+  | 'extra'
+  | 'achievement'
+  | 'challenge';
+
+const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
+  'save',
+  'extra',
+  'achievement',
+  'challenge',
+];
+
+/**
+ * Optional settlement customization:
+ * - `createSaveAction` replaces the shared report-card save action; return
+ *   `null` when the view already owns a static save control.
+ * - `createExtraActions` adds more actions (links, replay buttons, ...) built
+ *   at the same settlement time, after the report and daily writes.
+ * - `compactAchievement` renders the achievement feedback in compact layout.
+ * - `actionOrder` lists the slots in DOM order. Slots not listed keep their
+ *   default relative order after the listed ones. Defaults to `save`,
+ *   `extra`, `achievement`, `challenge`; a view whose existing layout differs
+ *   (for example challenge, extra, achievement) sets its order explicitly so
+ *   the shared controller reproduces it without moving nodes afterwards.
+ *
+ * Each custom factory is isolated: a throwing `createSaveAction` falls back to
+ * the shared save action, a throwing `createExtraActions` adds no extra
+ * actions, and the settlement writes and remaining actions still run.
+ */
+export interface SettlementActionsOptions<TState> {
+  readonly createSaveAction?: SettlementActionFactory<TState>;
+  readonly createExtraActions?: SettlementActionFactory<TState>;
+  readonly compactAchievement?: boolean;
+  readonly actionOrder?: readonly SettlementActionSlot[];
+}
+
+/** Normalize an action order to one entry per known slot, listed first. */
+function settlementActionOrder(
+  requested: readonly SettlementActionSlot[] | undefined,
+): readonly SettlementActionSlot[] {
+  const order: SettlementActionSlot[] = [];
+  for (const slot of [...(requested ?? []), ...DEFAULT_SETTLEMENT_ACTION_ORDER]) {
+    if (!order.includes(slot)) {
+      order.push(slot);
+    }
+  }
+  return order;
+}
+
+/**
  * Create the controller that builds and cleans up one round's settlement
- * actions: the shared save action, the achievement feedback, the challenge
- * action and the report-history / daily writes.
+ * actions: the save action (shared or custom), any extra actions, the
+ * achievement feedback, the challenge action and the report-history / daily
+ * writes.
  *
  * The settlement time is sampled once on the first `ensure()` call, so the
- * save button, report history, daily check-in, challenge link and achievement
- * feedback all describe the same instant. `clear()` removes the three action
- * nodes; a later `ensure()` starts a fresh settlement.
+ * save button, custom actions, report history, daily check-in, challenge link
+ * and achievement feedback all describe the same instant. `clear()` removes
+ * every action node this controller created; a later `ensure()` starts a
+ * fresh settlement.
  */
 export function createSettlementActions<TState>(
   gameId: SettlementGameId,
@@ -124,30 +202,87 @@ export function createSettlementActions<TState>(
   announcer: HTMLElement,
   dailyDate: string | null,
   friendCard: ReportCard | null,
+  options: SettlementActionsOptions<TState> = {},
 ): SettlementActions<TState> {
   const elements: HTMLElement[] = [];
+
+  function clearSlots(): void {
+    for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
+      slots[slot].length = 0;
+    }
+  }
 
   function clear(): void {
     elements.forEach((element) => element.remove());
     elements.length = 0;
+    clearSlots();
   }
 
-  function ensure(state: TState, seed: number, config: ChallengeStartConfig): void {
-    if (elements[0]) {
+  function addAction(
+    slot: SettlementActionSlot,
+    action: SettlementActionInput,
+  ): void {
+    if (action === null || action === undefined) {
       return;
     }
+    if (Array.isArray(action)) {
+      for (const element of action) {
+        if (element) {
+          slots[slot].push(element);
+        }
+      }
+    } else {
+      slots[slot].push(action as HTMLElement);
+    }
+  }
+
+  const slots: Record<SettlementActionSlot, HTMLElement[]> = {
+    save: [],
+    extra: [],
+    achievement: [],
+    challenge: [],
+  };
+
+  function ensure(state: TState, seed: number, config: ChallengeStartConfig): void {
+    if (elements.length > 0) {
+      return;
+    }
+    clearSlots();
     const settledAt = new Date();
     const summary = toReportSummary(gameId, state, formatReportTimeLabel(settledAt));
-    elements.push(createReportSaveAction(summary, { announcer }).element);
+    const context: SettlementActionContext<TState> = {
+      state,
+      seed,
+      config,
+      summary,
+      settledAt,
+    };
     // Snapshot the achievement progress before the settlement writes so the
     // feedback block lists exactly what this round unlocked. A failed read
     // silently hides the feedback and never blocks the existing writes.
     const achievementBefore = readAchievementSnapshot(storage);
+    if (options.createSaveAction) {
+      try {
+        addAction('save', options.createSaveAction(context));
+      } catch {
+        // A failed custom save action falls back to the shared save button.
+        slots.save.push(createReportSaveAction(summary, { announcer }).element);
+      }
+    } else {
+      slots.save.push(createReportSaveAction(summary, { announcer }).element);
+    }
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
     recordReportCard(summary, storage, settledAt.getTime());
     if (dailyDate) {
       recordDaily(dailyDate, gameId, summary, storage);
+    }
+    if (options.createExtraActions) {
+      try {
+        addAction('extra', options.createExtraActions(context));
+      } catch {
+        // A failed custom action factory never blocks the other actions.
+      }
     }
     const achievementAfter = readAchievementSnapshot(storage);
     if (
@@ -156,14 +291,16 @@ export function createSettlementActions<TState>(
       hasRecordedAchievementProgress(achievementAfter)
     ) {
       try {
-        elements.push(
-          createAchievementSettlement(achievementBefore, achievementAfter),
+        slots.achievement.push(
+          createAchievementSettlement(achievementBefore, achievementAfter, {
+            compact: options.compactAchievement,
+          }),
         );
       } catch {
         // A malformed achievement entry never blocks the other actions.
       }
     }
-    elements.push(
+    slots.challenge.push(
       createChallengeSettlement({
         gameId,
         seed,
@@ -172,6 +309,9 @@ export function createSettlementActions<TState>(
         friendCard,
       }).element,
     );
+    for (const slot of settlementActionOrder(options.actionOrder)) {
+      elements.push(...slots[slot]);
+    }
     overlayActions.append(...elements);
   }
 
@@ -362,13 +502,30 @@ export function createBestScoreTracker(
   ];
 }
 
+/** Action phases the gamepad view can route to the game's handler. */
+export type GamepadViewPhase = 'press' | 'release';
+
 /**
- * Shared gamepad connection hint and one-shot action event routing:
+ * Optional gamepad view configuration:
+ * - `hintTag` is the hint node's tag name (default `p`).
+ * - `hintPlacement` is `before` (insert before the passed anchor, default) or
+ *   `append` (use the passed anchor as the host and append the hint to it).
+ * - `phases` selects the action phases delivered to `onAction`; defaults to
+ *   `['press']`, preserving press-only consumers.
+ */
+export interface GamepadViewOptions {
+  readonly hintTag?: string;
+  readonly hintPlacement?: 'before' | 'append';
+  readonly phases?: readonly GamepadViewPhase[];
+}
+
+/**
+ * Shared gamepad connection hint and action event routing:
  * `[syncHint, handleEvent, dispose]`.
  *
  * - `syncHint(connected)` reconciles the single connection hint with the
  *   connected state now.
- * - `handleEvent(event)` routes one runtime event; connection and press-only
+ * - `handleEvent(event)` routes one runtime event; connection and phase
  *   semantics live here.
  * - `dispose()` removes the hint and ignores any later event.
  */
@@ -380,34 +537,43 @@ export type GamepadView = readonly [
 
 /**
  * Create the gamepad event plumbing for one view: the single `gamepad-hint`
- * node shown while at least one controller is connected, and the one-shot
- * action routing.
+ * node shown while at least one controller is connected, and action routing.
  *
  * The shared runtime emits both `press` and `tap` for one press edge and
- * nothing further while held; only `press` is routed so each edge fires once
- * and the paired `tap` / `release` edges are ignored. Connection events always
- * reconcile the hint. The caller keeps the one-line subscription with its
- * `gameId` filter and lifecycle signal, then forwards every event here.
+ * nothing further while held; only the configured phases are routed (by
+ * default `press` alone, so each edge fires once and the paired `tap` /
+ * `release` edges are ignored). Pass `phases: ['press', 'release']` for a game
+ * whose held action has distinct press and release phases. Connection events
+ * always reconcile the hint. The caller keeps the one-line subscription with
+ * its `gameId` filter and lifecycle signal, then forwards every event here.
  */
 export function createGamepadView(
   hintAnchor: HTMLElement,
   hintClassName: string,
   hintText: string | null,
-  onAction: (action: GamepadAction, index: number) => void,
+  onAction: (action: GamepadAction, index: number, phase: GamepadViewPhase) => void,
+  options: GamepadViewOptions = {},
 ): GamepadView {
   let hintElement: HTMLElement | null = null;
   let disposed: boolean | undefined;
+  const hintTag = options.hintTag ?? 'p';
+  const hintPlacement = options.hintPlacement ?? 'before';
+  const phases = options.phases ?? ['press'];
 
   function syncHint(connected: boolean): void {
     if (hintText && connected) {
       if (!hintElement) {
-        const hint = document.createElement('p');
+        const hint = document.createElement(hintTag);
         hint.className = hintClassName;
         hint.dataset.testid = 'gamepad-hint';
         hint.textContent = hintText;
         hintElement = hint;
       }
-      hintAnchor.before(hintElement);
+      if (hintPlacement === 'append') {
+        hintAnchor.append(hintElement);
+      } else {
+        hintAnchor.before(hintElement);
+      }
       return;
     }
     hintElement?.remove();
@@ -420,8 +586,11 @@ export function createGamepadView(
     }
     if (event.type === 'connection') {
       syncHint(event.connectedIndices.length > 0);
-    } else if (event.phase === 'press') {
-      onAction(event.action, event.index);
+    } else if (
+      (event.phase === 'press' || event.phase === 'release') &&
+      phases.includes(event.phase)
+    ) {
+      onAction(event.action, event.index, event.phase);
     }
   }
 
