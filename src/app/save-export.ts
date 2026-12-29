@@ -31,6 +31,7 @@ import {
   type SaveFileErrorCode,
   type SaveFileStorage,
 } from '../share/save-file';
+import { failure } from './page-shared';
 
 /** MIME type of the downloaded save file. */
 export const SAVE_EXPORT_MIME = 'application/json';
@@ -90,13 +91,6 @@ export interface SaveExportOptions {
   readonly createObjectURL?: ((blob: Blob) => string) | null;
   /** Object-URL release; defaults to the browser global. */
   readonly revokeObjectURL?: ((url: string) => void) | null;
-}
-
-function failure(
-  code: SaveExportErrorCode,
-  reason: string,
-): SaveExportFailure {
-  return { ok: false, code, reason };
 }
 
 /** Two-digit decimal, so month/day/hour/minute/second always pad. */

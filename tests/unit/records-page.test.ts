@@ -2349,3 +2349,77 @@ describe('records page lazy styles', () => {
     expect(confirmActionsRule).toContain('flex: 1 1 128px');
   });
 });
+
+describe('records page and save modules reuse page-shared helpers', () => {
+  /** The named bindings one source imports from its sibling shared module. */
+  function sharedImports(source: string, file: string): string {
+    const match =
+      /^import\s*\{([^}]*)\}\s*from '\.\/page-shared';/m.exec(source);
+    expect(match, `${file} must import from ./page-shared`).not.toBeNull();
+    return match?.[1] ?? '';
+  }
+
+  it('renders the records page through the shared helpers without local copies', () => {
+    const source = repositoryFile('src/app/records-page.ts');
+    const shared = sharedImports(source, 'records-page.ts');
+
+    for (const helper of [
+      'actionsMarkup',
+      'announceStatus',
+      'emptyMarkup',
+      'entryMarkup',
+      'formatNumber',
+      'isRenderableEntry',
+      'listMarkup',
+      'liveRegionMarkup',
+      'requireDocument',
+      'resultLabel',
+      'sortedEntries',
+    ]) {
+      expect(shared, `records-page.ts must import ${helper}`).toMatch(
+        new RegExp(`\\b${helper}\\b`),
+      );
+      expect(
+        source,
+        `records-page.ts must call the shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}(?:<[^>]*>)?\\(`));
+    }
+
+    for (const duplicate of [
+      'function requireDocument',
+      'function isRenderableEntry',
+      'function sortedEntries',
+      'function entryMarkup',
+      'function actionsMarkup',
+      'function emptyMarkup',
+      'function listMarkup',
+      'function liveRegionMarkup',
+      'function announceStatus',
+      'function formatNumber',
+      'function resultLabel',
+      'const RESULT_LABELS',
+    ]) {
+      expect(
+        source,
+        `records-page.ts must not keep the local ${duplicate}`,
+      ).not.toContain(duplicate);
+    }
+  });
+
+  it('builds import and export failures with the shared constructor', () => {
+    for (const file of ['src/app/save-import.ts', 'src/app/save-export.ts']) {
+      const source = repositoryFile(file);
+      expect(
+        sharedImports(source, file),
+        `${file} must reuse page-shared failure`,
+      ).toMatch(/\bfailure\b/);
+      expect(source, `${file} must call the shared failure`).toMatch(
+        /\bfailure\(/,
+      );
+      expect(
+        source,
+        `${file} must not keep a local failure helper`,
+      ).not.toMatch(/\bfunction\s+failure\s*\(/);
+    }
+  });
+});
