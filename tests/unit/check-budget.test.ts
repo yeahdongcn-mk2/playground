@@ -415,6 +415,27 @@ describe('existing budget gates', () => {
     expect(result.stderr).toContain('dist/assets is missing');
   });
 
+  it('fails with a BudgetError when dist/index.html references a missing entry script', () => {
+    const dir = makeTempDir();
+    mkdirSync(join(dir, 'dist', 'assets'), { recursive: true });
+    writeFileSync(join(dir, 'dist', 'index.html'), `<!doctype html>${ENTRY_HTML}`);
+
+    expect(() => measureBudget(join(dir, 'dist'))).toThrowError(BudgetError);
+    expect(() => measureBudget(join(dir, 'dist'))).toThrow(
+      /Entry script \/assets\/index-abc123\.js is missing; run `npm run build` first\./,
+    );
+    expect(() => measureBudget(join(dir, 'dist'))).not.toThrow(/ENOENT/);
+
+    const result = runCli(dir);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(
+      `Entry script /assets/${ENTRY_FILE} is missing; run \`npm run build\` first.`,
+    );
+    expect(result.stderr).not.toContain('ENOENT');
+    expect(result.stderr).not.toMatch(/^\s+at\s/m);
+  });
+
   it('keeps the entry under 50 KB and free of engine markers', () => {
     const dir = makeDist({ entry: 'Phaser.Game;', chunks: [zhenShaChunk(KB)] });
     const report = measureBudget(join(dir, 'dist'));

@@ -101,9 +101,10 @@ function readGzipEntry(path, file) {
 /**
  * Measure a production build directory against every gzip budget.
  *
- * `dist/index.html` missing is fatal (the caller has not built yet). A stale or
- * renamed zhen-sha chunk is reported through `failures` so the CLI prints it in
- * the usual "Budget check failed" block and exits non-zero.
+ * `dist/index.html` or the entry script it references missing is fatal (the
+ * caller has not built yet). A stale or renamed zhen-sha chunk is reported
+ * through `failures` so the CLI prints it in the usual "Budget check failed"
+ * block and exits non-zero.
  * @param {string} [distDir]
  */
 export function measureBudget(distDir = 'dist') {
@@ -123,7 +124,11 @@ export function measureBudget(distDir = 'dist') {
     throw new BudgetError('dist/assets is missing; run `npm run build` first.');
   }
 
-  const entryContents = readFileSync(join(distDir, entrySrc.replace(/^\//, '')));
+  const entryPath = join(distDir, entrySrc.replace(/^\//, ''));
+  if (!existsSync(entryPath)) {
+    throw new BudgetError(`Entry script ${entrySrc} is missing; run \`npm run build\` first.`);
+  }
+  const entryContents = readFileSync(entryPath);
   const entry = {
     file: entrySrc,
     bytes: entryContents.length,

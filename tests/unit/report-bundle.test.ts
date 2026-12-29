@@ -279,4 +279,19 @@ describe('report:bundle CLI', () => {
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('dist/assets is missing');
   });
+
+  it('exits 2 and prints a reason when the referenced entry script is missing', () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, 'dist', 'assets'), { recursive: true });
+    writeFileSync(join(root, 'dist', 'index.html'), ENTRY_HTML);
+    const result = runCli(REPORT_BUNDLE_CLI, root);
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(
+      `Entry script /assets/${ENTRY_FILE} is missing; run \`npm run build\` first.`,
+    );
+    expect(result.stderr).not.toContain('ENOENT');
+    expect(result.stderr).not.toMatch(/^\s+at\s/m);
+  });
 });
