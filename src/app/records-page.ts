@@ -93,6 +93,7 @@ import {
   requireDocument,
   resultLabel,
   sortedEntries,
+  type RenderableEntry,
 } from './page-shared';
 import { saveExportFailureMessage } from './save-export-messages';
 import {
@@ -228,6 +229,11 @@ function safeText(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+/** Renderable stored entry carrying the page-specific saved card. */
+interface HistoryEntryCandidate extends RenderableEntry {
+  readonly card?: unknown;
+}
+
 /**
  * True when a history entry can be rendered without touching invalid values.
  *
@@ -240,7 +246,7 @@ function isHistoryEntry(value: unknown): value is ReportHistoryEntry {
   if (!isRenderableEntry(value)) {
     return false;
   }
-  const card = (value as { readonly card?: unknown }).card;
+  const card = (value as HistoryEntryCandidate).card;
   return typeof card === 'object' && card !== null;
 }
 
