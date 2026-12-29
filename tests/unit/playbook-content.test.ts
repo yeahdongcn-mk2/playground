@@ -24,14 +24,16 @@ import {
 } from '../../scripts/playbook/types';
 
 /**
- * Contract tests for the playbook content modules (#2164 t1 / #2166 t1).
+ * Contract tests for the playbook content modules
+ * (#2164 t1 / #2165 t1 / #2166 t1).
  *
- * The content modules are deliberately plain data: a later renderer only
- * walks `chapters` -> `entries` -> `blocks`, using the stable ids as anchors
- * and canonical ordering. These assertions pin the module shape, the six game
- * chapter skeleton, the filled system chapter anchors and order, module
- * independence and byte-stable static data. The detailed system facts are
- * covered by `tests/unit/playbook-systems.test.ts`.
+ * The content modules are deliberately plain data: the renderer only walks
+ * `chapters` -> `entries` -> `blocks`, using the stable ids as anchors and
+ * canonical ordering. These assertions pin the module shape, the six filled
+ * game chapters and the seven filled system chapters with their anchors and
+ * order, module independence and byte-stable static data. The detailed game
+ * and system facts are covered by `playbook-games.test.ts` and
+ * `tests/unit/playbook-systems.test.ts`.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,30 +58,56 @@ const EXPECTED_SYSTEM_CHAPTERS = [
   { id: 'system-offline', order: 6, title: '离线与更新' },
 ] as const;
 
-/** Asserts the shared chapter shape and canonical order of a content file. */
+/** Asserts the shared chapter/entry shape and canonical order of a content file. */
 function assertContentContract(content: PlaybookContent): void {
   expect(Object.keys(content)).toEqual(['chapters']);
   expect(Array.isArray(content.chapters)).toBe(true);
 
-  const ids = content.chapters.map((chapter) => chapter.id);
-  expect(new Set(ids).size).toBe(ids.length);
+  const chapterIds = content.chapters.map((chapter) => chapter.id);
+  expect(new Set(chapterIds).size).toBe(chapterIds.length);
   expect(sortPlaybookChapters(content.chapters)).toEqual(content.chapters);
 
+  const entryIds: string[] = [];
   for (const chapter of content.chapters) {
     expect(Object.keys(chapter).sort()).toEqual(
-      ['entries', 'id', 'order', 'title'].sort(),
+      (chapter.summary === undefined
+        ? ['entries', 'id', 'order', 'title']
+        : ['entries', 'id', 'order', 'summary', 'title']
+      ).sort(),
     );
+    if (chapter.summary !== undefined) {
+      expect(typeof chapter.summary).toBe('string');
+      expect(chapter.summary.trim().length).toBeGreaterThan(0);
+    }
     expect(isPlaybookAnchorId(chapter.id)).toBe(true);
     expect(Number.isInteger(chapter.order)).toBe(true);
     expect(chapter.order).toBeGreaterThanOrEqual(0);
     expect(chapter.title.trim().length).toBeGreaterThan(0);
     expect(Array.isArray(chapter.entries)).toBe(true);
     expect(sortPlaybookEntries(chapter.entries)).toEqual(chapter.entries);
+
+    for (const entry of chapter.entries) {
+      expect(Object.keys(entry).sort()).toEqual(
+        ['blocks', 'id', 'order', 'title'].sort(),
+      );
+      expect(isPlaybookAnchorId(entry.id)).toBe(true);
+      expect(Number.isInteger(entry.order)).toBe(true);
+      expect(entry.order).toBeGreaterThanOrEqual(0);
+      expect(entry.title.trim().length).toBeGreaterThan(0);
+      expect(Array.isArray(entry.blocks)).toBe(true);
+      for (const block of entry.blocks) {
+        expect(PLAYBOOK_BODY_BLOCK_KINDS).toContain(block.kind);
+        expect(JSON.parse(JSON.stringify(block))).toEqual(block);
+      }
+      entryIds.push(entry.id);
+    }
   }
+  expect(new Set(entryIds).size).toBe(entryIds.length);
+  expect(entryIds.some((entryId) => chapterIds.includes(entryId))).toBe(false);
 }
 
-describe('playbook games content skeleton', () => {
-  it('exports only the content wrapper with six empty game chapters', () => {
+describe('playbook games content chapters', () => {
+  it('exports only the content wrapper with six game chapters in canonical order', () => {
     assertContentContract(PLAYBOOK_GAMES_CONTENT);
     expect(
       PLAYBOOK_GAMES_CONTENT.chapters.map(({ id, order, title }) => ({
@@ -90,10 +118,14 @@ describe('playbook games content skeleton', () => {
     ).toEqual(EXPECTED_GAME_CHAPTERS);
   });
 
-  it('keeps every game chapter an empty skeleton with no entries', () => {
+  it('fills every game chapter with a summary and non-empty entries', () => {
     for (const chapter of PLAYBOOK_GAMES_CONTENT.chapters) {
-      expect(chapter.entries).toEqual([]);
-      expect(chapter.summary).toBeUndefined();
+      expect(typeof chapter.summary).toBe('string');
+      expect(chapter.summary?.trim().length ?? 0).toBeGreaterThan(0);
+      expect(chapter.entries.length).toBeGreaterThan(0);
+      for (const entry of chapter.entries) {
+        expect(entry.blocks.length).toBeGreaterThan(0);
+      }
     }
   });
 
