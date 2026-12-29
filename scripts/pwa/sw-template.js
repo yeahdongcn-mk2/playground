@@ -20,20 +20,25 @@
  *   and then calls `self.skipWaiting()`. Unknown types, empty messages and null
  *   or non-object payloads are ignored. The worker never calls `skipWaiting` on
  *   its own.
- * - fetch handles same-origin GET requests only: navigations are network first
- *   with a cached shell fallback, manifest entries are cache first, and other
- *   same-origin statics are network first with a cache fallback. `/ws`, range
- *   requests and cross-origin traffic pass through untouched.
+ * - fetch handles same-origin GET requests only: a navigation whose pathname
+ *   is in the precache manifest is cache first and returns the precached page
+ *   directly, falling back to the network-first shell strategy only on a cache
+ *   miss; other navigations are network first with a cached shell fallback.
+ *   Manifest entries are cache first, and other same-origin statics are
+ *   network first with a cache fallback. `/ws`, range requests and cross-origin
+ *   traffic pass through untouched.
  * - only manifest lookups ignore `Vary`. The install step stores every
  *   manifest URL with `cache.addAll`, whose requests carry no `Origin`, while a
  *   module-script fetch does. Hosts commonly answer those files with
  *   `Vary: Origin`, and a strict match would hide the installed copy from the
  *   very code it was installed for. The manifest is keyed by content-hashed
  *   URL and versioned by cache name, so its entries are origin-independent.
- *   The non-precache static fallback keeps strict matching so a stored entry
- *   still has to honour the response's `Vary` contract. The shell navigation
- *   fallback also stays strict: it looks up the URL string, whose request has
- *   no `Origin`, exactly like the install entry it is compared against.
+ *   The precached page navigation lookup is a manifest lookup and ignores
+ *   `Vary` for the same reason. The non-precache static fallback keeps strict
+ *   matching so a stored entry still has to honour the response's `Vary`
+ *   contract. The shell navigation fallback also stays strict: it looks up the
+ *   URL string, whose request has no `Origin`, exactly like the install entry
+ *   it is compared against.
  *
  * The cache name, precache list and shell URL come exclusively from the build;
  * nothing here reads the clock, random numbers or local storage. The shell URL
@@ -71,11 +76,11 @@ function storeResponse(event, key, response) {
 /**
  * Manifest entries: serve the cached copy first, fetch and store on a miss.
  *
- * This is the only lookup that ignores `Vary`: install stored each manifest
- * URL with a request carrying no `Origin`, while a module-script fetch carries
- * `Origin`, so a `Vary: Origin` response would otherwise miss its own
- * precached copy offline. The manifest is keyed by content-hashed URL and
- * versioned by cache name, so entries do not depend on the requesting origin.
+ * Manifest lookups ignore `Vary`: install stored each manifest URL with a
+ * request carrying no `Origin`, while a module-script fetch carries `Origin`,
+ * so a `Vary: Origin` response would otherwise miss its own precached copy
+ * offline. The manifest is keyed by content-hashed URL and versioned by cache
+ * name, so entries do not depend on the requesting origin.
  */
 function cacheFirst(event) {
   const request = event.request;
@@ -89,6 +94,23 @@ function cacheFirst(event) {
       }
       return response;
     });
+  });
+}
+
+/**
+ * Precached page navigation: serve the installed page first, and only fall
+ * through to the usual network-first shell strategy on a cache miss.
+ *
+ * The precache lookup is a manifest lookup, so it ignores `Vary` like the
+ * other manifest entries. The shell fallback inside `networkFirst` stays
+ * strict.
+ */
+function precachedNavigation(event, url) {
+  return caches.match(url.pathname, { ignoreVary: true }).then(function (cached) {
+    if (cached !== undefined) {
+      return cached;
+    }
+    return networkFirst(event, SHELL_URL, SHELL_URL);
   });
 }
 
@@ -176,7 +198,11 @@ self.onfetch = function (event) {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(event, SHELL_URL, SHELL_URL));
+    if (PRECACHE_URLS.has(url.pathname)) {
+      event.respondWith(precachedNavigation(event, url));
+    } else {
+      event.respondWith(networkFirst(event, SHELL_URL, SHELL_URL));
+    }
     return;
   }
 
