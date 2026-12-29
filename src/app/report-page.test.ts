@@ -479,6 +479,52 @@ describe('report page error state', () => {
   });
 });
 
+describe('report page shared helpers', () => {
+  it('imports and calls the shared page helpers instead of local templates', () => {
+    const sharedImport =
+      /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared';/.exec(
+        REPORT_PAGE_SOURCE,
+      );
+    expect(sharedImport, 'report-page.ts must import ./page-shared').not
+      .toBeNull();
+    const bindings = sharedImport?.[1] ?? '';
+    for (const helper of [
+      'actionsMarkup',
+      'buttonMarkup',
+      'canvasTextAlternative',
+      'cardMarkup',
+      'html',
+      'rawHtml',
+      'requireDocument',
+      'resultLabel',
+    ]) {
+      expect(bindings, `report-page.ts must import ${helper}`).toMatch(
+        new RegExp(`\\b${helper}\\b`),
+      );
+    }
+
+    // Call sites, not just names in the import list, prove the shared helpers
+    // actually build the page, its cards/buttons and the text fallback.
+    for (const call of [
+      /\brequireDocument\s*\(/,
+      /\bcardMarkup\s*\(/,
+      /\bbuttonMarkup\s*\(/,
+      /\bactionsMarkup\s*\(/,
+      /\bcanvasTextAlternative\s*\(/,
+      /\bresultLabel\s*\(/,
+      /\bhtml`/,
+      /\brawHtml\s*\(/,
+    ]) {
+      expect(REPORT_PAGE_SOURCE, `missing shared call ${call}`).toMatch(call);
+    }
+
+    expect(REPORT_PAGE_SOURCE).not.toContain("from '../core/dom'");
+    expect(REPORT_PAGE_SOURCE).not.toContain('class="button');
+    expect(REPORT_PAGE_SOURCE).not.toContain('<section class="report-page');
+    expect(REPORT_PAGE_SOURCE).not.toContain('data-testid="report-');
+  });
+});
+
 describe('report page read-only contract', () => {
   it('reads only the link and never storage', () => {
     // jsdom implements Storage through a Proxy, so spying on the instance

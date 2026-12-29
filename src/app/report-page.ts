@@ -16,7 +16,6 @@
  * `blank` example has no result to report).
  */
 
-import { escapeHtml } from '../core/dom';
 import {
   REPORT_CARD_HEIGHT,
   REPORT_CARD_WIDTH,
@@ -27,7 +26,12 @@ import type { ReportLinkErrorCode } from '../share/report-link';
 import { decodeReportLink } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
 import {
+  actionsMarkup,
+  buttonMarkup,
   canvasTextAlternative,
+  cardMarkup,
+  html,
+  rawHtml,
   requireDocument,
   resultLabel,
 } from './page-shared';
@@ -61,12 +65,12 @@ const LINK_ERROR_MESSAGES: Readonly<Record<ReportLinkErrorCode, string>> = {
 };
 
 /** A card the page can render: its game id is one of the six reportable games. */
-export interface ReportPageCard extends ReportCard {
+interface ReportPageCard extends ReportCard {
   readonly gameId: ReportSummaryGameId;
 }
 
 /** Resolved page state, ready to render or showing why the link is unusable. */
-export type ReportPageState =
+type ReportPageState =
   | { readonly kind: 'ready'; readonly card: ReportPageCard }
   | {
       readonly kind: 'error';
@@ -75,13 +79,13 @@ export type ReportPageState =
     };
 
 /** Options for {@link renderReportPage}. */
-export interface ReportPageRenderOptions {
+interface ReportPageRenderOptions {
   /** Document that owns the created elements. Defaults to the global one. */
   readonly document?: Document;
 }
 
 /** The created page and the document title it asks the shell to display. */
-export interface RenderedReportPage {
+interface RenderedReportPage {
   /** Page content, already containing exactly one `h1`. */
   readonly element: HTMLElement;
   /** Title without the `· Playground Arcade` suffix. */
@@ -147,42 +151,85 @@ export function resolveReportPageState(hash: string): ReportPageState {
   return { kind: 'ready', card: { ...card, gameId: card.gameId } };
 }
 
+function elementFromMarkup(doc: Document, markup: string): HTMLElement {
+  const wrapper = doc.createElement('div');
+  wrapper.innerHTML = markup;
+  const element = wrapper.firstElementChild;
+  if (element === null) {
+    throw new Error('战报页面模板为空');
+  }
+  return element as HTMLElement;
+}
+
 function buildErrorElement(doc: Document, message: string): HTMLElement {
-  const section = doc.createElement('section');
-  section.className = 'report-page report-page--error';
-  section.setAttribute('aria-labelledby', 'report-title');
-  section.innerHTML = `
+  const actions = actionsMarkup({
+    className: 'report-page__actions',
+    items: [
+      buttonMarkup({
+        content: '返回大厅',
+        variant: 'primary',
+        href: '#/',
+        testId: 'report-home',
+      }),
+    ],
+  });
+  const content = html`
     <p class="panel-kicker">REPORT · 战报</p>
     <h1 id="report-title">${REPORT_PAGE_ERROR_TITLE}</h1>
-    <p class="report-page__error-detail">${escapeHtml(message)}</p>
-    <div class="report-page__actions">
-      <a class="button button--primary" href="#/" data-testid="report-home">返回大厅</a>
-    </div>
+    <p class="report-page__error-detail">${message}</p>
+    ${rawHtml(actions)}
     <p class="report-page__meta">战报只读取链接本身，不会读取或修改你的存档。</p>
   `;
-  return section;
+  return elementFromMarkup(
+    doc,
+    cardMarkup({
+      content,
+      tag: 'section',
+      className: 'report-page report-page--error',
+      ariaLabelledBy: 'report-title',
+    }),
+  );
 }
 
 function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
-  const section = doc.createElement('section');
-  section.className = 'report-page';
-  section.setAttribute('aria-labelledby', 'report-title');
-  section.innerHTML = `
+  const actions = actionsMarkup({
+    className: 'report-page__actions',
+    items: [
+      buttonMarkup({
+        content: '再玩一局',
+        variant: 'primary',
+        href: gameHref(card.gameId),
+        testId: 'report-play-again',
+      }),
+      buttonMarkup({
+        content: '返回大厅',
+        variant: 'ghost',
+        href: '#/',
+        testId: 'report-home',
+      }),
+    ],
+  });
+  const content = html`
     <p class="panel-kicker">REPORT · 战报</p>
-    <h1 id="report-title">${escapeHtml(card.gameTitle)}</h1>
-    <p class="report-page__result">结果：<strong>${escapeHtml(resultLabel(card.result))}</strong></p>
+    <h1 id="report-title">${card.gameTitle}</h1>
+    <p class="report-page__result">结果：<strong>${resultLabel(card.result)}</strong></p>
     <figure class="report-page__card">
       <canvas class="report-page__canvas" role="img"
         width="${REPORT_CARD_WIDTH}" height="${REPORT_CARD_HEIGHT}"
-        aria-label="${escapeHtml(canvasTextAlternative(card))}"></canvas>
+        aria-label="${canvasTextAlternative(card)}"></canvas>
     </figure>
-    <div class="report-page__actions">
-      <a class="button button--primary" href="${gameHref(card.gameId)}" data-testid="report-play-again">再玩一局</a>
-      <a class="button button--ghost" href="#/" data-testid="report-home">返回大厅</a>
-    </div>
-    <p class="report-page__meta">分享时间：${escapeHtml(card.timeLabel)}</p>
+    ${rawHtml(actions)}
+    <p class="report-page__meta">分享时间：${card.timeLabel}</p>
   `;
-  return section;
+  return elementFromMarkup(
+    doc,
+    cardMarkup({
+      content,
+      tag: 'section',
+      className: 'report-page',
+      ariaLabelledBy: 'report-title',
+    }),
+  );
 }
 
 /**
@@ -196,20 +243,15 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
  * capability or renderer problem rather than a link or network error.
  */
 function buildCardFallback(doc: Document, card: ReportPageCard): HTMLElement {
-  const fallback = doc.createElement('div');
-  fallback.className = 'report-page__fallback';
-  fallback.setAttribute('data-testid', 'report-text-summary');
-
-  const kicker = doc.createElement('p');
-  kicker.className = 'report-page__fallback-kicker';
-  kicker.textContent = '战报卡文字摘要';
-
-  const summary = doc.createElement('p');
-  summary.className = 'report-page__fallback-summary';
-  summary.textContent = canvasTextAlternative(card);
-
-  fallback.append(kicker, summary);
-  return fallback;
+  return elementFromMarkup(
+    doc,
+    cardMarkup({
+      content: html`<p class="report-page__fallback-kicker">战报卡文字摘要</p><p class="report-page__fallback-summary">${canvasTextAlternative(card)}</p>`,
+      tag: 'div',
+      className: 'report-page__fallback',
+      testId: 'report-text-summary',
+    }),
+  );
 }
 
 /**
