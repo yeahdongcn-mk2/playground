@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderHub } from '../../src/app/hub';
 import type { PlayHistoryReader } from '../../src/app/play-history';
@@ -192,5 +195,34 @@ describe('hub achievement progress', () => {
       expect(html).not.toContain('共享框架做了什么');
       expect(html).not.toContain('三步跑起来');
     }
+  });
+});
+
+describe('hub shared page helpers', () => {
+  const HUB_SOURCE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'app', 'hub.ts'),
+    'utf8',
+  );
+
+  it('reuses page-shared buttons, cards, formatting and templates', () => {
+    expect(HUB_SOURCE).toMatch(
+      /import\s*\{[^}]*\bbuttonMarkup\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    for (const helper of [
+      'buttonMarkup',
+      'cardMarkup',
+      'formatCount',
+      'formatDuration',
+      'html',
+      'rawHtml',
+    ]) {
+      expect(HUB_SOURCE, helper).toContain(helper);
+    }
+    expect(HUB_SOURCE).not.toContain('function formatCount');
+    expect(HUB_SOURCE).not.toContain('function formatGhostDuration');
+    expect(HUB_SOURCE).not.toContain('Math.round(elapsedMs / 10)');
+    expect(HUB_SOURCE).not.toContain('<a class="button');
+    expect(HUB_SOURCE).not.toContain('<a class="game-card');
+    expect(HUB_SOURCE).not.toContain('<section class="hub-ghost"');
   });
 });

@@ -5522,6 +5522,30 @@ describe('App PWA update prompt wiring', () => {
   });
 });
 
+describe('App shared page helpers', () => {
+  const APP_SOURCE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'app.ts'),
+    'utf8',
+  );
+
+  it('builds shell, buttons, notices and loading markup through page-shared', () => {
+    expect(APP_SOURCE).toMatch(
+      /import\s*\{[^}]*\bbuttonMarkup\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    for (const helper of ['buttonMarkup', 'html', 'liveRegionMarkup', 'rawHtml']) {
+      expect(APP_SOURCE, helper).toContain(helper);
+    }
+    expect(APP_SOURCE).not.toContain("notice.className = 'challenge-notice'");
+    expect(APP_SOURCE).not.toContain("notice.setAttribute('role', 'status')");
+    expect(APP_SOURCE).not.toContain(
+      '<a class="button button--primary" href="#/">返回大厅</a>',
+    );
+    expect(APP_SOURCE).not.toContain(
+      '<button class="button button--ghost" type="button" data-action="retry">',
+    );
+  });
+});
+
 describe('App challenge notice wrapping contract', () => {
   it('fits the invalid-challenge notice inside the narrow shell', () => {
     const bodies = ruleBodies('.challenge-notice');

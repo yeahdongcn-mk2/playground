@@ -1,5 +1,5 @@
 import { AudioService } from '../core/audio';
-import { escapeHtml, query } from '../core/dom';
+import { query } from '../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../core/game';
 import { GamepadService } from '../core/gamepad';
 import { SettingsService } from '../core/settings';
@@ -37,6 +37,12 @@ import {
   type OnlineRoomModuleLoader,
   type OnlineRouteHandle,
 } from './online-route';
+import {
+  buttonMarkup,
+  html,
+  liveRegionMarkup,
+  rawHtml,
+} from './page-shared';
 import { PlayHistory } from './play-history';
 import type { PwaUpdateController } from './pwa-update';
 import {
@@ -78,7 +84,7 @@ const GITHUB_ICON = `
   </svg>
 `;
 
-const SHELL_HTML = `
+const SHELL_HTML = html`
   <a class="skip-link" href="#/">跳到主要内容</a>
   <header class="site-header">
     <a class="brand" href="#/" aria-label="Playground Arcade 首页">
@@ -100,11 +106,11 @@ const SHELL_HTML = `
       </a>
       <button class="icon-button" type="button" data-action="sound" data-testid="sound-toggle"
         aria-pressed="true" aria-label="关闭音效" title="关闭音效">
-        ${SOUND_ICON}
+        ${rawHtml(SOUND_ICON)}
       </button>
       <a class="icon-button" href="${REPO_URL}" target="_blank" rel="noreferrer"
         aria-label="GitHub 仓库" title="GitHub 仓库">
-        ${GITHUB_ICON}
+        ${rawHtml(GITHUB_ICON)}
       </a>
       <a class="nav-link nav-link--settings" href="${settingsHref()}" data-testid="enter-settings">设置</a>
     </nav>
@@ -1030,14 +1036,21 @@ export class App {
     this.view.replaceChildren();
     const section = document.createElement('section');
     section.className = 'route-error';
-    section.innerHTML = `
+    const actions = [
+      buttonMarkup({ content: '返回大厅', variant: 'primary', href: '#/' }),
+      retry
+        ? buttonMarkup({
+            content: '重试',
+            variant: 'ghost',
+            attributes: { 'data-action': 'retry' },
+          })
+        : '',
+    ].join('');
+    section.innerHTML = html`
       <p class="panel-kicker">ROUTE ERROR</p>
-      <h1>${escapeHtml(title)}</h1>
-      <p>${escapeHtml(message)}</p>
-      <div class="route-error-actions">
-        <a class="button button--primary" href="#/">返回大厅</a>
-        ${retry ? '<button class="button button--ghost" type="button" data-action="retry">重试</button>' : ''}
-      </div>
+      <h1>${title}</h1>
+      <p>${message}</p>
+      <div class="route-error-actions">${rawHtml(actions)}</div>
       <p class="route-error-hint">可用入口：<a href="${gameHref('blank')}">#/games/blank</a></p>
     `;
     this.view.append(section);
@@ -1140,6 +1153,22 @@ const CHALLENGE_INVALID_REASON: Readonly<
   'game-mismatch': '链接属于另一款游戏',
 };
 
+/** Build one polite route notice region and fill it with escaped markup. */
+function createRouteNotice(testId: string, content: string): HTMLElement {
+  const template = document.createElement('template');
+  template.innerHTML = liveRegionMarkup({
+    role: 'status',
+    className: 'challenge-notice',
+    testId,
+  });
+  const notice = template.content.firstElementChild;
+  if (notice === null) {
+    throw new Error('live region markup did not render a notice element');
+  }
+  notice.innerHTML = content;
+  return notice as HTMLElement;
+}
+
 /**
  * Visible, polite notice shown beside a game opened from an unusable challenge
  * link. The game still mounts with its normal random opening; the notice only
@@ -1154,18 +1183,12 @@ function renderChallengeNotice(
   reason: ChallengeRouteInvalidReason,
   dailyIgnored = false,
 ): HTMLElement {
-  const notice = document.createElement('p');
-  notice.className = 'challenge-notice';
-  notice.dataset.testid = 'challenge-notice';
-  notice.setAttribute('role', 'status');
-
-  const title = document.createElement('strong');
-  title.textContent = '挑战链接不可用';
-  const detail = document.createElement('span');
   const daily = dailyIgnored ? '每日参数已忽略，' : '';
-  detail.textContent = `${CHALLENGE_INVALID_REASON[reason]}，${daily}已按普通随机开局。`;
-  notice.append(title, detail);
-  return notice;
+  const detail = `${CHALLENGE_INVALID_REASON[reason]}，${daily}已按普通随机开局。`;
+  return createRouteNotice(
+    'challenge-notice',
+    html`<strong>挑战链接不可用</strong><span>${detail}</span>`,
+  );
 }
 
 /** Player-facing explanation for each unusable daily route. */
@@ -1193,22 +1216,16 @@ type DailyNoticeReason = DailyRouteInvalidReason | 'challenge-priority';
  * region for that combination.
  */
 function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
-  const notice = document.createElement('p');
-  notice.className = 'challenge-notice';
-  notice.dataset.testid = 'daily-notice';
-  notice.setAttribute('role', 'status');
-
-  const title = document.createElement('strong');
-  const detail = document.createElement('span');
   if (reason === 'challenge-priority') {
-    title.textContent = '挑战链接优先';
-    detail.textContent = '同时带有每日参数与挑战参数，已按挑战链接开局。';
-  } else {
-    title.textContent = '每日一局不可用';
-    detail.textContent = `${DAILY_INVALID_REASON[reason]}，已按普通随机开局。`;
+    return createRouteNotice(
+      'daily-notice',
+      html`<strong>挑战链接优先</strong><span>同时带有每日参数与挑战参数，已按挑战链接开局。</span>`,
+    );
   }
-  notice.append(title, detail);
-  return notice;
+  return createRouteNotice(
+    'daily-notice',
+    html`<strong>每日一局不可用</strong><span>${DAILY_INVALID_REASON[reason]}，已按普通随机开局。</span>`,
+  );
 }
 
 /** Player-facing explanation for each unusable ghost route. */
@@ -1231,17 +1248,10 @@ const GHOST_INVALID_REASON: Readonly<
  * challenge notice styling so every route hint stays visually consistent.
  */
 function renderGhostNotice(reason: GhostRouteInvalidReason): HTMLElement {
-  const notice = document.createElement('p');
-  notice.className = 'challenge-notice';
-  notice.dataset.testid = 'ghost-notice';
-  notice.setAttribute('role', 'status');
-
-  const title = document.createElement('strong');
-  title.textContent = '幽灵链接不可用';
-  const detail = document.createElement('span');
-  detail.textContent = `${GHOST_INVALID_REASON[reason]}，本局未加载幽灵。`;
-  notice.append(title, detail);
-  return notice;
+  return createRouteNotice(
+    'ghost-notice',
+    html`<strong>幽灵链接不可用</strong><span>${GHOST_INVALID_REASON[reason]}，本局未加载幽灵。</span>`,
+  );
 }
 
 function renderRouteLoading(title: string): string {
@@ -1320,10 +1330,10 @@ function renderSettingsLoading(): string {
 
 /** One Chinese status region shared by the game, report, records, ghost wall, daily, achievements, about and settings loading states. */
 function renderLoadingStatus(message: string): string {
-  return `
+  return html`
     <div class="route-loading" role="status">
       <span class="spinner" aria-hidden="true"></span>
-      <p>${escapeHtml(message)}</p>
+      <p>${message}</p>
     </div>
   `;
 }
