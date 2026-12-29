@@ -1,4 +1,3 @@
-import { escapeHtml } from '../core/dom';
 import type { GameModule } from '../core/game';
 import {
   ACHIEVEMENT_CATALOG,
@@ -10,7 +9,17 @@ import {
 import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import type { GhostLedgerEntry } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
-import { formatCount, formatDuration } from './page-shared';
+import {
+  actionsMarkup,
+  buttonMarkup,
+  cardMarkup,
+  formatCount,
+  formatDuration,
+  formatIsoDateTime,
+  html,
+  rawHtml,
+  resultLabel,
+} from './page-shared';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
 import {
   aboutHref,
@@ -130,9 +139,40 @@ export function renderHub(
   const featureGame = games.find((game) => game.meta.id === FEATURE_GAME_ID);
   const gridGames = games.filter((game) => game.meta.id !== FEATURE_GAME_ID);
   // Evaluate the whole catalogue once for this render and hand the grouped
-  // counts to both card renderers.
+  // counts to the card renderer.
   const achievements = summarizeGameAchievements(progress);
-  return `
+  const featureMarkup =
+    featureGame === undefined
+      ? ''
+      : renderGameCard(featureGame, playHistory, now, achievements, true);
+  const heroActions = actionsMarkup({
+    className: 'hero-actions',
+    items: [
+      buttonMarkup({
+        content: '开始《镇煞》 <span aria-hidden="true">→</span>',
+        variant: 'primary',
+        href: gameHref(FEATURE_GAME_ID),
+        testId: 'enter-zhen-sha',
+      }),
+      buttonMarkup({
+        content: '联机扫雷 <span aria-hidden="true">→</span>',
+        variant: 'ghost',
+        href: onlineRoomHref(),
+        testId: 'enter-online-minesweeper',
+      }),
+      buttonMarkup({
+        content: '进入空白画布',
+        variant: 'ghost',
+        href: gameHref('blank'),
+        testId: 'enter-blank',
+      }),
+    ],
+  });
+  // The four secondary lobby entries share one child row of the hero visual:
+  // keeping the daily, records, achievements and ghost-wall anchors together
+  // lets the row wrap above the featured card on narrow screens while each
+  // control keeps its 44px touch target and real anchor semantics.
+  return html`
     <section class="hub">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
@@ -142,31 +182,22 @@ export function renderHub(
             贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》，六款游戏都已摆上机台；
             今天这一局也排好了，推门就开打。
           </p>
-          <div class="hero-actions">
-            <a class="button button--primary" href="${gameHref(FEATURE_GAME_ID)}" data-testid="enter-zhen-sha">
-              开始《镇煞》 <span aria-hidden="true">→</span>
-            </a>
-            <a class="button button--ghost" href="${onlineRoomHref()}" data-testid="enter-online-minesweeper">
-              联机扫雷 <span aria-hidden="true">→</span>
-            </a>
-            <a class="button button--ghost" href="${gameHref('blank')}" data-testid="enter-blank">
-              进入空白画布
-            </a>
-          </div>
+          ${rawHtml(heroActions)}
           <p class="hero-made">
             <a href="${GITHUB_URL}" target="_blank" rel="noreferrer">这是流水线做的 · GitHub 源码</a>
           </p>
         </div>
         <div class="hero-visual">
-          ${renderSecondaryEntries(games, now, today)}
-          ${
-            featureGame === undefined
-              ? ''
-              : renderFeaturedCard(featureGame, playHistory, now, achievements)
-          }
+          ${rawHtml(html`<div class="hero-secondary-entries">${rawHtml(
+            renderDailyEntry(games, now, today.dailyPlayed),
+          )}
+            ${rawHtml(renderRecordsEntry(today.recordCount))}
+            ${rawHtml(renderAchievementsEntry(today))}
+            ${rawHtml(renderGhostsEntry())}</div>`)}
+          ${rawHtml(featureMarkup)}
         </div>
       </section>
-      ${renderGhostEntry(lastGhost)}
+      ${rawHtml(renderGhostEntry(lastGhost))}
 
       <section class="section" id="games" aria-labelledby="games-title">
         <div class="section-heading">
@@ -177,14 +208,21 @@ export function renderHub(
           <p>每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。</p>
         </div>
         <div class="game-grid">
-          ${gridGames
-            .map((game) => renderGameCard(game, playHistory, now, achievements))
-            .join('')}
+          ${rawHtml(
+            gridGames
+              .map((game) => renderGameCard(game, playHistory, now, achievements))
+              .join(''),
+          )}
         </div>
         <p class="section-note">
-          <a class="button button--ghost" href="${aboutHref()}" data-testid="enter-about">
-            这个街机厅是怎么造的 <span aria-hidden="true">→</span>
-          </a>
+          ${rawHtml(
+            buttonMarkup({
+              content: '这个街机厅是怎么造的 <span aria-hidden="true">→</span>',
+              variant: 'ghost',
+              href: aboutHref(),
+              testId: 'enter-about',
+            }),
+          )}
         </p>
       </section>
     </section>
@@ -213,105 +251,76 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
 
   const won = entry.run.result.status === 'won';
   const resultKind = won ? 'won' : 'lost';
-  const resultLabel = won ? '胜利' : '失败';
   const elapsedMs = entry.run.result.elapsedMs;
-  return `
-      <section class="hub-ghost" aria-labelledby="hub-ghost-title"
-        data-testid="hub-ghost" data-result="${resultKind}">
+  return cardMarkup({
+    tag: 'section',
+    className: 'hub-ghost',
+    ariaLabelledBy: 'hub-ghost-title',
+    testId: 'hub-ghost',
+    attributes: { 'data-result': resultKind },
+    content: html`
         <div class="hub-ghost__copy">
           <p class="panel-kicker">REPLAY</p>
           <h2 id="hub-ghost-title">本机幽灵</h2>
           <p class="hub-ghost__meta">
             <span>最近一局</span>
             <span class="hub-ghost__result hub-ghost__result--${resultKind}"
-              data-testid="hub-ghost-result">${resultLabel}</span>
+              data-testid="hub-ghost-result">${resultLabel(resultKind)}</span>
             <span class="hub-ghost__duration" data-testid="hub-ghost-duration"
-              data-elapsed-ms="${escapeHtml(String(elapsedMs))}">${escapeHtml(
-                formatDuration(elapsedMs),
-              )}</span>
+              data-elapsed-ms="${elapsedMs}">${formatDuration(elapsedMs)}</span>
           </p>
         </div>
-        <a class="button button--ghost hub-ghost__replay" href="${escapeHtml(href)}"
-          data-testid="hub-ghost-replay">再打一局 <span aria-hidden="true">→</span></a>
-      </section>
-    `;
+        ${rawHtml(
+          buttonMarkup({
+            content: '再打一局 <span aria-hidden="true">→</span>',
+            variant: 'ghost',
+            className: 'hub-ghost__replay',
+            href,
+            testId: 'hub-ghost-replay',
+          }),
+        )}
+      `,
+  });
 }
 
+/**
+ * One interactive game-card renderer for both the grid and the hero feature.
+ * The hero card carries the `game-card--feature` modifier; its decorative art
+ * layer keeps `aria-hidden`, while the card link and body stay in the
+ * accessibility tree.
+ */
 function renderGameCard(
   game: GameModule,
   playHistory: PlayHistoryReader,
   now: number,
   achievements: ReadonlyMap<string, GameAchievementSummary>,
+  featured = false,
 ): string {
   const meta = game.meta;
   const art = cardArtFor(meta.id);
-  return `
-    <a class="game-card" href="${gameHref(meta.id)}" data-testid="game-card-${escapeHtml(meta.id)}"
-      style="--game-accent: ${escapeHtml(meta.accent)}">
-      <div class="game-card-art${art === 'default' ? '' : ` game-card-art--${art}`}"
+  const artClass = featured || art !== 'default' ? ` game-card-art--${art}` : '';
+  return cardMarkup({
+    tag: 'a',
+    className: featured ? 'game-card game-card--feature' : 'game-card',
+    href: gameHref(meta.id),
+    testId: `game-card-${meta.id}`,
+    attributes: { style: `--game-accent: ${meta.accent}` },
+    content: html`
+      <div class="game-card-art${artClass}"
         aria-hidden="true">
-        <span class="game-card-engine">${escapeHtml(engineLabel(meta.engine))}</span>
-        ${renderCardArt(art)}
+        <span class="game-card-engine">${engineLabel(meta.engine)}</span>
+        ${rawHtml(renderCardArt(art))}
       </div>
-      ${renderCardBody(meta, playHistory, now, achievements)}
-    </a>
-  `;
-}
-
-/**
- * The hero feature card is the same interactive game-card as the grid, but its
- * art is inline SVG drawn here (not in app.css) because it now lives above the
- * grid. The decorative art layer keeps `aria-hidden`, while the card link and
- * its body stay in the accessibility tree.
- */
-function renderFeaturedCard(
-  game: GameModule,
-  playHistory: PlayHistoryReader,
-  now: number,
-  achievements: ReadonlyMap<string, GameAchievementSummary>,
-): string {
-  const meta = game.meta;
-  const art = cardArtFor(meta.id);
-  return `
-          <a class="game-card game-card--feature" href="${gameHref(meta.id)}"
-            data-testid="game-card-${escapeHtml(meta.id)}"
-            style="--game-accent: ${escapeHtml(meta.accent)}">
-            <div class="game-card-art game-card-art--${art}" aria-hidden="true">
-              <span class="game-card-engine">${escapeHtml(engineLabel(meta.engine))}</span>
-              ${renderCardArt(art)}
-            </div>
-            ${renderCardBody(meta, playHistory, now, achievements)}
-          </a>
-  `;
-}
-
-/**
- * The four secondary lobby entries above the featured card, kept as one grid
- * child of the hero visual.
- *
- * `.button` is `display: inline-flex`, so one wrapper keeps the daily, records,
- * achievements and ghost-wall anchors together instead of letting them become
- * four separate `.hero-visual` children. The row leads the visual column, so
- * after the hero copy and primary CTA it is the next content on a narrow
- * screen: at 320x640 the whole row, ghost wall included, sits inside the first
- * screen at `scrollY = 0` instead of waiting below the featured card. The four
- * labels are wider than the old three-link row, so the row wraps whenever its
- * max-content exceeds the available track, including phones and the narrow
- * two-column band (see `.hero-secondary-entries` in `app.css`): every entry
- * still reaches the 44px touch target, and the row wraps instead of scrolling
- * sideways at 320px. The wrapper carries the `hero-secondary-entries` hook the
- * shared stylesheet uses to tighten the row's horizontal spacing; the shared
- * button styles still own the controls.
- */
-function renderSecondaryEntries(
-  games: readonly GameModule[],
-  now: number,
-  today: HubTodaySummary,
-): string {
-  return `<div class="hero-secondary-entries">${renderDailyEntry(games, now, today.dailyPlayed)}
-            ${renderRecordsEntry(today.recordCount)}
-            ${renderAchievementsEntry(today)}
-            ${renderGhostsEntry()}</div>`;
+      <div class="game-card-body">
+        <p class="game-card-genre">${meta.genre} · ${meta.controls.join(' · ')}</p>
+        <h3>${meta.title} <span>${meta.englishTitle}</span></h3>
+        <p>${meta.description}</p>
+        ${rawHtml(renderAchievementLine(meta.id, achievements))}
+        ${rawHtml(renderLastPlayed(meta.id, playHistory.lastPlayed(meta.id), now))}
+        <p class="game-card-cta">打开 <span aria-hidden="true">→</span></p>
+      </div>
+    `,
+  });
 }
 
 /**
@@ -346,8 +355,13 @@ function renderDailyEntry(
     return '';
   }
   const status = played ? '已打' : '未打';
-  return `<a class="button button--ghost hero-records-entry" href="${dailyHref()}"
-            data-testid="enter-daily">今日一局 · ${status} <small>${escapeHtml(game.meta.title)}</small></a>`;
+  return buttonMarkup({
+    content: html`今日一局 · ${status} <small>${game.meta.title}</small>`,
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: dailyHref(),
+    testId: 'enter-daily',
+  });
 }
 
 /**
@@ -362,8 +376,13 @@ function renderDailyEntry(
  * instead of adding a one-off control.
  */
 function renderRecordsEntry(recordCount: number): string {
-  return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
-            data-testid="enter-records">战绩册 · ${formatCount(recordCount)} 条</a>`;
+  return buttonMarkup({
+    content: html`战绩册 · ${formatCount(recordCount)} 条`,
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: recordsHref(),
+    testId: 'enter-records',
+  });
 }
 
 /**
@@ -378,10 +397,15 @@ function renderRecordsEntry(recordCount: number): string {
  * can be opened in a new tab.
  */
 function renderAchievementsEntry(today: HubTodaySummary): string {
-  return `<a class="button button--ghost hero-records-entry" href="${achievementsHref()}"
-            data-testid="enter-achievements">成就墙 · ${formatCount(
-              today.achievementUnlocked,
-            )}/${formatCount(today.achievementTotal)}</a>`;
+  return buttonMarkup({
+    content: html`成就墙 · ${formatCount(
+      today.achievementUnlocked,
+    )}/${formatCount(today.achievementTotal)}`,
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: achievementsHref(),
+    testId: 'enter-achievements',
+  });
 }
 
 /**
@@ -397,24 +421,13 @@ function renderAchievementsEntry(today: HubTodaySummary): string {
  * the shared ghost button vocabulary instead of adding a one-off control.
  */
 function renderGhostsEntry(): string {
-  return `<a class="button button--ghost hero-records-entry" href="${ghostsHref()}"
-            data-testid="enter-ghosts">幽灵墙 <span aria-hidden="true">→</span></a>`;
-}
-
-function renderCardBody(
-  meta: GameModule['meta'],
-  playHistory: PlayHistoryReader,
-  now: number,
-  achievements: ReadonlyMap<string, GameAchievementSummary>,
-): string {
-  return `<div class="game-card-body">
-        <p class="game-card-genre">${escapeHtml(meta.genre)} · ${escapeHtml(meta.controls.join(' · '))}</p>
-        <h3>${escapeHtml(meta.title)} <span>${escapeHtml(meta.englishTitle)}</span></h3>
-        <p>${escapeHtml(meta.description)}</p>
-        ${renderAchievementLine(meta.id, achievements)}
-        ${renderLastPlayed(meta.id, playHistory.lastPlayed(meta.id), now)}
-        <p class="game-card-cta">打开 <span aria-hidden="true">→</span></p>
-      </div>`;
+  return buttonMarkup({
+    content: '幽灵墙 <span aria-hidden="true">→</span>',
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: ghostsHref(),
+    testId: 'enter-ghosts',
+  });
 }
 
 /**
@@ -430,29 +443,27 @@ function renderAchievementLine(
   if (summary === undefined) {
     return '';
   }
-  return `
-        <p class="game-card-achievements" data-testid="game-card-achievements-${escapeHtml(gameId)}">成就 ${summary.unlocked}/${summary.total}</p>`;
+  return html`
+        <p class="game-card-achievements" data-testid="game-card-achievements-${gameId}">成就 ${summary.unlocked}/${summary.total}</p>`;
 }
 
 function renderLastPlayed(gameId: string, lastPlayed: number | null, now: number): string {
-  const testId = `data-testid="game-card-last-played-${escapeHtml(gameId)}"`;
   if (lastPlayed === null) {
-    return `
-        <p class="game-card-played game-card-played--empty" ${testId}>
+    return html`
+        <p class="game-card-played game-card-played--empty" data-testid="game-card-last-played-${gameId}">
           <span class="game-card-played-label">最近游玩</span>
           <span class="game-card-played-value">还没玩过</span>
         </p>`;
   }
 
-  const playedAt = new Date(lastPlayed);
-  const datetime = Number.isNaN(playedAt.getTime())
-    ? ''
-    : ` datetime="${playedAt.toISOString()}"`;
-  return `
-        <p class="game-card-played" ${testId}>
+  const iso = formatIsoDateTime(lastPlayed);
+  const datetime = iso === null ? '' : ` datetime="${iso}"`;
+  return html`
+        <p class="game-card-played" data-testid="game-card-last-played-${gameId}">
           <span class="game-card-played-label">最近游玩</span>
-          <time class="game-card-played-value"${datetime}>${escapeHtml(
-            formatLastPlayed(lastPlayed, now),
+          <time class="game-card-played-value"${rawHtml(datetime)}>${formatLastPlayed(
+            lastPlayed,
+            now,
           )}</time>
         </p>`;
 }

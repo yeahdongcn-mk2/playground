@@ -5522,6 +5522,60 @@ describe('App PWA update prompt wiring', () => {
   });
 });
 
+describe('App shared page helpers', () => {
+  const APP_SOURCE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'app.ts'),
+    'utf8',
+  );
+
+  it('builds shell, buttons, notices and loading markup through page-shared', () => {
+    expect(APP_SOURCE).toMatch(
+      /import\s*\{[^}]*\bbuttonMarkup\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    // Assert call/tag syntax so an import left behind after reverting every
+    // call site cannot satisfy the check.
+    for (const [helper, callSite] of [
+      ['actionsMarkup', /\bactionsMarkup\s*\(/],
+      ['buttonMarkup', /\bbuttonMarkup\s*\(/],
+      ['html', /\bhtml`/],
+      ['liveRegionMarkup', /\bliveRegionMarkup\s*\(/],
+      ['rawHtml', /\brawHtml\s*\(/],
+    ] as const) {
+      expect(
+        APP_SOURCE,
+        `${helper} must be used at a call site, not only imported`,
+      ).toMatch(callSite);
+    }
+    expect(APP_SOURCE).not.toContain("notice.className = 'challenge-notice'");
+    expect(APP_SOURCE).not.toContain("notice.setAttribute('role', 'status')");
+    expect(APP_SOURCE).not.toContain(
+      '<a class="button button--primary" href="#/">返回大厅</a>',
+    );
+    expect(APP_SOURCE).not.toContain(
+      '<button class="button button--ghost" type="button" data-action="retry">',
+    );
+  });
+
+  it('renders the unknown-route hall action as a shared primary button without retry', async () => {
+    const { root } = await startAt('#/no-such-page');
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('#view .route-error')).not.toBeNull();
+    });
+    const error = root.querySelector<HTMLElement>('#view .route-error');
+    // Interpolation escaping is covered by the untouched page-shared.test.ts.
+    // This case pins the action markup `renderRouteError` builds through
+    // `buttonMarkup`: a primary hall link and no retry branch.
+    const actions = error?.querySelector<HTMLElement>('.route-error-actions');
+    const hallLink = actions?.querySelector<HTMLAnchorElement>(
+      'a.button.button--primary',
+    );
+    expect(hallLink?.getAttribute('href')).toBe('#/');
+    expect(hallLink?.textContent).toBe('返回大厅');
+    expect(actions?.querySelector('[data-action="retry"]')).toBeNull();
+  });
+});
+
 describe('App challenge notice wrapping contract', () => {
   it('fits the invalid-challenge notice inside the narrow shell', () => {
     const bodies = ruleBodies('.challenge-notice');
@@ -5568,5 +5622,35 @@ describe('App challenge notice wrapping contract', () => {
         }
       }
     }
+  });
+});
+
+describe('App shared lazy-page lifecycle', () => {
+  const APP_SOURCE = readFileSync(join(TEST_DIR, 'app.ts'), 'utf8');
+  const LAZY_PAGES = [
+    'report-page',
+    'daily-page',
+    'achievements-page',
+    'about-page',
+    'settings-page',
+    'records-page',
+    'ghosts-page',
+  ] as const;
+
+  it('keeps every lazy page on the shared loading/import/render lifecycle', () => {
+    for (const page of LAZY_PAGES) {
+      expect(APP_SOURCE, `${page} must stay a dynamic import`).toContain(
+        `import('./${page}')`,
+      );
+    }
+    expect(APP_SOURCE.match(/await this\.loadPageRoute\(/g)).toHaveLength(
+      LAZY_PAGES.length,
+    );
+    expect(APP_SOURCE).toMatch(/private async loadPageRoute</);
+    // All seven pages share one error-title template and one call each for
+    // the load and render failures; re-inlining a route block would duplicate
+    // those titles instead of going through the shared template.
+    expect(APP_SOURCE.match(/\$\{route\.label\}加载失败/g)).toHaveLength(2);
+    expect(APP_SOURCE.match(/\$\{route\.id\} page/g)).toHaveLength(2);
   });
 });
