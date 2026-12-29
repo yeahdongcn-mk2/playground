@@ -45,9 +45,21 @@ export interface PlaybookOrdered {
   readonly order: number;
 }
 
-/** An internal link rendered as an ordinary `<a href>` (no script needed). */
+/**
+ * An internal link rendered as an ordinary `<a href>` (no script needed).
+ *
+ * `href` stays deployment-independent data; the renderer resolves it against
+ * the page's `basePath`:
+ * - A hash route (`#/...`, e.g. `#/games/snake` or `#/daily`) points at the
+ *   site's SPA entry and renders as `${basePath}#/...` (`/#/daily` under `/`,
+ *   `/playground/#/daily` under `/playground/`).
+ * - An in-page fragment (`#game-snake`, `#system-daily`, ...) stays a `#...`
+ *   fragment on the playbook page.
+ * - A root-relative path is rebased under the deployment base, relative paths
+ *   stay relative, and off-site or base-escaping targets are rejected.
+ */
 export interface PlaybookLink {
-  /** Target path or in-page fragment, e.g. `#game-snake` or `#/games/snake`. */
+  /** Target path, in-page fragment (`#game-snake`) or hash route (`#/games/snake`). */
   readonly href: string;
   /** Visible link text. */
   readonly label: string;

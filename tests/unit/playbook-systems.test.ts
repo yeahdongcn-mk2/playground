@@ -80,14 +80,14 @@ describe('playbook system chapter anchors and links', () => {
     }
   });
 
-  it('links the required routes and game routes as ordinary anchors', () => {
+  it('links the required routes and game routes as ordinary anchors under the root base', () => {
     const hrefs = extractHrefs(HTML);
     for (const route of REQUIRED_ROUTES) {
-      expect(hrefs).toContain(route);
-      expect(HTML).toContain(`<a href="${route}">`);
+      expect(hrefs).toContain(`/${route}`);
+      expect(HTML).toContain(`<a href="/${route}">`);
     }
     for (const gameId of GAME_IDS) {
-      expect(hrefs).toContain(`#/games/${gameId}`);
+      expect(hrefs).toContain(`/#/games/${gameId}`);
       expect(hrefs).toContain(`#game-${gameId}`);
     }
     expect(HTML).not.toContain('<button');
@@ -105,7 +105,7 @@ describe('playbook system chapter anchors and links', () => {
       );
       expect(
         hrefs.some(
-          (href) => href.startsWith('#game-') || href.startsWith('#/games/'),
+          (href) => href.startsWith('#game-') || href.startsWith('/#/games/'),
         ),
       ).toBe(true);
     }
