@@ -16,6 +16,7 @@ import {
   BEFORE_PRODUCT_COMMIT,
   BEFORE_PRODUCT_SHORT,
   BEFORE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
   assertAfterProductTree,
   computeProductTreeDigest,
   digestProductTreeFiles,
@@ -109,6 +110,7 @@ interface CaptureReport {
   readonly provenance: {
     readonly before: ProvenanceLane;
     readonly after: ProvenanceLane;
+    readonly productTreeRoots: readonly string[];
   };
   readonly afterBuildTree: {
     readonly root: string;
@@ -585,6 +587,7 @@ describe('evidence/plan-1446-t1 capture report provenance and environment', () =
       sha256: AFTER_PRODUCT_TREE_SHA256,
       fileCount: AFTER_FILE_COUNT,
     });
+    expect(report.provenance.productTreeRoots).toEqual([...PRODUCT_TREE_ROOTS]);
     expect(report.afterBuildTree.productTreeSha256).toBe(
       AFTER_PRODUCT_TREE_SHA256,
     );
