@@ -226,10 +226,12 @@ describe('playbook game chapters and play routes', () => {
       expect(HTML).toContain(
         `<section class="playbook-chapter" id="game-${gameId}">`,
       );
-      expect(HTML).toContain(`<a href="${route}">${label}</a>`);
-      expect(HTML_WITH_BASE).toContain(`<a href="${route}">${label}</a>`);
+      expect(HTML).toContain(`<a href="/${route}">${label}</a>`);
+      expect(HTML_WITH_BASE).toContain(
+        `<a href="/playground/${route}">${label}</a>`,
+      );
       expect(extractHrefs(chapterHtml(HTML, `game-${gameId}`))).toContain(
-        route,
+        `/${route}`,
       );
     }
   });
@@ -450,7 +452,7 @@ describe('playbook game touch and unique modes', () => {
       label: '联机扫雷入口（#/online/minesweeper）',
     });
     expect(chapterHtml(HTML, 'game-minesweeper')).toContain(
-      '<a href="#/online/minesweeper">',
+      '<a href="/#/online/minesweeper">',
     );
   });
 
