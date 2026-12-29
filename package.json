@@ -59,6 +59,7 @@
     "score": "node scripts/score.mjs",
     "lint": "oxlint --deny-warnings src tests scripts server evidence && node scripts/check-boundaries.mjs",
     "check:budget": "node scripts/check-budget.mjs",
+    "report:bundle": "node scripts/report-bundle.mjs",
     "check:budget-docs": "node scripts/check-budget-docs.mjs",
     "check:pages-build": "node scripts/check-pages-build.mjs --dist dist",
     "check:pr-evidence-links": "node scripts/check-pr-evidence-links.mjs",
