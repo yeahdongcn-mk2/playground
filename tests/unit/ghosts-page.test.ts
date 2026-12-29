@@ -34,6 +34,26 @@ const PAGE_CSS = readFileSync(
   'utf8',
 );
 
+/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
+function sharedPageImports(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
+  )) {
+    for (const entry of match[1]?.split(',') ?? []) {
+      const name = entry
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name !== undefined && name.length > 0) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
 const NAMESPACE = 'playground:v1';
 const LEDGER_KEY = `${NAMESPACE}:${GHOST_LEDGER_STORAGE_KEY}`;
 const UNRELATED_KEY = `${NAMESPACE}:snake.best`;
@@ -749,9 +769,7 @@ describe('ghost wall route lifetime', () => {
 
 describe('ghost wall shared page helpers', () => {
   it('imports the shared page helpers instead of keeping local copies', () => {
-    expect(PAGE_SOURCE).toMatch(
-      /import\s*\{[^}]*\brequireDocument\b[^}]*\}\s*from\s*'\.\/page-shared'/,
-    );
+    const imports = sharedPageImports(PAGE_SOURCE);
     for (const helper of [
       'requireDocument',
       'sortedEntries',
@@ -764,12 +782,22 @@ describe('ghost wall shared page helpers', () => {
       'liveRegionMarkup',
       'announceStatus',
     ]) {
-      expect(PAGE_SOURCE, `ghosts-page should use shared ${helper}`).toMatch(
-        new RegExp(`\\b${helper}\\b`),
+      expect(imports, `ghosts-page should import shared ${helper}`).toContain(
+        helper,
+      );
+      expect(
+        PAGE_SOURCE,
+        `ghosts-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*(?:<[^>]*>\\s*)?\\(`));
+      expect(
+        PAGE_SOURCE,
+        `ghosts-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
       );
     }
     expect(PAGE_SOURCE).not.toMatch(
-      /function\s+(?:requireDocument|isRenderableEntry|sortedEntries|formatDuration|entryMarkup|listMarkup|emptyMarkup|actionsMarkup|liveRegionMarkup|resultLabel)\s*\(/,
+      /\b(?:function|const|let|var)\s+isRenderableEntry\b/,
     );
   });
 

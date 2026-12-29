@@ -469,6 +469,26 @@ describe('daily page played state', () => {
   });
 });
 
+/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
+function sharedPageImports(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
+  )) {
+    for (const entry of match[1]?.split(',') ?? []) {
+      const name = entry
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name !== undefined && name.length > 0) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
 describe('daily page source constraints', () => {
   const source = readFileSync(join(REPO_ROOT, 'src/app/daily-page.ts'), 'utf8');
   const css = readFileSync(join(REPO_ROOT, 'src/app/daily-page.css'), 'utf8');
@@ -492,9 +512,7 @@ describe('daily page source constraints', () => {
   });
 
   it('reuses the shared page helpers instead of keeping local copies', () => {
-    expect(source).toMatch(
-      /import\s*\{[^}]*\brequireDocument\b[^}]*\}\s*from\s*'\.\/page-shared'/,
-    );
+    const imports = sharedPageImports(source);
     for (const helper of [
       'requireDocument',
       'formatNumber',
@@ -502,13 +520,20 @@ describe('daily page source constraints', () => {
       'canvasTextAlternative',
       'actionsMarkup',
     ]) {
-      expect(source, `daily-page should use shared ${helper}`).toMatch(
-        new RegExp(`\\b${helper}\\b`),
+      expect(imports, `daily-page should import shared ${helper}`).toContain(
+        helper,
+      );
+      expect(
+        source,
+        `daily-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*\\(`));
+      expect(
+        source,
+        `daily-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
       );
     }
-    expect(source).not.toMatch(
-      /function\s+(?:requireDocument|formatNumber|resultLabel|canvasTextAlternative|actionsMarkup)\s*\(/,
-    );
     expect(source).not.toContain('RESULT_LABELS');
   });
 
