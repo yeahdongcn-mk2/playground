@@ -394,6 +394,33 @@ describe('report page canvas fallback', () => {
     expect(summary?.textContent).not.toContain('附加数字');
     expect(summary?.textContent).toContain('主数字 120');
   });
+
+  it('escapes a hostile game title inside the fallback summary', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      writable: true,
+      value: () => null,
+    });
+
+    const hostile: ReportCard = {
+      ...SNAKE,
+      gameTitle: '<img src=x onerror=alert(1)>',
+    };
+    const page = renderReportPage(
+      `#/report/snake/${encodeReportLink(hostile)}`,
+    );
+    const summary = page.element.querySelector<HTMLElement>(
+      '[data-testid="report-text-summary"]',
+    );
+
+    expect(page.canvas).toBeNull();
+    expect(summary).not.toBeNull();
+    // The fallback builds its summary with a template string, so dropping
+    // escapeHtml at this one call site would inject a live img node here.
+    expect(summary?.querySelector('img')).toBeNull();
+    expect(summary?.textContent).toContain(hostile.gameTitle);
+  });
 });
 
 describe('report page error state', () => {
@@ -476,6 +503,54 @@ describe('report page error state', () => {
       .toThrow();
     expect(() => resolveReportPageState('#/report/\u0000/\u0000')).not.toThrow();
     expect(() => renderReportPage('#/report/snake/%')).not.toThrow();
+  });
+});
+
+describe('report page shared helpers', () => {
+  it('imports and calls the shared page helpers instead of local templates', () => {
+    const sharedImport =
+      /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared';/.exec(
+        REPORT_PAGE_SOURCE,
+      );
+    expect(sharedImport, 'report-page.ts must import ./page-shared').not
+      .toBeNull();
+    const bindings = sharedImport?.[1] ?? '';
+    for (const helper of [
+      'actionsMarkup',
+      'buttonMarkup',
+      'canvasTextAlternative',
+      'cardMarkup',
+      'requireDocument',
+      'resultLabel',
+    ]) {
+      expect(bindings, `report-page.ts must import ${helper}`).toMatch(
+        new RegExp(`\\b${helper}\\b`),
+      );
+    }
+    // page-shared is reachable from the eager shell, so pulling its generic
+    // html/rawHtml template helpers into this lazy page would retain their
+    // implementation in the entry chunk and push total JS over the budget.
+    expect(bindings).not.toMatch(/\bhtml\b/);
+    expect(bindings).not.toMatch(/\brawHtml\b/);
+
+    // Call sites, not just names in the import list, prove the shared helpers
+    // actually build the page, its cards/buttons and the text fallback.
+    for (const call of [
+      /\brequireDocument\s*\(/,
+      /\bcardMarkup\s*\(/,
+      /\bbuttonMarkup\s*\(/,
+      /\bactionsMarkup\s*\(/,
+      /\bcanvasTextAlternative\s*\(/,
+      /\bresultLabel\s*\(/,
+    ]) {
+      expect(REPORT_PAGE_SOURCE, `missing shared call ${call}`).toMatch(call);
+    }
+
+    expect(REPORT_PAGE_SOURCE).toContain("from '../core/dom'");
+    expect(REPORT_PAGE_SOURCE).toContain('escapeHtml(');
+    expect(REPORT_PAGE_SOURCE).not.toContain('class="button');
+    expect(REPORT_PAGE_SOURCE).not.toContain('<section class="report-page');
+    expect(REPORT_PAGE_SOURCE).not.toContain('data-testid="report-');
   });
 });
 
