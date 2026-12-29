@@ -28,6 +28,7 @@ import {
   readAchievementSnapshot,
   syncDifficultySelector,
   syncResumePrompt,
+  type GamepadViewOptions,
 } from './game-view-shared';
 
 class MemoryStore implements KeyValueStore {
@@ -138,6 +139,61 @@ describe('syncDifficultySelector', () => {
         root.querySelectorAll('[data-testid="difficulty-selector"] button'),
       ).map((button) => button.getAttribute('aria-pressed')),
     ).toEqual(['false', 'true', 'false']);
+  });
+
+  it('clears every button for a null difficulty and accepts a caller selector', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <div data-testid="difficulty-selector">
+        <button data-difficulty="easy">易</button>
+        <button data-difficulty="normal">中</button>
+      </div>
+      <div data-testid="difficulty-presets">
+        <button data-difficulty="beginner">初级</button>
+        <button data-difficulty="intermediate">中级</button>
+        <button data-difficulty="expert">高级</button>
+      </div>
+      <button data-difficulty="beginner">outside</button>
+    `;
+    const pressed = (selector: string): Array<string | null> =>
+      Array.from(
+        root.querySelectorAll<HTMLButtonElement>(`${selector} button`),
+      ).map((button) => button.getAttribute('aria-pressed'));
+    const outside = root.querySelector<HTMLButtonElement>(
+      'button[data-difficulty="beginner"]:not([data-testid] button)',
+    );
+
+    syncDifficultySelector(root, 'expert', '[data-testid="difficulty-presets"]');
+    expect(pressed('[data-testid="difficulty-presets"]')).toEqual([
+      'false',
+      'false',
+      'true',
+    ]);
+    // The default selector is untouched when the caller names another group.
+    expect(pressed('[data-testid="difficulty-selector"]')).toEqual([
+      null,
+      null,
+    ]);
+    expect(outside?.getAttribute('aria-pressed')).toBeNull();
+
+    // A custom board has no active preset, so every preset clears.
+    syncDifficultySelector(root, null, '[data-testid="difficulty-presets"]');
+    expect(pressed('[data-testid="difficulty-presets"]')).toEqual([
+      'false',
+      'false',
+      'false',
+    ]);
+
+    syncDifficultySelector(root, 'normal');
+    expect(pressed('[data-testid="difficulty-selector"]')).toEqual([
+      'false',
+      'true',
+    ]);
+    syncDifficultySelector(root, null);
+    expect(pressed('[data-testid="difficulty-selector"]')).toEqual([
+      'false',
+      'false',
+    ]);
   });
 });
 
@@ -516,6 +572,144 @@ describe('settlement actions', () => {
     clear();
     expect(overlayActions.children).toHaveLength(0);
   });
+
+  it('renders only save and challenge for a non-terminal settlement and writes nothing', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const seededRaw = store.values.get(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+    );
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    const counting: KeyValueStore = {
+      getItem(key) {
+        if (key === namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY)) {
+          achievementReads += 1;
+        }
+        return originalGet(key);
+      },
+      setItem(key, value) {
+        store.setItem(key, value);
+      },
+      removeItem(key) {
+        store.removeItem(key);
+      },
+    };
+    const storage = service(counting);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const extra = vi.fn(() => null);
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      '1970-01-03',
+      null,
+      {
+        actionOrder: ['save', 'challenge', 'achievement'],
+        createExtraActions: extra,
+      },
+    );
+
+    ensure(SETTLED_STATE, 42, { difficulty: 'normal' }, false);
+
+    expect(
+      Array.from(overlayActions.children).map((child) => child.className),
+    ).toEqual(['report-save-action', 'challenge-settlement']);
+    expect(
+      overlayActions.querySelector('[data-testid="report-save-action"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="challenge-action"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="achievement-feedback"]'),
+    ).toBeNull();
+    expect(achievementReads).toBe(0);
+    expect(store.values.get(namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY))).toBe(
+      seededRaw,
+    );
+    expect(createReportHistory(storage).list()).toHaveLength(0);
+    expect(createDailyRecords(storage).list()).toHaveLength(0);
+    expect(extra).not.toHaveBeenCalled();
+
+    const save = overlayActions.children[0];
+    const challenge = overlayActions.children[1];
+    ensure(SETTLED_STATE, 42, { difficulty: 'normal' }, false);
+    expect(overlayActions.children).toHaveLength(2);
+    expect(overlayActions.children[0]).toBe(save);
+    expect(overlayActions.children[1]).toBe(challenge);
+
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+
+    // A later terminal settlement after clear writes and keeps the caller's
+    // save -> challenge -> achievement DOM order.
+    ensure(SETTLED_STATE, 42, { difficulty: 'normal' });
+    expect(
+      Array.from(overlayActions.children).map((child) => child.className),
+    ).toEqual([
+      'report-save-action',
+      'challenge-settlement',
+      'achievement-settlement',
+    ]);
+    expect(createReportHistory(storage).list()).toHaveLength(1);
+    expect(createDailyRecords(storage).list()).toHaveLength(1);
+    expect(achievementReads).toBeGreaterThan(0);
+    expect(extra).toHaveBeenCalledTimes(1);
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
+
+  it('skips the after achievement read after a failed before read on request', () => {
+    function achievementReads(skipAfterFailedRead: boolean): number {
+      const store = new MemoryStore();
+      seedAchievements(store);
+      const originalGet = store.getItem.bind(store);
+      let reads = 0;
+      const counting: KeyValueStore = {
+        getItem(key) {
+          if (key === namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY)) {
+            reads += 1;
+            if (reads === 1) {
+              throw new Error('before achievement read failed');
+            }
+          }
+          return originalGet(key);
+        },
+        setItem(key, value) {
+          store.setItem(key, value);
+        },
+        removeItem(key) {
+          store.removeItem(key);
+        },
+      };
+      const overlayActions = document.createElement('div');
+      const announcer = document.createElement('div');
+      document.body.append(overlayActions, announcer);
+      const [ensure] = createSettlementActions<Game2048Snapshot>(
+        '2048',
+        service(counting),
+        overlayActions,
+        announcer,
+        null,
+        null,
+        { skipAfterFailedRead },
+      );
+
+      ensure(SETTLED_STATE, 42, { difficulty: 'normal' });
+      expect(
+        overlayActions.querySelector('[data-testid="achievement-feedback"]'),
+      ).toBeNull();
+      expect(createReportHistory(service(store)).list()).toHaveLength(1);
+      return reads;
+    }
+
+    expect(achievementReads(false)).toBe(3);
+    expect(achievementReads(true)).toBe(2);
+  });
 });
 
 describe('best score tracker', () => {
@@ -669,10 +863,73 @@ describe('best score tracker', () => {
     expect(store.getItem(KEY)).toBe('60');
     expect(context.onChange).not.toHaveBeenCalled();
   });
+
+  it('coalesces the same tier and score write across rounds and shares ownership', async () => {
+    const locks = new ManualLocks();
+    const store = new MemoryStore();
+    store.setItem(KEY, '5');
+    const context = setup(store, locks);
+    context.tracker.beginRound('normal');
+    context.setScore(10);
+    context.tracker.syncScore(10, 'normal');
+    expect(locks.requests).toHaveLength(1);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+
+    // A new round restarts at the stored record; reaching the same score
+    // reuses the in-flight write instead of queueing a second one.
+    context.tracker.beginRound('normal', true);
+    expect(context.tracker.best).toBe(5);
+    context.setScore(10);
+    context.tracker.syncScore(10, 'normal');
+    expect(locks.requests).toHaveLength(1);
+    expect(context.tracker.best).toBe(10);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+
+    locks.runNext();
+    await flushPromises();
+    expect(store.getItem(KEY)).toBe('10');
+    expect(context.tracker.best).toBe(10);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+  });
+
+  it('lets a coalesced round claim the record while a stale round keeps its own', async () => {
+    const locks = new ManualLocks();
+    const store = new MemoryStore();
+    const context = setup(store, locks);
+    context.tracker.beginRound('normal');
+    context.setScore(10);
+    context.tracker.syncScore(10, 'normal');
+    expect(locks.requests).toHaveLength(1);
+
+    // A later round raises the score before the first write settles.
+    context.tracker.beginRound('normal');
+    context.setScore(20);
+    context.tracker.syncScore(20, 'normal');
+    expect(locks.requests).toHaveLength(2);
+    expect(context.tracker.best).toBe(20);
+    expect(context.tracker.isNewRecord(20)).toBe(true);
+
+    // The stale 10 write settles first: it raises storage and the record but
+    // must not clear the current round's optimistic new-record flag.
+    locks.runNext();
+    await flushPromises();
+    expect(store.getItem(KEY)).toBe('10');
+    expect(context.tracker.best).toBe(20);
+    expect(context.tracker.isNewRecord(20)).toBe(true);
+
+    locks.runNext();
+    await flushPromises();
+    expect(store.getItem(KEY)).toBe('20');
+    expect(context.tracker.best).toBe(20);
+    expect(context.tracker.isNewRecord(20)).toBe(true);
+  });
 });
 
 describe('gamepad view helper', () => {
-  function setup(hintText: string | null = gamepadHintFor('2048')) {
+  function setup(
+    hintText: string | null = gamepadHintFor('2048'),
+    options: GamepadViewOptions = {},
+  ) {
     const root = document.createElement('div');
     const anchor = document.createElement('div');
     anchor.className = 'anchor';
@@ -686,12 +943,27 @@ describe('gamepad view helper', () => {
       (action, index) => {
         actions.push([action, index]);
       },
+      options,
     );
     return {
       root,
       anchor,
       actions,
       view: { syncHint, handleEvent, dispose },
+    };
+  }
+
+  function actionEvent(
+    action: GamepadAction,
+    phase: 'press' | 'tap' | 'release',
+    index = 0,
+  ): GamepadEvent {
+    return {
+      type: 'action',
+      index,
+      action,
+      phase,
+      pressed: phase !== 'release',
     };
   }
 
@@ -880,6 +1152,133 @@ describe('gamepad view helper', () => {
     expect(events).toEqual([
       ['primary', 3, 'press'],
       ['primary', 3, 'release'],
+    ]);
+  });
+
+  it('inserts the hint after the passed anchor when requested', () => {
+    const root = document.createElement('div');
+    const before = document.createElement('div');
+    const anchor = document.createElement('div');
+    const after = document.createElement('div');
+    root.append(before, anchor, after);
+    document.body.append(root);
+    const [syncHint, , dispose] = createGamepadView(
+      anchor,
+      'after-hint',
+      'Hint after anchor',
+      () => undefined,
+      { hintPlacement: 'after' },
+    );
+
+    syncHint(true);
+    const hint = root.querySelector<HTMLElement>(
+      '[data-testid="gamepad-hint"]',
+    );
+    expect(hint).not.toBeNull();
+    expect(hint?.previousElementSibling).toBe(anchor);
+    expect(hint?.nextElementSibling).toBe(after);
+    syncHint(true);
+    expect(hints(root)).toHaveLength(1);
+
+    syncHint(false);
+    expect(hints(root)).toHaveLength(0);
+    expect(Array.from(root.children)).toEqual([before, anchor, after]);
+
+    syncHint(true);
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="gamepad-hint"]')
+        ?.previousElementSibling,
+    ).toBe(anchor);
+    dispose();
+  });
+
+  it('filters actions to the first connected controller', () => {
+    let first: number | null = 0;
+    const context = setup(null, { first: () => first });
+
+    context.view.handleEvent(actionEvent('primary', 'press', 1));
+    expect(context.actions).toEqual([]);
+
+    context.view.handleEvent(actionEvent('primary', 'press', 0));
+    context.view.handleEvent(actionEvent('left', 'press', 0));
+
+    first = 1;
+    context.view.handleEvent(actionEvent('primary', 'press', 0));
+    context.view.handleEvent(actionEvent('primary', 'press', 1));
+
+    first = null;
+    context.view.handleEvent(actionEvent('primary', 'press', 1));
+
+    expect(context.actions).toEqual([
+      ['primary', 0],
+      ['left', 0],
+      ['primary', 1],
+    ]);
+  });
+
+  it('routes direction press and release to the controller that owns the press', () => {
+    let first: number | null = 0;
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    const events: Array<readonly [GamepadAction, number, string]> = [];
+    const [, handleEvent, dispose] = createGamepadView(
+      anchor,
+      'game-2048-hint',
+      null,
+      (action, index, phase) => {
+        events.push([action, index, phase]);
+      },
+      {
+        first: () => first,
+        phases: ['press', 'release'],
+      },
+    );
+
+    handleEvent(actionEvent('left', 'press', 1));
+    handleEvent(actionEvent('left', 'press', 0));
+    handleEvent(actionEvent('left', 'tap', 0));
+    expect(events).toEqual([['left', 0, 'press']]);
+
+    // The first connected controller changes before the release; the
+    // controller that actually pressed still releases its own direction.
+    first = 1;
+    handleEvent(actionEvent('left', 'release', 0));
+    handleEvent(actionEvent('left', 'release', 0));
+    handleEvent(actionEvent('right', 'press', 0));
+    handleEvent(actionEvent('right', 'press', 1));
+    handleEvent(actionEvent('right', 'release', 1));
+    handleEvent(actionEvent('primary', 'press', 1));
+
+    expect(events).toEqual([
+      ['left', 0, 'press'],
+      ['left', 0, 'release'],
+      ['right', 1, 'press'],
+      ['right', 1, 'release'],
+      ['primary', 1, 'press'],
+    ]);
+    dispose();
+  });
+
+  it('routes a tap-only fallback once and dedupes the paired press and tap', () => {
+    const context = setup(null, { tap: true });
+
+    context.view.handleEvent(actionEvent('left', 'press'));
+    context.view.handleEvent(actionEvent('left', 'tap'));
+    context.view.handleEvent(actionEvent('left', 'release'));
+    // A duplicate press without a release is ignored as already handled.
+    context.view.handleEvent(actionEvent('down', 'press'));
+    context.view.handleEvent(actionEvent('down', 'press'));
+    context.view.handleEvent(actionEvent('down', 'tap'));
+    context.view.handleEvent(actionEvent('down', 'release'));
+    // A tap edge with no press edge still fires exactly one action.
+    context.view.handleEvent(actionEvent('up', 'tap'));
+    context.view.handleEvent(actionEvent('primary', 'tap', 2));
+
+    expect(context.actions).toEqual([
+      ['left', 0],
+      ['down', 0],
+      ['up', 0],
+      ['primary', 2],
     ]);
   });
 });
@@ -1096,6 +1495,90 @@ describe('resume controller', () => {
     clear();
     expect(store.getItem(zhenShaKey)).toBeNull();
     expect(store.getItem(otherKey)).not.toBeNull();
+  });
+
+  it('covers breakout and minesweeper ids with force writes and clears', () => {
+    const store = new MemoryStore();
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(100);
+    const breakoutKey = namespaced(runSaveStorageKey('breakout'));
+    const [mode, dailyDate, pending, write, clear] =
+      createResumeController<{ readonly score: number }>(
+        service(store),
+        'breakout',
+        undefined,
+        validState,
+      );
+
+    expect(mode).toBe('normal');
+    expect(dailyDate).toBeNull();
+    expect(pending).toBeNull();
+    expect(write({ score: 3 })).toBe(true);
+    expect(JSON.parse(store.getItem(breakoutKey) ?? '')).toMatchObject({
+      gameId: 'breakout',
+      savedAt: 100,
+      state: { score: 3 },
+    });
+    now.mockReturnValue(200);
+    expect(write({ score: 3 })).toBe(false);
+    expect(JSON.parse(store.getItem(breakoutKey) ?? '').savedAt).toBe(100);
+    expect(write({ score: 3 }, true)).toBe(true);
+    expect(JSON.parse(store.getItem(breakoutKey) ?? '').savedAt).toBe(200);
+    clear();
+    expect(store.getItem(breakoutKey)).toBeNull();
+    expect(write({ score: 3 })).toBe(true);
+    clear();
+
+    const validateMinesweeper = (
+      value: unknown,
+    ): { readonly elapsedMs: number } | null => {
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        'elapsedMs' in value &&
+        typeof (value as { readonly elapsedMs?: unknown }).elapsedMs ===
+          'number'
+      ) {
+        return {
+          elapsedMs: (value as { readonly elapsedMs: number }).elapsedMs,
+        };
+      }
+      return null;
+    };
+    const minesweeperKey = namespaced(runSaveStorageKey('minesweeper'));
+    const [msMode, msDate, msPending, msWrite, msClear] =
+      createResumeController<{ readonly elapsedMs: number }>(
+        service(store),
+        'minesweeper',
+        { seed: 1, config: { difficulty: 'normal' }, daily: '1970-01-03' },
+        validateMinesweeper,
+      );
+
+    expect(msMode).toBe('daily');
+    expect(msDate).toBe('1970-01-03');
+    expect(msPending).toBeNull();
+    expect(msWrite({ elapsedMs: 200 })).toBe(true);
+    expect(JSON.parse(store.getItem(minesweeperKey) ?? '')).toMatchObject({
+      gameId: 'minesweeper',
+      mode: 'daily',
+      daily: '1970-01-03',
+      state: { elapsedMs: 200 },
+    });
+    now.mockReturnValue(300);
+    expect(msWrite({ elapsedMs: 200 })).toBe(false);
+    expect(msWrite({ elapsedMs: 200 }, true)).toBe(true);
+    expect(JSON.parse(store.getItem(minesweeperKey) ?? '').savedAt).toBe(300);
+    const [, , pendingAfterRemount] = createResumeController<
+      { readonly elapsedMs: number }
+    >(
+      service(store),
+      'minesweeper',
+      { seed: 1, config: { difficulty: 'normal' }, daily: '1970-01-03' },
+      validateMinesweeper,
+    );
+    expect(pendingAfterRemount).toEqual({ elapsedMs: 200 });
+    msClear();
+    expect(store.getItem(minesweeperKey)).toBeNull();
   });
 });
 

@@ -57,21 +57,27 @@ import {
 export type SettlementGameId = ChallengeGameId & DailyGameId;
 
 /**
- * Sync the shared difficulty selector inside `root` so exactly the button
- * matching `difficulty` is pressed. Selector markup is game-specific, but the
- * `[data-testid="difficulty-selector"] [data-difficulty]` lookup and the
- * `aria-pressed` contract are shared.
+ * Sync a difficulty selector inside `root` so exactly the button matching
+ * `difficulty` is pressed, or none when `difficulty` is `null`.
+ *
+ * Selector markup is game-specific, but the `[data-difficulty]` buttons and
+ * the `aria-pressed` contract are shared. `selector` names the container that
+ * holds those buttons and defaults to `[data-testid="difficulty-selector"]`;
+ * a game whose preset group has another test id (for example Minesweeper's
+ * `[data-testid="difficulty-presets"]`) passes it explicitly. A custom board
+ * passes `null` so no preset stays pressed.
  */
-export function syncDifficultySelector(
+export const syncDifficultySelector = (
   root: ParentNode,
-  difficulty: BestScoreDifficulty,
-): void {
+  difficulty: string | null,
+  selector = '[data-testid="difficulty-selector"]',
+): void => {
   for (const button of root.querySelectorAll<HTMLButtonElement>(
-    '[data-testid="difficulty-selector"] [data-difficulty]',
+    selector + ' [data-difficulty]',
   )) {
     button.ariaPressed = `${button.dataset.difficulty === difficulty}`;
   }
-}
+};
 
 /**
  * Read one achievement snapshot, or `null` when the read fails.
@@ -81,28 +87,32 @@ export function syncDifficultySelector(
  * settlement feedback while the existing save, challenge and best-score paths
  * still proceed.
  */
-export function readAchievementSnapshot(
+export const readAchievementSnapshot = (
   storage: GameServices['storage'],
-): AchievementProgress | null {
-  return readAchievementProgressSnapshot(storage).progress;
-}
+): AchievementProgress | null =>
+  readAchievementProgressSnapshot(storage).progress;
 
 /**
  * Shared settlement action lifecycle for one mounted game view:
  * `[ensure, clear]`.
  *
- * `ensure(state, seed, config)` creates the settlement actions for the first
- * terminal sync of this round. Repeated calls for the same round are a no-op,
- * so the settlement time and every action stay pinned to the first call.
- * `seed` and `config` describe the round currently on screen and feed the
- * challenge link. `clear()` removes the finished round's actions when leaving
- * the terminal state.
+ * `ensure(state, seed, config, terminal?)` creates the settlement actions for
+ * the first sync of this settlement. Repeated calls while the same actions
+ * are mounted are a no-op, so the settlement time and every action stay pinned
+ * to the first call. `seed` and `config` describe the round currently on
+ * screen and feed the challenge link. `terminal` (default `true`) selects a
+ * terminal settlement; `false` describes a non-terminal settlement such as a
+ * cleared level, which renders only the save and challenge actions and skips
+ * the report-history, daily, extra-action and achievement work. `clear()`
+ * removes the actions when leaving the settlement state before a later
+ * outcome.
  */
 export type SettlementActions<TState> = readonly [
   ensure: (
     state: TState,
     seed: number,
     config: ChallengeStartConfig,
+    terminal?: boolean,
   ) => void,
   clear: () => void,
 ];
@@ -151,13 +161,18 @@ const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
  * - `createSaveAction` replaces the shared report-card save action; return
  *   `null` when the view already owns a static save control.
  * - `createExtraActions` adds more actions (links, replay buttons, ...) built
- *   at the same settlement time, after the report and daily writes.
+ *   at the same settlement time, after the report and daily writes. It is not
+ *   consulted for a non-terminal settlement, which renders only save and
+ *   challenge.
  * - `compactAchievement` renders the achievement feedback in compact layout.
  * - `actionOrder` lists the slots in DOM order. Slots not listed keep their
  *   default relative order after the listed ones. Defaults to `save`,
  *   `extra`, `achievement`, `challenge`; a view whose existing layout differs
- *   (for example challenge, extra, achievement) sets its order explicitly so
+ *   (for example save, challenge, achievement) sets its order explicitly so
  *   the shared controller reproduces it without moving nodes afterwards.
+ * - `skipAfterFailedRead` skips the after-write achievement snapshot when the
+ *   before-write snapshot failed, matching views that expect two achievement
+ *   reads instead of the default third read.
  *
  * Each custom factory is isolated: a throwing `createSaveAction` falls back to
  * the shared save action, a throwing `createExtraActions` adds no extra
@@ -168,19 +183,7 @@ export interface SettlementActionsOptions<TState> {
   readonly createExtraActions?: SettlementActionFactory<TState>;
   readonly compactAchievement?: boolean;
   readonly actionOrder?: readonly SettlementActionSlot[];
-}
-
-/** Normalize an action order to one entry per known slot, listed first. */
-function settlementActionOrder(
-  requested: readonly SettlementActionSlot[] | undefined,
-): readonly SettlementActionSlot[] {
-  const order: SettlementActionSlot[] = [];
-  for (const slot of [...(requested ?? []), ...DEFAULT_SETTLEMENT_ACTION_ORDER]) {
-    if (!order.includes(slot)) {
-      order.push(slot);
-    }
-  }
-  return order;
+  readonly skipAfterFailedRead?: boolean;
 }
 
 /**
@@ -191,9 +194,11 @@ function settlementActionOrder(
  *
  * The settlement time is sampled once on the first `ensure()` call, so the
  * save button, custom actions, report history, daily check-in, challenge link
- * and achievement feedback all describe the same instant. `clear()` removes
- * every action node this controller created; a later `ensure()` starts a
- * fresh settlement.
+ * and achievement feedback all describe the same instant. A non-terminal
+ * settlement (`ensure(..., false)`) still renders the save and challenge
+ * actions at that instant but never writes the report, daily check-in or
+ * achievements and never builds extra actions. `clear()` removes every action
+ * node this controller created; a later `ensure()` starts a fresh settlement.
  */
 export function createSettlementActions<TState>(
   gameId: SettlementGameId,
@@ -204,35 +209,27 @@ export function createSettlementActions<TState>(
   friendCard: ReportCard | null,
   options: SettlementActionsOptions<TState> = {},
 ): SettlementActions<TState> {
-  const elements: HTMLElement[] = [];
-
-  function clearSlots(): void {
-    for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
-      slots[slot].length = 0;
-    }
-  }
+  const { createSaveAction } = options;
+  let elements: HTMLElement[] = [];
 
   function clear(): void {
     elements.forEach((element) => element.remove());
-    elements.length = 0;
-    clearSlots();
+    elements = [];
+    for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
+      slots[slot] = [];
+    }
   }
 
   function addAction(
     slot: SettlementActionSlot,
     action: SettlementActionInput,
   ): void {
-    if (action === null || action === undefined) {
-      return;
-    }
-    if (Array.isArray(action)) {
-      for (const element of action) {
+    if (action != null) {
+      for (const element of Array.isArray(action) ? action : [action]) {
         if (element) {
           slots[slot].push(element);
         }
       }
-    } else {
-      slots[slot].push(action as HTMLElement);
     }
   }
 
@@ -243,11 +240,31 @@ export function createSettlementActions<TState>(
     challenge: [],
   };
 
-  function ensure(state: TState, seed: number, config: ChallengeStartConfig): void {
-    if (elements.length > 0) {
+  function addSaveAction(
+    context: SettlementActionContext<TState>,
+    summary: ReportCard,
+  ): void {
+    if (createSaveAction) {
+      try {
+        addAction('save', createSaveAction(context));
+        return;
+      } catch {
+        // A failed custom save action falls back to the shared save button.
+      }
+    }
+    slots.save.push(createReportSaveAction(summary, { announcer }).element);
+  }
+
+  function ensure(
+    state: TState,
+    seed: number,
+    config: ChallengeStartConfig,
+    terminal = true,
+  ): void {
+    if (elements.length) {
       return;
     }
-    clearSlots();
+    clear();
     const settledAt = new Date();
     const summary = toReportSummary(gameId, state, formatReportTimeLabel(settledAt));
     const context: SettlementActionContext<TState> = {
@@ -257,47 +274,43 @@ export function createSettlementActions<TState>(
       summary,
       settledAt,
     };
-    // Snapshot the achievement progress before the settlement writes so the
-    // feedback block lists exactly what this round unlocked. A failed read
-    // silently hides the feedback and never blocks the existing writes.
-    const achievementBefore = readAchievementSnapshot(storage);
-    if (options.createSaveAction) {
-      try {
-        addAction('save', options.createSaveAction(context));
-      } catch {
-        // A failed custom save action falls back to the shared save button.
-        slots.save.push(createReportSaveAction(summary, { announcer }).element);
+    // A non-terminal settlement (for example a cleared level) writes nothing:
+    // no report history, daily check-in, extra actions or achievement snapshot
+    // reads, only the save and challenge actions built below.
+    const achievementBefore = terminal
+      ? readAchievementSnapshot(storage)
+      : null;
+    addSaveAction(context, summary);
+    if (terminal) {
+      // Record the history before building the optional challenge action, so a
+      // link problem can never lose the finished run's report record.
+      recordReportCard(summary, storage, +settledAt);
+      if (dailyDate) {
+        recordDaily(dailyDate, gameId, summary, storage);
       }
-    } else {
-      slots.save.push(createReportSaveAction(summary, { announcer }).element);
-    }
-    // Record the history before building the optional challenge action, so a
-    // link problem can never lose the finished run's report record.
-    recordReportCard(summary, storage, settledAt.getTime());
-    if (dailyDate) {
-      recordDaily(dailyDate, gameId, summary, storage);
-    }
-    if (options.createExtraActions) {
       try {
-        addAction('extra', options.createExtraActions(context));
+        addAction('extra', options.createExtraActions?.(context));
       } catch {
         // A failed custom action factory never blocks the other actions.
       }
-    }
-    const achievementAfter = readAchievementSnapshot(storage);
-    if (
-      achievementBefore &&
-      achievementAfter &&
-      hasRecordedAchievementProgress(achievementAfter)
-    ) {
-      try {
-        slots.achievement.push(
-          createAchievementSettlement(achievementBefore, achievementAfter, {
-            compact: options.compactAchievement,
-          }),
-        );
-      } catch {
-        // A malformed achievement entry never blocks the other actions.
+      const achievementAfter =
+        achievementBefore || !options.skipAfterFailedRead
+          ? readAchievementSnapshot(storage)
+          : null;
+      if (
+        achievementBefore &&
+        achievementAfter &&
+        hasRecordedAchievementProgress(achievementAfter)
+      ) {
+        try {
+          slots.achievement.push(
+            createAchievementSettlement(achievementBefore, achievementAfter, {
+              compact: options.compactAchievement,
+            }),
+          );
+        } catch {
+          // A malformed achievement entry never blocks the other actions.
+        }
       }
     }
     slots.challenge.push(
@@ -309,7 +322,11 @@ export function createSettlementActions<TState>(
         friendCard,
       }).element,
     );
-    for (const slot of settlementActionOrder(options.actionOrder)) {
+    const order = new Set([
+      ...(options.actionOrder ?? []),
+      ...DEFAULT_SETTLEMENT_ACTION_ORDER,
+    ]);
+    for (const slot of order) {
       elements.push(...slots[slot]);
     }
     overlayActions.append(...elements);
@@ -346,7 +363,8 @@ export type BestScoreTracker = readonly [
 interface PendingBestWrite {
   readonly s: number;
   readonly d: BestScoreDifficulty;
-  readonly t: number;
+  /** Token of the latest round that requested or coalesced into this write. */
+  t: number;
 }
 
 /**
@@ -357,7 +375,9 @@ interface PendingBestWrite {
  * score: a stale round, tier switch, later score or destroyed view can never
  * overwrite the current HUD or new-record flag. An equal stored record is this
  * run's own write only when a successful write set it or its entry is still
- * pending; otherwise it is another tab's tie.
+ * pending; otherwise it is another tab's tie. A later round that reaches the
+ * same tier and score while a write is in flight coalesces into that write
+ * and shares its recorded ownership instead of queueing a duplicate.
  */
 export function createBestScoreTracker(
   storage: GameServices['storage'],
@@ -375,70 +395,17 @@ export function createBestScoreTracker(
   let destroyed: boolean | undefined;
   let pendingBestWrites: PendingBestWrite[] = [];
 
-  function applyBestScoreWrite(
+  const pendingBestWrite = (
     score: number,
     difficulty: BestScoreDifficulty,
-    token: number,
-    recorded: boolean,
-  ): void {
-    if (destroyed || difficulty !== tier) {
-      return;
-    }
-    const storedBest = readBestScore(storage, gameId, difficulty);
-    const stateScore = readScore();
-    // Defensive isolation for a stale round's settle: the score-mismatch path
-    // would reach the same final HUD and new-record state, but this guard also
-    // keeps the stale settle from touching this round's recorded score or
-    // clearing its optimistic new-record flag while this round's own write is
-    // still pending.
-    const sameRound = token === runToken;
-    if (sameRound && recorded && score > runRecordedBest) {
-      runRecordedBest = score;
-    }
-    if (sameRound && stateScore === score) {
-      if (storedBest > score) {
-        best = storedBest;
-        runRaisedBest = false;
-      } else {
-        // Another tab holds exactly this score, so only an own write raises it.
-        best = score;
-        runRaisedBest = recorded || storedBest < score;
-      }
-    } else {
-      // A higher score arrived while this write was queued, or a stale round's
-      // write settled: the stored record still wins when another tab raised it
-      // above the current score, while the in-flight write for the new maximum
-      // owns the new-record flag.
-      if (storedBest > best) {
-        best = storedBest;
-      }
-      if (storedBest > stateScore) {
-        runRaisedBest = false;
-      }
-    }
-    onChange();
-  }
-
-  function persistBestScore(
-    score: number,
-    difficulty: BestScoreDifficulty,
-    token: number,
-  ): void {
-    const pending: PendingBestWrite = { s: score, d: difficulty, t: token };
-    pendingBestWrites.push(pending);
-    const settle = (recorded: boolean): void => {
-      pendingBestWrites = pendingBestWrites.filter((write) => write !== pending);
-      applyBestScoreWrite(score, difficulty, token, recorded);
-    };
-    void recordBestScore(storage, gameId, difficulty, score).then(
-      settle,
-      () => settle(false),
-    );
-  }
+  ): PendingBestWrite | undefined =>
+    pendingBestWrites.filter(
+      (write) => write.d === difficulty && write.s === score,
+    )[0];
 
   function beginRound(
     difficulty: BestScoreDifficulty,
-    reread = false,
+    reread?: boolean,
   ): void {
     tier = difficulty;
     runToken += 1;
@@ -466,7 +433,54 @@ export function createBestScoreTracker(
       // every sync; the stored value stays authoritative across restarts.
       best = score;
       runRaisedBest = true;
-      persistBestScore(score, difficulty, runToken);
+      const pending = pendingBestWrite(score, difficulty);
+      if (pending) {
+        // A later round reaching the same tier and score reuses the in-flight
+        // write and shares ownership of its result, so it still claims the new
+        // record its own score raised instead of reading the old write as an
+        // external tie.
+        pending.t = runToken;
+        return;
+      }
+      const entry: PendingBestWrite = {
+        s: score,
+        d: difficulty,
+        t: runToken,
+      };
+      pendingBestWrites.push(entry);
+      const settle = (recorded: boolean): void => {
+        pendingBestWrites = pendingBestWrites.filter((write) => write !== entry);
+        if (destroyed || difficulty !== tier) {
+          return;
+        }
+        const stored = readBestScore(storage, gameId, difficulty);
+        const stateScore = readScore();
+        const ownsWrite = entry.t === runToken;
+        if (ownsWrite && recorded && score > runRecordedBest) {
+          runRecordedBest = score;
+        }
+        if (ownsWrite && stateScore === score) {
+          runRaisedBest =
+            stored <= score && (recorded || stored < score);
+          best = runRaisedBest ? score : stored;
+        } else {
+          // A higher score arrived while this write was queued, or a stale
+          // round's write settled: the stored record still wins when another
+          // tab raised it above the current score, while the in-flight write
+          // for the new maximum owns the new-record flag.
+          if (stored > best) {
+            best = stored;
+          }
+          if (stored > stateScore) {
+            runRaisedBest = false;
+          }
+        }
+        onChange();
+      };
+      void recordBestScore(storage, gameId, difficulty, score).then(
+        settle,
+        () => settle(false),
+      );
       return;
     }
     best = standingBest;
@@ -478,26 +492,17 @@ export function createBestScoreTracker(
       storedBest > score ||
       (storedBest === score &&
         runRecordedBest !== score &&
-        !pendingBestWrites.some(
-          (write) =>
-            write.t === runToken &&
-            write.d === difficulty &&
-            write.s === score,
-        ))
+        pendingBestWrite(score, difficulty)?.t !== runToken)
     ) {
       runRaisedBest = false;
     }
-  }
-
-  function isNewRecord(score: number): boolean {
-    return score > runStartBest && score > 0 && runRaisedBest;
   }
 
   return [
     () => best,
     beginRound,
     syncScore,
-    isNewRecord,
+    (score: number) => score > runStartBest && score > 0 && runRaisedBest,
     () => (destroyed = true),
   ];
 }
@@ -505,18 +510,32 @@ export function createBestScoreTracker(
 /** Action phases the gamepad view can route to the game's handler. */
 export type GamepadViewPhase = 'press' | 'release';
 
+/** Where the connection hint node is inserted relative to its anchor. */
+export type GamepadHintPlacement = 'before' | 'after' | 'append';
+
 /**
  * Optional gamepad view configuration:
  * - `hintTag` is the hint node's tag name (default `p`).
- * - `hintPlacement` is `before` (insert before the passed anchor, default) or
- *   `append` (use the passed anchor as the host and append the hint to it).
- * - `phases` selects the action phases delivered to `onAction`; defaults to
- *   `['press']`, preserving press-only consumers.
+ * - `hintPlacement` is `before` (insert before the passed anchor, default),
+ *   `after` (insert after the passed anchor) or `append` (use the passed
+ *   anchor as the host and append the hint to it).
+ * - `phases` selects what the runtime input means to the view; defaults to
+ *   `['press']`, preserving press-only consumers. Including `release` routes
+ *   held presses and their owned releases (the controller that pressed an
+ *   action owns its release even after the first controller changes).
+ * - `tap` treats a `tap` edge as a press fallback when no press edge was
+ *   delivered for it, and suppresses the paired tap after a press edge.
+ * - `first` returns the first connected controller index, or `null` when
+ *   none is connected. When provided, presses from any other controller are
+ *   ignored; a held action's release still reaches the controller that pressed
+ *   it.
  */
 export interface GamepadViewOptions {
   readonly hintTag?: string;
-  readonly hintPlacement?: 'before' | 'append';
+  readonly hintPlacement?: GamepadHintPlacement;
   readonly phases?: readonly GamepadViewPhase[];
+  readonly tap?: boolean;
+  readonly first?: () => number | null;
 }
 
 /**
@@ -525,9 +544,10 @@ export interface GamepadViewOptions {
  *
  * - `syncHint(connected)` reconciles the single connection hint with the
  *   connected state now.
- * - `handleEvent(event)` routes one runtime event; connection and phase
- *   semantics live here.
- * - `dispose()` removes the hint and ignores any later event.
+ * - `handleEvent(event)` routes one runtime event; connection, controller,
+ *   direction and phase semantics live here.
+ * - `dispose()` removes the hint, forgets held directions / handled presses
+ *   and ignores any later event.
  */
 export type GamepadView = readonly [
   syncHint: (connected: boolean) => void,
@@ -543,9 +563,10 @@ export type GamepadView = readonly [
  * nothing further while held; only the configured phases are routed (by
  * default `press` alone, so each edge fires once and the paired `tap` /
  * `release` edges are ignored). Pass `phases: ['press', 'release']` for a game
- * whose held action has distinct press and release phases. Connection events
- * always reconcile the hint. The caller keeps the one-line subscription with
- * its `gameId` filter and lifecycle signal, then forwards every event here.
+ * whose held action has distinct press and release phases, or set `tap` to
+ * treat tap-only input as a press fallback. Connection events always reconcile
+ * the hint. The caller keeps the one-line subscription with its `gameId`
+ * filter and lifecycle signal, then forwards every event here.
  */
 export function createGamepadView(
   hintAnchor: HTMLElement,
@@ -556,11 +577,16 @@ export function createGamepadView(
 ): GamepadView {
   let hintElement: HTMLElement | null = null;
   let disposed: boolean | undefined;
-  const hintTag = options.hintTag ?? 'p';
-  const hintPlacement = options.hintPlacement ?? 'before';
-  const phases = options.phases ?? ['press'];
+  const {
+    hintTag = 'p',
+    phases = ['press'],
+    tap,
+    first,
+  } = options;
+  /** Controller index that currently owns each held or handled action. */
+  const owners: Record<string, number | undefined> = {};
 
-  function syncHint(connected: boolean): void {
+  const syncHint = (connected: boolean): void => {
     if (hintText && connected) {
       if (!hintElement) {
         const hint = document.createElement(hintTag);
@@ -569,37 +595,53 @@ export function createGamepadView(
         hint.textContent = hintText;
         hintElement = hint;
       }
-      if (hintPlacement === 'append') {
-        hintAnchor.append(hintElement);
-      } else {
-        hintAnchor.before(hintElement);
-      }
+      hintAnchor[options.hintPlacement ?? 'before'](hintElement);
       return;
     }
     hintElement?.remove();
     hintElement = null;
-  }
+  };
 
-  function handleEvent(event: GamepadEvent): void {
+  const handleEvent = (event: GamepadEvent): void => {
     if (disposed) {
       return;
     }
     if (event.type === 'connection') {
-      syncHint(event.connectedIndices.length > 0);
-    } else if (
-      (event.phase === 'press' || event.phase === 'release') &&
-      phases.includes(event.phase)
-    ) {
-      onAction(event.action, event.index, event.phase);
+      return syncHint(event.connectedIndices.length > 0);
     }
-  }
+    let { index, action, phase } = event;
+    if (phase === 'release') {
+      // Release the action this view actually applied, even when a disconnect
+      // changed the first connected index before the edge.
+      if (owners[action] !== index) {
+        return;
+      }
+      owners[action] = -1;
+    } else if (phase === 'press' || tap) {
+      if (
+        (first && index !== first()) ||
+        (tap && owners[action] === index)
+      ) {
+        return;
+      }
+      owners[action] = index;
+      phase = 'press';
+    } else {
+      return;
+    }
+    if (phases.includes(phase as GamepadViewPhase)) {
+      onAction(action, index, phase);
+    }
+  };
 
-  function dispose(): void {
-    disposed = true;
-    syncHint(false);
-  }
-
-  return [syncHint, handleEvent, dispose];
+  return [
+    syncHint,
+    handleEvent,
+    () => {
+      disposed = true;
+      syncHint(false);
+    },
+  ];
 }
 
 /**
@@ -649,34 +691,36 @@ export function createResumeController<TState>(
     : null;
   let lastSavedFingerprint: string | null = null;
 
-  function write(state: TState, force = false): boolean {
-    if (!mode) {
-      return false;
-    }
-    const fingerprint = JSON.stringify(state);
-    if (!force && fingerprint === lastSavedFingerprint) {
-      return false;
-    }
-    const written = writeRunSave(storage, gameId, {
-      mode,
-      daily,
-      savedAt: Date.now(),
-      state,
-    });
-    if (written) {
-      lastSavedFingerprint = fingerprint;
-    }
-    return written;
-  }
-
-  function clear(): void {
-    if (mode) {
-      clearRunSave(storage, gameId);
-    }
-    lastSavedFingerprint = null;
-  }
-
-  return [mode, daily ?? null, pending, write, clear];
+  return [
+    mode,
+    daily ?? null,
+    pending,
+    (state: TState, force?: boolean): boolean => {
+      if (!mode) {
+        return false;
+      }
+      const fingerprint = JSON.stringify(state);
+      if (!force && fingerprint === lastSavedFingerprint) {
+        return false;
+      }
+      const written = writeRunSave(storage, gameId, {
+        mode,
+        daily,
+        savedAt: Date.now(),
+        state,
+      });
+      if (written) {
+        lastSavedFingerprint = fingerprint;
+      }
+      return written;
+    },
+    (): void => {
+      if (mode) {
+        clearRunSave(storage, gameId);
+      }
+      lastSavedFingerprint = null;
+    },
+  ];
 }
 
 /**
@@ -687,12 +731,12 @@ export function createResumeController<TState>(
  * saved round is waiting; otherwise all three revert to the ordinary ready
  * state without changing any copy or structure.
  */
-export function syncResumePrompt(
+export const syncResumePrompt = (
   active: boolean,
   primaryButton: HTMLButtonElement,
   discardButton: HTMLButtonElement,
   gameRoot: HTMLElement,
-): void {
+): void => {
   discardButton.hidden = !active;
   if (active) {
     primaryButton.dataset.testid = 'run-resume';
@@ -701,4 +745,4 @@ export function syncResumePrompt(
     delete primaryButton.dataset.testid;
     delete gameRoot.dataset.runSave;
   }
-}
+};
