@@ -27,7 +27,7 @@
  * single `{kind, row, col}` intent instead of a protocol message.
  */
 
-import type { ActionKind, RevealedBoard, RevealedCell } from '../types';
+import type { ActionKind, RevealedBoard } from '../types';
 import type {
   BoardActionBlockReason,
   BoardActionGate,
@@ -37,6 +37,13 @@ import type {
   OnlineBoardCellView,
   RoomClientPhase,
 } from './contracts';
+import {
+  cellContent,
+  cellLabel,
+  createClickSuppressor,
+  createRovingFocus,
+  onlineCellVisual,
+} from '../../board-shared';
 import './board.css';
 
 /** Long-press duration on a touchscreen before a flag intent is emitted. */
@@ -85,8 +92,6 @@ const BLOCK_MESSAGES: Readonly<Record<BoardActionBlockReason, string>> = {
   'cell-flagged': '这个格子已经插旗。',
   'awaiting-server': '这一步正在等待服务器确认。',
 };
-
-type CellVisual = 'hidden' | 'flagged' | 'revealed' | 'mine' | 'exploded';
 
 interface CellCoordinates {
   readonly row: number;
@@ -246,76 +251,6 @@ function normaliseContext(
   };
 }
 
-function visualFor(
-  cell: OnlineBoardCellView | undefined,
-  finalCell: RevealedCell | undefined,
-  ended: boolean,
-): CellVisual {
-  if (ended) {
-    if (!finalCell) {
-      if (cell?.revealed === true) {
-        return 'revealed';
-      }
-      return cell?.flagged === true ? 'flagged' : 'hidden';
-    }
-    if (finalCell.mine) {
-      if (finalCell.revealed) {
-        return 'exploded';
-      }
-      return finalCell.flagged ? 'flagged' : 'mine';
-    }
-    if (finalCell.revealed) {
-      return 'revealed';
-    }
-    return finalCell.flagged ? 'flagged' : 'hidden';
-  }
-  if (!cell) {
-    return 'hidden';
-  }
-  if (cell.revealed) {
-    return 'revealed';
-  }
-  return cell.flagged ? 'flagged' : 'hidden';
-}
-
-function cellContent(visual: CellVisual, adjacentMines: number): string {
-  switch (visual) {
-    case 'flagged':
-      return '⚑';
-    case 'mine':
-    case 'exploded':
-      return '✹';
-    case 'revealed':
-      return adjacentMines > 0 ? String(adjacentMines) : '';
-    case 'hidden':
-      return '';
-  }
-}
-
-function cellLabel(
-  row: number,
-  col: number,
-  visual: CellVisual,
-  adjacentMines: number,
-  endedMine: boolean,
-): string {
-  const position = `第 ${row + 1} 行第 ${col + 1} 列`;
-  switch (visual) {
-    case 'flagged':
-      return endedMine ? `${position}，已插旗，地雷` : `${position}，已插旗`;
-    case 'revealed':
-      return adjacentMines === 0
-        ? `${position}，已翻开，周围没有地雷`
-        : `${position}，已翻开，周围 ${adjacentMines} 颗雷`;
-    case 'mine':
-      return `${position}，地雷`;
-    case 'exploded':
-      return `${position}，踩中的地雷`;
-    case 'hidden':
-      return `${position}，未翻开`;
-  }
-}
-
 function isCoordinates(value: CellCoordinates | null): value is CellCoordinates {
   return value !== null;
 }
@@ -346,12 +281,11 @@ export function createBoardRenderer(
   let context: OnlineBoardContext | null = null;
   let onIntent: ((intent: BoardActionIntent) => void) | null = null;
   let flagMode = false;
-  let focusRow = 0;
-  let focusCol = 0;
   let longPress: LongPressGesture | null = null;
-  let suppressClickAt: CellCoordinates | null = null;
   let lastTouchAt = 0;
   const hintId = `online-board-hint-${(boardInstanceCounter += 1)}`;
+  const rovingFocus = createRovingFocus(() => cellButtons);
+  const clickSuppressor = createClickSuppressor();
 
   function cellButtonFrom(target: EventTarget | null): HTMLButtonElement | null {
     if (!(target instanceof Element) || grid === null) {
@@ -383,80 +317,8 @@ export function createBoardRenderer(
     }
   }
 
-  function clearSuppress(): void {
-    suppressClickAt = null;
-  }
-
-  /**
-   * Ignore the synthetic click for this touch gesture.
-   *
-   * There is deliberately no timeout: a finger can stay down well past the
-   * long-press threshold, so the release click may arrive seconds later. The
-   * token is scoped to the cell, cleared by the next pointerdown, and consumed
-   * by that cell's click; an unrelated tap is never swallowed.
-   */
-  function suppressNextClick(row: number, col: number): void {
-    suppressClickAt = { row, col };
-  }
-
   function isCellBlocked(button: HTMLButtonElement): boolean {
     return button.dataset.locked === 'true';
-  }
-
-  function applyRovingTabindex(): void {
-    for (let row = 0; row < cellButtons.length; row += 1) {
-      const buttons = cellButtons[row];
-      if (!buttons) {
-        continue;
-      }
-      for (let col = 0; col < buttons.length; col += 1) {
-        const button = buttons[col];
-        if (!button) {
-          continue;
-        }
-        button.tabIndex = row === focusRow && col === focusCol ? 0 : -1;
-      }
-    }
-  }
-
-  function focusCell(row: number, col: number): void {
-    const button = cellButtons[row]?.[col];
-    if (!button) {
-      return;
-    }
-    focusRow = row;
-    focusCol = col;
-    applyRovingTabindex();
-    button.focus();
-  }
-
-  function moveFocus(row: number, col: number, rowDelta: number, colDelta: number): void {
-    const rows = cellButtons.length;
-    const cols = cellButtons[0]?.length ?? 0;
-    let nextRow = row;
-    let nextCol = col;
-    for (let step = 0; step < rows + cols; step += 1) {
-      nextRow += rowDelta;
-      nextCol += colDelta;
-      if (nextRow < 0 || nextRow >= rows || nextCol < 0 || nextCol >= cols) {
-        return;
-      }
-      if (cellButtons[nextRow]?.[nextCol]) {
-        focusCell(nextRow, nextCol);
-        return;
-      }
-    }
-  }
-
-  function focusRowEdge(row: number, fromEnd: boolean): void {
-    const cols = cellButtons[0]?.length ?? 0;
-    for (let step = 0; step < cols; step += 1) {
-      const col = fromEnd ? cols - 1 - step : step;
-      if (cellButtons[row]?.[col]) {
-        focusCell(row, col);
-        return;
-      }
-    }
   }
 
   function emit(kind: ActionKind, row: number, col: number): boolean {
@@ -483,7 +345,7 @@ export function createBoardRenderer(
     // A rebuilt grid has different nodes; a pending hold must not flag a cell
     // in the new layout by its old coordinates.
     clearLongPress();
-    clearSuppress();
+    clickSuppressor.clear();
     const rows = Math.max(0, Math.floor(view.rows));
     const cols = Math.max(0, Math.floor(view.cols));
     grid.style.setProperty('--rows', String(rows));
@@ -520,10 +382,6 @@ export function createBoardRenderer(
     }
     grid.replaceChildren(...rowsFragment);
     cellButtons = nextButtons;
-    if (focusRow >= rows || focusCol >= cols) {
-      focusRow = 0;
-      focusCol = 0;
-    }
   }
 
   function refresh(): void {
@@ -559,7 +417,7 @@ export function createBoardRenderer(
         const cell = board.cells[row]?.[col];
         const finalCell = context.finalBoard?.[row]?.[col];
         const ended = context.finalBoard !== null;
-        const visual = visualFor(cell, finalCell, ended);
+        const visual = onlineCellVisual(cell, finalCell, ended);
         const adjacentMines = finalCell?.adjacentMines ?? cell?.adjacentMines ?? 0;
         const pending = context.finalBoard === null && cell?.pending === true;
         const revealGate = context.actionGate(row, col, 'reveal');
@@ -603,17 +461,15 @@ export function createBoardRenderer(
         button.textContent = cellContent(visual, adjacentMines);
         button.setAttribute(
           'aria-label',
-          cellLabel(row, col, visual, adjacentMines, finalCell?.mine === true),
+          cellLabel(row, col, visual, adjacentMines, {
+            flaggedMine: finalCell?.mine === true,
+            explodedWording: 'exploded',
+          }),
         );
       }
     }
 
-    const current = cellButtons[focusRow]?.[focusCol];
-    if (!current) {
-      focusRow = 0;
-      focusCol = 0;
-    }
-    applyRovingTabindex();
+    rovingFocus.apply();
     // The grid itself is not a tab stop: the roving cell keeps keyboard focus
     // and navigation working even while every cell is aria-disabled.
     grid.tabIndex = -1;
@@ -628,20 +484,17 @@ export function createBoardRenderer(
       if (flagButton.disabled) {
         return;
       }
-      clearSuppress();
+      clickSuppressor.clear();
       flagMode = !flagMode;
       refresh();
       return;
     }
-    if (suppressClickAt !== null) {
+    if (clickSuppressor.hasPending()) {
       const target = cellButtonFrom(event.target);
       const position = target === null ? null : coordinatesOf(target);
-      const sameCell =
-        position !== null &&
-        position.row === suppressClickAt.row &&
-        position.col === suppressClickAt.col;
-      clearSuppress();
-      if (sameCell) {
+      const suppressed = clickSuppressor.matches(position);
+      clickSuppressor.clear();
+      if (suppressed) {
         return;
       }
     }
@@ -674,14 +527,17 @@ export function createBoardRenderer(
     // long-press timer or the tap that flag mode already handles. Whichever
     // path owns the gesture must emit exactly once; the others only close the
     // native menu.
-    if (suppressClickAt !== null) {
+    if (clickSuppressor.hasPending()) {
       return;
     }
     const gesture = longPress;
     if (gesture !== null) {
       clearLongPress();
       if (emit('flag', gesture.row, gesture.col)) {
-        suppressNextClick(gesture.row, gesture.col);
+        clickSuppressor.suppressNextClick(gesture.pointerId, {
+          row: gesture.row,
+          col: gesture.col,
+        });
       }
       return;
     }
@@ -706,7 +562,7 @@ export function createBoardRenderer(
     lastTouchAt = event.pointerType === 'touch' ? Date.now() : 0;
     // A new press starts a new gesture; a stale release-click token from a
     // previous hold must not swallow it.
-    clearSuppress();
+    clickSuppressor.clear();
     if (event.pointerType !== 'touch') {
       return;
     }
@@ -733,7 +589,10 @@ export function createBoardRenderer(
       }
       longPress = null;
       if (emit('flag', gesture.row, gesture.col)) {
-        suppressNextClick(gesture.row, gesture.col);
+        clickSuppressor.suppressNextClick(gesture.pointerId, {
+          row: gesture.row,
+          col: gesture.col,
+        });
       }
     }, longPressMs);
     longPress = gesture;
@@ -774,27 +633,27 @@ export function createBoardRenderer(
     switch (event.key) {
       case 'ArrowLeft':
         event.preventDefault();
-        moveFocus(position.row, position.col, 0, -1);
+        rovingFocus.move(position.row, position.col, 0, -1);
         return;
       case 'ArrowRight':
         event.preventDefault();
-        moveFocus(position.row, position.col, 0, 1);
+        rovingFocus.move(position.row, position.col, 0, 1);
         return;
       case 'ArrowUp':
         event.preventDefault();
-        moveFocus(position.row, position.col, -1, 0);
+        rovingFocus.move(position.row, position.col, -1, 0);
         return;
       case 'ArrowDown':
         event.preventDefault();
-        moveFocus(position.row, position.col, 1, 0);
+        rovingFocus.move(position.row, position.col, 1, 0);
         return;
       case 'Home':
         event.preventDefault();
-        focusRowEdge(position.row, false);
+        rovingFocus.focusRowEdge(position.row, false);
         return;
       case 'End':
         event.preventDefault();
-        focusRowEdge(position.row, true);
+        rovingFocus.focusRowEdge(position.row, true);
         return;
       case 'f':
       case 'F':
@@ -817,16 +676,14 @@ export function createBoardRenderer(
     if (!isCoordinates(position)) {
       return;
     }
-    focusRow = position.row;
-    focusCol = position.col;
-    applyRovingTabindex();
+    rovingFocus.setCurrent(position.row, position.col);
   }
 
   function teardownShell(): void {
     controller?.abort();
     controller = null;
     clearLongPress();
-    clearSuppress();
+    clickSuppressor.clear();
     shell?.remove();
     shell = null;
     grid = null;
@@ -911,8 +768,7 @@ export function createBoardRenderer(
       context = null;
       onIntent = null;
       flagMode = false;
-      focusRow = 0;
-      focusCol = 0;
+      rovingFocus.reset();
     },
   };
 }

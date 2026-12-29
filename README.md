@@ -674,15 +674,15 @@ npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
 npm run test:unit    # 9890 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
-npm run check:budget # 通过，实际输出：
-# Entry JS: 97.28 KB (27.58 KB gzip)
-# All JS chunks: 179.98 KB gzip (2D game budget 180 KB)
-# CSS: 29.89 KB gzip
-# Zhen Sha view JS: zhen-sha-view-DQ3Xby42.js 16.74 KB gzip (per-game budget 35 KB)
-# Budget check OK: shell is engine-free and within the 2D download budget.
+npm run check:budget # 未通过（超预算），实际输出：
+# Entry JS: 97.23 KB (27.56 KB gzip)
+# All JS chunks: 180.22 KB gzip (2D game budget 180 KB)
+# CSS: 29.78 KB gzip
+# Zhen Sha view JS: zhen-sha-view-oI9pnHMh.js 16.51 KB gzip (per-game budget 35 KB)
+# Budget check failed: all JS chunks are 180.22 KB gzip, over the 180 KB 2D budget
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
-npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
+npm run score        # 未通过（check:budget 超预算；打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
 npm run test:e2e     # 704 passed（桌面 312 + 手机 200 + WebKit 192）
 ```
 

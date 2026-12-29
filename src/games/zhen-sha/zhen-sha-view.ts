@@ -1,37 +1,26 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
-import type { GamepadEvent } from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import {
-  hasRecordedAchievementProgress,
-  readAchievementProgressSnapshot,
-  type AchievementProgress,
-} from '../../share/achievements';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { createGhostLedger } from '../../share/ghost-ledger';
-import { gamepadHintFor } from '../../share/gamepad-controls';
+import {
+  gamepadHintFor,
+  type GamepadAction,
+} from '../../share/gamepad-controls';
 import {
   INTERACTIVE_FOCUS_SELECTOR,
   keyboardActionForCode,
   keyboardKeycapsFor,
 } from '../../share/keyboard-controls';
-import { formatReportTimeLabel } from '../../share/report-time';
-import { createAchievementSettlement } from '../achievement-settlement';
 import {
-  createChallengeSettlement,
-  type ChallengeSettlement,
-} from '../challenge-settlement';
-import { createGhostLinkAction, type GhostLinkAction } from '../ghost-link-action';
-import { recordDaily, recordReportCard } from '../report-record';
-import { toReportSummary } from '../report-summary';
-import {
-  clearRunSave,
-  readRunSave,
-  runSaveModeForStart,
-  writeRunSave,
-  type RunSaveExpected,
-} from '../../share/run-save';
+  createGamepadView,
+  createResumeController,
+  createSettlementActions,
+  type GamepadViewPhase,
+} from '../game-view-shared';
+import { createGhostLinkAction } from '../ghost-link-action';
+import type { ZhenShaReportState } from './report';
 import {
   FIXED_STEP_MS,
   MAX_HITS,
@@ -495,24 +484,24 @@ export function mountZhenSha(
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
   /**
-   * Local date key of the daily round this mount settles for. Captured once so
-   * a restart keeps writing the same date, and null for ordinary and challenge
-   * rounds, which never touch the daily check-in list.
+   * Shared resume-save entry: reads `zhen-sha.run` with the expected mode / day,
+   * owns the pending snapshot and persists unfinished rounds. Captured once so
+   * a restart keeps writing the same date; an ordinary / daily mount carries a
+   * mode, while challenge and ghost starts have mode `null` and never read,
+   * write or clear another round's resume key.
    */
-  const dailyDate = start?.daily ?? null;
-  const runMode = runSaveModeForStart(start);
-  const runExpected: RunSaveExpected | undefined =
-    runMode === 'daily'
-      ? { mode: 'daily', daily: dailyDate ?? undefined }
-      : runMode === 'normal'
-        ? { mode: 'normal' }
-        : undefined;
-  // Read once before the first tick. Challenge and ghost starts have no mode
-  // and never read, write or clear another round's resume key.
-  const savedRun =
-    runMode === null || runExpected === undefined
-      ? null
-      : readRunSave(services.storage, 'zhen-sha', parseZhenShaRunState, runExpected);
+  const [
+    runMode,
+    dailyDate,
+    initialPendingResume,
+    writeResume,
+    clearResume,
+  ] = createResumeController<ZhenShaRunState>(
+    services.storage,
+    'zhen-sha',
+    start,
+    parseZhenShaRunState,
+  );
   // The debug seam promises `seed + inputs` fully describes a run. Absolute
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
@@ -578,11 +567,11 @@ export function mountZhenSha(
 
   let lastStatus: ZhenShaStatus = engine.currentStatus;
   /** Whether the opening resume prompt is blocking the duel. */
-  let resumePending = savedRun !== null;
+  let resumePending = initialPendingResume !== null;
   /** Validated snapshot waiting behind the resume prompt. */
-  let pendingResumeState: ZhenShaRunState | null = savedRun?.state ?? null;
+  let pendingResumeState: ZhenShaRunState | null = initialPendingResume;
   /** Whether this duel has had its first effective input or tick. */
-  let runStarted = savedRun !== null;
+  let runStarted = initialPendingResume !== null;
   let resumePromptElement: HTMLElement | null = null;
   let resumePromptButton: HTMLButtonElement | null = null;
   let discardPromptButton: HTMLButtonElement | null = null;
@@ -593,8 +582,6 @@ export function mountZhenSha(
   let activeKeyboardCode: string | null = null;
   /** Controller index driving a held A press, so its release can end it. */
   let activeGamepadIndex: number | null = null;
-  /** The single connection hint, present only while a controller is connected. */
-  let gamepadHintElement: HTMLElement | null = null;
   let unsubscribeGamepad: (() => void) | null = null;
   let charged = false;
   let holdMs = 0;
@@ -606,21 +593,6 @@ export function mountZhenSha(
   let duelEvents: ZhenShaEvent[] = [];
   /** Created once when the duel ends; later frames never rebuild or redraw it. */
   let settlement: ZhenShaSettlement | null = null;
-  /**
-   * The "发起挑战" action for the current finished duel. It is kept across
-   * repeated terminal syncs so the link is created exactly once per round, and
-   * removed when the round leaves its result (restart, leaving, destroy).
-   */
-  let challengeSettlement: ChallengeSettlement | null = null;
-  /** The shared achievement feedback created with the same finished duel. */
-  let achievementSettlement: HTMLElement | null = null;
-  /**
-   * The recording settlement's ghost actions ("再打这个影子" + "复制幽灵链接")
-   * for the current recorded duel. Like the challenge action it is built once
-   * per settlement and removed when the round leaves its result; a replay never
-   * creates one because it records no local run.
-   */
-  let ghostSettlement: GhostLinkAction | null = null;
   /** Latest local-versus-ghost comparison; null while recording or playing. */
   let ghostComparison: GhostComparison | null = null;
   /** Latest ghost visibility decision, null while recording or without a body. */
@@ -650,6 +622,86 @@ export function mountZhenSha(
   let savingSeal = false;
   /** Bumped on restart so an in-flight save cannot announce over the new duel. */
   let duelGeneration = 0;
+
+  /**
+   * Shared settlement actions for the terminal overlay: the view's static
+   * "保存战绩符" stays in the markup (`createSaveAction` returns null), the
+   * ghost share actions ride on the extra slot, the achievement feedback uses
+   * compact layout, and the challenge action keeps its first position in the
+   * dynamically appended group. Report, daily and ghost-ledger writes and the
+   * settlement time all come from the shared controller.
+   */
+  const [ensureSettlement, clearSettlement] =
+    createSettlementActions<ZhenShaReportState>(
+      'zhen-sha',
+      services.storage,
+      overlayActions,
+      announcer,
+      dailyDate,
+      friendCard,
+      {
+        createSaveAction: () => null,
+        createExtraActions: ({ state: reportState, settledAt }) => {
+          if (reportState.status === 'playing') {
+            return null;
+          }
+          // Freeze the race at the same settlement instant. Recording builds
+          // the shareable run and its copy action; replay only verifies the
+          // replayed ghost and compares it, so it never records this duel.
+          const result: GhostRunResult = {
+            status: reportState.status,
+            elapsedMs: reportState.settlement.elapsedMs,
+            perfects: reportState.settlement.perfects,
+          };
+          // Freezing the recording can fail at the contract limit (RangeError)
+          // and verifying a replayed ghost can fail when it does not reproduce
+          // (GhostReplayError); only those contract failures drop the ghost run
+          // and hide the comparison. Any other error is a programming error and
+          // is rethrown here, matching `flushRecordedInputs`; the shared
+          // settlement controller isolates this extra-action factory so the
+          // seal, report and challenge action still remain settled and usable.
+          let finishedRun: GhostRun | null = null;
+          let ghostVerified = true;
+          if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
+            try {
+              finishedRun = ghostSession.finishLocal(result);
+            } catch (error) {
+              if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
+                throw error;
+              }
+              ghostVerified = false;
+              pendingRecordings = [];
+              if (ghostSession.mode === 'recording') {
+                ghostRecordingStopped = true;
+              }
+            }
+          }
+          ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
+          if (ghostComparison !== null) {
+            setText(ghostCompare, ghostComparison.label);
+            ghostCompare.hidden = false;
+          } else {
+            setText(ghostCompare, '');
+            ghostCompare.hidden = true;
+          }
+          if (ghostSession.mode !== 'recording' || finishedRun === null) {
+            return null;
+          }
+          // The record and the seal share one settlement instant, so the
+          // ledger entry is stamped with the same time as the report card.
+          // This is the only write: a replay never enters this branch, a failed
+          // freeze leaves `finishedRun` null, and a repeated terminal sync
+          // reuses the frozen settlement instead of settling again.
+          ghostLedger.append(finishedRun, settledAt.getTime());
+          // The action never throws for a codec rejection: an invalid or
+          // oversized recording returns a visible failure element instead, so
+          // the settlement only needs to append it.
+          return createGhostLinkAction(finishedRun).element;
+        },
+        compactAchievement: true,
+        actionOrder: ['save', 'challenge', 'extra', 'achievement'],
+      },
+    );
 
   /**
    * Queue one logical action and remember its effective absolute tick for the
@@ -784,124 +836,30 @@ export function mountZhenSha(
     lastStatus = state.status;
     if (state.status === 'playing') {
       closeSettlement();
-      clearChallengeSettlement();
-      clearAchievementSettlement();
-      clearGhostSettlement();
+      clearSettlement();
       ghostComparison = null;
       ghostCompare.hidden = true;
       overlay.hidden = true;
     } else {
-      clearResumableRun();
+      clearResume();
       overlay.hidden = false;
       if (settlement === null) {
         // One stamp per duel: the model freezes this snapshot and the whole
         // event list, the seal canvas is drawn exactly once and the same
         // settlement time labels and timestamps this duel's one history
-        // record. A daily start additionally writes the day's first check-in;
-        // the store's first-write-wins rule keeps a replay from changing it.
-        // The shared challenge action rides on the same summary, so its link
-        // always matches the recorded result card.
+        // record. The shared controller owns the report, daily, ghost-ledger
+        // and achievement writes and keeps every action pinned to that time.
+        // Calling it only while the settlement is created keeps the writes
+        // one-shot even if building an action throws before the shared
+        // controller records its elements.
         settlement = createSettlement(state, duelEvents);
-        const settledAt = new Date();
-        const summary = toReportSummary(
-          'zhen-sha',
-          { settlement, status: state.status },
-          formatReportTimeLabel(settledAt),
-        );
-        // Snapshot the achievement progress before this settlement advances
-        // it, so the shared feedback lists exactly the badges this round
-        // unlocked. A failed read silently hides the feedback instead of
-        // blocking the report, daily, seal, challenge or ghost writes/actions.
-        const achievementBefore = readAchievementSnapshot();
-        recordReportCard(summary, services.storage, settledAt.getTime());
-        if (dailyDate !== null) {
-          recordDaily(dailyDate, 'zhen-sha', summary, services.storage);
-        }
         stampSeal(settlement);
         showSettlement(settlement);
-        challengeSettlement = createChallengeSettlement({
-          gameId: 'zhen-sha',
-          seed: roundSeed,
-          config: roundConfig,
-          card: summary,
-          friendCard,
-        });
-        overlayActions.append(challengeSettlement.element);
-
-        // Freeze the race at the same instant. Recording builds the shareable
-        // run and its copy action; replay only verifies the replayed ghost and
-        // compares it, so it never offers to record this duel.
-        const result: GhostRunResult = {
-          status: state.status,
-          elapsedMs: state.elapsedMs,
-          perfects: state.perfects,
-        };
-        // Freezing the recording can fail at the contract limit (RangeError)
-        // and verifying a replayed ghost can fail when it does not reproduce
-        // (GhostReplayError). Neither may take down the local result page: the
-        // seal, report and challenge action are already settled, so drop only
-        // the ghost run. An unverified replay also hides the comparison, since
-        // that comparison would describe a run this device could not reproduce.
-        let finishedRun: GhostRun | null = null;
-        let ghostVerified = true;
-        if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
-          try {
-            finishedRun = ghostSession.finishLocal(result);
-          } catch (error) {
-            if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
-              throw error;
-            }
-            ghostVerified = false;
-            pendingRecordings = [];
-            if (ghostSession.mode === 'recording') {
-              ghostRecordingStopped = true;
-            }
-          }
-        }
-        ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
-        if (ghostComparison !== null) {
-          setText(ghostCompare, ghostComparison.label);
-          ghostCompare.hidden = false;
-        } else {
-          setText(ghostCompare, '');
-          ghostCompare.hidden = true;
-        }
-        if (ghostSession.mode === 'recording' && finishedRun !== null) {
-          // The record and the seal share one settlement instant, so the ledger
-          // entry is stamped with the same time as the report card. This is
-          // the only write: a replay never enters this branch, a failed freeze
-          // leaves `finishedRun` null, and a repeated terminal sync reuses the
-          // frozen settlement instead of settling again.
-          ghostLedger.append(finishedRun, settledAt.getTime());
-          // The action never throws for a codec rejection: an invalid or
-          // oversized recording returns a visible failure element instead, so
-          // the settlement only needs to append it.
-          ghostSettlement = createGhostLinkAction(finishedRun);
-          overlayActions.append(ghostSettlement.element);
-        }
-        // Every settlement write (report, daily, ghost ledger) has finished;
-        // read the progress afterwards and append one shared feedback block.
-        // A failed read silently hides the feedback without disturbing the
-        // existing save, challenge or ghost actions.
-        const achievementAfter =
-          achievementBefore === null ? null : readAchievementSnapshot();
-        if (
-          achievementBefore !== null &&
-          achievementAfter !== null &&
-          hasRecordedAchievementProgress(achievementAfter)
-        ) {
-          try {
-            const feedback = createAchievementSettlement(
-              achievementBefore,
-              achievementAfter,
-              { compact: true },
-            );
-            achievementSettlement = feedback;
-            overlayActions.append(feedback);
-          } catch {
-            achievementSettlement = null;
-          }
-        }
+        ensureSettlement(
+          { settlement, status: state.status },
+          roundSeed,
+          roundConfig,
+        );
       }
       if (state.status === 'won') {
         setText(overlayKicker, 'VICTORY');
@@ -953,62 +911,6 @@ export function mountZhenSha(
     setText(settlementElapsed, formatSettlementElapsed(model.elapsedMs));
     setText(settlementSlashes, `${model.slashes.length} 道`);
     setText(settlementBoss, `${model.boss.name} · 第 ${model.boss.phase} 阶段`);
-  }
-
-  /**
-   * Remove the finished duel's "发起挑战" action, if any, and reset the slot so
-   * the next terminal state builds a fresh link instead of appending a second
-   * button. Safe to call on every playing frame.
-   */
-  function clearChallengeSettlement(): void {
-    if (challengeSettlement === null) {
-      return;
-    }
-    challengeSettlement.element.remove();
-    challengeSettlement = null;
-  }
-
-  /**
-   * Read one achievement progress snapshot, or `null` when the read fails.
-   *
-   * A `failed` snapshot means the backing store could not be read, so the view
-   * hides the feedback rather than showing a misleading next-badge line. An
-   * unexpected throw is treated the same way so a broken read can never block
-   * the settlement.
-   */
-  function readAchievementSnapshot(): AchievementProgress | null {
-    try {
-      const snapshot = readAchievementProgressSnapshot(services.storage);
-      return snapshot.status === 'failed' ? null : snapshot.progress;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Remove the shared achievement feedback for the finished duel, if any, so a
-   * restart, route leave or destroy never leaves a stale feedback node behind.
-   */
-  function clearAchievementSettlement(): void {
-    if (achievementSettlement === null) {
-      return;
-    }
-    achievementSettlement.remove();
-    achievementSettlement = null;
-  }
-
-  /**
-   * Remove the recorded duel's ghost actions ("再打这个影子" +
-   * "复制幽灵链接"), if any, so the next terminal state builds a fresh run
-   * instead of appending a second pair. Safe to call on every playing frame and
-   * on restart, leave and destroy.
-   */
-  function clearGhostSettlement(): void {
-    if (ghostSettlement === null) {
-      return;
-    }
-    ghostSettlement.element.remove();
-    ghostSettlement = null;
   }
 
   /**
@@ -1176,20 +1078,13 @@ export function mountZhenSha(
     lastFrameMs = null;
   }
 
-  /** Remove only `zhen-sha.run`; challenge and ghost mounts never call it. */
-  function clearResumableRun(): void {
-    if (runMode === null) {
-      return;
-    }
-    clearRunSave(services.storage, 'zhen-sha');
-  }
-
   /**
    * Save the active duel, never before the first input or tick and never
    * while the resume prompt is waiting for a choice. A finished duel is cleared
-   * by {@link sync} before settlement actions are built.
+   * by {@link sync} before settlement actions are built. With `force` the same
+   * state is still rewritten, refreshing `savedAt` on destroy / page hide.
    */
-  function persistRun(): void {
+  function persistRun(force = false): void {
     if (runMode === null || resumePending || !runStarted) {
       return;
     }
@@ -1205,12 +1100,7 @@ export function mountZhenSha(
         .slice(-MAX_PERSISTED_DUEL_EVENTS)
         .map((event) => ({ ...event })),
     };
-    writeRunSave(services.storage, 'zhen-sha', {
-      mode: runMode,
-      ...(runMode === 'daily' && dailyDate !== null ? { daily: dailyDate } : {}),
-      savedAt: Date.now(),
-      state,
-    });
+    writeResume(state, force);
   }
 
   function removeResumePrompt(): void {
@@ -1277,7 +1167,7 @@ export function mountZhenSha(
     pendingResumeState = null;
     removeResumePrompt();
     if (restored === null) {
-      clearResumableRun();
+      clearResume();
       restart();
       return;
     }
@@ -1291,9 +1181,7 @@ export function mountZhenSha(
     resetPointer();
     flash = null;
     settlement = null;
-    clearChallengeSettlement();
-    clearAchievementSettlement();
-    clearGhostSettlement();
+    clearSettlement();
     ghostCompare.hidden = true;
     ghostCompare.textContent = '';
     duelGeneration += 1;
@@ -1314,7 +1202,7 @@ export function mountZhenSha(
     resumePending = false;
     pendingResumeState = null;
     removeResumePrompt();
-    clearResumableRun();
+    clearResume();
     restart();
   }
 
@@ -1439,50 +1327,38 @@ export function mountZhenSha(
   }
 
   /**
-   * Keep exactly one `gamepad-hint` in the gesture hints while any controller
-   * is connected, and restore the untouched DOM once every controller leaves.
+   * Shared gamepad view: the single `gamepad-hint` item while any controller
+   * is connected, and press / release routing mapped onto the same held-press
+   * lifecycle as pointer and keyboard input. A press / release drives block /
+   * charge / strike, Y runs the existing restart, and `tap` is ignored so a
+   * held action never double-fires. No DOM events are synthesised.
    */
-  function syncGamepadHint(connected: boolean): void {
-    if (!connected) {
-      gamepadHintElement?.remove();
-      gamepadHintElement = null;
-      return;
-    }
-    if (gamepadHintElement !== null || GAMEPAD_HINT === null) {
-      return;
-    }
-    const hint = document.createElement('li');
-    hint.className = 'zhen-sha-gamepad-hint';
-    hint.dataset.testid = 'gamepad-hint';
-    hint.textContent = GAMEPAD_HINT;
-    gestureHints.append(hint);
-    gamepadHintElement = hint;
-  }
+  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] = createGamepadView(
+    gestureHints,
+    'zhen-sha-gamepad-hint',
+    GAMEPAD_HINT,
+    handleGamepadAction,
+    { hintTag: 'li', hintPlacement: 'append', phases: ['press', 'release'] },
+  );
 
-  /**
-   * Map the shared gamepad contract onto the same press lifecycle as pointer
-   * and keyboard input: A press / release drives block / charge / strike, Y
-   * runs the existing restart, and `tap` is ignored so a held action never
-   * double-fires. No DOM events are synthesised for either action.
-   */
-  function onGamepadEvent(event: GamepadEvent): void {
+  function handleGamepadAction(
+    action: GamepadAction,
+    index: number,
+    phase: GamepadViewPhase,
+  ): void {
     if (!running) {
       return;
     }
-    if (event.type === 'connection') {
-      syncGamepadHint(event.connectedIndices.length > 0);
-      return;
-    }
-    if (event.action === 'restart') {
-      if (event.phase === 'press') {
+    if (action === 'restart') {
+      if (phase === 'press') {
         restart();
       }
       return;
     }
-    if (event.action !== 'primary') {
+    if (action !== 'primary') {
       return;
     }
-    if (event.phase === 'press') {
+    if (phase === 'press') {
       // Space / Enter keep native activation on interactive controls; A must
       // not start a duel press while focus sits on one of them either.
       if (
@@ -1494,12 +1370,12 @@ export function mountZhenSha(
         return;
       }
       pressSource = 'gamepad';
-      activeGamepadIndex = event.index;
+      activeGamepadIndex = index;
       beginPress();
     } else if (
-      event.phase === 'release' &&
+      phase === 'release' &&
       pressSource === 'gamepad' &&
-      activeGamepadIndex === event.index
+      activeGamepadIndex === index
     ) {
       endPress();
     }
@@ -1566,7 +1442,7 @@ export function mountZhenSha(
     if (resumePending) {
       return;
     }
-    clearResumableRun();
+    clearResume();
     runStarted = false;
     audio.unlock();
     audio.play('reset');
@@ -1583,9 +1459,7 @@ export function mountZhenSha(
     flash = null;
     duelEvents = [];
     settlement = null;
-    clearChallengeSettlement();
-    clearAchievementSettlement();
-    clearGhostSettlement();
+    clearSettlement();
     ghostCompare.hidden = true;
     ghostCompare.textContent = '';
     duelGeneration += 1;
@@ -1660,7 +1534,7 @@ export function mountZhenSha(
 
   function onVisibilityChange(): void {
     if (document.hidden) {
-      persistRun();
+      persistRun(true);
       resetPointer();
       stopLoop();
     } else if (!resumePending) {
@@ -1669,7 +1543,7 @@ export function mountZhenSha(
   }
 
   function onPageHide(): void {
-    persistRun();
+    persistRun(true);
     resetPointer();
     render();
   }
@@ -1699,7 +1573,7 @@ export function mountZhenSha(
     saveSealButton.removeEventListener('click', onSaveSeal);
     unsubscribeGamepad?.();
     unsubscribeGamepad = null;
-    syncGamepadHint(false);
+    disposeGamepadView();
   }
 
   stage.addEventListener('pointerdown', onPointerDown);
@@ -1717,8 +1591,8 @@ export function mountZhenSha(
   mountSignal.addEventListener('abort', onAbort, { once: true });
 
   render();
-  if (resumePending && savedRun !== null) {
-    showResumePrompt(savedRun.state);
+  if (resumePending && pendingResumeState !== null) {
+    showResumePrompt(pendingResumeState);
   }
   startLoop();
   if (services.gamepad !== undefined) {
@@ -1745,12 +1619,10 @@ export function mountZhenSha(
     destroyed = true;
     // Leaving the route flushes the latest active duel; settled, pre-start
     // and prompt-blocked duels are no-ops inside persistRun.
-    persistRun();
+    persistRun(true);
     running = false;
     closeSettlement();
-    clearChallengeSettlement();
-    clearAchievementSettlement();
-    clearGhostSettlement();
+    clearSettlement();
     teardownGhost();
     removeResumePrompt();
     resetPointer();

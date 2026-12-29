@@ -178,7 +178,7 @@ const FRAMEWORK_KEYWORDS = [
   '再打这个影子',
   'GHOST_REPLAY_LABEL',
   'ghostReplayHref',
-  'clearGhostSettlement',
+  'clearSettlement',
   'installNetworkProbe',
   'expectZeroNetwork',
   'tests/e2e/ghosts-cases.ts',
