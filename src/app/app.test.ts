@@ -5555,19 +5555,16 @@ describe('App shared page helpers', () => {
     );
   });
 
-  it('keeps a hostile unknown-route path as text in the route error and renders shared actions', async () => {
-    const hostilePath = 'no-such-%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E';
-    const { root } = await startAt(`#/${hostilePath}`);
+  it('renders the unknown-route hall action as a shared primary button without retry', async () => {
+    const { root } = await startAt('#/no-such-page');
 
     await vi.waitFor(() => {
       expect(root.querySelector('#view .route-error')).not.toBeNull();
     });
     const error = root.querySelector<HTMLElement>('#view .route-error');
-    expect(error?.querySelector('h1')?.textContent).toBe('没有找到这个页面');
-    expect(error?.textContent).toContain(`路由 #${hostilePath} 不存在。`);
-    // The interpolated hash is text, never decoded or parsed into an element
-    // or event handler attribute.
-    expect(error?.querySelector('img')).toBeNull();
+    // Interpolation escaping is covered by the untouched page-shared.test.ts.
+    // This case pins the action markup `renderRouteError` builds through
+    // `buttonMarkup`: a primary hall link and no retry branch.
     const actions = error?.querySelector<HTMLElement>('.route-error-actions');
     const hallLink = actions?.querySelector<HTMLAnchorElement>(
       'a.button.button--primary',
