@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { composePlaybookContent } from '../../scripts/generate-playbook';
+import { PLAYBOOK_GAMES_CONTENT } from '../../scripts/playbook/content/games';
+import { PLAYBOOK_SYSTEM_CONTENT } from '../../scripts/playbook/content/system';
+import { escapePlaybookHtml, renderPlaybookPage } from '../../scripts/playbook/render';
+import {
+  ACHIEVEMENT_CATALOG,
+  ACHIEVEMENT_TOTAL,
+} from '../../src/share/achievements';
+
+/**
+ * Content tests for the filled system chapters (#2166 t1).
+ *
+ * The generated playbook page must describe the current product facts:
+ * local `playground:v1:` storage, records/best scores, daily records, the 18
+ * catalogue achievements in order, ghosts, save export/import, settings and
+ * clear-local-data boundaries, plus the PWA offline/update semantics. Routes
+ * and cross-chapter links are ordinary anchors, and the page promises none of
+ * the unimplemented capabilities.
+ */
+
+const SYSTEM_CHAPTER_IDS = [
+  'system-daily',
+  'system-records',
+  'system-achievements',
+  'system-ghosts',
+  'system-save',
+  'system-settings',
+  'system-offline',
+] as const;
+
+const GAME_IDS = [
+  'snake',
+  'tetris',
+  '2048',
+  'breakout',
+  'minesweeper',
+  'zhen-sha',
+] as const;
+
+const REQUIRED_ROUTES = [
+  '#/daily',
+  '#/records',
+  '#/achievements',
+  '#/ghosts',
+  '#/settings',
+  '#/about',
+] as const;
+
+const SYSTEM_CONTENT = composePlaybookContent(
+  PLAYBOOK_GAMES_CONTENT,
+  PLAYBOOK_SYSTEM_CONTENT,
+);
+
+const HTML = renderPlaybookPage({ content: SYSTEM_CONTENT, basePath: '/' });
+
+/** Raw `href` attribute values in document order. */
+function extractHrefs(html: string): string[] {
+  return [...html.matchAll(/\shref="([^"]*)"/g)].map((match) => match[1] ?? '');
+}
+
+/** One chapter's rendered HTML, from its opening section to the next one. */
+function extractChapterHtml(html: string, chapterId: string): string {
+  const marker = `<section class="playbook-chapter" id="${chapterId}">`;
+  const start = html.indexOf(marker);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const next = html.indexOf(
+    '<section class="playbook-chapter"',
+    start + marker.length,
+  );
+  return html.slice(start, next === -1 ? undefined : next);
+}
+
+describe('playbook system chapter anchors and links', () => {
+  it('renders all seven system chapter anchors', () => {
+    for (const id of SYSTEM_CHAPTER_IDS) {
+      expect(HTML).toContain(`<section class="playbook-chapter" id="${id}">`);
+    }
+  });
+
+  it('links the required routes and game routes as ordinary anchors', () => {
+    const hrefs = extractHrefs(HTML);
+    for (const route of REQUIRED_ROUTES) {
+      expect(hrefs).toContain(route);
+      expect(HTML).toContain(`<a href="${route}">`);
+    }
+    for (const gameId of GAME_IDS) {
+      expect(hrefs).toContain(`#/games/${gameId}`);
+      expect(hrefs).toContain(`#game-${gameId}`);
+    }
+    expect(HTML).not.toContain('<button');
+  });
+
+  it('links every system chapter to another system chapter and to a game chapter or route', () => {
+    for (const chapterId of SYSTEM_CHAPTER_IDS) {
+      const chapterHtml = extractChapterHtml(HTML, chapterId);
+      const hrefs = extractHrefs(chapterHtml);
+      expect(
+        hrefs.some(
+          (href) => href.startsWith('#system-') && href !== `#${chapterId}`,
+        ),
+      ).toBe(true);
+      expect(
+        hrefs.some(
+          (href) => href.startsWith('#game-') || href.startsWith('#/games/'),
+        ),
+      ).toBe(true);
+    }
+  });
+});
+
+describe('playbook achievements chapter', () => {
+  const achievementsChapter = extractChapterHtml(
+    HTML,
+    'system-achievements',
+  );
+
+  it('lists all 18 catalogue badges in order with title, condition and target', () => {
+    expect(ACHIEVEMENT_TOTAL).toBe(18);
+    expect(ACHIEVEMENT_CATALOG).toHaveLength(18);
+    expect(achievementsChapter).toContain('18 枚徽章');
+    expect(achievementsChapter).toContain('X / 18');
+
+    // Titles and conditions appear in the exact catalogue order.
+    let cursor = 0;
+    for (const definition of ACHIEVEMENT_CATALOG) {
+      const title = escapePlaybookHtml(definition.title);
+      const condition = escapePlaybookHtml(definition.condition);
+      const titleAt = achievementsChapter.indexOf(title, cursor);
+      expect(titleAt).toBeGreaterThanOrEqual(0);
+      const conditionAt = achievementsChapter.indexOf(
+        condition,
+        titleAt + title.length,
+      );
+      expect(conditionAt).toBeGreaterThanOrEqual(0);
+      cursor = conditionAt + condition.length;
+    }
+
+    const rows = [
+      ...achievementsChapter.matchAll(
+        /<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g,
+      ),
+    ].map((match): [string, string, string] => [
+      match[1] ?? '',
+      match[2] ?? '',
+      match[3] ?? '',
+    ]);
+
+    expect(rows).toHaveLength(ACHIEVEMENT_CATALOG.length);
+    ACHIEVEMENT_CATALOG.forEach((definition, index) => {
+      const row = rows[index];
+      expect(row?.[0]).toBe(escapePlaybookHtml(definition.title));
+      expect(row?.[1]).toBe(escapePlaybookHtml(definition.condition));
+      expect(row?.[2]?.startsWith(`${definition.target} `)).toBe(true);
+    });
+  });
+
+  it('states that achievement progress is independent from report history', () => {
+    expect(achievementsChapter).toContain('playground:v1:achievement.progress');
+    expect(achievementsChapter).toContain('清空战绩只删 report.history');
+    expect(achievementsChapter).toContain('achievement.progress');
+  });
+});
+
+describe('playbook system facts', () => {
+  it('covers the documented records, best-score and daily facts', () => {
+    expect(HTML).toContain('最多保留 30 条');
+    expect(HTML).toContain('按内容去重');
+    expect(HTML).toContain('清空战绩只删 report.history');
+    expect(HTML).toContain('playground:v1:report.history');
+    expect(HTML).toContain('四款难度游戏');
+    expect(HTML).toContain('三档');
+    expect(HTML).toContain('共 12 个值');
+    expect(HTML).toContain(
+      'playground:v1:&lt;gameId&gt;.best.&lt;difficulty&gt;',
+    );
+
+    expect(HTML).toContain('playground:v1:daily.history');
+    expect(HTML).toContain('每天只记当天首条');
+    expect(HTML).toContain('重放不覆盖');
+    expect(HTML).toContain('连续天数');
+    expect(HTML).toContain('漏掉一天');
+  });
+
+  it('covers the documented ghost limits and save boundaries', () => {
+    expect(HTML).toContain('playground:v1:ghost.history');
+    expect(HTML).toContain('最多 20 条');
+    expect(HTML).toContain('32768');
+    expect(HTML).toContain('至少保留最新一条');
+
+    expect(HTML).toContain('playground:v1: 命名空间下的全部键');
+    expect(HTML).toContain('导入只做整份还原');
+    expect(HTML).toContain('不碰其它命名空间');
+  });
+
+  it('covers the settings defaults, clear-local-data boundary and PWA semantics', () => {
+    expect(HTML).toContain('playground:v1:settings.volume');
+    expect(HTML).toContain('playground:v1:settings.motion');
+    expect(HTML).toContain('playground:v1:settings.sound');
+    expect(HTML).toContain('音量 100');
+    expect(HTML).toContain('动画跟随系统');
+    expect(HTML).toContain('音效开');
+    expect(HTML).toContain('即时生效');
+
+    expect(HTML).toContain('二次确认');
+    expect(HTML).toContain('只删 playground:v1:');
+    expect(HTML).toContain('不清 Service Worker / Cache Storage');
+    expect(HTML).toContain('不删其它命名空间');
+
+    expect(HTML).toContain('PWA 离线预缓存');
+    expect(HTML).toContain('受控换班更新提示');
+    expect(HTML).toContain('刷新升级');
+    expect(HTML).toContain('skipWaiting');
+  });
+});
+
+describe('playbook generated page constraints', () => {
+  it('has no script, external URL or network API wording', () => {
+    expect(HTML).not.toMatch(/<script/i);
+    expect(HTML).not.toMatch(/https?:\/\//i);
+    expect(HTML).not.toMatch(/\bfetch\b/i);
+    expect(HTML).not.toMatch(/XMLHttpRequest/);
+  });
+
+  it('does not promise unimplemented capabilities', () => {
+    for (const forbidden of [
+      '账号',
+      '云同步',
+      '在线排行榜',
+      '推送',
+      '主题',
+      '字号',
+      '键位自定义',
+    ]) {
+      expect(HTML).not.toContain(forbidden);
+    }
+  });
+});
