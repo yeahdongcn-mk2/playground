@@ -506,7 +506,7 @@ describe('ghost wall escaping', () => {
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(formatReportTimeLabel\(/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(formatDuration\(/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(result\.label\)/);
-    expect(PAGE_SOURCE).toMatch(/escapeHtml\(view\.href\)/);
+    expect(PAGE_SOURCE).toMatch(/href:\s*view\.href,/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(String\(view\.at\)\)/);
   });
 
@@ -744,6 +744,53 @@ describe('ghost wall route lifetime', () => {
     expect(
       removeListener.mock.calls.some(([type]) => type === 'keydown'),
     ).toBe(true);
+  });
+});
+
+describe('ghost wall shared page helpers', () => {
+  it('imports the shared page helpers instead of keeping local copies', () => {
+    expect(PAGE_SOURCE).toMatch(
+      /import\s*\{[^}]*\brequireDocument\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    for (const helper of [
+      'requireDocument',
+      'sortedEntries',
+      'formatDuration',
+      'resultLabel',
+      'entryMarkup',
+      'listMarkup',
+      'emptyMarkup',
+      'actionsMarkup',
+      'liveRegionMarkup',
+      'announceStatus',
+    ]) {
+      expect(PAGE_SOURCE, `ghosts-page should use shared ${helper}`).toMatch(
+        new RegExp(`\\b${helper}\\b`),
+      );
+    }
+    expect(PAGE_SOURCE).not.toMatch(
+      /function\s+(?:requireDocument|isRenderableEntry|sortedEntries|formatDuration|entryMarkup|listMarkup|emptyMarkup|actionsMarkup|liveRegionMarkup|resultLabel)\s*\(/,
+    );
+  });
+
+  it('keeps report-only statuses unknown while delegating labels to the shared helper', () => {
+    const ended = {
+      game: 'zhen-sha',
+      at: NOW,
+      run: {
+        ...makeRun({ seed: 81 }),
+        result: { status: 'ended', elapsedMs: 1000, perfects: 0 },
+      },
+    } as unknown as GhostLedgerEntry;
+    const page = renderGhostsPage({
+      document,
+      signal: testSignal(),
+      ledger: { list: () => [ended], clear: vi.fn() },
+    });
+
+    const result = byTestId(page.element, 'ghosts-entry-result');
+    expect(result.textContent).toBe('结果未知');
+    expect(result.className).toContain('ghosts-page__result--unknown');
   });
 });
 

@@ -491,6 +491,27 @@ describe('daily page source constraints', () => {
     expect(source).not.toMatch(/window\s*\[/);
   });
 
+  it('reuses the shared page helpers instead of keeping local copies', () => {
+    expect(source).toMatch(
+      /import\s*\{[^}]*\brequireDocument\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    for (const helper of [
+      'requireDocument',
+      'formatNumber',
+      'resultLabel',
+      'canvasTextAlternative',
+      'actionsMarkup',
+    ]) {
+      expect(source, `daily-page should use shared ${helper}`).toMatch(
+        new RegExp(`\\b${helper}\\b`),
+      );
+    }
+    expect(source).not.toMatch(
+      /function\s+(?:requireDocument|formatNumber|resultLabel|canvasTextAlternative|actionsMarkup)\s*\(/,
+    );
+    expect(source).not.toContain('RESULT_LABELS');
+  });
+
   it('reuses the shared report-card renderer and imports its own stylesheet', () => {
     expect(source).toContain('drawReportCard');
     expect(source).toContain("import './daily-page.css'");
