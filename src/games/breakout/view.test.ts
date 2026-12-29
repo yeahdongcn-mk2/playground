@@ -5282,27 +5282,9 @@ describe('breakout shared view skeleton wiring', () => {
     'utf8',
   );
 
-  it('routes settlement, best score, resume, gamepad and difficulty state through game-view-shared', () => {
-    expect(viewSource).toContain("from '../game-view-shared'");
-    expect(viewSource).toContain('createSettlementActions<BreakoutSnapshot>(');
-    expect(viewSource).toContain("actionOrder: ['save', 'challenge', 'achievement']");
-    expect(viewSource).toContain('skipAfterFailedRead: true');
-    expect(viewSource).toContain('createBestScoreTracker(');
-    expect(viewSource).toContain('createResumeController<BreakoutStoredRunState>(');
-    expect(viewSource).toContain(
-      'syncResumePrompt(showResume, primaryButton, discardButton, gameRoot);',
-    );
-    expect(viewSource).toContain(
-      'syncDifficultySelector(root, currentDifficulty);',
-    );
-    expect(viewSource).toContain('createGamepadView(');
-    expect(viewSource).toContain("hintPlacement: 'after'");
-    expect(viewSource).toContain("phases: ['press', 'release']");
-    expect(viewSource).toContain('.subscribe(');
-    expect(viewSource).toContain("gameId: 'breakout'");
-    expect(viewSource).toContain("gamepadHintFor('breakout')");
-  });
-
+  // Explanatory guard only: runtime behaviour of the shared skeleton is covered
+  // by the settlement, best-score, resume, difficulty and gamepad tests in this
+  // file and gamepad.test.ts.
   it('drops the local duplicate implementations already owned by the shared module', () => {
     for (const removed of [
       'function ensureSettlementActions',
