@@ -106,8 +106,10 @@ function cacheFirst(event) {
  * The precache lookup is a manifest lookup, so it ignores `Vary` like the
  * other manifest entries. On a miss the fetched page is stored under its own
  * pathname rather than the shell key, so a different precached page can never
- * replace the installed shell. Only a navigation to the shell path itself can
- * refresh that entry. The offline shell fallback stays strict.
+ * replace the installed shell. Among precached page navigations, only a
+ * navigation to the shell path itself can refresh that entry; non-precached
+ * navigations use the shell strategy directly. The offline shell fallback
+ * stays strict.
  */
 function precachedNavigation(event, url) {
   return caches.match(url.pathname, { ignoreVary: true }).then(function (cached) {
