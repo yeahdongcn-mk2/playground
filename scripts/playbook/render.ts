@@ -63,46 +63,57 @@ const LINK_VALIDATION_ORIGIN = 'https://playbook.invalid';
 /** Visible label of the link back to the arcade hub. */
 const BACK_LINK_LABEL = '返回街机厅';
 
-/** Inline skeleton styles; no external stylesheet, font or asset reference. */
+/**
+ * Inline skeleton styles; no external stylesheet, font or asset reference.
+ *
+ * The palette is the app's dark theme (same tokens as `src/styles/app.css`)
+ * unconditionally, so the page is dark regardless of `prefers-color-scheme`.
+ * Narrow viewports (down to 320px) rely on `overflow-wrap` so titles, the
+ * table of contents and prose wrap instead of widening the page, while tables
+ * and code scroll horizontally inside their own wrappers.
+ */
 const STYLES = `:root {
-  color-scheme: light dark;
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --text: #1f2328;
-  --muted: #59636e;
-  --border: #d0d7de;
-  --accent: #0969da;
-  --note-bg: #fff8c5;
-  --note-border: #d4a72c;
-  --code-bg: #eef1f4;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1117;
-    --surface: #161b22;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --border: #30363d;
-    --accent: #58a6ff;
-    --note-bg: #2d2a1f;
-    --note-border: #9e7b1f;
-    --code-bg: #1f2630;
-  }
+  color-scheme: dark;
+  --bg: #070b14;
+  --bg-deep: #04070e;
+  --surface: #0b1220;
+  --surface-2: #0f1a2c;
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.26);
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #67e8f9;
+  --note-bg: rgba(34, 211, 238, 0.08);
+  --note-border: rgba(34, 211, 238, 0.5);
+  --code-bg: #0f1a2c;
 }
 * {
   box-sizing: border-box;
 }
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
 body {
   margin: 0;
+  min-height: 100vh;
   color: var(--text);
-  background: var(--bg);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(circle at 12% -10%, rgba(34, 211, 238, 0.16), transparent 34rem),
+    radial-gradient(circle at 92% 4%, rgba(240, 171, 252, 0.12), transparent 30rem),
+    radial-gradient(circle at 50% 120%, rgba(163, 230, 53, 0.05), transparent 40rem),
+    var(--bg);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   line-height: 1.7;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-font-smoothing: antialiased;
 }
 .playbook-header,
 .playbook-main {
   width: min(100%, 72rem);
+  max-width: 100%;
   margin: 0 auto;
   padding: 1.25rem;
 }
@@ -121,8 +132,10 @@ body {
   margin: 0.5rem 0 0;
   font-size: clamp(1.75rem, 4vw, 2.5rem);
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 .playbook-toc {
+  max-width: 100%;
   margin: 0 0 2rem;
   padding: 1rem 1.25rem;
   border: 1px solid var(--border);
@@ -141,6 +154,7 @@ body {
 }
 .playbook-toc a {
   color: var(--accent);
+  overflow-wrap: anywhere;
 }
 .playbook-chapter {
   margin: 0 0 2.5rem;
@@ -151,6 +165,7 @@ body {
   margin: 0.75rem 0 0.5rem;
   font-size: 1.5rem;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .playbook-summary {
   margin: 0 0 1rem;
@@ -164,9 +179,11 @@ body {
 .playbook-entry > h3 {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
+  overflow-wrap: anywhere;
 }
 .playbook-entry p {
   margin: 0.6rem 0;
+  overflow-wrap: anywhere;
 }
 .playbook-list,
 .playbook-links {
@@ -177,8 +194,10 @@ body {
   color: var(--accent);
 }
 .playbook-table-wrap {
+  max-width: 100%;
   margin: 0.75rem 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .playbook-table {
   width: 100%;
@@ -198,9 +217,11 @@ body {
   vertical-align: top;
 }
 .playbook-code {
+  max-width: 100%;
   margin: 0.75rem 0;
   padding: 0.75rem 1rem;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 0.5rem;
   background: var(--code-bg);
   font-size: 0.9rem;
@@ -215,14 +236,26 @@ body {
   border-left: 4px solid var(--note-border);
   border-radius: 0.25rem;
   background: var(--note-bg);
+  overflow-wrap: anywhere;
 }
 @media (max-width: 40rem) {
   .playbook-header,
   .playbook-main {
     padding: 0.9rem;
   }
+  .playbook-toc {
+    padding: 0.85rem 0.9rem;
+  }
+  .playbook-toc ol,
+  .playbook-toc ul {
+    padding-left: 1rem;
+  }
   .playbook-entry {
     padding-left: 0.75rem;
+  }
+  .playbook-table th,
+  .playbook-table td {
+    padding: 0.35rem 0.45rem;
   }
 }`;
 
