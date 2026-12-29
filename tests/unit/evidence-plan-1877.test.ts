@@ -464,11 +464,12 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
     // The After captures replay the historical 6bd508a4 / a4a8f037 product
     // tree from main baseline 3d82e8f6 plus after-product.patch. Its source
     // matches the current hint implementation: the shared contract still
-    // yields the captured copy, and the view renders exactly one `gamepad-hint`.
+    // yields the captured copy, and the shared gamepad view renders exactly one
+    // `gamepad-hint` from the hint copy the view passes it.
     expect(gamepadHintFor('zhen-sha'), 'shared zhen-sha hint copy').toBe(HINT_COPY);
     const currentView = readFileSync(join(ROOT, PINNED_FILES.view), 'utf8');
     expect(currentView, 'view imports the shared gamepad hint lookup').toContain(
-      "import { gamepadHintFor } from '../../share/gamepad-controls';",
+      "from '../../share/gamepad-controls'",
     );
     expect(currentView, 'view looks up zhen-sha in the shared contract').toContain(
       "const GAMEPAD_GAME_ID = 'zhen-sha';",
@@ -476,12 +477,22 @@ describe('evidence/plan-1877/t2 evidence guard', () => {
     expect(currentView, 'view derives its hint copy from gamepadHintFor').toContain(
       'const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);',
     );
+    expect(currentView, 'view mounts the shared gamepad view').toContain(
+      'createGamepadView(',
+    );
+    expect(currentView, 'view passes the shared hint copy').toContain(
+      'GAMEPAD_HINT,',
+    );
+    const sharedView = readFileSync(
+      join(ROOT, 'src/games/game-view-shared.ts'),
+      'utf8',
+    );
     expect(
-      currentView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
-      'view renders a single gamepad-hint test id',
+      sharedView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
+      'shared gamepad view renders a single gamepad-hint test id',
     ).toHaveLength(1);
-    expect(currentView, 'view renders the shared hint copy').toContain(
-      'hint.textContent = GAMEPAD_HINT;',
+    expect(sharedView, 'shared gamepad view renders the passed hint copy').toContain(
+      'hint.textContent = hintText;',
     );
   });
 
