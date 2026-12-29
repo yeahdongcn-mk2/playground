@@ -5532,8 +5532,18 @@ describe('App shared page helpers', () => {
     expect(APP_SOURCE).toMatch(
       /import\s*\{[^}]*\bbuttonMarkup\b[^}]*\}\s*from\s*'\.\/page-shared'/,
     );
-    for (const helper of ['buttonMarkup', 'html', 'liveRegionMarkup', 'rawHtml']) {
-      expect(APP_SOURCE, helper).toContain(helper);
+    // Assert call/tag syntax so an import left behind after reverting every
+    // call site cannot satisfy the check.
+    for (const [helper, callSite] of [
+      ['buttonMarkup', /\bbuttonMarkup\s*\(/],
+      ['html', /\bhtml`/],
+      ['liveRegionMarkup', /\bliveRegionMarkup\s*\(/],
+      ['rawHtml', /\brawHtml\s*\(/],
+    ] as const) {
+      expect(
+        APP_SOURCE,
+        `${helper} must be used at a call site, not only imported`,
+      ).toMatch(callSite);
     }
     expect(APP_SOURCE).not.toContain("notice.className = 'challenge-notice'");
     expect(APP_SOURCE).not.toContain("notice.setAttribute('role', 'status')");
@@ -5543,6 +5553,28 @@ describe('App shared page helpers', () => {
     expect(APP_SOURCE).not.toContain(
       '<button class="button button--ghost" type="button" data-action="retry">',
     );
+  });
+
+  it('keeps a hostile unknown-route path as text in the route error and renders shared actions', async () => {
+    const hostilePath = 'no-such-%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E';
+    const { root } = await startAt(`#/${hostilePath}`);
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('#view .route-error')).not.toBeNull();
+    });
+    const error = root.querySelector<HTMLElement>('#view .route-error');
+    expect(error?.querySelector('h1')?.textContent).toBe('没有找到这个页面');
+    expect(error?.textContent).toContain(`路由 #${hostilePath} 不存在。`);
+    // The interpolated hash is text, never decoded or parsed into an element
+    // or event handler attribute.
+    expect(error?.querySelector('img')).toBeNull();
+    const actions = error?.querySelector<HTMLElement>('.route-error-actions');
+    const hallLink = actions?.querySelector<HTMLAnchorElement>(
+      'a.button.button--primary',
+    );
+    expect(hallLink?.getAttribute('href')).toBe('#/');
+    expect(hallLink?.textContent).toBe('返回大厅');
+    expect(actions?.querySelector('[data-action="retry"]')).toBeNull();
   });
 });
 

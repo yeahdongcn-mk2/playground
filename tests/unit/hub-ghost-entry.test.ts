@@ -270,6 +270,30 @@ describe('hub local ghost entry', () => {
     expect(document.querySelector('#games')?.innerHTML).toBe(gamesSection);
   });
 
+  it('rejects negative or non-finite elapsedMs before any duration formatting', () => {
+    // The shared replay codec validates the run first; an entry with an
+    // invalid elapsedMs is omitted like any other unencodable run, so the
+    // duration formatter never receives it and no dead replay control is
+    // painted. This pins the invalid-input behavior the hub keeps through the
+    // shared `formatDuration` helper.
+    for (const elapsedMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const entry: GhostLedgerEntry = {
+        ...NEWER_ENTRY,
+        at: 3_000,
+        run: {
+          ...NEWER_RUN,
+          result: { ...NEWER_RUN.result, elapsedMs },
+        },
+      };
+      expect(ghostReplayHref(entry.run)).toBeNull();
+      const markup = renderWith(entry);
+      mount(markup);
+      expect(ghostBlock(), `elapsedMs=${String(elapsedMs)}`).toBeNull();
+      expect(markup).not.toContain('hub-ghost-duration');
+      expect(markup).not.toContain('用时未知');
+    }
+  });
+
   it('hides the block when the newest run cannot be encoded', () => {
     // The ledger's own reader would drop an invalid run, but the hub is also
     // handed an entry by a seam; an unencodable recording must not paint a

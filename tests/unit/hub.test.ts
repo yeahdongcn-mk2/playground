@@ -208,15 +208,20 @@ describe('hub shared page helpers', () => {
     expect(HUB_SOURCE).toMatch(
       /import\s*\{[^}]*\bbuttonMarkup\b[^}]*\}\s*from\s*'\.\/page-shared'/,
     );
-    for (const helper of [
-      'buttonMarkup',
-      'cardMarkup',
-      'formatCount',
-      'formatDuration',
-      'html',
-      'rawHtml',
-    ]) {
-      expect(HUB_SOURCE, helper).toContain(helper);
+    // Assert call/tag syntax so an import left behind after reverting every
+    // call site cannot satisfy the check.
+    for (const [helper, callSite] of [
+      ['buttonMarkup', /\bbuttonMarkup\s*\(/],
+      ['cardMarkup', /\bcardMarkup\s*\(/],
+      ['formatCount', /\bformatCount\s*\(/],
+      ['formatDuration', /\bformatDuration\s*\(/],
+      ['html', /\bhtml`/],
+      ['rawHtml', /\brawHtml\s*\(/],
+    ] as const) {
+      expect(
+        HUB_SOURCE,
+        `${helper} must be used at a call site, not only imported`,
+      ).toMatch(callSite);
     }
     expect(HUB_SOURCE).not.toContain('function formatCount');
     expect(HUB_SOURCE).not.toContain('function formatGhostDuration');
