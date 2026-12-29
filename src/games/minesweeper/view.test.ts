@@ -1115,6 +1115,19 @@ describe('minesweeper shared view skeleton wiring', () => {
     expect(viewSource).not.toContain('handledGamepadPresses');
     expect(viewSource).not.toContain('gamepadHintElement');
   });
+
+  it('reuses the shared debug helpers from view-runtime without local duplicates', () => {
+    expect(viewSource).toMatch(
+      /import \{[^}]*\babortError\b[^}]*\bdebugEnabled\b[^}]*\bdebugParams\b[^}]*\bnextSeed\b[^}]*\} from '\.\.\/view-runtime';/,
+    );
+    for (const local of [
+      'function debugEnabled(',
+      'function debugParams(',
+      'function nextSeed(',
+    ]) {
+      expect(viewSource, local).not.toContain(local);
+    }
+  });
 });
 
 describe('minesweeper gamepad controls', () => {
