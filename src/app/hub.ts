@@ -367,9 +367,10 @@ function renderDailyEntry(
 /**
  * Lobby entry to the local records page (`#/records`) with its record count.
  *
- * It shares the single secondary row above the featured card with the daily,
- * achievements and ghost-wall entries (see {@link renderSecondaryEntries}); the
- * row keeps the same 45.5px touch height the records link had alone. At 320x640
+ * It shares the `hero-secondary-entries` row above the featured card, built
+ * inline in {@link renderHub}, with the daily, achievements and ghost-wall
+ * entries; the row keeps the same 45.5px touch height the records link had
+ * alone. At 320x640
  * the row sits inside the first screen, before the featured card, and wraps
  * instead of scrolling. It stays a real anchor, so it is keyboard focusable and
  * can be opened in a new tab, and it reuses the shared button vocabulary
@@ -411,9 +412,10 @@ function renderAchievementsEntry(today: HubTodaySummary): string {
 /**
  * Lobby entry to the local ghost wall (`#/ghosts`).
  *
- * It joins the same row as the daily, records and achievements entries (see
- * {@link renderSecondaryEntries}). The ghost wall itself stays a lazy-loaded
- * page: the hub only builds the canonical `ghostsHref()`, so the entry chunk
+ * It joins the same `hero-secondary-entries` row as the daily, records and
+ * achievements entries, built inline in {@link renderHub}. The ghost wall
+ * itself stays a lazy-loaded page: the hub only builds the canonical
+ * `ghostsHref()`, so the entry chunk
  * never pulls in the wall's ledger projection or styles. The "本机幽灵" strip
  * is conditional on a saved run, but this link is not, so a player with an
  * empty ledger can still reach the wall's empty state. It stays a real anchor,
