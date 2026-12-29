@@ -21,3 +21,22 @@ export function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+/**
+ * Resolve an explicitly injected document, or fall back to the ambient one.
+ * `message` is thrown when no browser document exists. Callers that validate
+ * the candidate themselves can reuse this for the ambient lookup.
+ */
+export function resolveDocument(
+  candidate: Document | undefined,
+  message: string,
+): Document {
+  if (candidate !== undefined) {
+    return candidate;
+  }
+  const ambient = globalThis.document as Document | null | undefined;
+  if (ambient === undefined || ambient === null) {
+    throw new Error(message);
+  }
+  return ambient;
+}

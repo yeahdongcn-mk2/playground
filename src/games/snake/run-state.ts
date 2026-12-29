@@ -24,6 +24,7 @@ import {
   type SnakeEngineSnapshot,
 } from './engine';
 import type { SnakeScene, SnakeSceneTiming } from './scene';
+import { isPlainObject } from '../../core/validation';
 
 /** Complete unfinished-round state stored under `snake.run`. */
 export interface SnakeRunState {
@@ -45,20 +46,6 @@ export interface SnakeRunRestore {
 }
 
 const MAX_RUN_SEED = 0xffff_ffff;
-
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
 
 function isSnakeDifficulty(value: unknown): value is SnakeDifficulty {
   return (

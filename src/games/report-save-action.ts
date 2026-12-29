@@ -31,6 +31,7 @@ import {
 import { exportReportCardPng } from '../share/report-card-renderer';
 import { formatReportTimeLabel } from '../share/report-time';
 import './report-save-action.css';
+import { resolveDocument } from '../core/dom';
 
 export { formatReportTimeLabel };
 
@@ -81,13 +82,7 @@ export interface ReportSaveAction {
 
 /** The document the action uses when no explicit one is injected. */
 function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('保存战报需要在浏览器文档中创建');
-  }
-  return document;
+  return resolveDocument(candidate, '保存战报需要在浏览器文档中创建');
 }
 
 /** Default offscreen-canvas factory, bound to the action's document. */

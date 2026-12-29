@@ -17,7 +17,7 @@
  * chunk.
  */
 
-import { escapeHtml } from '../core/dom';
+import { escapeHtml, resolveDocument } from '../core/dom';
 
 /** Value an HTML attribute can carry. Boolean attributes render bare when true. */
 export type HtmlAttributeValue =
@@ -200,11 +200,7 @@ export function requireDocument(
     }
     return candidate;
   }
-  const ambient = globalThis.document as Document | null | undefined;
-  if (ambient === undefined || ambient === null) {
-    throw new Error(`${pageName}需要在浏览器文档中渲染`);
-  }
-  return ambient;
+  return resolveDocument(undefined, `${pageName}需要在浏览器文档中渲染`);
 }
 
 /* --------------------------------------------------------------------------

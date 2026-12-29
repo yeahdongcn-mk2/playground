@@ -6,6 +6,12 @@
  * replay/leaderboard feature) reuse them unchanged.
  */
 
+import { isRecord } from '../../core/validation';
+import {
+  createSeededRngWithOptions,
+  normalizeSeededRngState,
+} from '../seeded-rng';
+
 export type Direction = 'up' | 'right' | 'down' | 'left';
 
 export interface Cell {
@@ -140,19 +146,7 @@ function directionFromLayout(layout: readonly Cell[]): Direction {
 
 /** Small, fast, deterministic PRNG (mulberry32). */
 export function createSeededRng(seed: number): SnakeRng {
-  let state = seed >>> 0;
-  const rng = (() => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  }) as SnakeRng;
-  rng.getState = () => state;
-  rng.setState = (next: number) => {
-    state = normalizeRngState(next);
-  };
-  return rng;
+  return createSeededRngWithOptions(seed, { label: 'Snake RNG state' });
 }
 
 function isStatefulRng(rng: () => number): rng is SnakeRng {
@@ -160,16 +154,11 @@ function isStatefulRng(rng: () => number): rng is SnakeRng {
   return typeof candidate.getState === 'function' && typeof candidate.setState === 'function';
 }
 
-function normalizeRngState(value: unknown, label = 'Snake RNG state'): number {
-  if (
-    typeof value !== 'number' ||
-    !Number.isInteger(value) ||
-    value < 0 ||
-    value > 0xffffffff
-  ) {
-    throw new Error(`${label} must be a uint32.`);
-  }
-  return value;
+function normalizeRngState(
+  value: unknown,
+  label = 'Snake RNG state',
+): number {
+  return normalizeSeededRngState(value, label);
 }
 
 export class SnakeEngine {
@@ -581,10 +570,6 @@ interface ParsedSnakeSnapshot {
 
 const DIRECTION_NAMES = new Set<string>(Object.keys(DIRECTIONS));
 const STATUS_NAMES = new Set<string>(['ready', 'running', 'paused', 'gameover', 'won']);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function requireFiniteNumber(value: unknown, label: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {

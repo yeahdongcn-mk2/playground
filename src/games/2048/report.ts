@@ -21,6 +21,9 @@
 import {
   reportSummaryPlaceholder,
   type ReportSummaryAdapter,
+  isRecord,
+  isCount,
+  isTimeLabel,
 } from '../../share/report-summary';
 import {
   BOARD_SIZE,
@@ -45,19 +48,6 @@ interface SnapshotNumbers {
   readonly status: Game2048Status;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** True for a whole, non-negative count such as the score. */
-function isCount(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  );
-}
-
 /** True for a real engine tile: a power of two of at least 2. */
 function isTileValue(value: unknown): value is number {
   if (!isCount(value) || value < 2) {
@@ -73,10 +63,6 @@ function isStatus(value: unknown): value is Game2048Status {
     typeof value === 'string' &&
     (VALID_STATUSES as readonly string[]).includes(value)
   );
-}
-
-function isTimeLabel(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /** Map a final snapshot status to the shared result. */

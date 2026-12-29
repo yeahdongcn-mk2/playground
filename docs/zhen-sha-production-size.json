@@ -40,15 +40,15 @@
     },
     {
       "file": "report-card-adapter.ts",
-      "lines": 180
+      "lines": 159
     },
     {
       "file": "report.ts",
-      "lines": 86
+      "lines": 83
     },
     {
       "file": "settlement.ts",
-      "lines": 504
+      "lines": 485
     },
     {
       "file": "tutorial.ts",
@@ -63,5 +63,5 @@
       "lines": 989
     }
   ],
-  "total": 6261
+  "total": 6218
 }

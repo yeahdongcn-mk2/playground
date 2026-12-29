@@ -82,6 +82,9 @@ import {
 import {
   abortError,
   blurActiveElement,
+  debugEnabled,
+  debugParams,
+  nextSeed,
   queryAll,
   waitForReady,
 } from '../view-runtime';
@@ -238,10 +241,6 @@ const VIEW_HTML = `
 `;
 
 /** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
-function nextSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-}
-
 /** Resolve the four direction actions to a Snake turn, or null for buttons. */
 function gamepadDirectionFor(action: GamepadAction): Direction | null {
   return action === 'up' ||
@@ -1675,24 +1674,6 @@ export async function mountSnake(
       activeRuntime.destroy();
     },
   };
-}
-
-/** Test seam: enabled on the dev server, or with `?debug=1` in a build. */
-function debugEnabled(): boolean {
-  if (import.meta.env.DEV) {
-    return true;
-  }
-  const query = window.location.hash.split('?')[1];
-  return query ? new URLSearchParams(query).has('debug') : false;
-}
-
-/** Query string after the hash route, e.g. `#/games/snake?debug=1&food=11,10`. */
-function debugParams(): URLSearchParams {
-  const hash = window.location.hash;
-  const queryIndex = hash.indexOf('?');
-  return new URLSearchParams(
-    queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
-  );
 }
 
 /** Test seam used by Playwright to pin the next-fruit RNG deterministically. */

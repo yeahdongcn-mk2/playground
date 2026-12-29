@@ -8,6 +8,9 @@
  * machine.
  */
 
+import { isRecord } from '../../core/validation';
+import { createSeededRngWithOptions } from '../seeded-rng';
+
 export type TetrominoType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
 
 /** All seven pieces in their conventional display order. */
@@ -426,27 +429,7 @@ export interface ResumableRng {
 
 /** Small, fast, deterministic PRNG (mulberry32). */
 export function createSeededRng(seed: number): ResumableRng {
-  let state = seed >>> 0;
-  const rng = (() => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  }) as ResumableRng;
-
-  rng.getState = () => state;
-  rng.setState = (nextState: number) => {
-    if (
-      !Number.isInteger(nextState) ||
-      nextState < 0 ||
-      nextState > 0xffff_ffff
-    ) {
-      throw new Error('Seeded RNG state must be a uint32 integer.');
-    }
-    state = nextState >>> 0;
-  };
-  return rng;
+  return createSeededRngWithOptions(seed);
 }
 
 function isResumableRng(
@@ -1013,10 +996,6 @@ export function validateTetrisEngineSnapshot(
     level,
     gravityMs,
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isActivePlacementValid(

@@ -469,6 +469,26 @@ describe('daily page played state', () => {
   });
 });
 
+/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
+function sharedPageImports(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
+  )) {
+    for (const entry of match[1]?.split(',') ?? []) {
+      const name = entry
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name !== undefined && name.length > 0) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
 describe('daily page source constraints', () => {
   const source = readFileSync(join(REPO_ROOT, 'src/app/daily-page.ts'), 'utf8');
   const css = readFileSync(join(REPO_ROOT, 'src/app/daily-page.css'), 'utf8');
@@ -489,6 +509,32 @@ describe('daily page source constraints', () => {
     // that no code assigns it.
     expect(source).not.toMatch(/(?:window\.)?__playground\s*=/);
     expect(source).not.toMatch(/window\s*\[/);
+  });
+
+  it('reuses the shared page helpers instead of keeping local copies', () => {
+    const imports = sharedPageImports(source);
+    for (const helper of [
+      'requireDocument',
+      'formatNumber',
+      'resultLabel',
+      'canvasTextAlternative',
+      'actionsMarkup',
+    ]) {
+      expect(imports, `daily-page should import shared ${helper}`).toContain(
+        helper,
+      );
+      expect(
+        source,
+        `daily-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*\\(`));
+      expect(
+        source,
+        `daily-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
+      );
+    }
+    expect(source).not.toContain('RESULT_LABELS');
   });
 
   it('reuses the shared report-card renderer and imports its own stylesheet', () => {
