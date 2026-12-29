@@ -890,9 +890,15 @@ describe('best score tracker', () => {
     expect(store.getItem(KEY)).toBe('10');
     expect(context.tracker.best).toBe(10);
     expect(context.tracker.isNewRecord(10)).toBe(true);
+
+    // The reused write must remain owned by the round that reused it: a later
+    // sync of the same score (every render calls syncScore) must not mistake
+    // the settled write for another tab's equal record and clear the flag.
+    context.tracker.syncScore(10, 'normal');
+    expect(context.tracker.isNewRecord(10)).toBe(true);
   });
 
-  it('lets a coalesced round claim the record while a stale round keeps its own', async () => {
+  it("keeps the current round's new-record flag when a stale round's write settles late", async () => {
     const locks = new ManualLocks();
     const store = new MemoryStore();
     const context = setup(store, locks);
