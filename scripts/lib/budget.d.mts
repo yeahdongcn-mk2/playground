@@ -34,8 +34,9 @@ export function evaluateZhenShaViewChunks(
 /**
  * Measure a production build directory against every gzip budget.
  *
- * `dist/index.html` missing is fatal (the caller has not built yet). A stale or
- * renamed zhen-sha chunk is reported through `failures` so the CLI prints it in
- * the usual "Budget check failed" block and exits non-zero.
+ * `dist/index.html` or the entry script it references missing is fatal (the
+ * caller has not built yet). A stale or renamed zhen-sha chunk is reported
+ * through `failures` so the CLI prints it in the usual "Budget check failed"
+ * block and exits non-zero.
  */
 export function measureBudget(distDir?: string): BudgetReport;
