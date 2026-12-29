@@ -710,6 +710,52 @@ describe('settlement actions', () => {
     expect(achievementReads(false)).toBe(3);
     expect(achievementReads(true)).toBe(2);
   });
+
+  it('keeps the after achievement read when the before read succeeds with skipAfterFailedRead', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    const counting: KeyValueStore = {
+      getItem(key) {
+        if (key === namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY)) {
+          achievementReads += 1;
+        }
+        return originalGet(key);
+      },
+      setItem(key, value) {
+        store.setItem(key, value);
+      },
+      removeItem(key) {
+        store.removeItem(key);
+      },
+    };
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      service(counting),
+      overlayActions,
+      announcer,
+      null,
+      null,
+      { skipAfterFailedRead: true },
+    );
+
+    ensure(SETTLED_STATE, 42, { difficulty: 'normal' });
+
+    // before snapshot + recordReportCard's achievement play record + after
+    // snapshot: a successful before read never skips the after read.
+    expect(achievementReads).toBe(3);
+    expect(
+      overlayActions.querySelector('[data-testid="achievement-feedback"]'),
+    ).not.toBeNull();
+    expect(createReportHistory(service(store)).list()).toHaveLength(1);
+
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
 });
 
 describe('best score tracker', () => {
@@ -846,6 +892,44 @@ describe('best score tracker', () => {
     await flushPromises();
     expect(context.tracker.best).toBe(7);
     expect(context.tracker.isNewRecord(0)).toBe(false);
+  });
+
+  it('queues a same-score write for another difficulty while a write is in flight', async () => {
+    const locks = new ManualLocks();
+    const store = new MemoryStore();
+    const context = setup(store, locks);
+    context.tracker.beginRound('normal');
+    context.setScore(10);
+    context.tracker.syncScore(10, 'normal');
+    expect(locks.requests).toHaveLength(1);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+
+    // Reaching the same score on easy while normal's write is in flight must
+    // queue easy's own write instead of coalescing into normal's entry.
+    context.tracker.beginRound('easy', true);
+    context.setScore(10);
+    context.tracker.syncScore(10, 'easy');
+    expect(locks.requests).toHaveLength(2);
+    expect(context.tracker.best).toBe(10);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+
+    // Settling the old normal-tier write persists only normal's key and leaves
+    // easy's HUD and new-record state untouched.
+    locks.runNext();
+    await flushPromises();
+    expect(store.getItem(KEY)).toBe('10');
+    expect(store.getItem(EASY_KEY)).toBeNull();
+    expect(context.tracker.best).toBe(10);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+    expect(context.onChange).not.toHaveBeenCalled();
+
+    // Settling easy's write persists easy's record and updates the HUD.
+    locks.runNext();
+    await flushPromises();
+    expect(store.getItem(EASY_KEY)).toBe('10');
+    expect(context.tracker.best).toBe(10);
+    expect(context.tracker.isNewRecord(10)).toBe(true);
+    expect(context.onChange).toHaveBeenCalledTimes(1);
   });
 
   it('ignores write completions after destroy but still persists the write', async () => {
