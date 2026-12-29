@@ -38,6 +38,7 @@ import {
   type ZhenShaTimingOverride,
 } from './engine';
 import {
+  GhostReplayError,
   type GhostComparison,
   type GhostRaceDisplay,
   type GhostRaceState,
@@ -654,17 +655,20 @@ export function mountZhenSha(
           };
           // Freezing the recording can fail at the contract limit (RangeError)
           // and verifying a replayed ghost can fail when it does not reproduce
-          // (GhostReplayError). The shared settlement controller isolates this
-          // extra-action factory, so any failure drops only the ghost run: the
-          // seal, report and challenge action remain settled and usable. An
-          // unverified replay also hides the comparison, since it would
-          // describe a run this device could not reproduce.
+          // (GhostReplayError); only those contract failures drop the ghost run
+          // and hide the comparison. Any other error is a programming error and
+          // is rethrown here, matching `flushRecordedInputs`; the shared
+          // settlement controller isolates this extra-action factory so the
+          // seal, report and challenge action still remain settled and usable.
           let finishedRun: GhostRun | null = null;
           let ghostVerified = true;
           if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
             try {
               finishedRun = ghostSession.finishLocal(result);
-            } catch {
+            } catch (error) {
+              if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
+                throw error;
+              }
               ghostVerified = false;
               pendingRecordings = [];
               if (ghostSession.mode === 'recording') {
