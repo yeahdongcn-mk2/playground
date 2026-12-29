@@ -374,28 +374,17 @@ export class App {
       this.root.dataset.route = 'report';
       this.view.className = 'view view--report';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderReportLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载战报…');
 
-      let reportModule: typeof import('./report-page') | null = null;
-      try {
-        reportModule = await import('./report-page');
-      } catch (error) {
-        // A failed chunk import stays cached in the module map, so retrying
-        // this route in place cannot recover: reload the document instead.
-        if (token === this.renderToken) {
-          console.error('Failed to load the report page', error);
-          this.root.dataset.route = 'report';
-          this.renderRouteError(
-            '战报页面加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
-        return;
-      }
-
-      if (reportModule === null || token !== this.renderToken) {
+      // A failed chunk import stays cached in the module map, so retrying
+      // this route in place cannot recover: reload the document instead.
+      const reportModule = await this.loadPageModule(
+        token,
+        'report',
+        '战报页面',
+        () => import('./report-page'),
+      );
+      if (reportModule === null) {
         return;
       }
 
@@ -408,15 +397,7 @@ export class App {
       } catch (error) {
         // A render-time failure is not a chunk/network failure: keep the
         // in-place retry so a deterministic bug does not reload-loop.
-        if (token === this.renderToken) {
-          console.error('Failed to render the report page', error);
-          this.root.dataset.route = 'report';
-          this.renderRouteError(
-            '战报页面加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'report', '战报页面', error, false);
       }
       return;
     }
@@ -474,26 +455,15 @@ export class App {
       // import cannot overwrite a newer route.
       this.view.className = 'view view--daily';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderDailyLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载每日一局…');
 
-      let dailyModule: typeof import('./daily-page') | null = null;
-      try {
-        dailyModule = await import('./daily-page');
-      } catch (error) {
-        if (token === this.renderToken) {
-          console.error('Failed to load the daily page', error);
-          this.root.dataset.route = 'daily';
-          this.renderRouteError(
-            '每日一局加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
-        return;
-      }
-
-      if (dailyModule === null || token !== this.renderToken) {
+      const dailyModule = await this.loadPageModule(
+        token,
+        'daily',
+        '每日一局',
+        () => import('./daily-page'),
+      );
+      if (dailyModule === null) {
         return;
       }
 
@@ -511,15 +481,7 @@ export class App {
         document.title = `${page.title} · Playground Arcade`;
       } catch (error) {
         // A render-time failure is not a cached chunk failure: retry in place.
-        if (token === this.renderToken) {
-          console.error('Failed to render the daily page', error);
-          this.root.dataset.route = 'daily';
-          this.renderRouteError(
-            '每日一局加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'daily', '每日一局', error, false);
       }
       return;
     }
@@ -533,26 +495,15 @@ export class App {
       // import cannot overwrite a newer route or a stopped shell.
       this.view.className = 'view view--achievements';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderAchievementsLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载成就墙…');
 
-      let achievementsModule: typeof import('./achievements-page') | null = null;
-      try {
-        achievementsModule = await import('./achievements-page');
-      } catch (error) {
-        if (token === this.renderToken) {
-          console.error('Failed to load the achievements page', error);
-          this.root.dataset.route = 'achievements';
-          this.renderRouteError(
-            '成就墙加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
-        return;
-      }
-
-      if (achievementsModule === null || token !== this.renderToken) {
+      const achievementsModule = await this.loadPageModule(
+        token,
+        'achievements',
+        '成就墙',
+        () => import('./achievements-page'),
+      );
+      if (achievementsModule === null) {
         return;
       }
 
@@ -570,15 +521,7 @@ export class App {
         document.title = `${page.title} · Playground Arcade`;
       } catch (error) {
         // A render-time failure is not a cached chunk failure: retry in place.
-        if (token === this.renderToken) {
-          console.error('Failed to render the achievements page', error);
-          this.root.dataset.route = 'achievements';
-          this.renderRouteError(
-            '成就墙加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'achievements', '成就墙', error, false);
       }
       return;
     }
@@ -592,26 +535,15 @@ export class App {
       // overwrite a newer route or a stopped shell.
       this.view.className = 'view view--about';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderAboutLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载关于页…');
 
-      let aboutModule: typeof import('./about-page') | null = null;
-      try {
-        aboutModule = await import('./about-page');
-      } catch (error) {
-        if (token === this.renderToken) {
-          console.error('Failed to load the about page', error);
-          this.root.dataset.route = 'about';
-          this.renderRouteError(
-            '关于页加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
-        return;
-      }
-
-      if (aboutModule === null || token !== this.renderToken) {
+      const aboutModule = await this.loadPageModule(
+        token,
+        'about',
+        '关于页',
+        () => import('./about-page'),
+      );
+      if (aboutModule === null) {
         return;
       }
 
@@ -623,15 +555,7 @@ export class App {
         document.title = `${page.title} · Playground Arcade`;
       } catch (error) {
         // A render-time failure is not a cached chunk failure: retry in place.
-        if (token === this.renderToken) {
-          console.error('Failed to render the about page', error);
-          this.root.dataset.route = 'about';
-          this.renderRouteError(
-            '关于页加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'about', '关于页', error, false);
       }
       return;
     }
@@ -643,26 +567,15 @@ export class App {
       // with the render token so a late import cannot overwrite a newer route.
       this.view.className = 'view view--settings';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderSettingsLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载设置页…');
 
-      let settingsModule: typeof import('./settings-page') | null = null;
-      try {
-        settingsModule = await import('./settings-page');
-      } catch (error) {
-        if (token === this.renderToken) {
-          console.error('Failed to load the settings page', error);
-          this.root.dataset.route = 'settings';
-          this.renderRouteError(
-            '设置页加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
-        return;
-      }
-
-      if (settingsModule === null || token !== this.renderToken) {
+      const settingsModule = await this.loadPageModule(
+        token,
+        'settings',
+        '设置页',
+        () => import('./settings-page'),
+      );
+      if (settingsModule === null) {
         return;
       }
 
@@ -689,15 +602,7 @@ export class App {
       } catch (error) {
         this.destroyCurrentSettingsRoute();
         // A render-time failure is not a cached chunk failure: retry in place.
-        if (token === this.renderToken) {
-          console.error('Failed to render the settings page', error);
-          this.root.dataset.route = 'settings';
-          this.renderRouteError(
-            '设置页加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'settings', '设置页', error, false);
       }
       return;
     }
@@ -711,7 +616,7 @@ export class App {
       // route.
       this.view.className = 'view view--records';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderRecordsLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载战绩册…');
 
       // Register the page-level controller before the lazy import so every
       // later route leave (hashchange, another renderRoute, stop() or
@@ -725,23 +630,12 @@ export class App {
       try {
         recordsModule = await import('./records-page');
       } catch (error) {
-        if (token === this.renderToken) {
-          this.destroyCurrentRecordsRoute();
-          console.error('Failed to load the records page', error);
-          this.root.dataset.route = 'records';
-          this.renderRouteError(
-            '战绩册加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
+        this.pageFailed(token, 'records', '战绩册', error, true, () => this.destroyCurrentRecordsRoute());
         return;
       }
-
+      // A route that superseded this import already aborted its controller
+      // through destroyCurrentRoute(); do not abort the newer route's one.
       if (recordsModule === null || token !== this.renderToken) {
-        // A route that superseded this import already aborted its controller
-        // through destroyCurrentRoute(); do not abort the newer route's one.
         return;
       }
 
@@ -768,16 +662,7 @@ export class App {
         document.title = `${page.title} · Playground Arcade`;
       } catch (error) {
         // A render-time failure is not a cached chunk failure: retry in place.
-        if (token === this.renderToken) {
-          this.destroyCurrentRecordsRoute();
-          console.error('Failed to render the records page', error);
-          this.root.dataset.route = 'records';
-          this.renderRouteError(
-            '战绩册加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'records', '战绩册', error, false, () => this.destroyCurrentRecordsRoute());
       }
       return;
     }
@@ -791,7 +676,7 @@ export class App {
       // route or a stopped shell.
       this.view.className = 'view view--ghosts';
       this.view.setAttribute('aria-busy', 'true');
-      this.view.innerHTML = renderGhostsLoading();
+      this.view.innerHTML = renderLoadingStatus('正在加载幽灵墙…');
 
       // Register the page-level controller before the lazy import so every
       // later route leave (hashchange, another renderRoute, stop() or
@@ -805,23 +690,12 @@ export class App {
       try {
         ghostsModule = await import('./ghosts-page');
       } catch (error) {
-        if (token === this.renderToken) {
-          this.destroyCurrentGhostsRoute();
-          console.error('Failed to load the ghosts page', error);
-          this.root.dataset.route = 'ghosts';
-          this.renderRouteError(
-            '幽灵墙加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-            () => this.reload(),
-          );
-        }
+        this.pageFailed(token, 'ghosts', '幽灵墙', error, true, () => this.destroyCurrentGhostsRoute());
         return;
       }
-
+      // A route that superseded this import already aborted its controller
+      // through destroyCurrentRoute(); do not abort the newer route's one.
       if (ghostsModule === null || token !== this.renderToken) {
-        // A route that superseded this import already aborted its controller
-        // through destroyCurrentRoute(); do not abort the newer route's one.
         return;
       }
 
@@ -833,23 +707,14 @@ export class App {
         document.title = `${page.title} · Playground Arcade`;
       } catch (error) {
         // A render-time failure is not a cached chunk failure: retry in place.
-        if (token === this.renderToken) {
-          this.destroyCurrentGhostsRoute();
-          console.error('Failed to render the ghosts page', error);
-          this.root.dataset.route = 'ghosts';
-          this.renderRouteError(
-            '幽灵墙加载失败',
-            '请检查网络后重试，或先返回大厅。',
-            true,
-          );
-        }
+        this.pageFailed(token, 'ghosts', '幽灵墙', error, false, () => this.destroyCurrentGhostsRoute());
       }
       return;
     }
 
     if (route.kind === 'online') {
       this.view.className = 'view view--game';
-      this.view.innerHTML = renderRouteLoading('联机扫雷');
+      this.view.innerHTML = renderLoadingStatus('正在加载「联机扫雷」…');
       document.title = '联机扫雷 · Playground Arcade';
 
       const controller = new AbortController();
@@ -973,7 +838,7 @@ export class App {
 
     const mountPoint = document.createElement('div');
     mountPoint.className = 'game-mount';
-    mountPoint.innerHTML = renderRouteLoading(game.meta.title);
+    mountPoint.innerHTML = renderLoadingStatus(`正在加载「${game.meta.title}」…`);
     // Keep notices outside the game mount: the game replaces its own
     // container's contents, so a notice inside it would disappear on mount.
     this.view.replaceChildren(...notices, mountPoint);
@@ -1023,6 +888,57 @@ export class App {
       return;
     }
     this.view.focus({ preventScroll: true });
+  }
+
+  /**
+   * Import one lazy page chunk for the current render token and report a chunk
+   * failure through the shared error path. Returns null when the route was
+   * superseded or the import failed.
+   */
+  private async loadPageModule<M>(
+    token: number,
+    id: string,
+    label: string,
+    load: () => Promise<M>,
+    cleanup?: () => void,
+  ): Promise<M | null> {
+    let pageModule: M | null;
+    try {
+      pageModule = await load();
+    } catch (error) {
+      this.pageFailed(token, id, label, error, true, cleanup);
+      return null;
+    }
+    if (pageModule === null || token !== this.renderToken) {
+      return null;
+    }
+    return pageModule;
+  }
+
+  /**
+   * Paint one shared lazy-page failure: chunk import failures reload the
+   * document, render failures retry the route in place.
+   */
+  private pageFailed(
+    token: number,
+    id: string,
+    label: string,
+    error: unknown,
+    reload: boolean,
+    cleanup?: () => void,
+  ): void {
+    if (token !== this.renderToken) {
+      return;
+    }
+    cleanup?.();
+    console.error(`Failed to ${reload ? 'load' : 'render'} the ${id} page`, error);
+    this.root.dataset.route = id;
+    this.renderRouteError(
+      `${label}加载失败`,
+      '请检查网络后重试，或先返回大厅。',
+      true,
+      reload ? () => this.reload() : undefined,
+    );
   }
 
   private renderRouteError(
@@ -1161,12 +1077,9 @@ function createRouteNotice(testId: string, content: string): HTMLElement {
     className: 'challenge-notice',
     testId,
   });
-  const notice = template.content.firstElementChild;
-  if (notice === null) {
-    throw new Error('live region markup did not render a notice element');
-  }
+  const notice = template.content.firstElementChild as HTMLElement;
   notice.innerHTML = content;
-  return notice as HTMLElement;
+  return notice;
 }
 
 /**
@@ -1252,80 +1165,6 @@ function renderGhostNotice(reason: GhostRouteInvalidReason): HTMLElement {
     'ghost-notice',
     html`<strong>幽灵链接不可用</strong><span>${GHOST_INVALID_REASON[reason]}，本局未加载幽灵。</span>`,
   );
-}
-
-function renderRouteLoading(title: string): string {
-  return renderLoadingStatus(`正在加载「${title}」…`);
-}
-
-/**
- * Loading placeholder for the lazily imported report page.
- *
- * The copy is static, so a hostile deep link cannot inject markup into the
- * status region before the page validates it.
- */
-function renderReportLoading(): string {
-  return renderLoadingStatus('正在加载战报…');
-}
-
-/**
- * Loading placeholder for the lazily imported records page.
- *
- * The copy is static, so the status region cannot echo a hostile hash before
- * the page reads local storage.
- */
-function renderRecordsLoading(): string {
-  return renderLoadingStatus('正在加载战绩册…');
-}
-
-/**
- * Loading placeholder for the lazily imported ghost wall.
- *
- * The copy is static, so the status region cannot echo a hostile hash before
- * the page reads the local ledger.
- */
-function renderGhostsLoading(): string {
-  return renderLoadingStatus('正在加载幽灵墙…');
-}
-
-/**
- * Loading placeholder for the lazily imported daily page.
- *
- * The copy is static, so no route input can reach the status region before
- * the page resolves today's rotation from the injected clock.
- */
-function renderDailyLoading(): string {
-  return renderLoadingStatus('正在加载每日一局…');
-}
-
-/**
- * Loading placeholder for the lazily imported achievements page.
- *
- * The copy is static, so the status region never echoes the hash before the
- * page renders the read-only achievement wall.
- */
-function renderAchievementsLoading(): string {
-  return renderLoadingStatus('正在加载成就墙…');
-}
-
-/**
- * Loading placeholder for the lazily imported about page.
- *
- * The copy is static, so the status region never echoes the hash before the
- * page renders its own sections.
- */
-function renderAboutLoading(): string {
-  return renderLoadingStatus('正在加载关于页…');
-}
-
-/**
- * Loading placeholder for the lazily imported settings page.
- *
- * The copy is static, so the status region never echoes the hash before the
- * page reads the shared settings contract.
- */
-function renderSettingsLoading(): string {
-  return renderLoadingStatus('正在加载设置页…');
 }
 
 /** One Chinese status region shared by the game, report, records, ghost wall, daily, achievements, about and settings loading states. */

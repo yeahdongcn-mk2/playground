@@ -1196,3 +1196,16 @@ describe('announceStatus, announceAlert and announce', () => {
     pair.alert.textContent = 'old alert';
   }
 });
+
+describe('diagnostic messages', () => {
+  it('keeps concise messages for representative invalid inputs', () => {
+    expect(() =>
+      buttonMarkup({ content: 'x', variant: 'bogus' as never }),
+    ).toThrow('invalid variant');
+    expect(() =>
+      listMarkup({ className: 'x', items: [], item: 'nope' as never }),
+    ).toThrow('expected function');
+    expect(() => requireDocument({} as never)).toThrow('invalid document');
+    expect(() => failure('' as never, 'reason')).toThrow('invalid code');
+  });
+});

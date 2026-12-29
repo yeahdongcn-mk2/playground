@@ -230,4 +230,23 @@ describe('hub shared page helpers', () => {
     expect(HUB_SOURCE).not.toContain('<a class="game-card');
     expect(HUB_SOURCE).not.toContain('<section class="hub-ghost"');
   });
+
+  it('keeps the hero feature card and grid cards on one shared card renderer', () => {
+    const root = renderRoot(renderHub(games, NO_HISTORY, NOW, progress()));
+
+    const heroCard = root.querySelector<HTMLAnchorElement>(
+      '.hero [data-testid="game-card-zhen-sha"]',
+    );
+    expect(heroCard).not.toBeNull();
+    expect(heroCard?.classList.contains('game-card')).toBe(true);
+    expect(heroCard?.classList.contains('game-card--feature')).toBe(true);
+    expect(heroCard?.getAttribute('href')).toBe('#/games/zhen-sha');
+
+    for (const id of GRID_IDS) {
+      const card = root.querySelector(`.game-grid [data-testid="game-card-${id}"]`);
+      expect(card, `${id} card`).not.toBeNull();
+      expect(card?.classList.contains('game-card')).toBe(true);
+      expect(card?.classList.contains('game-card--feature')).toBe(false);
+    }
+  });
 });

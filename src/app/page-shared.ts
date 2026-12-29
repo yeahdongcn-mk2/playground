@@ -48,52 +48,53 @@ export type HtmlValue =
 
 const ATTRIBUTE_NAME = /^[A-Za-z_:][A-Za-z0-9_.:-]*$/;
 
-function ensureOptions(value: unknown, name: string): void {
+function fail(message: string): never {
+  throw new TypeError(message);
+}
+
+function ensureOptions(value: unknown): void {
   if (
     typeof value !== 'object' ||
     value === null ||
     Array.isArray(value)
   ) {
-    throw new TypeError(`${name} requires an options object.`);
+    fail('invalid options');
   }
 }
 
-function requireString(value: unknown, name: string): string {
+function requireString(value: unknown): string {
   if (typeof value !== 'string') {
-    throw new TypeError(`${name} must be a string.`);
+    fail('expected string');
   }
   return value;
 }
 
-function requireNonEmptyString(value: unknown, name: string): string {
+function requireNonEmptyString(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0) {
-    throw new TypeError(`${name} must be a non-empty string.`);
+    fail('expected non-empty string');
   }
   return value;
 }
 
 function optionalString(
   value: unknown,
-  name: string,
   nonEmpty = false,
 ): string | undefined {
   if (value === undefined) {
     return undefined;
   }
-  return nonEmpty
-    ? requireNonEmptyString(value, name)
-    : requireString(value, name);
+  return nonEmpty ? requireNonEmptyString(value) : requireString(value);
 }
 
 function renderAttributes(attributes: HtmlAttributes | undefined): string {
   if (attributes === undefined) {
     return '';
   }
-  ensureOptions(attributes, 'attributes');
+  ensureOptions(attributes);
   let rendered = '';
   for (const [name, value] of Object.entries(attributes)) {
     if (!ATTRIBUTE_NAME.test(name)) {
-      throw new TypeError(`Invalid HTML attribute name: ${name}`);
+      fail('invalid attribute');
     }
     if (value === undefined || value === null || value === false) {
       continue;
@@ -103,7 +104,7 @@ function renderAttributes(attributes: HtmlAttributes | undefined): string {
       continue;
     }
     if (typeof value !== 'string' && typeof value !== 'number') {
-      throw new TypeError(`Invalid value for HTML attribute: ${name}`);
+      fail('invalid attribute value');
     }
     rendered += ` ${name}="${escapeHtml(String(value))}"`;
   }
@@ -192,11 +193,11 @@ export function requireDocument(
   pageName = '页面',
 ): Document {
   if (typeof pageName !== 'string' || pageName.length === 0) {
-    throw new TypeError('pageName must be a non-empty string.');
+    fail('invalid page');
   }
   if (candidate !== undefined) {
     if (!isDocumentCandidate(candidate)) {
-      throw new TypeError(`${pageName}需要一个有效的 Document`);
+      fail('invalid document');
     }
     return candidate;
   }
@@ -210,7 +211,7 @@ export function requireDocument(
 /** Mark one already-safe HTML string so {@link html} inserts it verbatim. */
 export function rawHtml(value: string): SafeHtml {
   if (typeof value !== 'string') {
-    throw new TypeError('rawHtml expects a string.');
+    fail('expected string');
   }
   return Object.freeze({ __safeHtml: true as const, html: value });
 }
@@ -226,7 +227,7 @@ function isSafeHtml(value: unknown): value is SafeHtml {
 
 function htmlValue(value: HtmlValue, depth: number): string {
   if (depth > 64) {
-    throw new TypeError('html template nesting is too deep.');
+    fail('too deep');
   }
   if (value === null || value === undefined || value === false) {
     return '';
@@ -248,7 +249,7 @@ function htmlValue(value: HtmlValue, depth: number): string {
   if (isSafeHtml(value)) {
     return value.html;
   }
-  throw new TypeError('Unsupported value in html template.');
+  fail('unsupported value');
 }
 
 /**
@@ -263,16 +264,15 @@ export function html(
   strings: TemplateStringsArray,
   ...values: readonly HtmlValue[]
 ): string {
-  const segments: unknown = strings;
-  if (!Array.isArray(segments)) {
-    throw new TypeError('html must be used as a template tag.');
+  if (!Array.isArray(strings)) {
+    fail('expected template');
   }
-  const parts: readonly unknown[] = segments;
+  const parts: readonly unknown[] = strings;
   if (parts.some((part) => typeof part !== 'string')) {
-    throw new TypeError('html template segments must be strings.');
+    fail('expected strings');
   }
   if (parts.length !== values.length + 1) {
-    throw new TypeError('html template values do not match its segments.');
+    fail('segment mismatch');
   }
   let output = '';
   for (let index = 0; index < parts.length; index += 1) {
@@ -314,38 +314,34 @@ export interface ButtonMarkupOptions {
 
 /** Build one shared `.button` control, either a button or a hash link. */
 export function buttonMarkup(options: ButtonMarkupOptions): string {
-  ensureOptions(options, 'buttonMarkup');
-  const content = requireString(options.content, 'buttonMarkup content');
+  ensureOptions(options);
+  const content = requireString(options.content);
   const variant = options.variant ?? 'ghost';
   if (variant !== 'primary' && variant !== 'ghost') {
-    throw new TypeError('buttonMarkup variant must be primary or ghost.');
+    fail('invalid variant');
   }
-  const extraClass = optionalString(options.className, 'buttonMarkup className');
-  const testId = optionalString(options.testId, 'buttonMarkup testId', true);
-  const describedBy = optionalString(
-    options.describedBy,
-    'buttonMarkup describedBy',
-    true,
-  );
-  const ariaLabel = optionalString(options.ariaLabel, 'buttonMarkup ariaLabel');
+  const extraClass = optionalString(options.className);
+  const testId = optionalString(options.testId, true);
+  const describedBy = optionalString(options.describedBy, true);
+  const ariaLabel = optionalString(options.ariaLabel);
   const href = options.href;
   if (href !== undefined) {
-    requireNonEmptyString(href, 'buttonMarkup href');
+    requireNonEmptyString(href);
   }
   const disabled = options.disabled;
   if (disabled !== undefined && typeof disabled !== 'boolean') {
-    throw new TypeError('buttonMarkup disabled must be a boolean.');
+    fail('expected boolean');
   }
   if (href !== undefined && disabled === true) {
-    throw new TypeError('buttonMarkup cannot combine href with disabled.');
+    fail('disabled link');
   }
   const expanded = options.expanded;
   if (expanded !== undefined && typeof expanded !== 'boolean') {
-    throw new TypeError('buttonMarkup expanded must be a boolean.');
+    fail('expected boolean');
   }
   const type = options.type ?? 'button';
   if (type !== 'button' && type !== 'submit' && type !== 'reset') {
-    throw new TypeError('buttonMarkup type must be button, submit or reset.');
+    fail('invalid type');
   }
   const className = joinClasses(['button', `button--${variant}`, extraClass]);
   const testIdAttr = testIdAttribute(testId);
@@ -384,15 +380,12 @@ export interface CardMarkupOptions {
 
 /** Build one card container around caller-supplied content and classes. */
 export function cardMarkup(options: CardMarkupOptions): string {
-  ensureOptions(options, 'cardMarkup');
-  const content = requireString(options.content, 'cardMarkup content');
-  const className = requireNonEmptyString(
-    options.className,
-    'cardMarkup className',
-  );
+  ensureOptions(options);
+  const content = requireString(options.content);
+  const className = requireNonEmptyString(options.className);
   const href = options.href;
   if (href !== undefined) {
-    requireNonEmptyString(href, 'cardMarkup href');
+    requireNonEmptyString(href);
   }
   const tag: unknown = options.tag ?? (href !== undefined ? 'a' : 'article');
   if (
@@ -401,20 +394,16 @@ export function cardMarkup(options: CardMarkupOptions): string {
     tag !== 'div' &&
     tag !== 'a'
   ) {
-    throw new TypeError('cardMarkup tag must be article, section, div or a.');
+    fail('invalid tag');
   }
   if (tag === 'a' && href === undefined) {
-    throw new TypeError('cardMarkup requires href for an anchor card.');
+    fail('missing href');
   }
   if (tag !== 'a' && href !== undefined) {
-    throw new TypeError('cardMarkup href is only valid for an anchor card.');
+    fail('unexpected href');
   }
-  const testId = optionalString(options.testId, 'cardMarkup testId', true);
-  const ariaLabelledBy = optionalString(
-    options.ariaLabelledBy,
-    'cardMarkup ariaLabelledBy',
-    true,
-  );
+  const testId = optionalString(options.testId, true);
+  const ariaLabelledBy = optionalString(options.ariaLabelledBy, true);
   const hrefAttr =
     href === undefined ? '' : ` href="${escapeHtml(href)}"`;
   const labelledByAttr =
@@ -445,13 +434,10 @@ export interface ActionsMarkupOptions {
 
 /** Build one action-group container from already-built button/link markup. */
 export function actionsMarkup(options: ActionsMarkupOptions): string {
-  ensureOptions(options, 'actionsMarkup');
-  const className = requireNonEmptyString(
-    options.className,
-    'actionsMarkup className',
-  );
+  ensureOptions(options);
+  const className = requireNonEmptyString(options.className);
   if (!Array.isArray(options.items)) {
-    throw new TypeError('actionsMarkup items must be an array.');
+    fail('expected items');
   }
   const role = options.role;
   if (
@@ -462,21 +448,17 @@ export function actionsMarkup(options: ActionsMarkupOptions): string {
     role !== 'none' &&
     role !== 'presentation'
   ) {
-    throw new TypeError('actionsMarkup role is invalid.');
+    fail('invalid role');
   }
-  const testId = optionalString(options.testId, 'actionsMarkup testId', true);
-  const ariaLabel = optionalString(
-    options.ariaLabel,
-    'actionsMarkup ariaLabel',
-    true,
-  );
+  const testId = optionalString(options.testId, true);
+  const ariaLabel = optionalString(options.ariaLabel, true);
   const items: string[] = [];
   for (const item of options.items as readonly unknown[]) {
     if (item === false || item === null || item === undefined) {
       continue;
     }
     if (typeof item !== 'string') {
-      throw new TypeError('actionsMarkup items must be strings or falsy.');
+      fail('expected string');
     }
     items.push(item);
   }
@@ -501,29 +483,22 @@ export interface ListMarkupOptions<T> {
 
 /** Build one `<ul>` list from caller-rendered item markup. */
 export function listMarkup<T>(options: ListMarkupOptions<T>): string {
-  ensureOptions(options, 'listMarkup');
-  const className = requireNonEmptyString(
-    options.className,
-    'listMarkup className',
-  );
+  ensureOptions(options);
+  const className = requireNonEmptyString(options.className);
   if (!Array.isArray(options.items)) {
-    throw new TypeError('listMarkup items must be an array.');
+    fail('expected items');
   }
   if (typeof options.item !== 'function') {
-    throw new TypeError('listMarkup item must be a function.');
+    fail('expected function');
   }
-  const testId = optionalString(options.testId, 'listMarkup testId', true);
-  const ariaLabel = optionalString(
-    options.ariaLabel,
-    'listMarkup ariaLabel',
-    true,
-  );
+  const testId = optionalString(options.testId, true);
+  const ariaLabel = optionalString(options.ariaLabel, true);
   const items = options.items as readonly T[];
   const rendered = items
     .map((item, index) => {
       const markup = options.item(item, index);
       if (typeof markup !== 'string') {
-        throw new TypeError('listMarkup item must return a string.');
+        fail('expected string');
       }
       return markup;
     })
@@ -556,41 +531,26 @@ export interface EmptyStateOptions {
 
 /** Build one empty state: escaped title/text plus optional action controls. */
 export function emptyMarkup(options: EmptyStateOptions): string {
-  ensureOptions(options, 'emptyMarkup');
-  const className = requireNonEmptyString(
-    options.className,
-    'emptyMarkup className',
-  );
-  const title = requireString(options.title, 'emptyMarkup title');
-  const text = optionalString(options.text, 'emptyMarkup text');
-  const actions = optionalString(options.actions, 'emptyMarkup actions');
-  const testId = optionalString(options.testId, 'emptyMarkup testId', true);
+  ensureOptions(options);
+  const className = requireNonEmptyString(options.className);
+  const title = requireString(options.title);
+  const text = optionalString(options.text);
+  const actions = optionalString(options.actions);
+  const testId = optionalString(options.testId, true);
   const tabIndex = options.tabIndex;
   if (
     tabIndex !== undefined &&
     (typeof tabIndex !== 'number' || !Number.isInteger(tabIndex))
   ) {
-    throw new TypeError('emptyMarkup tabIndex must be an integer.');
+    fail('invalid tabIndex');
   }
-  const role = optionalString(options.role, 'emptyMarkup role', true);
+  const role = optionalString(options.role, true);
   const titleClassName =
-    optionalString(
-      options.titleClassName,
-      'emptyMarkup titleClassName',
-      true,
-    ) ?? `${className}-title`;
+    optionalString(options.titleClassName, true) ?? `${className}-title`;
   const textClassName =
-    optionalString(
-      options.textClassName,
-      'emptyMarkup textClassName',
-      true,
-    ) ?? `${className}-text`;
+    optionalString(options.textClassName, true) ?? `${className}-text`;
   const actionsClassName =
-    optionalString(
-      options.actionsClassName,
-      'emptyMarkup actionsClassName',
-      true,
-    ) ?? `${className}-actions`;
+    optionalString(options.actionsClassName, true) ?? `${className}-actions`;
   const tabIndexAttr =
     tabIndex === undefined ? '' : ` tabindex="${tabIndex}"`;
   const roleAttr = role === undefined ? '' : ` role="${escapeHtml(role)}"`;
@@ -634,33 +594,17 @@ export interface EntryMarkupOptions {
  * `<className>--unavailable` modifier, so pages never paint a dead link.
  */
 export function entryMarkup(options: EntryMarkupOptions): string {
-  ensureOptions(options, 'entryMarkup');
-  const className = requireNonEmptyString(
-    options.className,
-    'entryMarkup className',
-  );
-  const itemClassName = requireNonEmptyString(
-    options.itemClassName,
-    'entryMarkup itemClassName',
-  );
-  const content = requireString(options.content, 'entryMarkup content');
-  const testId = optionalString(options.testId, 'entryMarkup testId', true);
-  const itemTestId = optionalString(
-    options.itemTestId,
-    'entryMarkup itemTestId',
-    true,
-  );
-  const openContent = optionalString(
-    options.openContent,
-    'entryMarkup openContent',
-  );
-  const unavailableContent = optionalString(
-    options.unavailableContent,
-    'entryMarkup unavailableContent',
-  );
+  ensureOptions(options);
+  const className = requireNonEmptyString(options.className);
+  const itemClassName = requireNonEmptyString(options.itemClassName);
+  const content = requireString(options.content);
+  const testId = optionalString(options.testId, true);
+  const itemTestId = optionalString(options.itemTestId, true);
+  const openContent = optionalString(options.openContent);
+  const unavailableContent = optionalString(options.unavailableContent);
   const href = options.href;
   if (href !== undefined && href !== null) {
-    requireNonEmptyString(href, 'entryMarkup href');
+    requireNonEmptyString(href);
   }
   const itemAttributes = `<li class="${escapeHtml(itemClassName)}"${testIdAttribute(itemTestId)}${renderAttributes(options.itemAttributes)}>`;
   const entryTestId = testIdAttribute(testId);
@@ -716,7 +660,7 @@ export function isRenderableEntry<T extends RenderableEntry>(
   validate?: EntryGuard<T>,
 ): value is RenderableEntry | T {
   if (validate !== undefined && typeof validate !== 'function') {
-    throw new TypeError('isRenderableEntry validate must be a function.');
+    fail('expected function');
   }
   if (
     typeof value !== 'object' ||
@@ -752,20 +696,14 @@ export function sortedEntries<T extends RenderableEntry = RenderableEntry>(
   source: EntryListSource | null | undefined,
   options: SortedEntriesOptions<T> = {},
 ): T[] {
-  if (
-    typeof options !== 'object' ||
-    options === null ||
-    Array.isArray(options)
-  ) {
-    throw new TypeError('sortedEntries options must be an object.');
-  }
+  ensureOptions(options);
   const newestFirst = options.newestFirst ?? true;
   if (typeof newestFirst !== 'boolean') {
-    throw new TypeError('sortedEntries newestFirst must be a boolean.');
+    fail('expected boolean');
   }
   const validate = options.validate;
   if (validate !== undefined && typeof validate !== 'function') {
-    throw new TypeError('sortedEntries validate must be a function.');
+    fail('expected function');
   }
   if (source === null || source === undefined) {
     return [];
@@ -788,19 +726,12 @@ export function sortedEntries<T extends RenderableEntry = RenderableEntry>(
   }
   const accepted: T[] = [];
   for (const candidate of raw as readonly unknown[]) {
-    if (!isRenderableEntry(candidate)) {
+    if (
+      !(validate === undefined
+        ? isRenderableEntry(candidate)
+        : isRenderableEntry(candidate, validate))
+    ) {
       continue;
-    }
-    if (validate !== undefined) {
-      let acceptedByGuard = false;
-      try {
-        acceptedByGuard = validate(candidate) === true;
-      } catch {
-        acceptedByGuard = false;
-      }
-      if (!acceptedByGuard) {
-        continue;
-      }
     }
     accepted.push(candidate as T);
   }
@@ -831,13 +762,13 @@ export type ReportResult = keyof typeof RESULT_LABELS;
  * degrade to `'0'` instead of painting `NaN`.
  */
 export function formatNumber(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (!Number.isFinite(value)) {
     return '0';
   }
-  if (Number.isInteger(value)) {
+  if (Number.isInteger(value as number)) {
     return `${value}`;
   }
-  return `${Math.round(value * 1000) / 1000}`;
+  return `${Math.round((value as number) * 1000) / 1000}`;
 }
 
 /**
@@ -847,10 +778,10 @@ export function formatNumber(value: unknown): string {
  * floored non-negative integer, with invalid input becoming `'0'`.
  */
 export function formatCount(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+  if (!Number.isFinite(value) || (value as number) < 0) {
     return '0';
   }
-  return String(Math.floor(value));
+  return String(Math.floor(value as number));
 }
 
 /**
@@ -860,10 +791,7 @@ export function formatCount(value: unknown): string {
  * and inherited-key inputs fall back to `结果未知`.
  */
 export function resultLabel(value: unknown): string {
-  if (
-    typeof value === 'string' &&
-    Object.prototype.hasOwnProperty.call(RESULT_LABELS, value)
-  ) {
+  if (typeof value === 'string' && Object.hasOwn(RESULT_LABELS, value)) {
     return RESULT_LABELS[value as ReportResult];
   }
   return '结果未知';
@@ -876,14 +804,10 @@ export function resultLabel(value: unknown): string {
  * negative or non-finite values degrade to `用时未知`.
  */
 export function formatDuration(elapsedMs: unknown): string {
-  if (
-    typeof elapsedMs !== 'number' ||
-    !Number.isFinite(elapsedMs) ||
-    elapsedMs < 0
-  ) {
+  if (!Number.isFinite(elapsedMs) || (elapsedMs as number) < 0) {
     return '用时未知';
   }
-  const seconds = Math.round(elapsedMs / 10) / 100;
+  const seconds = Math.round((elapsedMs as number) / 10) / 100;
   const text = Number.isInteger(seconds)
     ? String(seconds)
     : seconds
@@ -939,13 +863,13 @@ export function canvasTextAlternative(card: ReportCardTextSource): string {
     card === null ||
     Array.isArray(card)
   ) {
-    throw new TypeError('canvasTextAlternative expects a card object.');
+    fail('invalid card');
   }
   if (typeof card.gameTitle !== 'string') {
-    throw new TypeError('canvasTextAlternative gameTitle must be a string.');
+    fail('expected string');
   }
   if (typeof card.timeLabel !== 'string') {
-    throw new TypeError('canvasTextAlternative timeLabel must be a string.');
+    fail('expected string');
   }
   const secondary: readonly unknown[] = Array.isArray(card.secondaryNumbers)
     ? (card.secondaryNumbers as readonly unknown[])
@@ -979,10 +903,10 @@ export function failure<TCode extends string = string>(
   reason: string,
 ): FailureResult<TCode> {
   if (typeof code !== 'string' || code.length === 0) {
-    throw new TypeError('failure code must be a non-empty string.');
+    fail('invalid code');
   }
   if (typeof reason !== 'string' || reason.length === 0) {
-    throw new TypeError('failure reason must be a non-empty string.');
+    fail('invalid reason');
   }
   return { ok: false, code, reason };
 }
@@ -1009,26 +933,18 @@ export interface LiveRegionMarkupOptions {
 
 /** Build one empty `role="status"` or `role="alert"` live region. */
 export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
-  ensureOptions(options, 'liveRegionMarkup');
+  ensureOptions(options);
   const role = options.role;
   if (role !== 'status' && role !== 'alert') {
-    throw new TypeError('liveRegionMarkup role must be status or alert.');
+    fail('invalid role');
   }
   const tag: unknown = options.tag ?? 'p';
   if (tag !== 'p' && tag !== 'div' && tag !== 'span') {
-    throw new TypeError('liveRegionMarkup tag must be p, div or span.');
+    fail('invalid tag');
   }
-  const className = optionalString(
-    options.className,
-    'liveRegionMarkup className',
-    true,
-  );
-  const id = optionalString(options.id, 'liveRegionMarkup id', true);
-  const testId = optionalString(
-    options.testId,
-    'liveRegionMarkup testId',
-    true,
-  );
+  const className = optionalString(options.className, true);
+  const id = optionalString(options.id, true);
+  const testId = optionalString(options.testId, true);
   const live = options.live;
   if (
     live !== undefined &&
@@ -1036,11 +952,11 @@ export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
     live !== 'assertive' &&
     live !== 'off'
   ) {
-    throw new TypeError('liveRegionMarkup live must be polite, assertive or off.');
+    fail('invalid live');
   }
   const atomic = options.atomic;
   if (atomic !== undefined && typeof atomic !== 'boolean') {
-    throw new TypeError('liveRegionMarkup atomic must be a boolean.');
+    fail('expected boolean');
   }
   const classAttr =
     className === undefined ? '' : ` class="${escapeHtml(className)}"`;
@@ -1051,10 +967,7 @@ export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
   return `<${tag}${classAttr}${idAttr}${testIdAttribute(testId)} role="${role}"${liveAttr}${atomicAttr}${renderAttributes(options.attributes)}></${tag}>`;
 }
 
-function resolveRegion(
-  region: Element | null | undefined,
-  name: string,
-): Element | null {
+function resolveRegion(region: Element | null | undefined): Element | null {
   if (region === undefined || region === null) {
     return null;
   }
@@ -1062,14 +975,14 @@ function resolveRegion(
     typeof region !== 'object' ||
     !('textContent' in region)
   ) {
-    throw new TypeError(`${name} region must be an Element.`);
+    fail('invalid region');
   }
   return region;
 }
 
-function requireMessage(message: string, name: string): string {
+function requireMessage(message: string): string {
   if (typeof message !== 'string') {
-    throw new TypeError(`${name} message must be a string.`);
+    fail('expected string');
   }
   return message;
 }
@@ -1079,8 +992,8 @@ export function announceStatus(
   region: Element | null | undefined,
   message: string,
 ): void {
-  const target = resolveRegion(region, 'announceStatus');
-  const text = requireMessage(message, 'announceStatus');
+  const target = resolveRegion(region);
+  const text = requireMessage(message);
   if (target !== null) {
     target.textContent = text;
   }
@@ -1091,8 +1004,8 @@ export function announceAlert(
   region: Element | null | undefined,
   message: string,
 ): void {
-  const target = resolveRegion(region, 'announceAlert');
-  const text = requireMessage(message, 'announceAlert');
+  const target = resolveRegion(region);
+  const text = requireMessage(message);
   if (target !== null) {
     target.textContent = text;
   }
@@ -1121,7 +1034,7 @@ export function announce(
     regions === null ||
     Array.isArray(regions)
   ) {
-    throw new TypeError('announce regions must be an object.');
+    fail('invalid regions');
   }
   if (
     kind !== null &&
@@ -1129,9 +1042,9 @@ export function announce(
     kind !== 'status' &&
     kind !== 'alert'
   ) {
-    throw new TypeError('announce kind must be status, alert or null.');
+    fail('invalid kind');
   }
-  const text = requireMessage(message, 'announce');
+  const text = requireMessage(message);
   if (regions.status !== undefined && regions.status !== null) {
     announceStatus(regions.status, '');
   }

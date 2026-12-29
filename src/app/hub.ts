@@ -141,7 +141,7 @@ export function renderHub(
   const featureMarkup =
     featureGame === undefined
       ? ''
-      : renderFeaturedCard(featureGame, playHistory, now, achievements);
+      : renderGameCard(featureGame, playHistory, now, achievements, true);
   return html`
     <section class="hub">
       <section class="hero" aria-labelledby="hero-title">
@@ -274,17 +274,24 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
   });
 }
 
+/**
+ * The hero feature card is the same interactive game-card as the grid, but its
+ * art is inline SVG drawn here (not in app.css) because it now lives above the
+ * grid. The decorative art layer keeps `aria-hidden`, while the card link and
+ * its body stay in the accessibility tree.
+ */
 function renderGameCard(
   game: GameModule,
   playHistory: PlayHistoryReader,
   now: number,
   achievements: ReadonlyMap<string, GameAchievementSummary>,
+  feature = false,
 ): string {
   const meta = game.meta;
   const art = cardArtFor(meta.id);
   return cardMarkup({
     tag: 'a',
-    className: 'game-card',
+    className: feature ? 'game-card game-card--feature' : 'game-card',
     href: gameHref(meta.id),
     testId: `game-card-${meta.id}`,
     attributes: { style: `--game-accent: ${meta.accent}` },
@@ -296,36 +303,6 @@ function renderGameCard(
       </div>
       ${rawHtml(renderCardBody(meta, playHistory, now, achievements))}
     `,
-  });
-}
-
-/**
- * The hero feature card is the same interactive game-card as the grid, but its
- * art is inline SVG drawn here (not in app.css) because it now lives above the
- * grid. The decorative art layer keeps `aria-hidden`, while the card link and
- * its body stay in the accessibility tree.
- */
-function renderFeaturedCard(
-  game: GameModule,
-  playHistory: PlayHistoryReader,
-  now: number,
-  achievements: ReadonlyMap<string, GameAchievementSummary>,
-): string {
-  const meta = game.meta;
-  const art = cardArtFor(meta.id);
-  return cardMarkup({
-    tag: 'a',
-    className: 'game-card game-card--feature',
-    href: gameHref(meta.id),
-    testId: `game-card-${meta.id}`,
-    attributes: { style: `--game-accent: ${meta.accent}` },
-    content: html`
-            <div class="game-card-art game-card-art--${art}" aria-hidden="true">
-              <span class="game-card-engine">${engineLabel(meta.engine)}</span>
-              ${rawHtml(renderCardArt(art))}
-            </div>
-            ${rawHtml(renderCardBody(meta, playHistory, now, achievements))}
-          `,
   });
 }
 
