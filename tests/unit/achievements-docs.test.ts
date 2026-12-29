@@ -165,6 +165,31 @@ describe('README 成就墙小节', () => {
     expectPhrase(section, '逐字节一致', 'README 成就墙');
   });
 
+  it('documents save import as a full restore that can lower progress', () => {
+    const section = sectionBody(
+      README,
+      README_ACHIEVEMENTS_HEADING,
+      README_COMMANDS_HEADING,
+    );
+
+    expectPhrase(section, '整份还原', 'README 成就墙');
+    expectPhrase(section, '不与当前进度合并或取大', 'README 成就墙');
+    expectPhrase(section, '重复导入同一份存档是幂等的', 'README 成就墙');
+    expectPhrase(
+      section,
+      '导入较旧的存档会把进度还原为存档里的值，可能低于当前计数',
+      'README 成就墙',
+    );
+    expect(
+      section,
+      'README 成就墙 不应再承诺「重复导入同一份存档都不会让计数回退」',
+    ).not.toContain('重复导入同一份存档都不会让计数回退');
+    expect(
+      section,
+      'README 成就墙 不应承诺导入不会让计数回退',
+    ).not.toMatch(/导入[^。\n]*(?:不会|不使)[^。\n]*(?:回退|降低|减少)/u);
+  });
+
   it('documents the 320x640, touch and achievement feedback contracts', () => {
     const section = sectionBody(
       README,
@@ -366,6 +391,22 @@ describe('docs/framework.md 成就文档', () => {
     expectPhrase(achievements, 'exportSaveFile', 'framework 成就进度');
     expectPhrase(achievements, 'applySaveFile', 'framework 成就进度');
     expectPhrase(achievements, '逐字节', 'framework 成就进度');
+    expectPhrase(achievements, '整份还原', 'framework 成就进度');
+    expectPhrase(achievements, '不与当前进度合并或取大', 'framework 成就进度');
+    expectPhrase(achievements, '重复导入同一份存档是幂等的', 'framework 成就进度');
+    expectPhrase(
+      achievements,
+      '导入较旧的存档会把进度还原为存档里的值，可能低于当前计数',
+      'framework 成就进度',
+    );
+    expect(
+      achievements,
+      'framework 成就进度 不应再承诺「重复导入同一份存档都不会让计数回退」',
+    ).not.toContain('重复导入同一份存档都不会让计数回退');
+    expect(
+      achievements,
+      'framework 成就进度 不应承诺导入不会让计数回退',
+    ).not.toMatch(/导入[^。\n]*(?:不会|不使)[^。\n]*(?:回退|降低|减少)/u);
   });
 
   it('points at the unit and e2e coverage entries', () => {
