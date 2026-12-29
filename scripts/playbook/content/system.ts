@@ -204,13 +204,14 @@ export const PLAYBOOK_SYSTEM_CONTENT: PlaybookContent = {
             },
             {
               kind: 'paragraph',
-              text: '整份进度只存在一个本机键 playground:v1:achievement.progress（{ version: 1, plays, dailyDays }），位于 playground:v1: 命名空间；每完成一局把对应游戏计数 +1，每日一局只在当天首条打卡被接受时把 dailyDays +1，进度只增不减。',
+              text: '整份进度只存在一个本机键 playground:v1:achievement.progress（{ version: 1, plays, dailyDays }），位于 playground:v1: 命名空间；正常游玩中每完成一局把对应游戏计数 +1，每日一局只在当天首条打卡被接受时把 dailyDays +1，计数不会因重放或刷新而回退。',
             },
             {
               kind: 'list',
               items: [
                 '成就进度与战绩册是两份独立数据：清空战绩只删 report.history，不会删除、重置或降低 achievement.progress。',
-                '重放、刷新或重复导入同一份存档都不会让计数回退。',
+                '重放或刷新不会让计数回退；导入按存档里的 achievement.progress 整份还原，不与当前进度合并或取大。',
+                '重复导入同一份存档是幂等的，键值逐字节还原；导入较旧的存档会把进度还原为存档里的值，可能低于当前计数。',
                 '成就进度随存档导出 / 导入整份往返，导出的 playground:v1: 键原样包含 achievement.progress。',
               ],
             },
@@ -300,7 +301,7 @@ export const PLAYBOOK_SYSTEM_CONTENT: PlaybookContent = {
             },
             {
               kind: 'paragraph',
-              text: '清空是页内二次确认，确认后只删除 playground:v1:ghost.history，其它 playground:v1: 键不受影响；损坏或超限的整份 payload 读取时自愈为空账本并清掉该键。',
+              text: '清空是页内二次确认，确认后只删除 playground:v1:ghost.history，其它 playground:v1: 键不受影响；损坏的整份 payload（非法 JSON、版本不认识或 entries 不是数组）读取时自愈为空账本并清掉该键；超出 32768 B 字节预算的 payload 读取时不会清空账本或删键，只会从最旧条目开始淘汰、至少保留最新一条，并把裁剪后的 payload 写回。',
             },
             {
               kind: 'links',

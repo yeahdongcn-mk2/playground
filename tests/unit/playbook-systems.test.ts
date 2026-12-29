@@ -3,6 +3,8 @@ import { composePlaybookContent } from '../../scripts/generate-playbook';
 import { PLAYBOOK_GAMES_CONTENT } from '../../scripts/playbook/content/games';
 import { PLAYBOOK_SYSTEM_CONTENT } from '../../scripts/playbook/content/system';
 import { escapePlaybookHtml, renderPlaybookPage } from '../../scripts/playbook/render';
+import { achievementUnitLabel } from '../../src/share/achievement-copy';
+import { achievementUnit } from '../../src/share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
   ACHIEVEMENT_TOTAL,
@@ -95,11 +97,12 @@ describe('playbook system chapter anchors and links', () => {
     for (const chapterId of SYSTEM_CHAPTER_IDS) {
       const chapterHtml = extractChapterHtml(HTML, chapterId);
       const hrefs = extractHrefs(chapterHtml);
-      expect(
-        hrefs.some(
-          (href) => href.startsWith('#system-') && href !== `#${chapterId}`,
-        ),
-      ).toBe(true);
+      const otherChapterAnchors = SYSTEM_CHAPTER_IDS.filter(
+        (id) => id !== chapterId,
+      ).map((id) => `#${id}`);
+      expect(hrefs.some((href) => otherChapterAnchors.includes(href))).toBe(
+        true,
+      );
       expect(
         hrefs.some(
           (href) => href.startsWith('#game-') || href.startsWith('#/games/'),
@@ -151,7 +154,9 @@ describe('playbook achievements chapter', () => {
       const row = rows[index];
       expect(row?.[0]).toBe(escapePlaybookHtml(definition.title));
       expect(row?.[1]).toBe(escapePlaybookHtml(definition.condition));
-      expect(row?.[2]?.startsWith(`${definition.target} `)).toBe(true);
+      expect(row?.[2]).toBe(
+        `${definition.target} ${achievementUnitLabel(achievementUnit(definition))}`,
+      );
     });
   });
 
@@ -159,6 +164,19 @@ describe('playbook achievements chapter', () => {
     expect(achievementsChapter).toContain('playground:v1:achievement.progress');
     expect(achievementsChapter).toContain('清空战绩只删 report.history');
     expect(achievementsChapter).toContain('achievement.progress');
+  });
+
+  it('describes save import as whole-file restore, not monotonic progress', () => {
+    expect(achievementsChapter).toContain(
+      '导入按存档里的 achievement.progress 整份还原，不与当前进度合并或取大',
+    );
+    expect(achievementsChapter).toContain('重复导入同一份存档是幂等的');
+    expect(achievementsChapter).toContain(
+      '导入较旧的存档会把进度还原为存档里的值，可能低于当前计数',
+    );
+    expect(achievementsChapter).not.toContain(
+      '重复导入同一份存档都不会让计数回退',
+    );
   });
 });
 
@@ -187,6 +205,14 @@ describe('playbook system facts', () => {
     expect(HTML).toContain('最多 20 条');
     expect(HTML).toContain('32768');
     expect(HTML).toContain('至少保留最新一条');
+
+    expect(HTML).toContain('损坏的整份 payload');
+    expect(HTML).toContain('读取时自愈为空账本并清掉该键');
+    expect(HTML).toContain('超出 32768 B 字节预算的 payload');
+    expect(HTML).toContain('读取时不会清空账本或删键');
+    expect(HTML).toContain('从最旧条目开始淘汰、至少保留最新一条');
+    expect(HTML).toContain('把裁剪后的 payload 写回');
+    expect(HTML).not.toContain('损坏或超限的整份 payload');
 
     expect(HTML).toContain('playground:v1: 命名空间下的全部键');
     expect(HTML).toContain('导入只做整份还原');
