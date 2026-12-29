@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +23,8 @@ import {
  * one complete, self-contained HTML document. These assertions pin the empty
  * skeleton, the six game and seven system anchors, the canonical chapter and
  * entry order, every body block kind, HTML escaping of every content string,
- * base-path containment, the absence of script or external resources, and
+ * base-path containment, the absence of script or external resources, the
+ * unconditional dark palette and narrow-screen wrap/scroll rules, and
  * byte-identical repeat renders.
  */
 
@@ -100,6 +102,32 @@ function expectSelfContainedDocument(html: string): void {
   expect(html).not.toMatch(/https?:\/\//i);
   expect(html).not.toMatch(/\bfetch\b/i);
   expect(html).not.toMatch(/XMLHttpRequest/);
+}
+
+/** The single inline `<style>` contents of a rendered document. */
+function extractStyles(html: string): string {
+  const match = /<style>([\s\S]*?)<\/style>/.exec(html);
+  expect(match).not.toBeNull();
+  return match?.[1] ?? '';
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The body of one top-level CSS rule, selected by its exact selector text. */
+function cssRule(styles: string, selector: string): string {
+  const match = new RegExp(`(?:^|\\n)${escapeRegExp(selector)} \\{`).exec(styles);
+  expect(match).not.toBeNull();
+  const start = match?.index ?? 0;
+  const end = styles.indexOf('}', start);
+  expect(end).toBeGreaterThan(start);
+  return styles.slice(start, end + 1);
+}
+
+/** Value of one CSS custom property declaration, or undefined when absent. */
+function cssVariable(css: string, name: string): string | undefined {
+  return new RegExp(`${escapeRegExp(name)}:\\s*([^;]+);`).exec(css)?.[1]?.trim();
 }
 
 describe('playbook renderer empty skeleton', () => {
@@ -820,5 +848,133 @@ describe('playbook renderer safety and determinism', () => {
     });
 
     expect(second).toBe(first);
+  });
+});
+
+describe('playbook renderer dark theme', () => {
+  const html = renderPlaybookPage({ content: EMPTY_CONTENT, basePath: '/' });
+  const styles = extractStyles(html);
+  const appCss = readFileSync(resolve(ROOT, 'src/styles/app.css'), 'utf8');
+
+  it('renders the app dark palette unconditionally, never waiting for prefers-color-scheme', () => {
+    expect(styles).toContain('color-scheme: dark;');
+    expect(styles).not.toContain('prefers-color-scheme');
+    expect(styles).not.toContain('color-scheme: light');
+
+    for (const [playbookVariable, appVariable] of [
+      ['--bg', '--bg'],
+      ['--surface', '--surface'],
+      ['--surface-2', '--surface-2'],
+      ['--text', '--text'],
+      ['--muted', '--muted'],
+      ['--border', '--border'],
+      ['--accent', '--cyan-bright'],
+    ] as const) {
+      const value = cssVariable(styles, playbookVariable);
+      expect(value).toBeDefined();
+      expect(value).toBe(cssVariable(appCss, appVariable));
+    }
+    expect(cssRule(styles, 'body')).toMatch(/background:/);
+    expect(cssVariable(styles, '--bg')).toBe('#070b14');
+  });
+});
+
+describe('playbook renderer narrow-screen readability', () => {
+  const narrowContent: PlaybookContent = {
+    chapters: [
+      {
+        id: 'game-snake',
+        order: 0,
+        title: '很长的章节标题 with-a-very-long-unbroken-token-at-320px',
+        summary: '章节摘要 '.repeat(4),
+        entries: [
+          {
+            id: 'game-snake-controls',
+            order: 0,
+            title: '很长的条目标题 with-another-long-token',
+            blocks: [
+              {
+                kind: 'paragraph',
+                text: '正文 with-a-very-long-unbroken-token '.repeat(3),
+              },
+              { kind: 'list', items: ['列表项 with-a-long-token'] },
+              {
+                kind: 'table',
+                caption: '键位',
+                columns: ['按键与说明', '动作与结果'],
+                rows: [
+                  ['很长的表格单元格 with-a-long-token', '另一格内容 '.repeat(4)],
+                ],
+              },
+              { kind: 'code', text: `const longLine = '${'x'.repeat(160)}';` },
+              { kind: 'note', text: '注意 with-a-very-long-unbroken-token' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const html = renderPlaybookPage({ content: narrowContent, basePath: '/playground/' });
+  const styles = extractStyles(html);
+
+  it('wraps titles, the table of contents, prose and notes instead of widening the page', () => {
+    expect(cssRule(styles, 'body')).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(cssRule(styles, 'body')).toMatch(/word-break:\s*break-word/);
+    for (const selector of [
+      '.playbook-header h1',
+      '.playbook-toc a',
+      '.playbook-chapter > h2',
+      '.playbook-entry > h3',
+      '.playbook-entry p',
+      '.playbook-note',
+    ]) {
+      expect(cssRule(styles, selector)).toMatch(/overflow-wrap:\s*anywhere/);
+    }
+    expect(styles).not.toContain('white-space: nowrap');
+  });
+
+  it('keeps table and code overflow inside their own scroll containers', () => {
+    const tableWrap = cssRule(styles, '.playbook-table-wrap');
+    expect(tableWrap).toMatch(/overflow-x:\s*auto/);
+    expect(tableWrap).toMatch(/max-width:\s*100%/);
+    const code = cssRule(styles, '.playbook-code');
+    expect(code).toMatch(/overflow-x:\s*auto/);
+    expect(code).toMatch(/max-width:\s*100%/);
+    expect(html).toMatch(
+      /<div class="playbook-table-wrap">\s*<table class="playbook-table">/,
+    );
+    expect(html).toMatch(/<\/table>\s*<\/div>/);
+    expect(html).toContain(
+      '<pre class="playbook-code"><code>const longLine = &#39;',
+    );
+  });
+
+  it('tightens spacing below 640px, which covers the 320x640 target viewport', () => {
+    const breakpoint = /@media \(max-width: (\d+(?:\.\d+)?)rem\)/.exec(styles);
+    expect(breakpoint).not.toBeNull();
+    expect(Number(breakpoint?.[1]) * 16).toBeGreaterThanOrEqual(320);
+    const narrowStyles = styles.slice(styles.indexOf('@media (max-width:'));
+    expect(narrowStyles).toContain('padding: 0.9rem;');
+    expect(narrowStyles).toMatch(/\.playbook-toc\s*\{[^}]*padding:/);
+    expect(narrowStyles).toMatch(/\.playbook-entry\s*\{[^}]*padding-left:/);
+    expect(narrowStyles).toMatch(
+      /\.playbook-table th,\s*\.playbook-table td\s*\{[^}]*padding:/,
+    );
+  });
+
+  it('points the back link at the deployment base and stays fully readable without scripts', () => {
+    expect(html).toContain('<a class="playbook-back" href="/playground/">');
+    expect(renderPlaybookPage({ content: narrowContent, basePath: '/' })).toContain(
+      '<a class="playbook-back" href="/">',
+    );
+    expectSelfContainedDocument(html);
+    expect(html).not.toContain('<script');
+    expect(html).toContain('<h1>玩法手册</h1>');
+    expect(html).toContain('很长的章节标题 with-a-very-long-unbroken-token-at-320px');
+    expect(html).toContain('很长的条目标题 with-another-long-token');
+    expect(html).toContain('正文 with-a-very-long-unbroken-token');
+    expect(html).toContain('<td>很长的表格单元格 with-a-long-token</td>');
+    expect(html).toContain('const longLine = &#39;');
+    expect(html).toContain('href="#game-snake"');
   });
 });
