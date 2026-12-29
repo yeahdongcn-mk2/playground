@@ -132,6 +132,20 @@ export type SettlementActionFactory<TState> = (
   context: SettlementActionContext<TState>,
 ) => SettlementActionInput;
 
+/** Settlement action slots whose DOM order a view can customize. */
+export type SettlementActionSlot =
+  | 'save'
+  | 'extra'
+  | 'achievement'
+  | 'challenge';
+
+const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
+  'save',
+  'extra',
+  'achievement',
+  'challenge',
+];
+
 /**
  * Optional settlement customization:
  * - `createSaveAction` replaces the shared report-card save action; return
@@ -139,11 +153,34 @@ export type SettlementActionFactory<TState> = (
  * - `createExtraActions` adds more actions (links, replay buttons, ...) built
  *   at the same settlement time, after the report and daily writes.
  * - `compactAchievement` renders the achievement feedback in compact layout.
+ * - `actionOrder` lists the slots in DOM order. Slots not listed keep their
+ *   default relative order after the listed ones. Defaults to `save`,
+ *   `extra`, `achievement`, `challenge`; a view whose existing layout differs
+ *   (for example challenge, extra, achievement) sets its order explicitly so
+ *   the shared controller reproduces it without moving nodes afterwards.
+ *
+ * Each custom factory is isolated: a throwing `createSaveAction` falls back to
+ * the shared save action, a throwing `createExtraActions` adds no extra
+ * actions, and the settlement writes and remaining actions still run.
  */
 export interface SettlementActionsOptions<TState> {
   readonly createSaveAction?: SettlementActionFactory<TState>;
   readonly createExtraActions?: SettlementActionFactory<TState>;
   readonly compactAchievement?: boolean;
+  readonly actionOrder?: readonly SettlementActionSlot[];
+}
+
+/** Normalize an action order to one entry per known slot, listed first. */
+function settlementActionOrder(
+  requested: readonly SettlementActionSlot[] | undefined,
+): readonly SettlementActionSlot[] {
+  const order: SettlementActionSlot[] = [];
+  for (const slot of [...(requested ?? []), ...DEFAULT_SETTLEMENT_ACTION_ORDER]) {
+    if (!order.includes(slot)) {
+      order.push(slot);
+    }
+  }
+  return order;
 }
 
 /**
@@ -169,30 +206,48 @@ export function createSettlementActions<TState>(
 ): SettlementActions<TState> {
   const elements: HTMLElement[] = [];
 
+  function clearSlots(): void {
+    for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
+      slots[slot].length = 0;
+    }
+  }
+
   function clear(): void {
     elements.forEach((element) => element.remove());
     elements.length = 0;
+    clearSlots();
   }
 
-  function addAction(action: SettlementActionInput): void {
+  function addAction(
+    slot: SettlementActionSlot,
+    action: SettlementActionInput,
+  ): void {
     if (action === null || action === undefined) {
       return;
     }
     if (Array.isArray(action)) {
       for (const element of action) {
         if (element) {
-          elements.push(element);
+          slots[slot].push(element);
         }
       }
     } else {
-      elements.push(action as HTMLElement);
+      slots[slot].push(action as HTMLElement);
     }
   }
 
+  const slots: Record<SettlementActionSlot, HTMLElement[]> = {
+    save: [],
+    extra: [],
+    achievement: [],
+    challenge: [],
+  };
+
   function ensure(state: TState, seed: number, config: ChallengeStartConfig): void {
-    if (elements[0]) {
+    if (elements.length > 0) {
       return;
     }
+    clearSlots();
     const settledAt = new Date();
     const summary = toReportSummary(gameId, state, formatReportTimeLabel(settledAt));
     const context: SettlementActionContext<TState> = {
@@ -207,9 +262,14 @@ export function createSettlementActions<TState>(
     // silently hides the feedback and never blocks the existing writes.
     const achievementBefore = readAchievementSnapshot(storage);
     if (options.createSaveAction) {
-      addAction(options.createSaveAction(context));
+      try {
+        addAction('save', options.createSaveAction(context));
+      } catch {
+        // A failed custom save action falls back to the shared save button.
+        slots.save.push(createReportSaveAction(summary, { announcer }).element);
+      }
     } else {
-      elements.push(createReportSaveAction(summary, { announcer }).element);
+      slots.save.push(createReportSaveAction(summary, { announcer }).element);
     }
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
@@ -218,7 +278,11 @@ export function createSettlementActions<TState>(
       recordDaily(dailyDate, gameId, summary, storage);
     }
     if (options.createExtraActions) {
-      addAction(options.createExtraActions(context));
+      try {
+        addAction('extra', options.createExtraActions(context));
+      } catch {
+        // A failed custom action factory never blocks the other actions.
+      }
     }
     const achievementAfter = readAchievementSnapshot(storage);
     if (
@@ -227,7 +291,7 @@ export function createSettlementActions<TState>(
       hasRecordedAchievementProgress(achievementAfter)
     ) {
       try {
-        elements.push(
+        slots.achievement.push(
           createAchievementSettlement(achievementBefore, achievementAfter, {
             compact: options.compactAchievement,
           }),
@@ -236,7 +300,7 @@ export function createSettlementActions<TState>(
         // A malformed achievement entry never blocks the other actions.
       }
     }
-    elements.push(
+    slots.challenge.push(
       createChallengeSettlement({
         gameId,
         seed,
@@ -245,6 +309,9 @@ export function createSettlementActions<TState>(
         friendCard,
       }).element,
     );
+    for (const slot of settlementActionOrder(options.actionOrder)) {
+      elements.push(...slots[slot]);
+    }
     overlayActions.append(...elements);
   }
 

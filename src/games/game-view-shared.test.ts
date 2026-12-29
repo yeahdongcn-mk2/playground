@@ -344,6 +344,9 @@ describe('settlement actions', () => {
           return save;
         },
         createExtraActions: ({ summary, settledAt, seed, state }) => {
+          // Extra actions run after the report and daily writes have landed.
+          expect(createReportHistory(storage).list()).toHaveLength(1);
+          expect(createDailyRecords(storage).list()).toHaveLength(1);
           calls.push({
             summaryTime: summary.timeLabel,
             at: settledAt.getTime(),
@@ -424,6 +427,92 @@ describe('settlement actions', () => {
     expect(
       overlayActions.querySelector('[data-testid="challenge-action"]'),
     ).not.toBeNull();
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
+
+  it('isolates throwing custom factories and still settles the remaining actions', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      null,
+      null,
+      {
+        createSaveAction: () => {
+          throw new Error('save action failed');
+        },
+        createExtraActions: () => {
+          throw new Error('extra action failed');
+        },
+      },
+    );
+
+    expect(() =>
+      ensure(SETTLED_STATE, 1, { difficulty: 'normal' }),
+    ).not.toThrow();
+
+    expect(
+      overlayActions.querySelector('[data-testid="report-save-action"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="achievement-feedback"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="challenge-action"]'),
+    ).not.toBeNull();
+    expect(createReportHistory(storage).list()).toHaveLength(1);
+
+    ensure(SETTLED_STATE, 1, { difficulty: 'normal' });
+    expect(createReportHistory(storage).list()).toHaveLength(1);
+
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
+
+  it('orders action slots explicitly so a view can preserve its layout', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      null,
+      null,
+      {
+        createSaveAction: () => null,
+        createExtraActions: () => {
+          expect(createReportHistory(storage).list()).toHaveLength(1);
+          const extra = document.createElement('div');
+          extra.className = 'custom-extra';
+          return extra;
+        },
+        compactAchievement: true,
+        actionOrder: ['save', 'challenge', 'extra', 'achievement'],
+      },
+    );
+
+    ensure(SETTLED_STATE, 1, { difficulty: 'normal' });
+
+    expect(
+      Array.from(overlayActions.children).map((child) => child.className),
+    ).toEqual([
+      'challenge-settlement',
+      'custom-extra',
+      'achievement-settlement achievement-settlement--compact',
+    ]);
     clear();
     expect(overlayActions.children).toHaveLength(0);
   });
@@ -618,6 +707,7 @@ describe('gamepad view helper', () => {
     expect(hints(context.root)).toHaveLength(0);
     context.view.syncHint(true);
     expect(hints(context.root)).toHaveLength(1);
+    expect(hints(context.root)[0]?.tagName).toBe('P');
     expect(hints(context.root)[0]?.className).toBe('game-2048-hint');
     expect(hints(context.root)[0]?.textContent?.trim()).toBe(hintText);
     expect(hints(context.root)[0]?.previousElementSibling).toBeNull();
