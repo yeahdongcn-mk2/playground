@@ -37,10 +37,11 @@ import {
   type ZhenShaStatus,
   type ZhenShaTimingOverride,
 } from './engine';
-import type {
-  GhostComparison,
-  GhostRaceDisplay,
-  GhostRaceState,
+import {
+  GhostReplayError,
+  type GhostComparison,
+  type GhostRaceDisplay,
+  type GhostRaceState,
 } from './ghost';
 import { createGhostSession, type GhostSession } from './ghost-session';
 import {
@@ -543,7 +544,18 @@ export function mountZhenSha(
           if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
             try {
               finishedRun = ghostSession.finishLocal(result);
-            } catch {
+            } catch (error) {
+              // Freezing the recording can fail at the contract limit
+              // (RangeError) and verifying a replayed ghost can fail when it
+              // does not reproduce (GhostReplayError). Neither may take down
+              // the local result page, so drop only the ghost run. Any other
+              // error is a programming error and must stay visible.
+              if (
+                !(error instanceof RangeError) &&
+                !(error instanceof GhostReplayError)
+              ) {
+                throw error;
+              }
               ghostVerified = false;
               pendingRecordings = [];
               if (ghostSession.mode === 'recording') {
