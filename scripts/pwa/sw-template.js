@@ -22,11 +22,13 @@
  *   its own.
  * - fetch handles same-origin GET requests only: a navigation whose pathname
  *   is in the precache manifest is cache first and returns the precached page
- *   directly, falling back to the network-first shell strategy only on a cache
- *   miss; other navigations are network first with a cached shell fallback.
- *   Manifest entries are cache first, and other same-origin statics are
- *   network first with a cache fallback. `/ws`, range requests and cross-origin
- *   traffic pass through untouched.
+ *   directly, falling back to the network on a cache miss; the fetched page is
+ *   stored under its own pathname instead of the shell key, so a miss never
+ *   replaces the installed shell, and an offline miss still falls back to the
+ *   cached shell; other navigations are network first with a cached shell
+ *   fallback. Manifest entries are cache first, and other same-origin statics
+ *   are network first with a cache fallback. `/ws`, range requests and
+ *   cross-origin traffic pass through untouched.
  * - only manifest lookups ignore `Vary`. The install step stores every
  *   manifest URL with `cache.addAll`, whose requests carry no `Origin`, while a
  *   module-script fetch does. Hosts commonly answer those files with
@@ -98,19 +100,21 @@ function cacheFirst(event) {
 }
 
 /**
- * Precached page navigation: serve the installed page first, and only fall
- * through to the usual network-first shell strategy on a cache miss.
+ * Precached page navigation: serve the installed page first, and fetch it on
+ * a cache miss.
  *
  * The precache lookup is a manifest lookup, so it ignores `Vary` like the
- * other manifest entries. The shell fallback inside `networkFirst` stays
- * strict.
+ * other manifest entries. On a miss the fetched page is stored under its own
+ * pathname rather than the shell key, so a different precached page can never
+ * replace the installed shell. Only a navigation to the shell path itself can
+ * refresh that entry. The offline shell fallback stays strict.
  */
 function precachedNavigation(event, url) {
   return caches.match(url.pathname, { ignoreVary: true }).then(function (cached) {
     if (cached !== undefined) {
       return cached;
     }
-    return networkFirst(event, SHELL_URL, SHELL_URL);
+    return networkFirst(event, url.pathname, SHELL_URL);
   });
 }
 

@@ -638,7 +638,7 @@ describe('service worker template', () => {
     expect(harness.put).not.toHaveBeenCalled();
   });
 
-  it('fetches a precached navigation on a cache miss and caches the shell response', async () => {
+  it('fetches a precached navigation on a cache miss and caches the page under its own path', async () => {
     const precache = ['/index.html', '/playbook/index.html'];
     const harness = loadWorker({ precache });
     const network = makeResponse({ url: `${ORIGIN}/playbook/index.html` });
@@ -657,7 +657,64 @@ describe('service worker template', () => {
       ignoreVary: true,
     });
     expect(harness.fetchMock).toHaveBeenCalledWith(request);
-    expect(harness.put).toHaveBeenCalledWith('/index.html', expect.anything());
+    expect(harness.put).toHaveBeenCalledTimes(1);
+    const [key, stored] = harness.put.mock.calls[0] ?? [];
+    expect(key).toBe('/playbook/index.html');
+    expect(stored).not.toBe(network);
+    expect(stored).toEqual(network);
+    expect(harness.put).not.toHaveBeenCalledWith('/index.html', expect.anything());
+  });
+
+  it('keeps the installed shell when a precached page misses online and serves it offline', async () => {
+    const precache = ['/index.html', '/playbook/index.html'];
+    const harness = loadWorker({ precache });
+    await installPrecache(harness);
+
+    const shellEntryBefore = harness.store.entries.find(
+      (entry) => entry.request.url === `${ORIGIN}/index.html`,
+    );
+    const pageIndex = harness.store.entries.findIndex(
+      (entry) => entry.request.url === `${ORIGIN}/playbook/index.html`,
+    );
+    const installedShell = shellEntryBefore?.response;
+    expect(installedShell).toBeDefined();
+    expect(installedShell?.url).toBe(`${ORIGIN}/index.html`);
+    expect(pageIndex).toBeGreaterThanOrEqual(0);
+
+    // Drop only the precached page to model a page cache miss while the
+    // installed shell is still present.
+    harness.store.entries.splice(pageIndex, 1);
+
+    const pageNetwork = makeResponse({ url: `${ORIGIN}/playbook/index.html` });
+    harness.fetchMock.mockResolvedValue(pageNetwork);
+    const online = createFetchEvent(
+      makeRequest({ url: `${ORIGIN}/playbook/index.html`, mode: 'navigate' }),
+    );
+    harness.scope.onfetch?.(online.event);
+    await online.settle();
+
+    await expect(online.response()).resolves.toBe(pageNetwork);
+    expect(harness.put).toHaveBeenCalledWith('/playbook/index.html', expect.anything());
+    expect(harness.put).not.toHaveBeenCalledWith('/index.html', expect.anything());
+
+    const shellEntryAfter = harness.store.entries.find(
+      (entry) => entry.request.url === `${ORIGIN}/index.html`,
+    );
+    expect(shellEntryAfter?.response).toBe(installedShell);
+    expect(shellEntryAfter?.response.url).toBe(`${ORIGIN}/index.html`);
+
+    harness.fetchMock.mockRejectedValue(new Error('offline'));
+    for (const path of ['/', '/hub']) {
+      const offline = createFetchEvent(
+        makeRequest({ url: `${ORIGIN}${path}`, mode: 'navigate' }),
+      );
+      harness.scope.onfetch?.(offline.event);
+      await offline.settle();
+
+      const response = await offline.response();
+      expect(response, path).toBe(installedShell);
+      expect(response.url, path).toBe(`${ORIGIN}/index.html`);
+    }
   });
 
   it('keeps an unknown non-precached navigation network first', async () => {
