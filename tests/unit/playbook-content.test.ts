@@ -24,13 +24,14 @@ import {
 } from '../../scripts/playbook/types';
 
 /**
- * Contract tests for the playbook content skeleton (#2164 t1).
+ * Contract tests for the playbook content modules (#2164 t1 / #2166 t1).
  *
  * The content modules are deliberately plain data: a later renderer only
  * walks `chapters` -> `entries` -> `blocks`, using the stable ids as anchors
  * and canonical ordering. These assertions pin the module shape, the six game
- * chapter anchors and order, the system chapter anchors, module independence
- * and byte-stable static data.
+ * chapter skeleton, the filled system chapter anchors and order, module
+ * independence and byte-stable static data. The detailed system facts are
+ * covered by `tests/unit/playbook-systems.test.ts`.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -112,8 +113,8 @@ describe('playbook games content skeleton', () => {
   });
 });
 
-describe('playbook system content skeleton', () => {
-  it('exports only the content wrapper with seven empty system chapters', () => {
+describe('playbook system content', () => {
+  it('exports only the content wrapper with seven filled system chapters', () => {
     assertContentContract(PLAYBOOK_SYSTEM_CONTENT);
     expect(
       PLAYBOOK_SYSTEM_CONTENT.chapters.map(({ id, order, title }) => ({
@@ -124,10 +125,17 @@ describe('playbook system content skeleton', () => {
     ).toEqual(EXPECTED_SYSTEM_CHAPTERS);
   });
 
-  it('keeps every system chapter an empty skeleton with no entries', () => {
+  it('fills every system chapter with non-empty entries and body blocks', () => {
+    const entryIds = new Set<string>();
     for (const chapter of PLAYBOOK_SYSTEM_CONTENT.chapters) {
-      expect(chapter.entries).toEqual([]);
-      expect(chapter.summary).toBeUndefined();
+      expect(chapter.entries.length).toBeGreaterThan(0);
+      for (const entry of chapter.entries) {
+        expect(isPlaybookAnchorId(entry.id)).toBe(true);
+        expect(entryIds.has(entry.id)).toBe(false);
+        entryIds.add(entry.id);
+        expect(entry.title.trim().length).toBeGreaterThan(0);
+        expect(entry.blocks.length).toBeGreaterThan(0);
+      }
     }
   });
 
