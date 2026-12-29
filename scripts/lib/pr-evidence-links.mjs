@@ -187,6 +187,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/games/daily-start.ts',
   'src/games/duel-view-css-helpers.ts',
   'src/games/ghost-start.ts',
+  'src/games/minesweeper/board-shared.ts',
   'src/games/minesweeper/debug.ts',
   'src/games/minesweeper/engine.ts',
   'src/games/minesweeper/online/adapter.ts',
