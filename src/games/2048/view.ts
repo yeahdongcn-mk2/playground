@@ -1,6 +1,5 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import type { GamepadEvent } from '../../core/gamepad';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type {
@@ -8,29 +7,17 @@ import type {
   ChallengeStartConfig,
 } from '../../share/challenge-link';
 import {
-  hasRecordedAchievementProgress,
-  readAchievementProgressSnapshot,
-  type AchievementProgress,
-} from '../../share/achievements';
-import { readBestScore } from '../../share/best-scores';
-import { recordBestScore } from '../../share/best-score-lock';
-import {
   gamepadHintFor,
   type GamepadAction,
 } from '../../share/gamepad-controls';
 import {
   INTERACTIVE_FOCUS_SELECTOR,
   announcerMessageFor,
+  type AnnouncerEvent,
   keyboardControlFor,
   keyboardKeycapFor,
   keyboardKeycapsFor,
 } from '../../share/keyboard-controls';
-import {
-  clearRunSave,
-  readRunSave,
-  runSaveModeForStart,
-  writeRunSave,
-} from '../../share/run-save';
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
@@ -39,18 +26,14 @@ import {
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
-import { createAchievementSettlement } from '../achievement-settlement';
 import {
-  createChallengeSettlement,
-  type ChallengeSettlement,
-} from '../challenge-settlement';
-import {
-  createReportSaveAction,
-  formatReportTimeLabel,
-  type ReportSaveAction,
-} from '../report-save-action';
-import { recordDaily, recordReportCard } from '../report-record';
-import { toReportSummary } from '../report-summary';
+  createBestScoreTracker,
+  createGamepadView,
+  createResumeController,
+  createSettlementActions,
+  syncDifficultySelector,
+  syncResumePrompt,
+} from '../game-view';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
 import { difficultyConfigFor } from './difficulty';
@@ -122,10 +105,10 @@ function keyboardPanelHtml(): string {
   );
   const divider = '<span class="key-divider">/</span>';
   const directionKeys = `${keycapsHtml(arrowCodes)}${
-    arrowCodes.length > 0 && letterCodes.length > 0 ? divider : ''
+    arrowCodes.length && letterCodes.length ? divider : ''
   }${keycapsHtml(letterCodes)}`;
   const rows: string[] = [];
-  if (directionCodes.length > 0) {
+  if (directionCodes.length) {
     rows.push(`<div>
               <dt>${directionKeys}</dt>
               <dd>滑动并合并</dd>
@@ -140,7 +123,7 @@ function keyboardPanelHtml(): string {
       continue;
     }
     const action = keyboardControlFor('2048', code)?.action;
-    if (action === undefined) {
+    if (!action) {
       continue;
     }
     const group = actionGroups.get(action) ?? [];
@@ -273,10 +256,6 @@ interface Game2048DebugWindow {
   __playground?: Game2048DebugApi;
 }
 
-function debugWindow(): Game2048DebugWindow {
-  return window as unknown as Game2048DebugWindow;
-}
-
 function nextSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
@@ -286,16 +265,13 @@ function debugEnabled(): boolean {
   if (import.meta.env.DEV) {
     return true;
   }
-  const query = window.location.hash.split('?')[1];
-  return query ? new URLSearchParams(query).has('debug') : false;
+  return new URLSearchParams(window.location.hash.split('?')[1]).has('debug');
 }
 
 /** Query string after the hash route, e.g. `#/games/2048?debug=1&board=...`. */
 function debugParams(): URLSearchParams {
-  const hash = window.location.hash;
-  const queryIndex = hash.indexOf('?');
   return new URLSearchParams(
-    queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
+    window.location.hash.split('?')[1] ?? window.location.search,
   );
 }
 
@@ -308,8 +284,7 @@ function debugEngineOptions(): Pick<Game2048Options, 'initialBoard'> {
   if (!debugEnabled()) {
     return {};
   }
-  const raw = debugParams().get('board');
-  const board = raw ? parseDebugBoard(raw) : undefined;
+  const board = parseDebugBoard(debugParams().get('board') ?? '');
   return board ? { initialBoard: board } : {};
 }
 
@@ -331,16 +306,16 @@ function parseDebugBoard(raw: string): Board | undefined {
     }
     const parsedRow: (number | null)[] = [];
     for (const cell of cells) {
-      if (cell === '' || cell === '.') {
+      if (!cell || cell === '.') {
         parsedRow.push(null);
         continue;
       }
       const value = Number(cell);
-      if (!Number.isInteger(value) || value < 2) {
-        return undefined;
-      }
-      const exponent = Math.log2(value);
-      if (!Number.isInteger(exponent)) {
+      if (
+        !Number.isInteger(value) ||
+        value < 2 ||
+        !Number.isInteger(Math.log2(value))
+      ) {
         return undefined;
       }
       parsedRow.push(value);
@@ -348,7 +323,7 @@ function parseDebugBoard(raw: string): Board | undefined {
     board.push(parsedRow);
   }
 
-  if (!board.some((row) => row.some((value) => value !== null))) {
+  if (!board.some((row) => row.some((value) => value))) {
     return undefined;
   }
   return board;
@@ -373,10 +348,11 @@ function openingSeed(start: GameStart | undefined): number {
   if (start) {
     return start.seed >>> 0;
   }
-  if (debugEnabled()) {
-    return resolveDebugSeed(debugParams().get('seed')) >>> 0;
-  }
-  return nextSeed() >>> 0;
+  return (
+    (debugEnabled()
+      ? resolveDebugSeed(debugParams().get('seed'))
+      : nextSeed()) >>> 0
+  );
 }
 
 /**
@@ -410,7 +386,7 @@ function initialDifficulty(
   services: GameServices,
   start: GameStart | undefined,
 ): ChallengeDifficulty {
-  if (start !== undefined) {
+  if (start) {
     return 'difficulty' in start.config
       ? parseDifficulty(start.config.difficulty)
       : DEFAULT_DIFFICULTY;
@@ -422,7 +398,7 @@ function maxTileOf(state: Game2048Snapshot): number {
   let max = 0;
   for (const row of state.board) {
     for (const value of row) {
-      if (value !== null && value > max) {
+      if (value && value > max) {
         max = value;
       }
     }
@@ -435,7 +411,7 @@ function bindSwipe(
   onDirection: (direction: Direction) => void,
   listenerSignal: AbortSignal,
 ): void {
-  let origin: { readonly pointerId: number; readonly x: number; readonly y: number } | null = null;
+  let origin: { readonly id: number; readonly x: number; readonly y: number } | null = null;
 
   target.addEventListener(
     'pointerdown',
@@ -449,7 +425,7 @@ function bindSwipe(
         origin = null;
         return;
       }
-      origin = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      origin = { id: event.pointerId, x: event.clientX, y: event.clientY };
       try {
         target.setPointerCapture(event.pointerId);
       } catch {
@@ -462,26 +438,26 @@ function bindSwipe(
   target.addEventListener(
     'pointerup',
     (event) => {
-      if (!origin || event.pointerId !== origin.pointerId) {
+      if (!origin || event.pointerId !== origin.id) {
         return;
       }
       const dx = event.clientX - origin.x;
       const dy = event.clientY - origin.y;
       origin = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD) {
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (ax < SWIPE_THRESHOLD && ay < SWIPE_THRESHOLD) {
         return;
       }
-      if (Math.abs(dx) > Math.abs(dy)) {
-        onDirection(dx > 0 ? 'right' : 'left');
-      } else {
-        onDirection(dy > 0 ? 'down' : 'up');
-      }
+      onDirection(
+        ax > ay ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'),
+      );
     },
     { signal: listenerSignal },
   );
 
   const clearOrigin = (event: PointerEvent): void => {
-    if (origin?.pointerId === event.pointerId) {
+    if (origin?.id === event.pointerId) {
       origin = null;
     }
   };
@@ -503,7 +479,7 @@ interface Game2048StoredRunState {
 function validateGame2048StoredRunState(
   value: unknown,
 ): Game2048StoredRunState | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (typeof value !== 'object' || !value || Array.isArray(value)) {
     return null;
   }
   const record = value as Record<string, unknown>;
@@ -518,16 +494,11 @@ function validateGame2048StoredRunState(
     return null;
   }
   const seed = record.seed;
-  if (
-    typeof seed !== 'number' ||
-    !Number.isInteger(seed) ||
-    seed < 0 ||
-    seed > 0xffff_ffff
-  ) {
+  if (typeof seed !== 'number' || (seed >>> 0) !== seed) {
     return null;
   }
   const engine = parseGame2048RunState(record.engine);
-  if (engine === null || engine.status !== 'playing') {
+  if (!engine || engine.status !== 'playing') {
     return null;
   }
   const config = difficultyConfigFor(difficulty as ChallengeDifficulty);
@@ -577,11 +548,6 @@ export async function mount2048(
   const maxTileElement = query<HTMLElement>(root, '[data-testid="max-tile"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
   const gamepadHintAnchor = query<HTMLElement>(root, '.game-2048-hint');
-  const difficultyButtons = Array.from(
-    root.querySelectorAll<HTMLButtonElement>(
-      '[data-testid="difficulty-selector"] [data-difficulty]',
-    ),
-  );
 
   /**
    * Tier used by the current round. An ordinary mount reads the local
@@ -592,34 +558,24 @@ export async function mount2048(
    */
   let currentDifficulty = initialDifficulty(services, start);
   /**
-   * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
-   * It is fixed for the whole mount, so a restart or a repeated settlement of
-   * the same day keeps writing to the same daily record.
+   * Shared resume-save entry: reads `<2048>.run` with the expected mode / day,
+   * owns the pending snapshot and persists unfinished rounds. A challenge or
+   * ghost round has mode `null` and never touches the key.
    */
-  const dailyDate = start?.daily ?? null;
-  /**
-   * Resume-save mode for this mount: `normal` / `daily` read and write
-   * `<2048>.run`; a challenge or ghost round returns `null` and never touches
-   * the key. Only an envelope matching this mode and daily date may resume.
-   */
-  const runSaveMode = runSaveModeForStart(start);
-  const runSaveExpected =
-    runSaveMode === 'daily'
-      ? { mode: 'daily' as const, daily: dailyDate ?? undefined }
-      : runSaveMode === 'normal'
-        ? { mode: 'normal' as const }
-        : undefined;
-  let pendingResume: Game2048StoredRunState | null = null;
-  if (runSaveMode !== null) {
-    const saved = readRunSave<Game2048StoredRunState>(
-      services.storage,
-      '2048',
-      validateGame2048StoredRunState,
-      runSaveExpected,
-    );
-    pendingResume = saved ? saved.state : null;
-  }
-  if (pendingResume !== null) {
+  const [
+    runSaveMode,
+    resumeDailyDate,
+    initialPendingResume,
+    writeResume,
+    clearResume,
+  ] = createResumeController<Game2048StoredRunState>(
+    services.storage,
+    '2048',
+    start,
+    validateGame2048StoredRunState,
+  );
+  let pendingResume = initialPendingResume;
+  if (pendingResume) {
     // The saved round owns its tier, so the selector, best score and opening
     // engine show the restored difficulty while the resume choice is on screen.
     currentDifficulty = pendingResume.difficulty;
@@ -638,8 +594,6 @@ export async function mount2048(
   const friendCard = start?.challenge?.card ?? null;
   /** Whether this round has really begun and should keep syncing its save. */
   let runSaveActive = false;
-  /** Last written round fingerprint, so unchanged syncs do not rewrite. */
-  let lastSavedFingerprint: string | null = null;
 
   let started = false;
   /**
@@ -648,156 +602,42 @@ export async function mount2048(
    * input and announces the state; it never alters the engine or a saved run.
    */
   let paused = false;
-  let best = readBestScore(services.storage, '2048', currentDifficulty);
   /** Set when this mount is destroyed so late lock callbacks do nothing. */
   let destroyed = false;
   /**
-   * Identity of the current run/round. Restarting, starting and switching
-   * tiers advance it so a best-score write from an earlier round can never
-   * overwrite the new round's HUD or new-record flag when it completes.
+   * Shared per-difficulty best-score tracker. It owns the in-memory record,
+   * the run identity and the asynchronous Web Locks writes, so a settled write
+   * can never overwrite a newer round, tier or destroyed view.
    */
-  let runToken = 0;
-  /** Record shown when the current run starts, for the settlement copy. */
-  let runStartBest = best;
+  const [getBestScore, beginRound, syncScore, isNewRecord, destroyBestScores] =
+    createBestScoreTracker(
+      services.storage,
+      '2048',
+      currentDifficulty,
+      () => engine.state.score,
+      () => sync(),
+    );
   /**
-   * Whether this run's current score set a new record by strictly exceeding
-   * every record in memory or storage when it was reached. A score that merely
-   * ties a record another tab raised mid-run is not a new record; the flag is
-   * cleared at each run start, on a tier switch, and whenever a sync finds the
-   * stored record above the current score, or equal to it unless this run's own
-   * successful write set that stored value.
+   * Shared settlement actions for the terminal overlay: one save action, the
+   * achievement feedback, the challenge action, and the report-history /
+   * daily writes, all pinned to the first settlement time of this round.
    */
-  let runRaisedBest = false;
-  /**
-   * Highest score this run successfully persisted. A stored record equal to the
-   * current score is this run's own write only when it matches this value; an
-   * equal value after a failed write is another tab's tie.
-   */
-  let runRecordedBest = 0;
-  interface PendingBestWrite {
-    readonly score: number;
-    readonly difficulty: ChallengeDifficulty;
-    readonly token: number;
-  }
-  /**
-   * Asynchronous best-score writes that have been started but not settled yet.
-   * An equal stored value is this run's own write while its entry is pending,
-   * not another tab's tie.
-   */
-  const pendingBestWrites: PendingBestWrite[] = [];
+  const [ensureSettlement, clearSettlement] =
+    createSettlementActions<Game2048Snapshot>(
+      '2048',
+      services.storage,
+      overlayActions,
+      announcer,
+      resumeDailyDate,
+      friendCard,
+    );
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
-  let reportSaveAction: ReportSaveAction | null = null;
-  let achievementSettlement: HTMLElement | null = null;
-  let challengeSettlement: ChallengeSettlement | null = null;
-  /** The single connection hint; present only while a controller is connected. */
-  let gamepadHintElement: HTMLElement | null = null;
-  const gamepadHintText = gamepadHintFor('2048');
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
   const onMountAbort = (): void => controller.abort();
   mountSignal.addEventListener('abort', onMountAbort, { once: true });
-
-  function syncDifficultySelector(): void {
-    for (const button of difficultyButtons) {
-      button.setAttribute(
-        'aria-pressed',
-        String(button.dataset.difficulty === currentDifficulty),
-      );
-    }
-  }
-
-  /**
-   * Start the serialised best-score write for one new in-memory maximum.
-   *
-   * The write runs through the shared Web Locks path, so it can settle after
-   * the sync that requested it. Its completion is reconciled against the
-   * captured tier and round; a stale round, tier switch, later score or
-   * destroyed view can never overwrite the current HUD or new-record flag.
-   */
-  function persistBestScore(
-    score: number,
-    difficulty: ChallengeDifficulty,
-    token: number,
-  ): void {
-    const pending: PendingBestWrite = { score, difficulty, token };
-    pendingBestWrites.push(pending);
-    const settle = (recorded: boolean): void => {
-      const index = pendingBestWrites.indexOf(pending);
-      if (index >= 0) {
-        pendingBestWrites.splice(index, 1);
-      }
-      applyBestScoreWrite(score, difficulty, token, recorded);
-    };
-    void recordBestScore(services.storage, '2048', difficulty, score).then(
-      settle,
-      () => settle(false),
-    );
-  }
-
-  /**
-   * Reconcile one completed asynchronous write with the current round.
-   *
-   * Only a write from the same tier can affect the on-screen record. A write
-   * from an earlier round in the same tier may still raise the HUD to the
-   * stored record, but it is never attributed to the new round's own write.
-   */
-  function applyBestScoreWrite(
-    score: number,
-    difficulty: ChallengeDifficulty,
-    token: number,
-    recorded: boolean,
-  ): void {
-    if (destroyed || difficulty !== currentDifficulty) {
-      return;
-    }
-    const storedBest = readBestScore(services.storage, '2048', difficulty);
-    const stateScore = engine.state.score;
-    // Defensive isolation for a stale round's settle. The score-mismatch path
-    // below would reach the same final HUD and new-record state, but this
-    // guard also keeps the stale settle from touching this round's recorded
-    // score or clearing its optimistic new-record flag while this round's own
-    // write is still pending.
-    if (token !== runToken) {
-      if (storedBest > best) {
-        best = storedBest;
-      }
-      if (storedBest > stateScore) {
-        runRaisedBest = false;
-      }
-      sync();
-      return;
-    }
-    if (recorded) {
-      runRecordedBest = Math.max(runRecordedBest, score);
-    }
-    if (stateScore !== score) {
-      // A higher score arrived while this write was queued. The stored record
-      // still wins when another tab raised it above the current score, while
-      // the in-flight write for the new maximum owns the new-record flag.
-      if (storedBest > best) {
-        best = storedBest;
-      }
-      if (storedBest > stateScore) {
-        runRaisedBest = false;
-      }
-      sync();
-      return;
-    }
-    if (storedBest > score) {
-      best = storedBest;
-      runRaisedBest = false;
-    } else if (recorded || storedBest < score) {
-      best = score;
-      runRaisedBest = true;
-    } else {
-      // Another tab holds exactly this score, so this run only tied it.
-      best = storedBest;
-      runRaisedBest = false;
-    }
-    sync();
-  }
 
   function sync(): void {
     const state = engine.state;
@@ -807,46 +647,9 @@ export async function mount2048(
       paused = false;
     }
 
-    // Reconcile with storage on every sync, not only when the score grows:
-    // another tab can raise this tier's record after this run already wrote its
-    // own best, and the HUD / settlement must then follow the stored value
-    // instead of keeping a stale in-memory best and new-record flag.
-    const storedBest = readBestScore(
-      services.storage,
-      '2048',
-      currentDifficulty,
-    );
-    const standingBest = Math.max(best, storedBest);
-    if (state.score > standingBest) {
-      // The HUD, settlement copy and new-record check always follow the
-      // in-memory best immediately, even while the asynchronous write is
-      // pending or storage is unavailable (private mode, quota). Persistence is
-      // attempted once per new in-memory maximum, not on every sync; the stored
-      // value stays authoritative across restarts.
-      best = state.score;
-      runRaisedBest = true;
-      persistBestScore(state.score, currentDifficulty, runToken);
-    } else {
-      best = standingBest;
-      // Keep the flag when storage merely equals the score this run wrote
-      // itself, including while that asynchronous write is still pending; a
-      // higher stored record, or an equal one after this run's write failed,
-      // belongs to another tab and is only a tie.
-      const ownWritePending = pendingBestWrites.some(
-        (write) =>
-          write.token === runToken &&
-          write.difficulty === currentDifficulty &&
-          write.score === state.score,
-      );
-      if (
-        storedBest > state.score ||
-        (storedBest === state.score &&
-          runRecordedBest !== state.score &&
-          !ownWritePending)
-      ) {
-        runRaisedBest = false;
-      }
-    }
+    // Delegate the best-score reconciliation and asynchronous write to the
+    // shared tracker; the HUD and settlement below read its reconciled record.
+    syncScore(state.score, currentDifficulty);
 
     gameRoot.dataset.status = settled
       ? 'gameover'
@@ -856,52 +659,42 @@ export async function mount2048(
           : 'playing'
         : 'ready';
     setText(scoreElement, String(state.score));
-    setText(bestElement, String(best));
+    setText(bestElement, String(getBestScore()));
     setText(maxTileElement, String(maxTile));
     setText(
       statusElement,
       settled ? '已结束' : started ? (paused ? '已暂停' : '进行中') : '准备开始',
     );
-    syncDifficultySelector();
+    syncDifficultySelector(root, currentDifficulty);
     scene?.render(state);
 
-    const showResume = !started && !settled && pendingResume !== null;
-    if (showResume) {
-      primaryButton.dataset.testid = 'run-resume';
-      discardButton.hidden = false;
-      gameRoot.dataset.runSave = 'resume';
-    } else {
-      delete primaryButton.dataset.testid;
-      discardButton.hidden = true;
-      delete gameRoot.dataset.runSave;
-    }
+    const ready = !started && !settled;
+    const showResume = ready && !!pendingResume;
+    syncResumePrompt(showResume, primaryButton, discardButton, gameRoot);
 
     restartButton.disabled = !started;
     overlay.hidden = started && !settled;
     primaryButton.disabled = false;
 
-    if (!started && !settled) {
+    if (ready) {
       setText(overlayKicker, 'READY');
       setText(overlayTitle, '合并出 2048');
       setText(overlayBody, '方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。');
       overlayScore.hidden = true;
       setText(primaryButton, showResume ? '继续上一局' : '开始游戏');
     } else if (settled) {
-      const isNewRecord =
-        state.score > runStartBest &&
-        state.score > 0 &&
-        runRaisedBest;
+      const newRecord = isNewRecord(state.score);
       setText(overlayKicker, 'GAME OVER');
-      setText(overlayTitle, isNewRecord ? '新纪录！' : '无路可走');
+      setText(overlayTitle, newRecord ? '新纪录！' : '无路可走');
       setText(
         overlayBody,
-        isNewRecord
+        newRecord
           ? '这局刷新了你的最高分。'
           : '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
       );
       setText(
         overlayScore,
-        `本局 ${state.score} 分 · 最高 ${best} 分 · 最大方块 ${maxTile}`,
+        `本局 ${state.score} 分 · 最高 ${getBestScore()} 分 · 最大方块 ${maxTile}`,
       );
       overlayScore.hidden = false;
       setText(primaryButton, '再来一局');
@@ -912,15 +705,15 @@ export async function mount2048(
     // (e.g. the first direction key on an already-unmovable starting board)
     // must not create a second button or refresh the settlement time.
     if (settled) {
-      ensureSettlementActions(state);
+      ensureSettlement(state, roundSeed, roundConfig);
     } else {
-      clearSettlementActions();
+      clearSettlement();
     }
 
-    if (runSaveMode !== null) {
+    if (runSaveMode) {
       if (settled) {
-        if (runSaveActive || pendingResume !== null) {
-          clearStoredRunSave();
+        if (runSaveActive || pendingResume) {
+          clearResume();
         }
         runSaveActive = false;
         pendingResume = null;
@@ -930,7 +723,9 @@ export async function mount2048(
     }
 
     if (state.status !== lastStatus) {
-      announce(state.status);
+      if (state.status === 'gameover') {
+        announce('end');
+      }
       lastStatus = state.status;
       if (settled) {
         primaryButton.focus({ preventScroll: true });
@@ -938,101 +733,21 @@ export async function mount2048(
     }
   }
 
-  function announce(status: Game2048Snapshot['status']): void {
-    if (status === 'gameover') {
-      setText(announcer, announcerMessageFor('2048', 'end'));
-    }
+  function announce(event: AnnouncerEvent): void {
+    setText(announcer, announcerMessageFor('2048', event));
   }
 
-  /**
-   * Build the report summary, the shared save action, the "发起挑战" action and
-   * one report-history record for the first sync that observes this run's
-   * game-over state. The settlement time is read here and nowhere else, so
-   * repeated syncs keep the same time label and cannot append a second record.
-   *
-   * The challenge link is encoded from this run's own card plus the seed of the
-   * current round and the start configuration; a friend's card, when the round
-   * came from a challenge link, adds the comparison block.
-   */
-  function ensureSettlementActions(state: Game2048Snapshot): void {
-    if (reportSaveAction !== null) {
-      return;
-    }
-    const settledAt = new Date();
-    const summary = toReportSummary(
-      '2048',
-      state,
-      formatReportTimeLabel(settledAt),
-    );
-    const action = createReportSaveAction(summary, { announcer });
-    reportSaveAction = action;
-    overlayActions.append(action.element);
-    // Snapshot the achievement progress before the settlement writes so the
-    // feedback block can list exactly what this round unlocked. A failed read
-    // silently hides the feedback and never blocks the existing writes.
-    const achievementBefore = readAchievementSnapshot();
-    // Record the history before building the optional challenge action, so a
-    // link problem can never lose the finished run's report record.
-    recordReportCard(summary, services.storage, settledAt.getTime());
-    // Only a round opened from a daily link writes the daily check-in. The
-    // daily record store keeps the first write for a date, so a restart or a
-    // repeated settlement can never change that day's record.
-    if (dailyDate !== null) {
-      recordDaily(dailyDate, '2048', summary, services.storage);
-    }
-    const achievementAfter = readAchievementSnapshot();
-    if (
-      achievementBefore !== null &&
-      achievementAfter !== null &&
-      hasRecordedAchievementProgress(achievementAfter)
-    ) {
-      try {
-        const feedback = createAchievementSettlement(
-          achievementBefore,
-          achievementAfter,
-        );
-        achievementSettlement = feedback;
-        overlayActions.append(feedback);
-      } catch {
-        achievementSettlement = null;
-      }
-    }
-    const challenge = createChallengeSettlement({
-      gameId: '2048',
-      seed: roundSeed,
-      config: roundConfig,
-      card: summary,
-      friendCard,
-    });
-    challengeSettlement = challenge;
-    overlayActions.append(challenge.element);
+  function startAudio(): void {
+    services.audio.unlock();
+    services.audio.play('start');
   }
 
-  /**
-   * Read one achievement snapshot, or `null` when the read fails.
-   *
-   * The shared snapshot reader reports a failed backing-store read as
-   * `status: 'failed'`; an unexpected throw is treated the same way. Either
-   * failure hides the feedback while save, challenge and best-score writes
-   * still proceed.
-   */
-  function readAchievementSnapshot(): AchievementProgress | null {
-    try {
-      const snapshot = readAchievementProgressSnapshot(services.storage);
-      return snapshot.status === 'failed' ? null : snapshot.progress;
-    } catch {
-      return null;
-    }
-  }
-
-  /** Remove the finished run's actions when leaving the game-over state. */
-  function clearSettlementActions(): void {
-    reportSaveAction?.element.remove();
-    reportSaveAction = null;
-    achievementSettlement?.remove();
-    achievementSettlement = null;
-    challengeSettlement?.element.remove();
-    challengeSettlement = null;
+  function startRound(event: AnnouncerEvent): void {
+    started = true;
+    paused = false;
+    announce(event);
+    startAudio();
+    sync();
   }
 
   /**
@@ -1041,52 +756,26 @@ export async function mount2048(
    * pause / page hide; ordinary state syncs skip an unchanged snapshot.
    */
   function writeCurrentRunSave(force = false): void {
-    if (runSaveMode === null || !runSaveActive) {
+    if (!runSaveActive || !runSaveMode) {
       return;
     }
-    try {
-      const state = engine.snapshotRunState();
-      if (state.status !== 'playing') {
-        return;
-      }
-      const storedState: Game2048StoredRunState = {
-        version: GAME_2048_STORED_RUN_VERSION,
-        difficulty: currentDifficulty,
-        seed: roundSeed,
-        engine: state,
-      };
-      const fingerprint = JSON.stringify(storedState);
-      if (!force && fingerprint === lastSavedFingerprint) {
-        return;
-      }
-      const written = writeRunSave(services.storage, '2048', {
-        mode: runSaveMode,
-        ...(runSaveMode === 'daily' && dailyDate !== null
-          ? { daily: dailyDate }
-          : {}),
-        savedAt: Date.now(),
-        state: storedState,
-      });
-      if (written) {
-        lastSavedFingerprint = fingerprint;
-      }
-    } catch {
-      // Save persistence is best-effort and never interrupts play.
+    const state = engine.snapshotRunState();
+    if (state.status !== 'playing') {
+      return;
     }
-  }
-
-  /** Remove only this game's resume key; challenge rounds never call it. */
-  function clearStoredRunSave(): void {
-    if (runSaveMode !== null) {
-      clearRunSave(services.storage, '2048');
-    }
-    lastSavedFingerprint = null;
+    const storedState: Game2048StoredRunState = {
+      version: GAME_2048_STORED_RUN_VERSION,
+      difficulty: currentDifficulty,
+      seed: roundSeed,
+      engine: state,
+    };
+    writeResume(storedState, force);
   }
 
   /** Restore the saved round exactly as it was left and keep playing. */
   function resumeRun(): void {
     const saved = pendingResume;
-    if (saved === null || started) {
+    if (!saved || started) {
       return;
     }
     blurActiveElement();
@@ -1095,44 +784,28 @@ export async function mount2048(
     roundSeed = saved.seed >>> 0;
     roundConfig = { difficulty: currentDifficulty };
     engine = Game2048Engine.fromRunState(saved.engine);
-    best = readBestScore(services.storage, '2048', currentDifficulty);
-    runToken += 1;
-    runStartBest = best;
-    runRaisedBest = false;
-    runRecordedBest = 0;
+    beginRound(currentDifficulty, true);
     started = true;
     runSaveActive = true;
     lastStatus = engine.currentStatus;
-    paused = false;
-    setText(announcer, announcerMessageFor('2048', 'resume'));
-    services.audio.unlock();
-    services.audio.play('start');
-    sync();
+    startRound('resume');
   }
 
   /** Delete the saved round and immediately open a fresh one. */
   function discardRun(): void {
-    if (pendingResume === null || runSaveMode === null) {
+    if (!pendingResume || !runSaveMode) {
       return;
     }
     pendingResume = null;
     runSaveActive = false;
-    clearStoredRunSave();
+    clearResume();
     startRun();
   }
 
   function startRun(): void {
     blurActiveElement();
-    started = true;
-    paused = false;
-    runToken += 1;
-    runStartBest = best;
-    runRaisedBest = false;
-    runRecordedBest = 0;
-    setText(announcer, announcerMessageFor('2048', 'start'));
-    services.audio.unlock();
-    services.audio.play('start');
-    sync();
+    beginRound(currentDifficulty);
+    startRound('start');
   }
 
   function restartRun(): void {
@@ -1140,10 +813,10 @@ export async function mount2048(
     // Clear before the engine reset: a debug board that is already finished
     // would otherwise make the post-restart sync keep the old action and its
     // first settlement time.
-    clearSettlementActions();
+    clearSettlement();
     pendingResume = null;
     runSaveActive = false;
-    clearStoredRunSave();
+    clearResume();
     // Every restart is a new round: draw a fresh uint32 seed and rebuild the
     // engine RNG from it. The settlement link then reproduces the board this
     // restart actually opened instead of continuing the previous RNG stream.
@@ -1151,17 +824,8 @@ export async function mount2048(
     roundSeed = nextSeed();
     engine.restart(roundSeed);
     roundConfig = { difficulty: currentDifficulty };
-    runToken += 1;
-    best = readBestScore(services.storage, '2048', currentDifficulty);
-    started = true;
-    paused = false;
-    runStartBest = best;
-    runRaisedBest = false;
-    runRecordedBest = 0;
-    setText(announcer, announcerMessageFor('2048', 'restart'));
-    services.audio.unlock();
-    services.audio.play('start');
-    sync();
+    beginRound(currentDifficulty, true);
+    startRound('restart');
   }
 
   function selectDifficulty(raw: string | undefined): void {
@@ -1176,25 +840,20 @@ export async function mount2048(
     pendingResume = null;
     runSaveActive = false;
     paused = false;
-    clearStoredRunSave();
+    clearResume();
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
-    runToken += 1;
-    best = readBestScore(services.storage, '2048', currentDifficulty);
-    runStartBest = best;
-    runRaisedBest = false;
-    runRecordedBest = 0;
+    beginRound(currentDifficulty, true);
     // Clear before rebuilding the engine so a finished run's settlement
     // actions and first settlement time cannot leak into the new tier.
-    clearSettlementActions();
+    clearSettlement();
     if (started) {
       // A started round switches tier exactly like a restart: fresh seed,
       // score back to zero and the new tier's starting layout.
       roundSeed = nextSeed();
       engine = createEngine(roundSeed, currentDifficulty);
       setText(announcer, '难度已切换，游戏重新开始');
-      services.audio.unlock();
-      services.audio.play('start');
+      startAudio();
     } else {
       // Still on the ready screen: rebuild the opening board for the new tier
       // but do not start playing just because the tier changed.
@@ -1209,7 +868,7 @@ export async function mount2048(
    * this so a direction key, swipe or R can never discard a pending save.
    */
   function resumeOrStart(): void {
-    if (pendingResume !== null && engine.currentStatus === 'playing') {
+    if (pendingResume && engine.currentStatus === 'playing') {
       resumeRun();
     } else {
       startRun();
@@ -1236,7 +895,7 @@ export async function mount2048(
     }
     services.audio.unlock();
     const result = engine.move(direction);
-    if (result.moved && runSaveMode !== null) {
+    if (result.moved && runSaveMode) {
       // The first valid move really starts the round; from here every state
       // change refreshes the saved snapshot.
       runSaveActive = true;
@@ -1257,7 +916,7 @@ export async function mount2048(
       return;
     }
     paused = true;
-    setText(announcer, announcerMessageFor('2048', 'pause'));
+    announce('pause');
     sync();
   }
 
@@ -1267,7 +926,7 @@ export async function mount2048(
       return;
     }
     paused = false;
-    setText(announcer, announcerMessageFor('2048', 'resume'));
+    announce('resume');
     sync();
   }
 
@@ -1280,54 +939,16 @@ export async function mount2048(
   }
 
   /**
-   * Render or remove the single connection hint. The element exists only while
-   * at least one controller is connected, so the disconnected DOM, test ids,
-   * copy and layout stay exactly as before.
-   */
-  function syncGamepadHint(): void {
-    if (destroyed) {
-      return;
-    }
-    const connected = (services.gamepad?.connectedIndices().length ?? 0) > 0;
-    if (connected && gamepadHintText !== null) {
-      if (gamepadHintElement === null) {
-        const hint = document.createElement('p');
-        hint.className = 'game-2048-hint';
-        hint.dataset.testid = 'gamepad-hint';
-        hint.textContent = gamepadHintText;
-        gamepadHintAnchor.before(hint);
-        gamepadHintElement = hint;
-      } else if (!gamepadHintElement.isConnected) {
-        gamepadHintAnchor.before(gamepadHintElement);
-      }
-      return;
-    }
-    gamepadHintElement?.remove();
-    gamepadHintElement = null;
-  }
-
-  /** The first connected controller in list order, or `null` when none is. */
-  function firstGamepadIndex(): number | null {
-    const index = services.gamepad?.connectedIndices()[0];
-    return index ?? null;
-  }
-
-  /**
    * Apply one gamepad action to the same handlers as its keyboard contract:
    * directions slide, A starts / resumes, Y starts / restarts, Start pauses /
    * resumes. Single-player 2048 consumes only the first connected controller.
    */
   function handleGamepadAction(action: GamepadAction, index: number): void {
-    if (index !== firstGamepadIndex()) {
+    if (index !== (services.gamepad?.connectedIndices()[0] ?? null)) {
       return;
     }
-    if (
-      action === 'up' ||
-      action === 'down' ||
-      action === 'left' ||
-      action === 'right'
-    ) {
-      performMove(action);
+    if (['up', 'down', 'left', 'right'].includes(action)) {
+      performMove(action as Direction);
       return;
     }
     if (action === 'primary') {
@@ -1352,22 +973,6 @@ export async function mount2048(
       togglePause();
     }
   }
-
-  const onGamepadEvent = (event: GamepadEvent): void => {
-    if (destroyed) {
-      return;
-    }
-    if (event.type === 'connection') {
-      syncGamepadHint();
-      return;
-    }
-    // Only the press edge acts: the shared runtime emits press and tap for the
-    // same edge, and holding an action emits nothing further.
-    if (event.phase !== 'press') {
-      return;
-    }
-    handleGamepadAction(event.action, event.index);
-  };
 
   /**
    * Normalize legacy events without `KeyboardEvent.code` so `code` stays
@@ -1395,18 +1000,15 @@ export async function mount2048(
    * while a button or link owns focus, matching the shared focus contract.
    */
   function isInteractiveKeyboardTarget(event: KeyboardEvent): boolean {
-    const target = event.target;
-    if (
-      target instanceof Element &&
-      target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null
-    ) {
-      return true;
+    for (const candidate of [event.target, document.activeElement]) {
+      if (
+        candidate instanceof Element &&
+        candidate.closest(INTERACTIVE_FOCUS_SELECTOR)
+      ) {
+        return true;
+      }
     }
-    const active = document.activeElement;
-    return (
-      active instanceof Element &&
-      active.closest(INTERACTIVE_FOCUS_SELECTOR) !== null
-    );
+    return false;
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -1580,14 +1182,23 @@ export async function mount2048(
   window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
   bindSwipe(stageElement, performMove, listenerSignal);
 
-  if (services.gamepad !== undefined) {
+  // The shared gamepad view owns the single connection hint and the shared
+  // press-only event routing; the view keeps its one-line gameId subscription
+  // and signal cleanup. Leaving the route aborts listenerSignal, which stops
+  // gamepad input even before the shell finishes tearing the view down.
+  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] =
+    createGamepadView(
+      gamepadHintAnchor,
+      'game-2048-hint',
+      gamepadHintFor('2048'),
+      handleGamepadAction,
+    );
+  if (services.gamepad) {
     const unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
       gameId: '2048',
     });
-    // Leaving the route aborts the listener signal, which must stop gamepad
-    // input even before the shell finishes tearing the view down.
     listenerSignal.addEventListener('abort', unsubscribeGamepad, { once: true });
-    syncGamepadHint();
+    syncGamepadHint(services.gamepad.connectedIndices().length > 0);
   }
 
   const destroy = (): void => {
@@ -1601,11 +1212,11 @@ export async function mount2048(
     // destroy(). mountSignal is a separate signal, so its listener is removed
     // explicitly.
     mountSignal.removeEventListener('abort', onMountAbort);
-    gamepadHintElement?.remove();
-    gamepadHintElement = null;
+    disposeGamepadView();
     controller.abort();
-    clearSettlementActions();
-    const debug = debugWindow();
+    destroyBestScores();
+    clearSettlement();
+    const debug = window as unknown as Game2048DebugWindow;
     const api = debug.__playground;
     if (api?.gameId === '2048' && api.destroy === destroy) {
       delete debug.__playground;
@@ -1615,7 +1226,7 @@ export async function mount2048(
   };
 
   if (debugEnabled()) {
-    debugWindow().__playground = {
+    (window as unknown as Game2048DebugWindow).__playground = {
       gameId: '2048',
       // Expose the same live roundSeed createEngine and the settlement link
       // use, so the debug snapshot cannot report a different current seed.

@@ -324,6 +324,10 @@ export const NON_VISUAL_SRC_TEST_PAIRS = Object.freeze([
     test: 'src/games/breakout/view.test.ts',
   }),
   Object.freeze({
+    source: 'src/games/game-view.ts',
+    test: 'src/games/game-view.test.ts',
+  }),
+  Object.freeze({
     source: 'src/games/minesweeper/view.ts',
     test: 'src/games/minesweeper/view.test.ts',
   }),
