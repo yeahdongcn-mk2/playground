@@ -31,7 +31,7 @@ const README_RELATIVE = `${EVIDENCE_RELATIVE}/README.md`;
 const TEST_RELATIVE = 'tests/unit/evidence-plan-2197.test.ts';
 
 const BEFORE_COMMIT = 'e4fe86aa10a323ba69dd3173f1d96fb925eb6923';
-const AFTER_COMMIT = '3eb4ab0e246eac59811b99819ca2be7fb75715b4';
+const AFTER_COMMIT = '17aa9a95b5df17a19391a1198a81c53dca7ac89f';
 const VIEW_SOURCE = 'src/games/zhen-sha/zhen-sha-view.ts';
 const VIEW_TEST = 'src/games/zhen-sha/zhen-sha-view.test.ts';
 const BOARD_SOURCE = 'src/games/minesweeper/online/client/board.ts';

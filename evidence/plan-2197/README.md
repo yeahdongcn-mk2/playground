@@ -16,7 +16,7 @@ PNG、`capture.mjs` 或 mockup。
 - **Before 基线**：`e4fe86aa10a323ba69dd3173f1d96fb925eb6923`（`main`，本任务分支 `agent/plan-2197-t0` 起点）。
   此时镇煞视图仍手写结算 / 手柄 / 续玩 / 成就快照编排，在线扫雷棋盘仍手写格子视觉状态、
   文案、漫游焦点与点击抑制。
-- **After 改动 revision**：`3eb4ab0e246eac59811b99819ca2be7fb75715b4`（接入共享骨架并同步
+- **After 改动 revision**：`17aa9a95b5df17a19391a1198a81c53dca7ac89f`（接入共享骨架并同步
   接线测试、幽灵结算文档守卫与实测预算数字的改动提交）。本证据与守卫单测在后续证据提交
   入库；After 链接固定到该完整 commit SHA 或 `main`，不使用会被清理的分支链接。
 - **旧 PR 关系**：本改动参考并取代开放 PR #2215 的镇煞迁移实现，按当前 main（含
@@ -52,12 +52,12 @@ Non-visual change: src/games/zhen-sha/zhen-sha-view.ts — 仅把结算 / 手柄
 
 ## After
 
-改动 revision `3eb4ab0e246eac59811b99819ca2be7fb75715b4` 完成共享接入（应用界面仍无可见变化）：
+改动 revision `17aa9a95b5df17a19391a1198a81c53dca7ac89f` 完成共享接入（应用界面仍无可见变化）：
 
-- [`src/games/zhen-sha/zhen-sha-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3eb4ab0e246eac59811b99819ca2be7fb75715b4/src/games/zhen-sha/zhen-sha-view.ts) — 改用 `game-view-shared` 的共享结算、手柄与续玩控制器，删除本地重复实现，保留结算、幽灵、完美弹反、成就、每日与战报行为。
-- [`src/games/minesweeper/online/client/board.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3eb4ab0e246eac59811b99819ca2be7fb75715b4/src/games/minesweeper/online/client/board.ts) — 改用 `board-shared` 的格子视觉状态（含终局 `finalSnapshot` 语义）、`cellContent` / `cellLabel`（含 exploded 与终局已插旗地雷措辞）、漫游焦点与点击抑制，删除本地重复实现，保留房间 / 回合 / 三局两胜 / 断线降级 / 焦点与播报行为。
-- [`src/games/zhen-sha/zhen-sha-view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3eb4ab0e246eac59811b99819ca2be7fb75715b4/src/games/zhen-sha/zhen-sha-view.test.ts) — 更新共享骨架接入后的行为断言，新增共享接线与动作顺序测试。
-- [`tests/unit/online-room-board.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/3eb4ab0e246eac59811b99819ca2be7fb75715b4/tests/unit/online-room-board.test.ts) — 新增终局 exploded / 已插旗地雷措辞断言与 `board-shared` 接线守卫。
+- [`src/games/zhen-sha/zhen-sha-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/17aa9a95b5df17a19391a1198a81c53dca7ac89f/src/games/zhen-sha/zhen-sha-view.ts) — 改用 `game-view-shared` 的共享结算、手柄与续玩控制器，删除本地重复实现，保留结算、幽灵、完美弹反、成就、每日与战报行为。
+- [`src/games/minesweeper/online/client/board.ts`](https://github.com/yeahdongcn-mk2/playground/blob/17aa9a95b5df17a19391a1198a81c53dca7ac89f/src/games/minesweeper/online/client/board.ts) — 改用 `board-shared` 的格子视觉状态（含终局 `finalSnapshot` 语义）、`cellContent` / `cellLabel`（含 exploded 与终局已插旗地雷措辞）、漫游焦点与点击抑制，删除本地重复实现，保留房间 / 回合 / 三局两胜 / 断线降级 / 焦点与播报行为。
+- [`src/games/zhen-sha/zhen-sha-view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/17aa9a95b5df17a19391a1198a81c53dca7ac89f/src/games/zhen-sha/zhen-sha-view.test.ts) — 更新共享骨架接入后的行为断言，新增共享接线与动作顺序测试。
+- [`tests/unit/online-room-board.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/17aa9a95b5df17a19391a1198a81c53dca7ac89f/tests/unit/online-room-board.test.ts) — 新增终局 exploded / 已插旗地雷措辞断言与 `board-shared` 接线守卫。
 - 同步更新 `tests/unit/evidence-plan-1877.test.ts`、`tests/unit/ghost-docs.test.ts` 的共享结算控制器守卫，以及 `README.md`、`docs/framework.md`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json` 的实测数字。
 
 守卫单测：[`tests/unit/evidence-plan-2197.test.ts`](../../tests/unit/evidence-plan-2197.test.ts)。
