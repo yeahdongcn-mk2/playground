@@ -5275,3 +5275,59 @@ describe('breakout keyboard contract', () => {
     expectFocusNotHidden(root);
   });
 });
+
+describe('breakout shared view skeleton wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', 'breakout', 'view.ts'),
+    'utf8',
+  );
+
+  // Explanatory guard only: runtime behaviour of the shared skeleton is covered
+  // by the settlement, best-score, resume, difficulty and gamepad tests in this
+  // file and gamepad.test.ts.
+  it('drops the local duplicate implementations already owned by the shared module', () => {
+    for (const removed of [
+      'function ensureSettlementActions',
+      'function clearSettlementActions',
+      'function readAchievementSnapshot',
+      'function persistBestScore',
+      'function applyBestScoreWrite',
+      'function syncGamepadHint',
+      'function onGamepadEvent',
+      'function syncDifficultySelector',
+      'readRunSave(',
+      'writeRunSave(',
+      'clearRunSave(',
+      'recordBestScore(',
+      'createAchievementSettlement(',
+      'createChallengeSettlement(',
+      'createReportSaveAction(',
+      'toReportSummary(',
+    ]) {
+      expect(viewSource).not.toContain(removed);
+    }
+  });
+
+  it('keeps the terminal settlement action DOM order save -> challenge -> achievement', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(GAMEOVER_HASH, store);
+    advanceUntil('gameover');
+
+    const actions = root.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    const settlement = [...(actions?.children ?? [])].filter(
+      (child) =>
+        !child.matches(
+          '[data-action="primary"], [data-testid="run-discard"]',
+        ),
+    );
+    const save = saveButtons(root)[0];
+    expect(save).toBeDefined();
+    expect(settlement[0]?.contains(save ?? null)).toBe(true);
+    expect(settlement[1]).toBe(challengeActions(root)[0]);
+    expect(settlement[2]).toBe(achievementFeedback(root)[0]);
+    expect(settlement).toHaveLength(3);
+  });
+});
