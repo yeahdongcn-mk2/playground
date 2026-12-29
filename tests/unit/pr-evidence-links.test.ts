@@ -48,6 +48,7 @@ const PURE_RULE_PATHS = [
   'src/games/daily-start.ts',
   'src/games/duel-view-css-helpers.ts',
   'src/games/ghost-start.ts',
+  'src/games/minesweeper/board-shared.ts',
   'src/games/minesweeper/debug.ts',
   'src/games/minesweeper/engine.ts',
   'src/games/minesweeper/online/adapter.ts',
@@ -514,6 +515,17 @@ describe('classifyPrEvidenceChangedFile', () => {
     for (const file of testPaths) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
     }
+  });
+
+  it('classifies the shared Minesweeper board helper as pure-rule and skips evidence with its test', () => {
+    const shared = 'src/games/minesweeper/board-shared.ts';
+    const sharedTest = 'src/games/minesweeper/board-shared.test.ts';
+
+    expect(PURE_RULE_PATHS).toContain(shared);
+    expect(classifyPrEvidenceChangedFile(shared)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(sharedTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([shared])).toBe(false);
+    expect(requiresPrEvidenceForChangedFiles([shared, sharedTest])).toBe(false);
   });
 
   it('classifies src/games/tetris/duel.ts as pure-rule and requires no evidence', () => {
