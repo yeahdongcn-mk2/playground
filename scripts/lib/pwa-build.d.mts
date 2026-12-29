@@ -35,6 +35,13 @@ export interface CollectPrecacheEntriesOptions {
 export function normalizePrecacheEntries(
   entries: readonly PrecacheEntry[],
 ): PrecacheEntry[];
+/**
+ * Scan a built `dist/` directory and return its sorted, deduplicated precache
+ * manifest. Only `/index.html`, `/favicon.svg`, `/manifest.webmanifest` and the
+ * `assets/`, `games/`, `icons/`, `playbook/` directories are scanned;
+ * generated `sw.js` / `pwa-build.json`, `*.map` and dotfiles are skipped.
+ * Every URL is prefixed with the deployment base (`/` by default).
+ */
 export function collectPrecacheEntries(
   distDir: string,
   options?: CollectPrecacheEntriesOptions,

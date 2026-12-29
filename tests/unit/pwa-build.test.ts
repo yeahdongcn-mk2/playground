@@ -67,6 +67,7 @@ describe('collectPrecacheEntries', () => {
       'assets/nested/app.css': css,
       'games/snake/entry.js': 'export {}',
       'icons/icon-192.svg': '<svg/>',
+      'playbook/index.html': '<!doctype html>\n<h1>Playbook</h1>\n',
     });
 
     const entries = collectPrecacheEntries(dist);
@@ -79,6 +80,7 @@ describe('collectPrecacheEntries', () => {
       '/icons/icon-192.svg',
       '/index.html',
       '/manifest.webmanifest',
+      '/playbook/index.html',
     ]);
     expect(new Set(urls(entries)).size).toBe(entries.length);
 
@@ -92,6 +94,22 @@ describe('collectPrecacheEntries', () => {
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(entry.bytes).toBeGreaterThan(0);
     }
+  });
+
+  it('collects playbook/index.html and nested playbook subresources', () => {
+    const dist = makeDist({
+      'playbook/index.html': '<!doctype html>\n<h1>Playbook</h1>\n',
+      'playbook/print.css': '@media print { body { color: #000 } }',
+      'playbook/assets/guide.css': 'main { max-width: 80ch }',
+      'playbook/chapters/01-intro/index.html': '<!doctype html>\n<h2>Intro</h2>\n',
+    });
+
+    expect(urls(collectPrecacheEntries(dist))).toEqual([
+      '/playbook/assets/guide.css',
+      '/playbook/chapters/01-intro/index.html',
+      '/playbook/index.html',
+      '/playbook/print.css',
+    ]);
   });
 
   it('sorts stably regardless of the order files were written in', () => {
@@ -137,6 +155,12 @@ describe('collectPrecacheEntries', () => {
       'assets/extra.css.map': '{}',
       'games/snake/scene.js': 'export {}',
       'games/snake/scene.js.map': '{}',
+      'playbook/index.html': '<!doctype html>\n<h1>Playbook</h1>\n',
+      'playbook/sw.js': 'self.addEventListener("install", () => {});',
+      'playbook/pwa-build.json': '{"version":1}',
+      'playbook/index.html.map': '{"version":3}',
+      'playbook/.hidden/index.html': 'junk',
+      'playbook/.cache.css': 'junk',
       '.DS_Store': 'junk',
       '.hidden/index.html': 'junk',
       'assets/.cache.js': 'junk',
@@ -146,6 +170,7 @@ describe('collectPrecacheEntries', () => {
       '/assets/app.js',
       '/games/snake/scene.js',
       '/index.html',
+      '/playbook/index.html',
     ]);
   });
 
@@ -157,6 +182,8 @@ describe('collectPrecacheEntries', () => {
       'src/main.ts': 'export {};',
       'index.htm': '<!doctype html>\n',
       'assets-extra/app.js': 'console.log(1)',
+      'playbook-extra/index.html': '<!doctype html>\n',
+      'playbooks/index.html': '<!doctype html>\n',
       'sw2.js': 'export {};',
     });
 
@@ -196,6 +223,8 @@ describe('collectPrecacheEntries deployment base', () => {
     'favicon.svg': '<svg/>',
     'assets/app.js': 'console.log(1)',
     'icons/icon-192.png': 'png',
+    'playbook/index.html': '<!doctype html>\n<h1>Playbook</h1>\n',
+    'playbook/assets/guide.css': 'main { max-width: 80ch }',
   };
 
   it('prefixes every precache URL with the /playground/ Pages base', () => {
@@ -208,6 +237,8 @@ describe('collectPrecacheEntries deployment base', () => {
       '/playground/favicon.svg',
       '/playground/icons/icon-192.png',
       '/playground/index.html',
+      '/playground/playbook/assets/guide.css',
+      '/playground/playbook/index.html',
     ]);
     for (const entry of entries) {
       expect(entry.url.startsWith('/playground/')).toBe(true);

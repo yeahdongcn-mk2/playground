@@ -12,13 +12,13 @@
  * Contract:
  *
  * - `collectPrecacheEntries(distDir, { basePath })` scans only `/index.html`,
- *   `/favicon.svg`, `/manifest.webmanifest`, `/assets/**`, `/games/**` and
- *   `/icons/**`, skips generated `sw.js` / `pwa-build.json`, every `*.map` and
- *   every dotfile, and returns the surviving files sorted by URL with their
- *   content hash and byte size. Each URL is prefixed with the deployment base
- *   (`/` by default, `/playground/` for the GitHub Pages project site), so the
- *   manifest and the service worker agree with the published path. Duplicate
- *   URLs collapse to the first entry.
+ *   `/favicon.svg`, `/manifest.webmanifest`, `/assets/**`, `/games/**`,
+ *   `/icons/**` and `/playbook/**`, skips generated `sw.js` / `pwa-build.json`,
+ *   every `*.map` and every dotfile, and returns the surviving files sorted by
+ *   URL with their content hash and byte size. Each URL is prefixed with the
+ *   deployment base (`/` by default, `/playground/` for the GitHub Pages
+ *   project site), so the manifest and the service worker agree with the
+ *   published path. Duplicate URLs collapse to the first entry.
  * - `computeCacheName(entries)` hashes the canonical manifest built from each
  *   entry's URL and content sha256. Absolute filesystem paths and mtimes are
  *   never part of the input, so relocating the checkout or touching a file
@@ -47,7 +47,7 @@ const CACHE_NAME_HASH_LENGTH = 12;
 const ROOT_FILES = new Set(['index.html', 'favicon.svg', 'manifest.webmanifest']);
 
 /** Dist-relative directories whose files all belong to the precache manifest. */
-const PRECACHE_DIRECTORIES = new Set(['assets', 'games', 'icons']);
+const PRECACHE_DIRECTORIES = new Set(['assets', 'games', 'icons', 'playbook']);
 
 /**
  * Generated artifacts that must never enter the precache manifest.
@@ -107,8 +107,9 @@ function walkPrecacheDirectory(distDir, prefix, relativePaths) {
 /**
  * List the dist-relative paths that match the precache contract.
  *
- * Only the three root files and the contents of the three allowed directories
- * are visited; everything else is ignored instead of being filtered later.
+ * Only the three root files and the contents of the allowed directories
+ * (`assets/`, `games/`, `icons/`, `playbook/`) are visited; everything else is
+ * ignored instead of being filtered later.
  *
  * @param {string} distDir
  * @returns {string[]}
