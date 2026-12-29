@@ -5275,3 +5275,77 @@ describe('breakout keyboard contract', () => {
     expectFocusNotHidden(root);
   });
 });
+
+describe('breakout shared view skeleton wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', 'breakout', 'view.ts'),
+    'utf8',
+  );
+
+  it('routes settlement, best score, resume, gamepad and difficulty state through game-view-shared', () => {
+    expect(viewSource).toContain("from '../game-view-shared'");
+    expect(viewSource).toContain('createSettlementActions<BreakoutSnapshot>(');
+    expect(viewSource).toContain("actionOrder: ['save', 'challenge', 'achievement']");
+    expect(viewSource).toContain('skipAfterFailedRead: true');
+    expect(viewSource).toContain('createBestScoreTracker(');
+    expect(viewSource).toContain('createResumeController<BreakoutStoredRunState>(');
+    expect(viewSource).toContain(
+      'syncResumePrompt(showResume, primaryButton, discardButton, gameRoot);',
+    );
+    expect(viewSource).toContain(
+      'syncDifficultySelector(root, currentDifficulty);',
+    );
+    expect(viewSource).toContain('createGamepadView(');
+    expect(viewSource).toContain("hintPlacement: 'after'");
+    expect(viewSource).toContain("phases: ['press', 'release']");
+    expect(viewSource).toContain('.subscribe(');
+    expect(viewSource).toContain("gameId: 'breakout'");
+    expect(viewSource).toContain("gamepadHintFor('breakout')");
+  });
+
+  it('drops the local duplicate implementations already owned by the shared module', () => {
+    for (const removed of [
+      'function ensureSettlementActions',
+      'function clearSettlementActions',
+      'function readAchievementSnapshot',
+      'function persistBestScore',
+      'function applyBestScoreWrite',
+      'function syncGamepadHint',
+      'function onGamepadEvent',
+      'function syncDifficultySelector',
+      'readRunSave(',
+      'writeRunSave(',
+      'clearRunSave(',
+      'recordBestScore(',
+      'createAchievementSettlement(',
+      'createChallengeSettlement(',
+      'createReportSaveAction(',
+      'toReportSummary(',
+    ]) {
+      expect(viewSource).not.toContain(removed);
+    }
+  });
+
+  it('keeps the terminal settlement action DOM order save -> challenge -> achievement', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(GAMEOVER_HASH, store);
+    advanceUntil('gameover');
+
+    const actions = root.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    const settlement = [...(actions?.children ?? [])].filter(
+      (child) =>
+        !child.matches(
+          '[data-action="primary"], [data-testid="run-discard"]',
+        ),
+    );
+    const save = saveButtons(root)[0];
+    expect(save).toBeDefined();
+    expect(settlement[0]?.contains(save ?? null)).toBe(true);
+    expect(settlement[1]).toBe(challengeActions(root)[0]);
+    expect(settlement[2]).toBe(achievementFeedback(root)[0]);
+    expect(settlement).toHaveLength(3);
+  });
+});

@@ -1,13 +1,7 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import type { GamepadEvent } from '../../core/gamepad';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
-import {
-  hasRecordedAchievementProgress,
-  readAchievementProgressSnapshot,
-  type AchievementProgress,
-} from '../../share/achievements';
 import {
   DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
@@ -15,8 +9,6 @@ import {
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
-import { readBestScore } from '../../share/best-scores';
-import { recordBestScore } from '../../share/best-score-lock';
 import {
   gamepadHintFor,
   type GamepadAction,
@@ -26,14 +18,6 @@ import {
   keyboardKeycapFor,
   keyboardKeycapsFor,
 } from '../../share/keyboard-controls';
-import {
-  clearRunSave,
-  readRunSave,
-  runSaveModeForStart,
-  writeRunSave,
-  type RunSaveExpected,
-  type RunSaveMode,
-} from '../../share/run-save';
 import {
   applyBreakoutDifficulty,
   type BreakoutDifficulty,
@@ -52,18 +36,15 @@ import {
   type BrickSpec,
   type InitialBall,
 } from './engine';
-import { createAchievementSettlement } from '../achievement-settlement';
 import {
-  createChallengeSettlement,
-  type ChallengeSettlement,
-} from '../challenge-settlement';
-import {
-  createReportSaveAction,
-  formatReportTimeLabel,
-  type ReportSaveAction,
-} from '../report-save-action';
-import { recordDaily, recordReportCard } from '../report-record';
-import { toReportSummary } from '../report-summary';
+  createBestScoreTracker,
+  createGamepadView,
+  createResumeController,
+  createSettlementActions,
+  syncDifficultySelector,
+  syncResumePrompt,
+  type GamepadViewPhase,
+} from '../game-view-shared';
 import {
   abortError,
   blurActiveElement,
@@ -556,31 +537,26 @@ export async function mountBreakout(
       )
     : readDifficulty(services.storage, 'breakout');
   /**
-   * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
-   * It is fixed for the whole mount, so a restart or a repeated settlement of
-   * the same day keeps writing to the same daily record.
+   * Shared resume-save entry: reads `breakout.run` with the expected mode / day,
+   * owns the pending snapshot and persists unfinished rounds. Local
+   * `YYYY-MM-DD` key of the daily round that opened this mount, if any, is
+   * fixed for the whole mount, so a restart or a repeated settlement of the same
+   * day keeps writing to the same daily record. Challenge and ghost rounds have
+   * mode `null` and never read, write or clear `breakout.run`.
    */
-  const dailyDate = start?.daily ?? null;
-  // Challenge and ghost rounds are never resumable: their mode is null and
-  // they never read, write or clear `breakout.run`.
-  const runSaveMode: RunSaveMode | null = runSaveModeForStart(start);
-  let pendingResume: BreakoutStoredRunState | null = null;
-  if (runSaveMode !== null) {
-    const expected: RunSaveExpected =
-      runSaveMode === 'daily'
-        ? {
-            mode: 'daily',
-            ...(dailyDate !== null ? { daily: dailyDate } : {}),
-          }
-        : { mode: 'normal' };
-    const saved = readRunSave(
-      services.storage,
-      'breakout',
-      validateBreakoutStoredRunState,
-      expected,
-    );
-    pendingResume = saved?.state ?? null;
-  }
+  const [
+    runSaveMode,
+    dailyDate,
+    initialPendingResume,
+    writeResume,
+    clearResume,
+  ] = createResumeController<BreakoutStoredRunState>(
+    services.storage,
+    'breakout',
+    start,
+    validateBreakoutStoredRunState,
+  );
+  let pendingResume: BreakoutStoredRunState | null = initialPendingResume;
   if (pendingResume !== null) {
     // The saved round owns its tier, so the selector and controls show the
     // restored difficulty while the resume choice is on screen.
@@ -628,60 +604,8 @@ export async function mountBreakout(
    * always describe the round the player is looking at.
    */
   let roundSeed = openingSeed(start);
-  /**
-   * Best score for the active tier. Breakout keeps one record per difficulty
-   * tier with no legacy key, so all three start at zero and only the current
-   * tier's key is ever written.
-   */
-  let bestScore = readBestScore(
-    services.storage,
-    'breakout',
-    currentDifficulty,
-  );
-  /** Record when the current run began; only beating it is a new record. */
-  let runStartBest = bestScore;
-  /** Set when this mount is destroyed so late lock callbacks do nothing. */
+  /** Set when this mount is destroyed so late callbacks do nothing. */
   let destroyed = false;
-  /**
-   * Identity of the current run/round. Starting, restarting and switching
-   * tiers advance it so a best-score write from an earlier round can never
-   * overwrite the new round's HUD or new-record flag when it completes.
-   */
-  let runToken = 0;
-  /**
-   * Whether this run's current score set a new record by strictly exceeding
-   * every record in memory or storage when it was reached. A score that merely
-   * ties a record another tab raised mid-run is not a new record; the flag is
-   * cleared at each run start, on a tier switch, and whenever a sync finds the
-   * stored record above the current score, or equal to it unless this run's own
-   * successful write set that stored value.
-   */
-  let runRaisedBest = false;
-  /**
-   * Highest score this run successfully persisted, including a write it
-   * coalesced into while another round's request for the same tier and score
-   * was in flight. A stored record equal to the current score is this run's own
-   * write only when it matches this value; an equal value after a failed write
-   * is another tab's tie.
-   */
-  let runRecordedBest = 0;
-  interface PendingBestWrite {
-    readonly score: number;
-    readonly difficulty: BreakoutDifficulty;
-    /**
-     * Round tokens that requested or coalesced into this write. Every owning
-     * round shares the write's recorded outcome for its new-record claim.
-     */
-    readonly tokens: Set<number>;
-  }
-  /**
-   * Asynchronous best-score writes that have been started but not settled yet.
-   * A later round that reaches the same tier and score coalesces into the
-   * pending write instead of queueing a duplicate, and shares its ownership:
-   * an equal stored value is this run's own write while its entry is pending,
-   * not another tab's tie.
-   */
-  const pendingBestWrites: PendingBestWrite[] = [];
   let engine = createEngine(roundSeed, currentDifficulty);
   /**
    * Start configuration carried by this round's challenge link. It always
@@ -691,6 +615,48 @@ export async function mountBreakout(
   let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
+  /**
+   * Shared per-difficulty best-score tracker. Breakout keeps one record per
+   * difficulty tier with no legacy key, so all three start at zero and only the
+   * current tier's key is ever written. The tracker owns the in-memory record,
+   * the round identity and the asynchronous Web Locks writes, so a settled
+   * write can never overwrite a newer round, tier or destroyed view.
+   */
+  const [
+    getBestScore,
+    beginRound,
+    syncScore,
+    isNewRecord,
+    destroyBestScores,
+  ] = createBestScoreTracker(
+    services.storage,
+    'breakout',
+    currentDifficulty,
+    () => engine.state.score,
+    () => sync(),
+  );
+  /**
+   * Shared settlement actions for the current settlement (a cleared level or a
+   * finished run): one save action, the challenge action, the achievement
+   * feedback, and the report-history / daily writes, all pinned to the first
+   * settlement time of this round. A cleared level is non-terminal and renders
+   * only save and challenge; a finished run keeps the established
+   * save -> challenge -> achievement DOM order and skips the after-write
+   * achievement read when the before-write snapshot failed.
+   */
+  const [ensureSettlement, clearSettlement] =
+    createSettlementActions<BreakoutSnapshot>(
+      'breakout',
+      services.storage,
+      overlayActions,
+      announcer,
+      dailyDate,
+      friendCard,
+      {
+        skipAfterFailedRead: true,
+        actionOrder: ['save', 'challenge', 'achievement'],
+      },
+    );
   const fixedStepCount = debugStepCount();
   let started = pendingResume === null && engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
@@ -708,141 +674,16 @@ export async function mountBreakout(
   let debugStepsPaused = false;
   /** True while a saved round may still be written on ticks, pause or hide. */
   let runSaveActive = started && runSaveMode !== null;
-  /** Serialized state last written to `breakout.run`, to skip duplicate ticks. */
-  let lastSavedFingerprint: string | null = null;
   /**
    * Timestamp of the last per-frame or forced save. Frame writes inside the
    * throttle window return before snapshotting or serializing anything.
    */
   let lastRunSaveAt = Number.NEGATIVE_INFINITY;
-  /**
-   * The settlement actions for the current settlement (a cleared level or a
-   * finished run). They are kept across repeated `sync()` calls so the
-   * settlement time and the buttons are created exactly once, and they are
-   * replaced when the next settlement starts with a different outcome.
-   */
-  let reportSaveAction: ReportSaveAction | null = null;
-  let reportSaveStatus: BreakoutStatus | null = null;
-  let challengeSettlement: ChallengeSettlement | null = null;
-  let achievementSettlement: HTMLElement | null = null;
-  /** The single connection hint; present only while a controller is connected. */
-  let gamepadHintElement: HTMLElement | null = null;
-  const gamepadHintText = gamepadHintFor('breakout');
-  /** Controller index that currently owns each held gamepad direction. */
-  const gamepadDirectionIndex = new Map<'left' | 'right', number>();
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
   const onMountAbort = (): void => controller.abort();
   mountSignal.addEventListener('abort', onMountAbort, { once: true });
-
-  /**
-   * Start the serialised best-score write for one new in-memory maximum.
-   *
-   * The write runs through the shared Web Locks path, so it can settle after
-   * the sync that requested it. Its completion is reconciled against the
-   * captured tier and round; a stale round, tier switch, later score or
-   * destroyed view can never overwrite the current HUD or new-record flag.
-   */
-  function persistBestScore(
-    score: number,
-    difficulty: BreakoutDifficulty,
-    token: number,
-  ): void {
-    const pending = pendingBestWrites.find(
-      (write) => write.difficulty === difficulty && write.score === score,
-    );
-    if (pending) {
-      // A later round reaching the same tier and score reuses the in-flight
-      // write and shares ownership of its result, so it still claims the new
-      // record its own score raised instead of reading the old write as an
-      // external tie.
-      pending.tokens.add(token);
-      return;
-    }
-    const entry: PendingBestWrite = {
-      score,
-      difficulty,
-      tokens: new Set([token]),
-    };
-    pendingBestWrites.push(entry);
-    const settle = (recorded: boolean): void => {
-      const index = pendingBestWrites.indexOf(entry);
-      if (index >= 0) {
-        pendingBestWrites.splice(index, 1);
-      }
-      applyBestScoreWrite(score, difficulty, recorded, entry.tokens);
-    };
-    void recordBestScore(services.storage, 'breakout', difficulty, score).then(
-      settle,
-      () => settle(false),
-    );
-  }
-
-  /**
-   * Reconcile one completed asynchronous write with the current round.
-   *
-   * Only a write from the same tier can affect the on-screen record. A write
-   * from an earlier round in the same tier may still raise the HUD to the
-   * stored record, but it is attributed to the new round only when that round
-   * coalesced into the same write.
-   */
-  function applyBestScoreWrite(
-    score: number,
-    difficulty: BreakoutDifficulty,
-    recorded: boolean,
-    tokens: ReadonlySet<number>,
-  ): void {
-    if (destroyed || difficulty !== currentDifficulty) {
-      return;
-    }
-    const storedBest = readBestScore(services.storage, 'breakout', difficulty);
-    const stateScore = engine.state.score;
-    const roundOwnsWrite = tokens.has(runToken);
-    // Defensive isolation for a stale round's settle. The score-mismatch path
-    // below would reach the same final HUD and new-record state, but this
-    // guard also keeps the stale settle from touching this round's recorded
-    // score or clearing its optimistic new-record flag while this round's own
-    // write is still pending.
-    if (!roundOwnsWrite) {
-      if (storedBest > bestScore) {
-        bestScore = storedBest;
-      }
-      if (storedBest > stateScore) {
-        runRaisedBest = false;
-      }
-      sync();
-      return;
-    }
-    if (recorded) {
-      runRecordedBest = Math.max(runRecordedBest, score);
-    }
-    if (stateScore !== score) {
-      // A higher score arrived while this write was queued. The stored record
-      // still wins when another tab raised it above the current score, while
-      // the in-flight write for the new maximum owns the new-record flag.
-      if (storedBest > bestScore) {
-        bestScore = storedBest;
-      }
-      if (storedBest > stateScore) {
-        runRaisedBest = false;
-      }
-      sync();
-      return;
-    }
-    if (storedBest > score) {
-      bestScore = storedBest;
-      runRaisedBest = false;
-    } else if (recorded || storedBest < score) {
-      bestScore = score;
-      runRaisedBest = true;
-    } else {
-      // Another tab holds exactly this score, so this run only tied it.
-      bestScore = storedBest;
-      runRaisedBest = false;
-    }
-    sync();
-  }
 
   function sync(): void {
     const state = engine.state;
@@ -871,57 +712,12 @@ export async function mountBreakout(
       activeScene?.releasePointer?.();
     }
     gameRoot.dataset.status = displayStatus;
-    if (showResume) {
-      primaryButton.dataset.testid = 'run-resume';
-      discardButton.hidden = false;
-      gameRoot.dataset.runSave = 'resume';
-    } else {
-      delete primaryButton.dataset.testid;
-      discardButton.hidden = true;
-      delete gameRoot.dataset.runSave;
-    }
+    syncResumePrompt(showResume, primaryButton, discardButton, gameRoot);
     setText(scoreElement, String(state.score));
-    // Reconcile with storage on every sync, not only when the score grows:
-    // another tab can raise this tier's record after this run already wrote its
-    // own best, and the HUD / settlement must then follow the stored value
-    // instead of keeping a stale in-memory best and new-record flag.
-    const storedBest = readBestScore(
-      services.storage,
-      'breakout',
-      currentDifficulty,
-    );
-    const standingBest = Math.max(bestScore, storedBest);
-    if (state.score > standingBest) {
-      // The HUD, settlement copy and new-record check always follow the
-      // in-memory best immediately, even while the asynchronous write is
-      // pending or storage is unavailable (private mode, quota). Persistence is
-      // attempted once per new in-memory maximum, not on every sync; the stored
-      // value stays authoritative across restarts.
-      bestScore = state.score;
-      runRaisedBest = true;
-      persistBestScore(state.score, currentDifficulty, runToken);
-    } else {
-      bestScore = standingBest;
-      // Keep the flag when storage merely equals the score this run wrote
-      // itself, including while that asynchronous write is still pending; a
-      // higher stored record, or an equal one after this run's write failed,
-      // belongs to another tab and is only a tie.
-      const ownWritePending = pendingBestWrites.some(
-        (write) =>
-          write.tokens.has(runToken) &&
-          write.difficulty === currentDifficulty &&
-          write.score === state.score,
-      );
-      if (
-        storedBest > state.score ||
-        (storedBest === state.score &&
-          runRecordedBest !== state.score &&
-          !ownWritePending)
-      ) {
-        runRaisedBest = false;
-      }
-    }
-    setText(bestElement, String(bestScore));
+    // Delegate the best-score reconciliation and asynchronous write to the
+    // shared tracker; the HUD and settlement below read its reconciled record.
+    syncScore(state.score, currentDifficulty);
+    setText(bestElement, String(getBestScore()));
     setText(livesElement, String(state.lives));
     setText(levelElement, String(state.level));
     setText(
@@ -971,15 +767,12 @@ export async function mountBreakout(
       overlayScore.hidden = false;
       setText(primaryButton, `进入第 ${state.level + 1} 关`);
     } else if (state.status === 'gameover') {
-      const isNewRecord =
-        state.score > runStartBest &&
-        state.score > 0 &&
-        runRaisedBest;
+      const newRecord = isNewRecord(state.score);
       setText(overlayKicker, 'GAME OVER');
-      setText(overlayTitle, isNewRecord ? '新纪录！' : '生命用完了');
+      setText(overlayTitle, newRecord ? '新纪录！' : '生命用完了');
       setText(
         overlayBody,
-        isNewRecord ? '这局刷新了你的最高分。' : '按 R 或点击按钮，再来一局。',
+        newRecord ? '这局刷新了你的最高分。' : '按 R 或点击按钮，再来一局。',
       );
       setText(
         overlayScore,
@@ -1019,126 +812,17 @@ export async function mountBreakout(
 
     // A cleared level and a finished run are both settlements: each gets one
     // save action and one "发起挑战" action. Ready / running overlays never
-    // keep an old button or a stale challenge link.
+    // keep an old button or a stale challenge link. Only the finished run is
+    // terminal; a cleared level skips report/daily/achievement writes.
     if (state.status === 'levelclear' || state.status === 'gameover') {
-      ensureSettlementActions(state, state.status);
-    } else {
-      clearSettlementActions();
-    }
-  }
-
-  /**
-   * Build the summary, shared save action and "发起挑战" action for one
-   * settlement. The settlement time is read here and nowhere else, so repeated
-   * syncs keep the same label; a different settlement outcome replaces the
-   * previous actions. Only the finished run is a terminal state: a cleared
-   * level keeps its buttons but must not append a report-history record.
-   *
-   * The challenge link is encoded from this settlement's own card plus the
-   * current round's seed and start configuration, so a later round never
-   * keeps the previous one's link. A friend's card, when the round came from a
-   * challenge link, adds the comparison block.
-   */
-  function ensureSettlementActions(
-    state: BreakoutSnapshot,
-    status: BreakoutStatus,
-  ): void {
-    if (reportSaveAction !== null && reportSaveStatus === status) {
-      return;
-    }
-    clearSettlementActions();
-    const settledAt = new Date();
-    const summary = toReportSummary(
-      'breakout',
-      state,
-      formatReportTimeLabel(settledAt),
-    );
-    const action = createReportSaveAction(summary, { announcer });
-    reportSaveAction = action;
-    reportSaveStatus = status;
-    overlayActions.append(action.element);
-    // Snapshot the achievement progress before the finished run's writes so
-    // the feedback block lists exactly what this round unlocked. A cleared
-    // level writes no progress and shows no achievement feedback; a failed
-    // read silently hides the feedback and never blocks the existing writes.
-    const achievementBefore =
-      status === 'gameover' ? readAchievementSnapshot() : null;
-    // Record the history before building the optional challenge action, so a
-    // link problem can never lose the finished run's report record.
-    if (status === 'gameover') {
-      recordReportCard(summary, services.storage, settledAt.getTime());
-      // Only the finished run of a daily round writes the daily check-in; a
-      // cleared level is not the run's end. The daily record store keeps the
-      // first write for a date, so restarting and settling again on the same
-      // day never changes that day's record.
-      if (dailyDate !== null) {
-        recordDaily(dailyDate, 'breakout', summary, services.storage);
-      }
-    }
-    const achievementAfter =
-      achievementBefore === null ? null : readAchievementSnapshot();
-    const challenge = createChallengeSettlement({
-      gameId: 'breakout',
-      seed: roundSeed,
-      config: roundConfig,
-      card: summary,
-      friendCard,
-    });
-    challengeSettlement = challenge;
-    overlayActions.append(challenge.element);
-    if (
-      achievementBefore !== null &&
-      achievementAfter !== null &&
-      hasRecordedAchievementProgress(achievementAfter)
-    ) {
-      try {
-        const feedback = createAchievementSettlement(
-          achievementBefore,
-          achievementAfter,
-        );
-        achievementSettlement = feedback;
-        overlayActions.append(feedback);
-      } catch {
-        achievementSettlement = null;
-      }
-    }
-  }
-
-  /**
-   * Read one achievement snapshot, or `null` when the read fails.
-   *
-   * The shared snapshot reader reports a failed backing-store read as
-   * `status: 'failed'`; an unexpected throw is treated the same way. Either
-   * failure hides the feedback while save, challenge and best-score writes
-   * still proceed.
-   */
-  function readAchievementSnapshot(): AchievementProgress | null {
-    try {
-      const snapshot = readAchievementProgressSnapshot(services.storage);
-      return snapshot.status === 'failed' ? null : snapshot.progress;
-    } catch {
-      return null;
-    }
-  }
-
-  /** Remove the settlement actions so the next settlement starts fresh. */
-  function clearSettlementActions(): void {
-    reportSaveAction?.element.remove();
-    reportSaveAction = null;
-    reportSaveStatus = null;
-    challengeSettlement?.element.remove();
-    challengeSettlement = null;
-    achievementSettlement?.remove();
-    achievementSettlement = null;
-  }
-
-  /** Keep exactly the current tier's button pressed. */
-  function syncDifficultySelector(): void {
-    for (const button of difficultyButtons) {
-      button.setAttribute(
-        'aria-pressed',
-        String(button.dataset.difficulty === currentDifficulty),
+      ensureSettlement(
+        state,
+        roundSeed,
+        roundConfig,
+        state.status === 'gameover',
       );
+    } else {
+      clearSettlement();
     }
   }
 
@@ -1160,13 +844,9 @@ export async function mountBreakout(
     clearStoredRunSave();
     currentDifficulty = next;
     writeDifficulty(services.storage, 'breakout', next);
-    runToken += 1;
-    bestScore = readBestScore(services.storage, 'breakout', next);
-    runStartBest = bestScore;
-    runRaisedBest = false;
-    runRecordedBest = 0;
+    beginRound(next, true);
     roundConfig = { difficulty: next };
-    clearSettlementActions();
+    clearSettlement();
     roundSeed = nextSeed();
     engine.setConfig(engineConfig(next), roundSeed);
     started = engine.currentStatus !== 'ready';
@@ -1178,7 +858,7 @@ export async function mountBreakout(
     if (started && runSaveMode !== null) {
       runSaveActive = true;
     }
-    syncDifficultySelector();
+    syncDifficultySelector(root, currentDifficulty);
     resumeAfterResumeChoice();
     sync();
   }
@@ -1225,10 +905,7 @@ export async function mountBreakout(
       return;
     }
     if (!started) {
-      runToken += 1;
-      runStartBest = bestScore;
-      runRaisedBest = false;
-      runRecordedBest = 0;
+      beginRound(currentDifficulty);
     }
     started = true;
     if (runSaveMode !== null) {
@@ -1249,7 +926,7 @@ export async function mountBreakout(
   function nextLevelRun(): void {
     paused = false;
     blurActiveElement();
-    clearSettlementActions();
+    clearSettlement();
     if (!engine.nextLevel()) {
       sync();
       return;
@@ -1268,7 +945,7 @@ export async function mountBreakout(
     const wasPaused = paused;
     paused = false;
     blurActiveElement();
-    clearSettlementActions();
+    clearSettlement();
     pendingResume = null;
     runSaveActive = false;
     clearStoredRunSave();
@@ -1290,10 +967,7 @@ export async function mountBreakout(
     if (runSaveMode !== null) {
       runSaveActive = true;
     }
-    runToken += 1;
-    runStartBest = bestScore;
-    runRaisedBest = false;
-    runRecordedBest = 0;
+    beginRound(currentDifficulty);
     services.audio.unlock();
     services.audio.play('start');
     resumeAfterResumeChoice();
@@ -1357,33 +1031,6 @@ export async function mountBreakout(
     }
   }
 
-  /**
-   * Render or remove the single connection hint. The element exists only while
-   * at least one controller is connected, so the disconnected DOM, test ids,
-   * copy and layout stay exactly as before.
-   */
-  function syncGamepadHint(): void {
-    if (destroyed) {
-      return;
-    }
-    const connected = (services.gamepad?.connectedIndices().length ?? 0) > 0;
-    if (connected && gamepadHintText !== null) {
-      if (gamepadHintElement === null) {
-        const hint = document.createElement('p');
-        hint.className = 'breakout-hint';
-        hint.dataset.testid = 'gamepad-hint';
-        hint.textContent = gamepadHintText;
-        gamepadHintAnchor.after(hint);
-        gamepadHintElement = hint;
-      } else if (!gamepadHintElement.isConnected) {
-        gamepadHintAnchor.after(gamepadHintElement);
-      }
-      return;
-    }
-    gamepadHintElement?.remove();
-    gamepadHintElement = null;
-  }
-
   /** The first connected controller in list order, or `null` when none is. */
   function firstGamepadIndex(): number | null {
     const index = services.gamepad?.connectedIndices()[0];
@@ -1393,10 +1040,22 @@ export async function mountBreakout(
   /**
    * Apply one gamepad action to the same handlers as its keyboard contract:
    * A matches Space / Enter, Y matches R and Start matches P / Escape.
-   * Single-player Breakout consumes only the first connected controller.
+   * Single-player Breakout consumes only the first connected controller; the
+   * shared gamepad view filters presses, tracks held directions and owns the
+   * single connection hint. Directions follow press / release, while the
+   * action buttons act only on the press edge (the shared runtime emits press
+   * and tap for one edge, and holding an action emits nothing further).
    */
-  function runGamepadAction(action: GamepadAction, index: number): void {
-    if (index !== firstGamepadIndex()) {
+  function handleGamepadAction(
+    action: GamepadAction,
+    _index: number,
+    phase: GamepadViewPhase,
+  ): void {
+    if (action === 'left' || action === 'right') {
+      activeScene?.setGamepadDirection?.(action, phase === 'press');
+      return;
+    }
+    if (phase !== 'press') {
       return;
     }
     if (action === 'primary') {
@@ -1411,40 +1070,6 @@ export async function mountBreakout(
       togglePause();
     }
   }
-
-  const onGamepadEvent = (event: GamepadEvent): void => {
-    if (destroyed) {
-      return;
-    }
-    if (event.type === 'connection') {
-      syncGamepadHint();
-      return;
-    }
-    if (event.action === 'left' || event.action === 'right') {
-      if (event.phase === 'press') {
-        if (event.index !== firstGamepadIndex()) {
-          return;
-        }
-        gamepadDirectionIndex.set(event.action, event.index);
-        activeScene?.setGamepadDirection?.(event.action, true);
-      } else if (
-        event.phase === 'release' &&
-        gamepadDirectionIndex.get(event.action) === event.index
-      ) {
-        // Release the direction this view actually applied, even when a
-        // disconnect changed the first connected index before the edge.
-        gamepadDirectionIndex.delete(event.action);
-        activeScene?.setGamepadDirection?.(event.action, false);
-      }
-      return;
-    }
-    // Only the press edge acts: the shared runtime emits press and tap for the
-    // same edge, and holding an action emits nothing further.
-    if (event.phase !== 'press') {
-      return;
-    }
-    runGamepadAction(event.action, event.index);
-  };
 
   function handleStep(result: BreakoutUpdate): void {
     if (result.gameOver) {
@@ -1600,10 +1225,10 @@ export async function mountBreakout(
   }
 
   /**
-   * Persist the unfinished round.
+   * Persist the unfinished round through the shared resume controller.
    *
-   * `force` bypasses the fingerprint dedupe and the throttle window so pauses,
-   * hidden tabs and pagehide refresh `savedAt` with the latest snapshot.
+   * `force` bypasses the shared fingerprint dedupe and the throttle window so
+   * pauses, hidden tabs and pagehide refresh `savedAt` with the latest snapshot.
    * `fromFrame` marks the per-frame `onUpdate` path: inside
    * RUN_SAVE_THROTTLE_MS it returns before snapshotting or serializing.
    */
@@ -1632,21 +1257,7 @@ export async function mountBreakout(
         seed: roundSeed >>> 0,
         engine: engine.snapshot(),
       };
-      const fingerprint = JSON.stringify(storedState);
-      if (!force && fingerprint === lastSavedFingerprint) {
-        return;
-      }
-      const written = writeRunSave(services.storage, 'breakout', {
-        mode: runSaveMode,
-        ...(runSaveMode === 'daily' && dailyDate !== null
-          ? { daily: dailyDate }
-          : {}),
-        savedAt: now,
-        state: storedState,
-      });
-      if (written) {
-        lastSavedFingerprint = fingerprint;
-      }
+      writeResume(storedState, force);
     } catch {
       // Save persistence is best-effort and never interrupts play.
     }
@@ -1654,10 +1265,7 @@ export async function mountBreakout(
 
   /** Remove only this game's resume key; challenge rounds never call it. */
   function clearStoredRunSave(): void {
-    if (runSaveMode !== null) {
-      clearRunSave(services.storage, 'breakout');
-    }
-    lastSavedFingerprint = null;
+    clearResume();
     lastRunSaveAt = Number.NEGATIVE_INFINITY;
   }
 
@@ -1691,16 +1299,12 @@ export async function mountBreakout(
     roundSeed = saved.seed >>> 0;
     roundConfig = { difficulty: currentDifficulty };
     engine = restored;
-    bestScore = readBestScore(services.storage, 'breakout', currentDifficulty);
-    runToken += 1;
-    runStartBest = bestScore;
-    runRaisedBest = false;
-    runRecordedBest = 0;
+    beginRound(currentDifficulty, true);
     started = true;
     runSaveActive = runSaveMode !== null;
     lastStatus = engine.currentStatus;
-    clearSettlementActions();
-    syncDifficultySelector();
+    clearSettlement();
+    syncDifficultySelector(root, currentDifficulty);
 
     // The scene owns a direct engine reference; replace it with one bound to
     // the restored engine and paint the restored court through the same
@@ -1827,14 +1431,29 @@ export async function mountBreakout(
   };
   window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
 
+  // Shared gamepad view: the single connection hint after the operation note,
+  // press / release routing for held directions and first-connected-controller
+  // filtering. The view keeps its one-line gameId subscription and signal
+  // cleanup; leaving the route aborts listenerSignal, which must stop gamepad
+  // input even before the shell finishes tearing the view down.
+  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] =
+    createGamepadView(
+      gamepadHintAnchor,
+      'breakout-hint',
+      gamepadHintFor('breakout'),
+      handleGamepadAction,
+      {
+        hintPlacement: 'after',
+        phases: ['press', 'release'],
+        first: firstGamepadIndex,
+      },
+    );
   if (services.gamepad !== undefined) {
     const unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
       gameId: 'breakout',
     });
-    // Leaving the route aborts the listener signal, which must stop gamepad
-    // input even before the shell finishes tearing the view down.
     listenerSignal.addEventListener('abort', unsubscribeGamepad, { once: true });
-    syncGamepadHint();
+    syncGamepadHint(services.gamepad.connectedIndices().length > 0);
   }
 
   const destroy = (): void => {
@@ -1845,12 +1464,11 @@ export async function mountBreakout(
     // window blur/focus, visibility and the gamepad subscription use
     // listenerSignal; mountSignal is separate.
     mountSignal.removeEventListener('abort', onMountAbort);
-    gamepadHintElement?.remove();
-    gamepadHintElement = null;
-    gamepadDirectionIndex.clear();
+    disposeGamepadView();
     controller.abort();
+    destroyBestScores();
     window.clearTimeout(readyTimer);
-    clearSettlementActions();
+    clearSettlement();
     const debug = debugWindow();
     const api = debug.__playground;
     if (api?.gameId === 'breakout' && api.destroy === destroy) {
