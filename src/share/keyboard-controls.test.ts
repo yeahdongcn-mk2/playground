@@ -276,6 +276,41 @@ describe('keyboard lookup helpers', () => {
     expect(keyboardControlFor('snake', 'KeyF')).toBeNull();
     expect(keyboardControlFor('blank', 'ArrowLeft')).toBeNull();
     expect(keyboardControlsForCode('zhen-sha', 'Space')).toHaveLength(2);
+
+    const phases = [undefined, 'press', 'release', 'tap'] as const;
+    for (const gameId of GAMES) {
+      const controls = keyboardControlsFor(gameId);
+      for (const control of controls) {
+        expect(Object.keys(control).sort(), `${gameId}:${control.code}`).toEqual([
+          'action',
+          'code',
+          'phase',
+        ]);
+        expect(Object.isFrozen(control), `${gameId}:${control.code}`).toBe(true);
+      }
+      for (const code of new Set(controls.map((control) => control.code))) {
+        const byCode = controls.filter((control) => control.code === code);
+        expect(keyboardControlsForCode(gameId, code), `${gameId}:${code}`).toEqual(
+          byCode,
+        );
+        for (const phase of phases) {
+          const matching = byCode.filter(
+            (control) => phase === undefined || control.phase === phase,
+          );
+          const expected =
+            matching.find((control) => control.phase === 'tap') ??
+            matching.find((control) => control.phase === 'press') ??
+            matching[0] ??
+            null;
+          expect(
+            keyboardControlFor(gameId, code, phase),
+            `${gameId}:${code}:${String(phase)}`,
+          ).toBe(expected);
+        }
+      }
+      expect(keyboardControlsForCode(gameId, 'NoSuchKey')).toEqual([]);
+      expect(keyboardControlFor(gameId, 'NoSuchKey')).toBeNull();
+    }
   });
 
   it('returns both entries for every press/release code and one otherwise', () => {

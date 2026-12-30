@@ -517,6 +517,13 @@ describe('writeRunSave', () => {
         state: { big: 1n },
       }),
     ).toBe(false);
+    expect(
+      writeRunSave(storage, 'snake', {
+        mode: 'normal',
+        savedAt: NOW,
+        state: { toJSON: () => undefined },
+      }),
+    ).toBe(false);
     expect(snapshot(store)).toEqual(before);
     expect(store.writes).toEqual([]);
   });
@@ -860,14 +867,36 @@ describe('readRunSave', () => {
     expect(readAny(failingRemove, 'snake')).toBeNull();
   });
 
-  it('returns null for an unknown game id without touching storage', () => {
+  it('rejects unknown and non-string game ids without touching storage', () => {
     const { store, storage } = newStorage();
     store.seed(OTHER_KEYS);
     const before = snapshot(store);
-    expect(readAny(storage, 'blank')).toBeNull();
+    for (const gameId of [
+      'blank',
+      0,
+      1,
+      null,
+      undefined,
+      true,
+      {},
+      [],
+      Symbol('snake'),
+    ]) {
+      const invalid = gameId as unknown as RunSaveGameId;
+      expect(readRunSave(storage, invalid, isRecordObject)).toBeNull();
+      expect(
+        writeRunSave(storage, invalid, {
+          mode: 'normal',
+          savedAt: NOW,
+          state: {},
+        }),
+      ).toBe(false);
+      expect(() => clearRunSave(storage, invalid)).not.toThrow();
+    }
     expect(snapshot(store)).toEqual(before);
     expect(store.removes).toEqual([]);
     expect(store.reads).toEqual([]);
+    expect(store.writes).toEqual([]);
   });
 });
 

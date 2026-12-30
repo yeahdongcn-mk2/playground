@@ -158,7 +158,7 @@ const RAW_STORAGE_PREFIX = 'playground:v1:';
 function isPlainObject(
   value: unknown,
 ): value is Readonly<Record<string, unknown>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
   try {
@@ -171,15 +171,7 @@ function isPlainObject(
 
 /** True when `value` is one of the six resumable game ids. */
 function isRunSaveGameId(value: unknown): value is RunSaveGameId {
-  return (
-    typeof value === 'string' &&
-    (RUN_SAVE_GAME_IDS as readonly string[]).includes(value)
-  );
-}
-
-/** UTF-8 byte length of a string, matching the bytes the store and export see. */
-function utf8ByteLength(text: string): number {
-  return new TextEncoder().encode(text).length;
+  return (RUN_SAVE_GAME_IDS as readonly unknown[]).includes(value);
 }
 
 /**
@@ -212,6 +204,11 @@ export function runSaveModeForStart(
   return start.daily !== undefined ? 'daily' : 'normal';
 }
 
+/** Throw the contract error for an object that exposes no storage surface. */
+function unsupportedStorage(): never {
+  throw new TypeError('Unsupported storage object.');
+}
+
 /** Read one stored raw value, using fallback for an absent key. */
 function readStoredValue(
   storage: RunSaveStorage,
@@ -229,7 +226,7 @@ function readStoredValue(
     );
     return typeof value === 'string' ? value : fallback;
   }
-  throw new TypeError('Unsupported storage object.');
+  return unsupportedStorage();
 }
 
 /** Write one stored raw value on whichever storage surface was passed. */
@@ -251,7 +248,7 @@ function writeStoredValue(
     );
     return;
   }
-  throw new TypeError('Unsupported storage object.');
+  return unsupportedStorage();
 }
 
 /** Remove one stored raw value on whichever storage surface was passed. */
@@ -266,7 +263,7 @@ function removeStoredValue(storage: RunSaveStorage, key: string): void {
     (storage as RawRunSaveStorage).removeItem(`${RAW_STORAGE_PREFIX}${key}`);
     return;
   }
-  throw new TypeError('Unsupported storage object.');
+  return unsupportedStorage();
 }
 
 /** Remove only the requested game's run key; storage errors stay silent. */
@@ -282,30 +279,74 @@ interface DecodedRunSave {
   readonly entry: RunSaveEntry<unknown>;
 }
 
-/**
- * Serialize one normalized envelope, returning `null` instead of throwing when
- * the state contains a circular reference, a BigInt or another non-JSON value.
- */
-function serializeRunSave(entry: RunSaveEntry<unknown>): string | null {
+interface RunSaveFields {
+  readonly mode: RunSaveMode;
+  readonly daily?: string;
+  readonly savedAt: number;
+}
+
+/** Serialize JSON, returning `null` when the value is not JSON-serializable. */
+function jsonStringify(value: unknown): string | null {
   try {
-    const text = JSON.stringify(entry);
+    const text = JSON.stringify(value);
     return typeof text === 'string' ? text : null;
   } catch {
     return null;
   }
 }
 
-/**
- * UTF-8 byte length of the serialized game state, or `null` when the state is
- * not JSON-serializable.
- */
-function serializedStateByteLength(state: unknown): number | null {
-  try {
-    const text = JSON.stringify(state);
-    return typeof text === 'string' ? utf8ByteLength(text) : null;
-  } catch {
+/** Validate the mode, calendar day and save time shared by read and write. */
+function validRunSaveFields(
+  mode: unknown,
+  daily: unknown,
+  savedAt: unknown,
+): RunSaveFields | null {
+  if (mode !== 'normal' && mode !== 'daily') {
     return null;
   }
+  if (daily !== undefined && !isCalendarDateKey(daily)) {
+    return null;
+  }
+  if (mode === 'daily' && daily === undefined) {
+    return null;
+  }
+  if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) {
+    return null;
+  }
+  return { mode, ...(daily !== undefined ? { daily } : {}), savedAt };
+}
+
+/** Validate a plain-object state and its serialized UTF-8 byte ceiling. */
+function validRunSaveState(
+  state: unknown,
+): Readonly<Record<string, unknown>> | null {
+  if (!isPlainObject(state)) {
+    return null;
+  }
+  const text = jsonStringify(state);
+  if (
+    text === null ||
+    new TextEncoder().encode(text).length > RUN_SAVE_MAX_BYTES
+  ) {
+    return null;
+  }
+  return state;
+}
+
+/** Build the canonical envelope from validated fields and state. */
+function buildRunSaveEntry(
+  gameId: RunSaveGameId,
+  fields: RunSaveFields,
+  state: unknown,
+): RunSaveEntry<unknown> {
+  return {
+    version: RUN_SAVE_VERSION,
+    gameId,
+    mode: fields.mode,
+    ...(fields.daily !== undefined ? { daily: fields.daily } : {}),
+    savedAt: fields.savedAt,
+    state,
+  };
 }
 
 /** Rebuild one clean envelope from parsed JSON, or `null` when corrupt. */
@@ -329,44 +370,20 @@ function decodeRunSave(
     return null;
   }
 
-  const mode = parsed.mode;
-  if (mode !== 'normal' && mode !== 'daily') {
+  const fields = validRunSaveFields(
+    parsed.mode,
+    parsed.daily,
+    parsed.savedAt,
+  );
+  if (fields === null) {
     return null;
   }
-  const daily = parsed.daily;
-  if (daily !== undefined && !isCalendarDateKey(daily)) {
+  const state = validRunSaveState(parsed.state);
+  if (state === null) {
     return null;
   }
-  if (mode === 'daily' && daily === undefined) {
-    return null;
-  }
-
-  const savedAt = parsed.savedAt;
-  if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) {
-    return null;
-  }
-
-  const state = parsed.state;
-  if (!isPlainObject(state)) {
-    return null;
-  }
-  const stateBytes = serializedStateByteLength(state);
-  if (stateBytes === null || stateBytes > RUN_SAVE_MAX_BYTES) {
-    return null;
-  }
-
-  const entry: RunSaveEntry<unknown> = {
-    version: RUN_SAVE_VERSION,
-    gameId,
-    mode,
-    ...(daily !== undefined ? { daily } : {}),
-    savedAt,
-    state,
-  };
-  if (serializeRunSave(entry) === null) {
-    return null;
-  }
-  return { entry };
+  const entry = buildRunSaveEntry(gameId, fields, state);
+  return jsonStringify(entry) === null ? null : { entry };
 }
 
 /** True when a validated envelope satisfies the caller's expected mode/day. */
@@ -484,41 +501,15 @@ export function writeRunSave<TState = unknown>(
     return false;
   }
 
-  const mode = entry.mode;
-  if (mode !== 'normal' && mode !== 'daily') {
+  const fields = validRunSaveFields(entry.mode, entry.daily, entry.savedAt);
+  if (fields === null) {
     return false;
   }
-  const daily = entry.daily;
-  if (daily !== undefined && !isCalendarDateKey(daily)) {
+  const state = validRunSaveState(entry.state);
+  if (state === null) {
     return false;
   }
-  if (mode === 'daily' && daily === undefined) {
-    return false;
-  }
-
-  const savedAt = entry.savedAt;
-  if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) {
-    return false;
-  }
-
-  const state: unknown = entry.state;
-  if (!isPlainObject(state)) {
-    return false;
-  }
-  const stateBytes = serializedStateByteLength(state);
-  if (stateBytes === null || stateBytes > RUN_SAVE_MAX_BYTES) {
-    return false;
-  }
-
-  const envelope: RunSaveEntry<unknown> = {
-    version: RUN_SAVE_VERSION,
-    gameId,
-    mode,
-    ...(daily !== undefined ? { daily } : {}),
-    savedAt,
-    state,
-  };
-  const serialized = serializeRunSave(envelope);
+  const serialized = jsonStringify(buildRunSaveEntry(gameId, fields, state));
   if (serialized === null) {
     return false;
   }
