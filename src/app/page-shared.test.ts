@@ -960,6 +960,10 @@ describe('formatDuration', () => {
     expect(formatDuration(1e23)).toBe('用时 100000000000000000000 秒');
   });
 
+  it('degrades from the first rounded second count at or above 1e21', () => {
+    expect(formatDuration(1.0000000000000001e24)).toBe('用时未知');
+  });
+
   it('degrades invalid or negative values to the unknown label', () => {
     for (const value of [
       -1,

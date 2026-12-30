@@ -638,12 +638,12 @@ export function formatDuration(elapsedMs: unknown): string {
   ) {
     return '用时未知';
   }
-  // Keep the toFixed/trim path: it preserves the historical output for large
-  // non-integer seconds that String(seconds) would print differently.
   const seconds = Math.round(elapsedMs / 10) / 100;
   if (seconds >= 1e21) {
     return '用时未知';
   }
+  // Keep the toFixed/trim path: it preserves the historical output for large
+  // non-integer seconds that String(seconds) would print differently.
   const text = Number.isInteger(seconds)
     ? String(seconds)
     : seconds
