@@ -11,6 +11,7 @@ import {
   SETTINGS_PAGE_TITLE,
   renderSettingsPage,
   type RenderedSettingsPage,
+  type SettingsPageOptions,
 } from '../../src/app/settings-page';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
@@ -77,6 +78,26 @@ function byTestId<T extends HTMLElement = HTMLElement>(
     throw new Error(`missing [data-testid="${testId}"]`);
   }
   return element;
+}
+
+/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
+function sharedPageImports(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
+  )) {
+    for (const entry of match[1]?.split(',') ?? []) {
+      const name = entry
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name !== undefined && name.length > 0) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
 }
 
 function inputByTestId(testId: string): HTMLInputElement {
@@ -794,6 +815,47 @@ describe('settings page boundaries', () => {
       );
     }
     expect(PAGE_SOURCE).toMatch(/^import '\.\/settings-page\.css';$/m);
+  });
+
+  it('reuses the shared document, card, button and live-region helpers', () => {
+    const imports = sharedPageImports(PAGE_SOURCE);
+    for (const helper of [
+      'requireDocument',
+      'cardMarkup',
+      'buttonMarkup',
+      'liveRegionMarkup',
+      'announceStatus',
+    ]) {
+      expect(imports, `settings-page should import shared ${helper}`).toContain(
+        helper,
+      );
+      expect(
+        PAGE_SOURCE,
+        `settings-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*\\(`));
+      expect(
+        PAGE_SOURCE,
+        `settings-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
+      );
+    }
+    // Cards, action buttons and status/alert regions must all come from the
+    // shared helpers rather than hand-written local markup.
+    expect(PAGE_SOURCE).not.toMatch(/\btypeof\s+document\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<button\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<a\s+class="button\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<section\s+class="settings-card"/);
+    expect(PAGE_SOURCE).not.toMatch(
+      /<p\s+data-testid="settings-reset-(?:status|alert)"/,
+    );
+  });
+
+  it('fails with the page-specific error when no browser document exists', () => {
+    vi.stubGlobal('document', undefined);
+    expect(() =>
+      renderSettingsPage({} as SettingsPageOptions),
+    ).toThrow('设置页需要在浏览器文档中渲染');
   });
 
   it('guards the shell top-bar settings entry 44px target and narrow visibility', () => {

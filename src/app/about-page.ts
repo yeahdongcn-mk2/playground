@@ -20,6 +20,11 @@
  */
 
 import { escapeHtml } from '../core/dom';
+import {
+  buttonMarkup,
+  cardMarkup,
+  requireDocument,
+} from './page-shared';
 import './about-page.css';
 
 /** Page heading; the shell appends its own `· Playground Arcade` suffix. */
@@ -88,12 +93,15 @@ export interface RenderedAboutPage {
 
 /** One feature card; every field comes from the static list above. */
 function featureCardMarkup(feature: (typeof FRAMEWORK_FEATURES)[number]): string {
-  return `
-        <article class="feature-card">
+  return cardMarkup({
+    tag: 'article',
+    className: 'feature-card',
+    content: `
           <span class="feature-index" aria-hidden="true">${escapeHtml(feature.index)}</span>
           <h3>${escapeHtml(feature.title)}</h3>
           <p>${escapeHtml(feature.body)}</p>
-        </article>`;
+        `,
+  });
 }
 
 /** The three numbered steps and their one-line descriptions. */
@@ -109,9 +117,12 @@ function quickStartStepsMarkup(): string {
  * from `src/styles/app.css` so it keeps the game-grid card vocabulary.
  */
 function nextGamePlaceholderMarkup(): string {
-  return `
-        <article class="game-card game-card--placeholder" aria-label="更多游戏即将加入"
-          data-testid="about-next-game">
+  return cardMarkup({
+    tag: 'article',
+    className: 'game-card game-card--placeholder',
+    testId: 'about-next-game',
+    attributes: { 'aria-label': '更多游戏即将加入' },
+    content: `
           <div class="game-card-art game-card-art--placeholder" aria-hidden="true">
             <span class="placeholder-grid"></span>
             <span class="placeholder-plus">+</span>
@@ -122,7 +133,8 @@ function nextGamePlaceholderMarkup(): string {
             <p>实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。</p>
             <p class="game-card-cta game-card-cta--muted">等待接入</p>
           </div>
-        </article>`;
+        `,
+  });
 }
 
 /**
@@ -134,10 +146,8 @@ function nextGamePlaceholderMarkup(): string {
  * same static content.
  */
 export function renderAboutPage(): RenderedAboutPage {
-  if (typeof document === 'undefined') {
-    throw new Error('关于页需要在浏览器文档中渲染');
-  }
-  const section = document.createElement('section');
+  const doc = requireDocument(undefined, '关于页');
+  const section = doc.createElement('section');
   section.className = 'about-page';
   section.setAttribute('data-testid', 'about-page');
   section.setAttribute('aria-labelledby', 'about-title');
@@ -206,7 +216,12 @@ npm run build</code></pre>
     </section>
 
     <footer class="about-page__footer">
-      <a class="button button--ghost about-page__home" href="#/" data-testid="about-home">返回大厅</a>
+      ${buttonMarkup({
+        content: '返回大厅',
+        className: 'about-page__home',
+        href: '#/',
+        testId: 'about-home',
+      })}
     </footer>
   `;
 
