@@ -1,5 +1,5 @@
 {
-  "unitTests": 10000,
+  "unitTests": 10002,
   "entryGzipBytes": 30300,
   "totalJsGzipBytes": 182321,
   "checks": {
