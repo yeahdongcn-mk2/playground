@@ -2,24 +2,26 @@
  * Shared building blocks for page and shell modules.
  *
  * The lobby shell and the lazily loaded pages repeat the same page-level
- * plumbing: resolving the owning `Document`, building buttons / cards / lists /
- * empty states / rows, validating and sorting stored entries without trusting
- * an injected seam, formatting numbers, result labels and durations, building
+ * plumbing: resolving the owning `Document`, parsing shared markup into
+ * detached injected-document elements, building buttons / cards / lists / empty
+ * states / rows, validating and sorting stored entries without trusting an
+ * injected seam, formatting numbers, result labels and durations, building
  * failure results and announcing outcomes through `role="status"` regions.
  *
  * This module owns those mechanics so pages only contribute their own DOM
  * class names, test ids, copy and data mapping. Every user-facing string and
  * every page-specific class stays at the call site; helpers here take content
- * and copy as arguments and never import a page, shell or game module. The only
- * dependency is the lightweight `core/dom` escaping helper, so importing this
- * module can never pull a lazy page or a game runtime into the eager entry
- * chunk.
+ * and copy as arguments and never import a page, shell or game module. Its
+ * dependencies are the lightweight `core/dom` helpers and `core/validation`,
+ * so importing this module can never pull a lazy page or a game runtime into
+ * the eager entry chunk.
  */
 
 import { escapeHtml, resolveDocument } from '../core/dom';
+import { isRecord } from '../core/validation';
 
 /** Value an HTML attribute can carry. Boolean attributes render bare when true. */
-export type HtmlAttributeValue =
+type HtmlAttributeValue =
   | string
   | number
   | boolean
@@ -27,13 +29,27 @@ export type HtmlAttributeValue =
   | undefined;
 
 /** Attributes appended to a generated element; invalid names throw. */
-export type HtmlAttributes = Readonly<Record<string, HtmlAttributeValue>>;
+type HtmlAttributes = Readonly<Record<string, HtmlAttributeValue>>;
 
 const ATTRIBUTE_NAME = /^[A-Za-z_:][A-Za-z0-9_.:-]*$/;
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function assertRecord(value: unknown, message: string): void {
+  if (!isRecord(value)) {
+    throw new TypeError(message);
+  }
+}
+
 function assertOptions(value: unknown): void {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError('Expected an options object.');
+  assertRecord(value, 'Expected an options object.');
+}
+
+function assertValidator(value: unknown): void {
+  if (typeof value !== 'function') {
+    throw new TypeError('Expected a validate function.');
   }
 }
 
@@ -44,9 +60,12 @@ function requireString(value: unknown): string {
   return value;
 }
 
-function requireNonEmptyString(value: unknown): string {
+function requireNonEmptyString(
+  value: unknown,
+  message = 'Expected a non-empty string.',
+): string {
   if (typeof value !== 'string' || value.length === 0) {
-    throw new TypeError('Expected a non-empty string.');
+    throw new TypeError(message);
   }
   return value;
 }
@@ -118,6 +137,20 @@ function renderAttributes(attributes: HtmlAttributes | undefined): string {
  * Document
  * ------------------------------------------------------------------------ */
 
+function isElementFactory(
+  value: unknown,
+): value is Record<string, unknown> & {
+  createElement: Document['createElement'];
+} {
+  return isRecord(value) && typeof value.createElement === 'function';
+}
+
+function isDocumentCandidate(value: unknown): value is Document {
+  return (
+    isElementFactory(value) && typeof value.querySelector === 'function'
+  );
+}
+
 /**
  * Return the injected document or the ambient browser one.
  *
@@ -130,16 +163,9 @@ export function requireDocument(
   candidate?: Document,
   pageName = '页面',
 ): Document {
-  if (typeof pageName !== 'string' || pageName.length === 0) {
-    throw new TypeError('Expected a page name.');
-  }
+  requireNonEmptyString(pageName, 'Expected a page name.');
   if (candidate !== undefined) {
-    if (
-      typeof candidate !== 'object' ||
-      candidate === null ||
-      typeof candidate.createElement !== 'function' ||
-      typeof candidate.querySelector !== 'function'
-    ) {
+    if (!isDocumentCandidate(candidate)) {
       throw new TypeError(`${pageName}需要一个有效的 Document`);
     }
     return candidate;
@@ -147,15 +173,42 @@ export function requireDocument(
   return resolveDocument(undefined, `${pageName}需要在浏览器文档中渲染`);
 }
 
+/**
+ * Parse one shared helper's markup into a detached element owned by `doc`.
+ *
+ * The temporary wrapper never enters the document tree, so the returned
+ * element stays detached and its `ownerDocument` is the injected document. A
+ * markup string without an element child throws with `emptyMessage`, letting
+ * each page keep its own diagnostic copy.
+ */
+export function elementFromMarkup(
+  doc: Document,
+  markup: string,
+  emptyMessage = '页面模板为空',
+): HTMLElement {
+  if (!isDocumentCandidate(doc)) {
+    throw new TypeError('Expected a Document.');
+  }
+  const source = requireString(markup);
+  const message = requireNonEmptyString(emptyMessage);
+  const wrapper = doc.createElement('div');
+  wrapper.innerHTML = source;
+  const element = wrapper.firstElementChild;
+  if (element == null) {
+    throw new Error(message);
+  }
+  return element as HTMLElement;
+}
+
 /* --------------------------------------------------------------------------
  * Page skeletons: buttons, cards, actions, lists, empty states and rows
  * ------------------------------------------------------------------------ */
 
 /** Shared button look; pages may append their own class names. */
-export type ButtonVariant = 'primary' | 'ghost';
+type ButtonVariant = 'primary' | 'ghost';
 
 /** Options for {@link buttonMarkup}. */
-export interface ButtonMarkupOptions {
+interface ButtonMarkupOptions {
   /** Already-safe inner markup or text. */
   readonly content: string;
   /** `primary` or `ghost`; defaults to `ghost`. */
@@ -212,10 +265,10 @@ export function buttonMarkup(options: ButtonMarkupOptions): string {
 }
 
 /** Tags a {@link cardMarkup} skeleton may use. */
-export type CardTag = 'article' | 'section' | 'div' | 'a';
+type CardTag = 'article' | 'section' | 'div' | 'a';
 
 /** Options for {@link cardMarkup}. */
-export interface CardMarkupOptions {
+interface CardMarkupOptions {
   /** Already-safe card body markup. */
   readonly content: string;
   readonly className: string;
@@ -253,7 +306,7 @@ export function cardMarkup(options: CardMarkupOptions): string {
 }
 
 /** Roles accepted by {@link actionsMarkup}. */
-export type ActionsRole =
+type ActionsRole =
   | 'group'
   | 'toolbar'
   | 'menu'
@@ -261,7 +314,7 @@ export type ActionsRole =
   | 'presentation';
 
 /** Options for {@link actionsMarkup}. */
-export interface ActionsMarkupOptions {
+interface ActionsMarkupOptions {
   readonly className: string;
   /** Pre-built actions; false / null / undefined entries are omitted. */
   readonly items: readonly (string | false | null | undefined)[];
@@ -304,7 +357,7 @@ export function actionsMarkup(options: ActionsMarkupOptions): string {
 }
 
 /** Options for {@link listMarkup}. */
-export interface ListMarkupOptions<T> {
+interface ListMarkupOptions<T> {
   readonly className: string;
   readonly items: readonly T[];
   /** Render one list item, including its `<li>` wrapper. */
@@ -339,7 +392,7 @@ export function listMarkup<T>(options: ListMarkupOptions<T>): string {
 }
 
 /** Options for {@link emptyMarkup}. */
-export interface EmptyStateOptions {
+interface EmptyStateOptions {
   readonly className: string;
   readonly title: string;
   readonly text?: string;
@@ -392,7 +445,7 @@ export function emptyMarkup(options: EmptyStateOptions): string {
 }
 
 /** Options for {@link entryMarkup}. */
-export interface EntryMarkupOptions {
+interface EntryMarkupOptions {
   /** Class of the interactive anchor or non-clickable unavailable row body. */
   readonly className: string;
   /** Class of the wrapping `<li>`. */
@@ -450,17 +503,17 @@ export interface RenderableEntry {
 }
 
 /** Optional page-specific guard applied after the base timestamp check. */
-export type EntryGuard<T extends RenderableEntry = RenderableEntry> = (
+type EntryGuard<T extends RenderableEntry = RenderableEntry> = (
   entry: RenderableEntry,
 ) => entry is T;
 
 /** Minimal read seam for a stored-entry list. */
-export interface EntryListSource {
+interface EntryListSource {
   list(): unknown;
 }
 
 /** Options for {@link sortedEntries}. */
-export interface SortedEntriesOptions<
+interface SortedEntriesOptions<
   T extends RenderableEntry = RenderableEntry,
 > {
   readonly validate?: EntryGuard<T>;
@@ -484,25 +537,20 @@ export function isRenderableEntry<T extends RenderableEntry>(
   value: unknown,
   validate?: EntryGuard<T>,
 ): value is RenderableEntry | T {
-  if (validate !== undefined && typeof validate !== 'function') {
-    throw new TypeError('Expected a validate function.');
+  if (validate !== undefined) {
+    assertValidator(validate);
   }
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    Array.isArray(value)
-  ) {
+  if (!isRecord(value)) {
     return false;
   }
-  const at = (value as { readonly at?: unknown }).at;
-  if (typeof at !== 'number' || !Number.isFinite(at)) {
+  if (!isFiniteNumber(value.at)) {
     return false;
   }
   if (validate === undefined) {
     return true;
   }
   try {
-    return validate(value as RenderableEntry) === true;
+    return validate(value as unknown as RenderableEntry) === true;
   } catch {
     return false;
   }
@@ -521,20 +569,14 @@ export function sortedEntries<T extends RenderableEntry = RenderableEntry>(
   source: EntryListSource | null | undefined,
   options: SortedEntriesOptions<T> = {},
 ): T[] {
-  if (
-    typeof options !== 'object' ||
-    options === null ||
-    Array.isArray(options)
-  ) {
-    throw new TypeError('Expected options.');
-  }
+  assertRecord(options, 'Expected options.');
   const newestFirst = options.newestFirst ?? true;
   if (typeof newestFirst !== 'boolean') {
     throw new TypeError('Expected a boolean.');
   }
   const validate = options.validate;
-  if (validate !== undefined && typeof validate !== 'function') {
-    throw new TypeError('Expected a validate function.');
+  if (validate !== undefined) {
+    assertValidator(validate);
   }
   if (source === null || source === undefined) {
     return [];
@@ -585,7 +627,7 @@ const RESULT_LABELS = Object.freeze({
  * degrade to `'0'` instead of painting `NaN`.
  */
 export function formatNumber(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (!isFiniteNumber(value)) {
     return '0';
   }
   if (Number.isInteger(value)) {
@@ -601,7 +643,7 @@ export function formatNumber(value: unknown): string {
  * floored non-negative integer, with invalid input becoming `'0'`.
  */
 export function formatCount(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+  if (!isFiniteNumber(value) || value < 0) {
     return '0';
   }
   return String(Math.floor(value));
@@ -631,11 +673,7 @@ export function resultLabel(value: unknown): string {
  * seconds.
  */
 export function formatDuration(elapsedMs: unknown): string {
-  if (
-    typeof elapsedMs !== 'number' ||
-    !Number.isFinite(elapsedMs) ||
-    elapsedMs < 0
-  ) {
+  if (!isFiniteNumber(elapsedMs) || elapsedMs < 0) {
     return '用时未知';
   }
   const seconds = Math.round(elapsedMs / 10) / 100;
@@ -654,7 +692,7 @@ export function formatDuration(elapsedMs: unknown): string {
 }
 
 /** Visible summary fields of a report card used for its text alternative. */
-export interface ReportCardTextSource {
+interface ReportCardTextSource {
   readonly gameTitle: string;
   readonly result: unknown;
   readonly primaryNumber: unknown;
@@ -670,13 +708,7 @@ export interface ReportCardTextSource {
  * a missing/non-string title or time label is a programming error.
  */
 export function canvasTextAlternative(card: ReportCardTextSource): string {
-  if (
-    typeof card !== 'object' ||
-    card === null ||
-    Array.isArray(card)
-  ) {
-    throw new TypeError('Expected a card object.');
-  }
+  assertRecord(card, 'Expected a card object.');
   if (typeof card.gameTitle !== 'string') {
     throw new TypeError('Expected a string.');
   }
@@ -698,7 +730,7 @@ export function canvasTextAlternative(card: ReportCardTextSource): string {
 }
 
 /** Failed operation result with a machine code and non-empty user reason. */
-export interface FailureResult<TCode extends string = string> {
+interface FailureResult<TCode extends string = string> {
   readonly ok: false;
   readonly code: TCode;
   readonly reason: string;
@@ -714,12 +746,8 @@ export function failure<TCode extends string = string>(
   code: TCode,
   reason: string,
 ): FailureResult<TCode> {
-  if (typeof code !== 'string' || code.length === 0) {
-    throw new TypeError('Expected a non-empty string.');
-  }
-  if (typeof reason !== 'string' || reason.length === 0) {
-    throw new TypeError('Expected a non-empty string.');
-  }
+  requireNonEmptyString(code);
+  requireNonEmptyString(reason);
   return { ok: false, code, reason };
 }
 
@@ -728,10 +756,10 @@ export function failure<TCode extends string = string>(
  * ------------------------------------------------------------------------ */
 
 /** ARIA live roles a page region or announcement may use. */
-export type LiveRegionRole = 'status' | 'alert';
+type LiveRegionRole = 'status' | 'alert';
 
 /** Options for {@link liveRegionMarkup}. */
-export interface LiveRegionMarkupOptions {
+interface LiveRegionMarkupOptions {
   readonly role: LiveRegionRole;
   readonly className?: string;
   readonly id?: string;
@@ -766,10 +794,10 @@ function requireRegion(region: unknown): Element | null {
   if (region === undefined || region === null) {
     return null;
   }
-  if (typeof region !== 'object' || !('textContent' in region)) {
+  if (!isRecord(region) || !('textContent' in region)) {
     throw new TypeError('Expected an Element.');
   }
-  return region as Element;
+  return region as unknown as Element;
 }
 
 /** Set one status region's text, or no-op when it is absent. */
@@ -778,9 +806,7 @@ export function announceStatus(
   message: string,
 ): void {
   const target = requireRegion(region);
-  if (typeof message !== 'string') {
-    throw new TypeError('Expected a string.');
-  }
+  requireString(message);
   if (target !== null) {
     target.textContent = message;
   }
