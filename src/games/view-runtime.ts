@@ -38,6 +38,38 @@ export function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise
   });
 }
 
+/**
+ * Create the listener-scoped abort signal a view uses for its DOM and runtime
+ * listeners, forwarding an abort from the mount signal to it.
+ *
+ * Returns `[signal, dispose]`. Aborting `mountSignal` aborts `signal`, so
+ * signal-bound listeners stop even before the shell finishes destroying the
+ * view. `dispose()` is idempotent: it detaches the bridge from `mountSignal`
+ * and aborts `signal`. When the mount signal is already aborted, `signal`
+ * starts aborted and no listener is attached.
+ */
+export function createMountSignal(
+  mountSignal: AbortSignal,
+): readonly [signal: AbortSignal, dispose: () => void] {
+  const controller = new AbortController();
+  const onMountAbort = (): void => controller.abort();
+  let disposed: boolean | undefined;
+  const dispose = (): void => {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    mountSignal.removeEventListener('abort', onMountAbort);
+    controller.abort();
+  };
+  if (mountSignal.aborted) {
+    controller.abort();
+  } else {
+    mountSignal.addEventListener('abort', onMountAbort, { once: true });
+  }
+  return [controller.signal, dispose];
+}
+
 /** Blur the focused element, but only when it is an `HTMLElement`. */
 export function blurActiveElement(): void {
   const active = document.activeElement;
@@ -90,6 +122,31 @@ export function nextSeed(): number {
  */
 export function debugWindow<TApi>(): { __playground?: TApi } {
   return window as unknown as { __playground?: TApi };
+}
+
+/**
+ * Install one view's debug API on the shared `window.__playground` seam and
+ * return an idempotent uninstall callback.
+ *
+ * Uninstalling removes the seam only while it still holds this exact API
+ * object, so a later mount that replaced the seam keeps its own API and an
+ * earlier view's teardown can never delete it. Callers gate installation on
+ * {@link debugEnabled} themselves; this helper only owns the install / remove
+ * lifecycle.
+ */
+export function installDebugApi<TApi>(api: TApi): () => void {
+  const seam = debugWindow<TApi>();
+  seam.__playground = api;
+  let installed: boolean | undefined = true;
+  return () => {
+    if (!installed) {
+      return;
+    }
+    installed = undefined;
+    if (seam.__playground === api) {
+      delete seam.__playground;
+    }
+  };
 }
 
 /**
