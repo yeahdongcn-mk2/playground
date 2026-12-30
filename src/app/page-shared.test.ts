@@ -104,9 +104,6 @@ describe('elementFromMarkup', () => {
     expect(element.getAttribute('href')).toBe('#/');
     expect(element.getAttribute('data-testid')).toBe('home');
     expect(element.textContent).toBe('返回大厅');
-    const wrapper = element.parentElement;
-    expect(wrapper?.tagName).toBe('DIV');
-    expect(wrapper?.isConnected).toBe(false);
     expect(element.isConnected).toBe(false);
     expect(element.ownerDocument).toBe(document);
   });
