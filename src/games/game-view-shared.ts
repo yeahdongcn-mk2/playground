@@ -746,7 +746,13 @@ export function connectGamepadView(
   }
   signal?.addEventListener('abort', detach, { once: true });
   if (runtime !== undefined) {
-    unsubscribe = runtime.subscribe(handleEvent, { gameId });
+    const subscription = runtime.subscribe(handleEvent, { gameId });
+    // subscribe may synchronously poll and abort the signal before it returns.
+    if (detached) {
+      subscription();
+      return detach;
+    }
+    unsubscribe = subscription;
     let connected = false;
     try {
       connected = runtime.connectedIndices().length > 0;

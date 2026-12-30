@@ -1796,6 +1796,42 @@ describe('connectGamepadView', () => {
     detach();
   });
 
+  it('unsubscribes and skips the hint when a synchronous subscribe event aborts the signal', () => {
+    const context = setup();
+    const runtime = new FakeGamepadRuntime();
+    const controller = new AbortController();
+    const subscribe = runtime.subscribe.bind(runtime);
+    let listener: GamepadListener | undefined;
+    runtime.subscribe = (nextListener, options) => {
+      listener = nextListener;
+      const subscription = subscribe(nextListener, options);
+      runtime.emit({
+        type: 'connection',
+        index: 0,
+        connected: true,
+        connectedIndices: [0],
+      });
+      controller.abort();
+      return subscription;
+    };
+    const detach = connectGamepadView(
+      context.view,
+      runtime,
+      'breakout',
+      controller.signal,
+    );
+
+    expect(runtime.unsubscribed).toEqual([listener]);
+    expect(runtime.unsubscribed).toHaveLength(1);
+    expect(runtime.subscriptions.size).toBe(0);
+    expect(runtime.connectedReads).toBe(0);
+    expect(hints(context.root)).toHaveLength(0);
+
+    detach();
+    detach();
+    expect(runtime.unsubscribed).toHaveLength(1);
+  });
+
   it('still owns hint cleanup when no gamepad runtime is available', () => {
     const context = setup();
     const controller = new AbortController();
