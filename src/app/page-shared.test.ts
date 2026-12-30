@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,10 +34,60 @@ type TestAttributes = Readonly<
   Record<string, string | number | boolean | null | undefined>
 >;
 
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+
 const PAGE_SHARED_SOURCE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), 'page-shared.ts'),
   'utf8',
 );
+
+/** Named runtime bindings one module imports from page-shared. */
+function importedPageSharedNames(source: string): string[] {
+  const names: string[] = [];
+  const pattern =
+    /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]*page-shared['"]/g;
+  for (const match of source.matchAll(pattern)) {
+    for (const raw of (match[1] ?? '').split(',')) {
+      const part = raw.trim();
+      if (part === '' || part.startsWith('type ')) {
+        continue;
+      }
+      const [name] = part.split(/\s+as\s+/);
+      if (name !== undefined && name !== '') {
+        names.push(name.trim());
+      }
+    }
+  }
+  return names;
+}
+
+/** Every script file under the repository's source, test and tooling roots. */
+function repositorySourceFiles(): string[] {
+  const files: string[] = [];
+  const visit = (relative: string): void => {
+    for (const entry of readdirSync(join(REPO_ROOT, relative), {
+      withFileTypes: true,
+    })) {
+      const path = `${relative}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (
+          entry.name === 'node_modules' ||
+          entry.name === 'dist' ||
+          entry.name === 'evidence'
+        ) {
+          continue;
+        }
+        visit(path);
+      } else if (/\.(ts|tsx|mts|js|mjs)$/.test(entry.name)) {
+        files.push(path);
+      }
+    }
+  };
+  for (const root of ['src', 'tests', 'scripts', 'server']) {
+    visit(root);
+  }
+  return files;
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -1255,7 +1305,8 @@ describe('announceStatus', () => {
 
 describe('export surface', () => {
   it('only exposes helpers used by runtime pages or the shared skeleton API', () => {
-    expect(Object.keys(pageShared).sort()).toEqual([
+    const exported = Object.keys(pageShared).sort();
+    expect(exported).toEqual([
       'actionsMarkup',
       'announceStatus',
       'buttonMarkup',
@@ -1275,6 +1326,18 @@ describe('export surface', () => {
       'resultLabel',
       'sortedEntries',
     ]);
+
+    const imported = new Set<string>();
+    for (const file of repositorySourceFiles()) {
+      if (file === 'src/app/page-shared.ts') {
+        continue;
+      }
+      const source = readFileSync(join(REPO_ROOT, file), 'utf8');
+      for (const name of importedPageSharedNames(source)) {
+        imported.add(name);
+      }
+    }
+    expect(exported.filter((name) => !imported.has(name))).toEqual([]);
   });
 
   it('drops unused template, date and alert helpers', () => {
