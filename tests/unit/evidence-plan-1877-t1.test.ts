@@ -281,7 +281,16 @@ interface ParsedCall {
   readonly end: number;
 }
 
-/** Advance past one quoted literal, handling escapes. */
+/**
+ * Advance past one quoted literal, handling escapes.
+ *
+ * This guard's minimal scanner does not recognise regex literals (`/.../`)
+ * and treats template literals as opaque, so `${...}` interpolation is not
+ * tokenised. The guarded `src/games/minesweeper/view.ts` currently has no
+ * regex literal before the shared gamepad wiring, so `callsInSource` and
+ * `containsInCode` stay accurate; extend these helpers before adding a regex
+ * literal ahead of a guarded call.
+ */
 function skipQuotedLiteral(source: string, start: number): number {
   const quote = source[start];
   let cursor = start + 1;
