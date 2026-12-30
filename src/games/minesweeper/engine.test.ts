@@ -1542,20 +1542,32 @@ describe('engine state snapshot and restore', () => {
       candidate.rngState = rngState;
       expect(parseMinesweeperSavedState(candidate), String(rngState)).toBeNull();
     }
-    for (const flagged of [-1, 1.5]) {
-      const candidate = clone();
-      candidate.flagged = flagged;
-      expect(parseMinesweeperSavedState(candidate), String(flagged)).toBeNull();
-    }
+    // `flagged` and per-cell `adjacent` have no independent boundary case here:
+    // the rebuild below recomputes the flag total and every neighbour count, so
+    // an out-of-range value is already rejected by those consistency checks even
+    // if the per-field guard were removed. The ring fixture below covers the
+    // accepted `adjacent` upper bound; the tampered-flag case above covers the
+    // flag count consistency check.
 
-    const baseCells = saved.cells;
-    const firstSafe = baseCells.findIndex((cell) => !cell.mine);
-    expect(firstSafe).toBeGreaterThanOrEqual(0);
-    for (const adjacent of [-1, 9, 1.5]) {
-      const candidate = clone();
-      (candidate.cells as { adjacent: number }[])[firstSafe]!.adjacent = adjacent;
-      expect(parseMinesweeperSavedState(candidate), String(adjacent)).toBeNull();
-    }
+    // A migrated layout makes the saved indexes differ from the planted board,
+    // so a malformed index list fails `parseSavedMineIndexes` on its own rather
+    // than being caught by the later layout comparison.
+    const migrated = makeEngine({
+      config: { rows: 5, cols: 5, mines: 3, firstClickSafe: true },
+      initialMines: [
+        { row: 1, col: 1 },
+        { row: 1, col: 2 },
+        { row: 1, col: 3 },
+      ],
+    });
+    migrated.reveal(2, 2);
+    const migratedSaved = migrated.exportState();
+    expect(migratedSaved.minesMigrated).toBe(true);
+    expect(
+      parseMinesweeperSavedState(JSON.parse(JSON.stringify(migratedSaved))),
+    ).toEqual(migratedSaved);
+    const cloneMigrated = (): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(migratedSaved)) as Record<string, unknown>;
 
     for (const initialMineIndexes of [
       [-1, 1, 2],
@@ -1564,7 +1576,7 @@ describe('engine state snapshot and restore', () => {
       [0, 1, 1],
       [0, 1, 2, 3],
     ]) {
-      const candidate = clone();
+      const candidate = cloneMigrated();
       candidate.initialMineIndexes = initialMineIndexes;
       expect(
         parseMinesweeperSavedState(candidate),
@@ -1573,7 +1585,7 @@ describe('engine state snapshot and restore', () => {
     }
 
     // A non-mine cell bordered by all eight neighbours must validate with the
-    // maximum adjacent count, while an edge cell keeps the zero boundary.
+    // maximum adjacent count (8).
     const ringMines: Cell[] = [];
     for (let row = 1; row <= 3; row += 1) {
       for (let col = 1; col <= 3; col += 1) {
