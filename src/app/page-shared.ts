@@ -634,7 +634,16 @@ export function formatDuration(elapsedMs: unknown): string {
   ) {
     return '用时未知';
   }
-  return `用时 ${Math.round(elapsedMs / 10) / 100} 秒`;
+  // Keep the toFixed/trim path: it preserves the historical output for large
+  // non-integer seconds that String(number) would print differently.
+  const seconds = Math.round(elapsedMs / 10) / 100;
+  const text = Number.isInteger(seconds)
+    ? String(seconds)
+    : seconds
+        .toFixed(2)
+        .replace(/0+$/, '')
+        .replace(/\.$/, '');
+  return `用时 ${text} 秒`;
 }
 
 /** Visible summary fields of a report card used for its text alternative. */
