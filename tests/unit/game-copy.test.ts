@@ -271,6 +271,202 @@ const VIEW_FILES = {
 const HUB_NOW = Date.UTC(2026, 0, 1, 12, 0, 0);
 const NO_HISTORY = { lastPlayed: () => null };
 
+/** Advance past one quoted literal, handling escapes. */
+function skipQuotedLiteral(source: string, start: number): number {
+  const quote = source[start];
+  let cursor = start + 1;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '\\') {
+      cursor += 2;
+      continue;
+    }
+    if (char === quote) {
+      return cursor + 1;
+    }
+    cursor += 1;
+  }
+  return source.length;
+}
+
+/** Return the top-level arguments of the call whose `(` is at `openIndex`. */
+function callArguments(source: string, openIndex: number): string[] | null {
+  const args: string[] = [];
+  let argStart = openIndex + 1;
+  let depth = 0;
+  let cursor = openIndex + 1;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '/' && source[cursor + 1] === '/') {
+      const newline = source.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+    if (char === '/' && source[cursor + 1] === '*') {
+      const end = source.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ')' || char === ']' || char === '}') {
+      if (char === ')' && depth === 0) {
+        args.push(source.slice(argStart, cursor).trim());
+        return args;
+      }
+      depth -= 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ',' && depth === 0) {
+      args.push(source.slice(argStart, cursor).trim());
+      argStart = cursor + 1;
+    }
+    cursor += 1;
+  }
+  return null;
+}
+
+/** Read a top-level string literal property from an object argument. */
+function stringProperty(objectSource: string, property: string): string | null {
+  const text = objectSource.trim();
+  if (!text.startsWith('{') || !text.endsWith('}')) {
+    return null;
+  }
+  const end = text.length - 1;
+  let cursor = 1;
+  let depth = 0;
+  while (cursor < end) {
+    const char = text[cursor];
+    if (char === '/' && text[cursor + 1] === '/') {
+      const newline = text.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? end : newline + 1;
+      continue;
+    }
+    if (char === '/' && text[cursor + 1] === '*') {
+      const closing = text.indexOf('*/', cursor + 2);
+      cursor = closing === -1 ? end : closing + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(text, cursor);
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ')' || char === ']' || char === '}') {
+      depth -= 1;
+      cursor += 1;
+      continue;
+    }
+    if (
+      depth === 0 &&
+      text.startsWith(property, cursor) &&
+      !/[\w$]/u.test(text[cursor - 1] ?? '') &&
+      !/[\w$]/u.test(text[cursor + property.length] ?? '')
+    ) {
+      let valueStart = cursor + property.length;
+      while (/\s/u.test(text[valueStart] ?? '')) valueStart += 1;
+      if (text[valueStart] === ':') {
+        valueStart += 1;
+        while (/\s/u.test(text[valueStart] ?? '')) valueStart += 1;
+        const quote = text[valueStart];
+        if (quote !== "'" && quote !== '"' && quote !== '`') {
+          return null;
+        }
+        let value = '';
+        cursor = valueStart + 1;
+        while (cursor < end && text[cursor] !== quote) {
+          if (text[cursor] === '\\') {
+            value += text[cursor + 1] ?? '';
+            cursor += 2;
+            continue;
+          }
+          if (quote === '`' && text[cursor] === '$' && text[cursor + 1] === '{') {
+            return null;
+          }
+          value += text[cursor];
+          cursor += 1;
+        }
+        if (text[cursor] !== quote) {
+          return null;
+        }
+        return value;
+      }
+    }
+    cursor += 1;
+  }
+  return null;
+}
+
+const GAME_HEADING = 'gameHeadingHtml';
+
+/**
+ * Find actual `gameHeadingHtml(...)` calls in code (not comments or string
+ * literals) and parse the `eyebrow` string literal from each call's object
+ * argument. Matching the call arguments prevents a comment mentioning the
+ * helper, or a same-named string elsewhere, from satisfying the eyebrow guard.
+ */
+function scanSharedEyebrows(source: string): {
+  readonly referenced: boolean;
+  readonly eyebrows: readonly (string | null)[];
+} {
+  const eyebrows: (string | null)[] = [];
+  let referenced = false;
+  let cursor = 0;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '/' && source[cursor + 1] === '/') {
+      const newline = source.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+    if (char === '/' && source[cursor + 1] === '*') {
+      const end = source.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (!source.startsWith(GAME_HEADING, cursor)) {
+      cursor += 1;
+      continue;
+    }
+    const before = source[cursor - 1];
+    const after = source[cursor + GAME_HEADING.length];
+    if (
+      (before !== undefined && /[\w$]/u.test(before)) ||
+      (after !== undefined && /[\w$]/u.test(after))
+    ) {
+      cursor += 1;
+      continue;
+    }
+    let open = cursor + GAME_HEADING.length;
+    while (open < source.length && /\s/u.test(source[open] ?? '')) open += 1;
+    if (source[open] === '(') {
+      referenced = true;
+      const args = callArguments(source, open);
+      eyebrows.push(
+        args === null ? null : stringProperty(args[0] ?? '', 'eyebrow'),
+      );
+    }
+    cursor = open + 1;
+  }
+  return { referenced, eyebrows };
+}
+
 describe('Canvas 2D engine identity and copy (#1207)', () => {
   it('declares the canvas2d engine identity for all 2D games and keeps DOM games', () => {
     expect(read('src/core/game.ts')).toContain(
@@ -337,10 +533,15 @@ describe('Canvas 2D engine identity and copy (#1207)', () => {
       // A view either writes the eyebrow markup itself or passes its copy to
       // the shared page-heading template; the wired form must still provide
       // the Canvas 2D eyebrow that the shared template renders.
-      if (/\bgameHeadingHtml\(/.test(source)) {
-        expect(source, `${game} shared eyebrow`).toMatch(
-          /gameHeadingHtml\(\{[\s\S]*?eyebrow:\s*'[^']*Canvas 2D[^']*'/,
-        );
+      const shared = scanSharedEyebrows(source);
+      if (shared.referenced) {
+        expect(
+          shared.eyebrows.length,
+          `${game} shared heading calls`,
+        ).toBeGreaterThan(0);
+        for (const eyebrow of shared.eyebrows) {
+          expect(eyebrow, `${game} shared eyebrow`).toContain('Canvas 2D');
+        }
       } else {
         expect(source, `${game} eyebrow`).toMatch(
           /class="eyebrow"[\s\S]*?Canvas 2D/,
@@ -357,6 +558,35 @@ describe('Canvas 2D engine identity and copy (#1207)', () => {
     ]) {
       expect(read(file), `${file} should stay engine-free`).not.toMatch(/Phaser/i);
     }
+  });
+
+  it('only accepts an actual shared heading call with a Canvas 2D eyebrow literal', () => {
+    // Comments and strings must not satisfy the shared-heading guard.
+    expect(
+      scanSharedEyebrows(
+        "// gameHeadingHtml({ eyebrow: '2D · Canvas 2D' })\nconst copy = \"gameHeadingHtml({ eyebrow: 'Canvas 2D' })\";",
+      ),
+    ).toEqual({ referenced: false, eyebrows: [] });
+
+    // A real call exposes the top-level eyebrow literal, not a nested one.
+    expect(
+      scanSharedEyebrows(
+        `gameHeadingHtml({
+          stats: [{ eyebrow: 'Canvas 2D' }],
+          eyebrow: '2D · 街机 · Canvas 2D',
+        })`,
+      ),
+    ).toEqual({ referenced: true, eyebrows: ['2D · 街机 · Canvas 2D'] });
+    expect(
+      scanSharedEyebrows(
+        "gameHeadingHtml({ stats: [{ eyebrow: 'Canvas 2D' }], eyebrow: '2D · 街机' })",
+      ),
+    ).toEqual({ referenced: true, eyebrows: ['2D · 街机'] });
+
+    // Non-literal arguments cannot silently satisfy the guard.
+    expect(
+      scanSharedEyebrows('gameHeadingHtml({ eyebrow: `2D · ${runtime}` })'),
+    ).toEqual({ referenced: true, eyebrows: [null] });
   });
 
   it('keeps README and framework docs on the current Canvas 2D runtime', () => {
