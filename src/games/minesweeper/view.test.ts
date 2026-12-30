@@ -1791,20 +1791,23 @@ describe('minesweeper gamepad controls', () => {
       .mockImplementation(() => {
         throw new Error('unavailable');
       });
-    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+    try {
+      const root = await mount(createServices(new MemoryStore(), gamepad).services);
 
-    expect(gamepad.subscribeCalls).toBe(1);
-    expect(gamepad.options).toEqual({ gameId: 'minesweeper' });
-    expect(gamepadHint(root)).toBeNull();
+      expect(gamepad.subscribeCalls).toBe(1);
+      expect(gamepad.options).toEqual({ gameId: 'minesweeper' });
+      expect(gamepadHint(root)).toBeNull();
 
-    gamepad.emit({
-      type: 'connection',
-      index: 0,
-      connected: true,
-      connectedIndices: [0],
-    });
-    expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
-    connectedIndices.mockRestore();
+      gamepad.emit({
+        type: 'connection',
+        index: 0,
+        connected: true,
+        connectedIndices: [0],
+      });
+      expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
+    } finally {
+      connectedIndices.mockRestore();
+    }
   });
 
   it('reads d-pad and left-stick edges through the shared runtime', async () => {

@@ -1929,8 +1929,8 @@ export async function mountMinesweeper(
     // Leaving the route flushes the latest elapsed state; settled, ready and
     // prompt-blocked rounds are no-ops inside persistRun.
     persistRun(true);
-    // The board and restart listeners are signal-bound; the clock and the
-    // mountSignal bridge are not, so both are released explicitly here.
+    // The board and restart listeners are signal-bound; these document/window
+    // listeners are still bound manually, so release them explicitly here.
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('pagehide', onPageHide);
     cancelTouchGesture();
