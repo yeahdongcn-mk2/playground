@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderHub } from '../../src/app/hub';
 import type { PlayHistoryReader } from '../../src/app/play-history';
@@ -192,5 +195,53 @@ describe('hub achievement progress', () => {
       expect(html).not.toContain('共享框架做了什么');
       expect(html).not.toContain('三步跑起来');
     }
+  });
+});
+
+describe('hub shared page helpers', () => {
+  const HUB_SOURCE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'app', 'hub.ts'),
+    'utf8',
+  );
+
+  it('imports and calls the shared actions, button, card, label and formatting helpers', () => {
+    const importClause = /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/.exec(
+      HUB_SOURCE,
+    );
+    expect(importClause, 'hub.ts must import from ./page-shared').not.toBeNull();
+    const helpers = (importClause?.[1] ?? '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    for (const [helper, callSite] of [
+      ['actionsMarkup', /\bactionsMarkup\s*\(/],
+      ['buttonMarkup', /\bbuttonMarkup\s*\(/],
+      ['cardMarkup', /\bcardMarkup\s*\(/],
+      ['formatCount', /\bformatCount\s*\(/],
+      ['formatDuration', /\bformatDuration\s*\(/],
+      ['resultLabel', /\bresultLabel\s*\(/],
+    ] as const) {
+      expect(helpers, `hub.ts must import ${helper}`).toContain(helper);
+      expect(
+        HUB_SOURCE,
+        `${helper} must be used at a call site, not only imported`,
+      ).toMatch(callSite);
+    }
+
+    // Keep the generic template/format runtime out of the entry bundle; the
+    // hub builds its strings with named helpers and escapeHtml instead.
+    for (const helper of ['html', 'rawHtml', 'formatIsoDateTime', 'announceAlert']) {
+      expect(helpers, `hub.ts must not import ${helper}`).not.toContain(helper);
+    }
+
+    // The duplicated local markup, label map and durations are gone.
+    expect(HUB_SOURCE).not.toContain('function formatCount');
+    expect(HUB_SOURCE).not.toContain('function formatGhostDuration');
+    expect(HUB_SOURCE).not.toContain('Math.round(elapsedMs / 10)');
+    expect(HUB_SOURCE).not.toContain('<a class="button');
+    expect(HUB_SOURCE).not.toContain('<a class="game-card');
+    expect(HUB_SOURCE).not.toContain('<section class="hub-ghost"');
+    expect(HUB_SOURCE).not.toMatch(/const resultLabel = won/);
   });
 });
