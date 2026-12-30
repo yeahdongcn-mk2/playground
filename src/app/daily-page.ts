@@ -43,6 +43,7 @@ import {
 import { drawReportCard } from '../share/report-card-renderer';
 import {
   actionsMarkup,
+  buttonMarkup,
   canvasTextAlternative,
   formatNumber,
   requireDocument,
@@ -250,10 +251,19 @@ function unplayedMarkup(state: DailyUnplayedState): string {
         ${actionsMarkup({
           className: 'daily-page__actions',
           items: [
-            `<a class="button button--primary daily-page__cta" href="${escapeHtml(
-              state.startHref,
-            )}" data-testid="daily-start">开打今天这一局</a>`,
-            `<a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>`,
+            buttonMarkup({
+              content: '开打今天这一局',
+              variant: 'primary',
+              className: 'daily-page__cta',
+              href: state.startHref,
+              testId: 'daily-start',
+            }),
+            buttonMarkup({
+              content: '返回大厅',
+              variant: 'ghost',
+              href: '#/',
+              testId: 'daily-home',
+            }),
           ],
         })}
       </div>
@@ -265,9 +275,13 @@ function playedMarkup(state: DailyPlayedState): string {
   const challenge =
     state.challengeHref === null
       ? null
-      : `<a class="button button--primary daily-page__cta" href="${escapeHtml(
-          state.challengeHref,
-        )}" data-testid="daily-challenge">再去挑战朋友</a>`;
+      : buttonMarkup({
+          content: '再去挑战朋友',
+          variant: 'primary',
+          className: 'daily-page__cta',
+          href: state.challengeHref,
+          testId: 'daily-challenge',
+        });
 
   const status = `
       <div class="daily-page__status daily-page__status--played"
@@ -284,7 +298,12 @@ function playedMarkup(state: DailyPlayedState): string {
           className: 'daily-page__actions',
           items: [
             challenge,
-            `<a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>`,
+            buttonMarkup({
+              content: '返回大厅',
+              variant: 'ghost',
+              href: '#/',
+              testId: 'daily-home',
+            }),
           ],
         })}
       </div>
@@ -293,12 +312,20 @@ function playedMarkup(state: DailyPlayedState): string {
 }
 
 function invalidMarkup(state: DailyInvalidState): string {
+  // The shared emptyMarkup always wraps its actions in another container,
+  // which would change this state's existing DOM. Keep the existing empty
+  // shell and build only its hand-written home control with buttonMarkup.
   return `
     ${headerMarkup()}
     <div class="daily-page__empty" data-testid="daily-invalid" role="status">
       <p class="daily-page__empty-title">今天的日期不可用</p>
       <p class="daily-page__empty-text">${escapeHtml(state.message)}</p>
-      <a class="button button--ghost" href="#/" data-testid="daily-home">返回大厅</a>
+      ${buttonMarkup({
+        content: '返回大厅',
+        variant: 'ghost',
+        href: '#/',
+        testId: 'daily-home',
+      })}
     </div>
   `;
 }
