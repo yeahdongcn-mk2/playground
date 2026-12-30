@@ -201,6 +201,21 @@ describe('debugEnabled', () => {
       expect(debugEnabled(), url).toBe(expected);
     }
   });
+
+  it('only enables debug for an exact debug key in the hash query', () => {
+    vi.stubEnv('DEV', false);
+    for (const [url, expected] of [
+      ['/#/games/2048?seed=1?debug', false],
+      ['/#/games/2048?seed=debug', false],
+      ['/#/games/2048?debugger=1', false],
+      ['/?debug=1#/games/2048', false],
+      ['/#/games/2048?seed=7&debug', true],
+      ['/#/games/2048?debug=0&seed=7', true],
+    ] as const) {
+      window.history.replaceState(null, '', url);
+      expect(debugEnabled(), url).toBe(expected);
+    }
+  });
 });
 
 describe('debugQuery', () => {

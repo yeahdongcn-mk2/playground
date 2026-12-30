@@ -659,6 +659,36 @@ describe('settlement actions', () => {
     ).toEqual(['2026-12-04 08:05', '2026-12-04 09:30']);
   });
 
+  it('tolerates clear before a settlement and keeps custom save factories reusable', () => {
+    const store = new MemoryStore();
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const createSaveAction = vi.fn(() => {
+      const save = document.createElement('button');
+      save.className = 'custom-save';
+      return save;
+    });
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      null,
+      null,
+      { createSaveAction },
+    );
+
+    clear();
+    ensure(SETTLED_STATE, 42, { difficulty: 'normal' });
+    clear();
+    ensure(SETTLED_STATE, 42, { difficulty: 'normal' });
+
+    expect(createSaveAction).toHaveBeenCalledTimes(2);
+    expect(overlayActions.querySelectorAll('.custom-save')).toHaveLength(1);
+  });
+
   it('writes the daily check-in only for a daily settlement', () => {
     const dailyContext = settlementWith({ dailyDate: '1970-01-03' });
     dailyContext.settlement.ensure(SETTLED_STATE, 42, { difficulty: 'normal' });
