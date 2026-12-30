@@ -526,10 +526,136 @@ function collectMappingProblems(section: string): string[] {
   return problems;
 }
 
+type SourceReader = (relativePath: string) => string;
+
+const readSourceFile: SourceReader = (relativePath) =>
+  readFileSync(join(ROOT, relativePath), 'utf8');
+
+/** Advance past one quoted literal, handling escapes. */
+function skipQuotedLiteral(source: string, start: number): number {
+  const quote = source[start];
+  let cursor = start + 1;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '\\') {
+      cursor += 2;
+      continue;
+    }
+    if (char === quote) {
+      return cursor + 1;
+    }
+    cursor += 1;
+  }
+  return source.length;
+}
+
+/** Return the top-level arguments of the call whose `(` is at `openIndex`. */
+function callArguments(source: string, openIndex: number): string[] | null {
+  const args: string[] = [];
+  let argStart = openIndex + 1;
+  let depth = 0;
+  let cursor = openIndex + 1;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '/' && source[cursor + 1] === '/') {
+      const newline = source.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+    if (char === '/' && source[cursor + 1] === '*') {
+      const end = source.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ')' || char === ']' || char === '}') {
+      if (char === ')' && depth === 0) {
+        args.push(source.slice(argStart, cursor).trim());
+        return args;
+      }
+      depth -= 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ',' && depth === 0) {
+      args.push(source.slice(argStart, cursor).trim());
+      argStart = cursor + 1;
+    }
+    cursor += 1;
+  }
+  return null;
+}
+
+const CONNECT_GAMEPAD_VIEW = 'connectGamepadView';
+
+/**
+ * Find `connectGamepadView` in code (not comments or string literals) and
+ * extract the third argument (`gameId`) of each call. A file-wide `'<id>'`
+ * substring is not enough: the same literal appears in hints or debug APIs
+ * and would hide a wrong subscription filter.
+ */
+function scanConnectGamepadView(source: string): {
+  readonly referenced: boolean;
+  readonly gameIds: readonly (string | undefined)[];
+} {
+  const gameIds: (string | undefined)[] = [];
+  let referenced = false;
+  let cursor = 0;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '/' && source[cursor + 1] === '/') {
+      const newline = source.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+    if (char === '/' && source[cursor + 1] === '*') {
+      const end = source.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (!source.startsWith(CONNECT_GAMEPAD_VIEW, cursor)) {
+      cursor += 1;
+      continue;
+    }
+    const before = source[cursor - 1];
+    const after = source[cursor + CONNECT_GAMEPAD_VIEW.length];
+    if (
+      (before !== undefined && /[\w$]/u.test(before)) ||
+      (after !== undefined && /[\w$]/u.test(after))
+    ) {
+      cursor += 1;
+      continue;
+    }
+    referenced = true;
+    let open = cursor + CONNECT_GAMEPAD_VIEW.length;
+    while (open < source.length && /\s/u.test(source[open] ?? '')) open += 1;
+    if (source[open] === '(') {
+      const args = callArguments(source, open);
+      if (args !== null) gameIds.push(args[2]);
+    }
+    cursor = open + 1;
+  }
+  return { referenced, gameIds };
+}
+
 /** Collect every problem where the documented wiring drifted from the source. */
-function collectWiringProblems(): string[] {
+function collectWiringProblems(
+  readSource: SourceReader = readSourceFile,
+): string[] {
   const problems: string[] = [];
-  const app = readFileSync(join(ROOT, 'src', 'app', 'app.ts'), 'utf8');
+  const app = readSource('src/app/app.ts');
   for (const fact of APP_WIRING_FACTS) {
     if (!app.includes(fact)) {
       problems.push(`src/app/app.ts 不再满足文档的手柄单例约定：缺少 ${fact}`);
@@ -537,12 +663,34 @@ function collectWiringProblems(): string[] {
   }
 
   for (const { id, path, gameIdToken } of VIEW_GAMEPAD_SOURCES) {
-    const source = readFileSync(join(ROOT, path), 'utf8');
-    if (!source.includes('.subscribe(')) {
-      problems.push(`${path} 不再订阅共享手柄事件`);
-    }
-    if (!source.includes(gameIdToken)) {
-      problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
+    const source = readSource(path);
+    const expectedSharedGameId = gameIdToken.replace(/^gameId:\s*/u, '');
+    const { referenced, gameIds } = scanConnectGamepadView(source);
+    if (referenced) {
+      if (gameIds.length === 0) {
+        if (!source.includes('.subscribe(')) {
+          problems.push(`${path} 不再订阅共享手柄事件`);
+        }
+        problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
+      } else {
+        const wrongGameIds = gameIds.filter(
+          (gameId) => gameId !== expectedSharedGameId,
+        );
+        if (wrongGameIds.length > 0) {
+          problems.push(
+            `${path} 的 connectGamepadView gameId 实参应为 ${expectedSharedGameId}，实际 ${wrongGameIds
+              .map((gameId) => gameId ?? '<缺失>')
+              .join('、')}`,
+          );
+        }
+      }
+    } else {
+      if (!source.includes('.subscribe(')) {
+        problems.push(`${path} 不再订阅共享手柄事件`);
+      }
+      if (!source.includes(gameIdToken)) {
+        problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
+      }
     }
     if (!source.includes('gamepadHintFor(')) {
       problems.push(`${path} 不再使用共享手柄连接提示`);
@@ -581,6 +729,7 @@ function collectProblems(
   framework: string,
   exists: (relativePath: string) => boolean = (relativePath) =>
     existsSync(join(ROOT, relativePath)),
+  readSource: SourceReader = readSourceFile,
 ): string[] {
   const problems: string[] = [];
   const lines = framework.split(/\r?\n/u);
@@ -642,7 +791,7 @@ function collectProblems(
   }
 
   problems.push(...collectMappingProblems(section));
-  problems.push(...collectWiringProblems());
+  problems.push(...collectWiringProblems(readSource));
   return problems;
 }
 
@@ -934,6 +1083,62 @@ describe('docs/framework.md gamepad contract', () => {
         `弱化「${label}」（${from} -> ${to}）后守卫没有失败`,
       ).not.toEqual([]);
     }
+  });
+
+  it('validates the connectGamepadView gameId argument and fails when the call is removed', () => {
+    const breakoutPath = 'src/games/breakout/view.ts';
+    const breakout = readSourceFile(breakoutPath);
+    const readWith = (source: string): SourceReader => (relativePath) =>
+      relativePath === breakoutPath ? source : readSourceFile(relativePath);
+
+    expect(collectWiringProblems(readWith(breakout))).toEqual([]);
+
+    const gameIdPattern =
+      /(connectGamepadView\([\s\S]*?services\.gamepad,\s*)'breakout'/u;
+    expect(gameIdPattern.test(breakout)).toBe(true);
+    const wrongGameId = breakout.replace(gameIdPattern, "$1'snake'");
+    expect(wrongGameId).not.toBe(breakout);
+    // The literal still appears in the hint and debug lookups, so a file-wide
+    // substring check would not catch the wrong subscription argument.
+    expect(wrongGameId).toContain("gamepadHintFor('breakout')");
+    expect(wrongGameId).toContain("gameId: 'breakout'");
+    expect(collectWiringProblems(readWith(wrongGameId))).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          "src/games/breakout/view.ts 的 connectGamepadView gameId 实参应为 'breakout'，实际 'snake'",
+        ),
+      ]),
+    );
+
+    const callPattern = /  connectGamepadView\(\n[\s\S]*?\n  \);\n/u;
+    expect(callPattern.test(breakout)).toBe(true);
+    const withoutCall = breakout.replace(callPattern, '');
+    expect(withoutCall).not.toBe(breakout);
+    expect(collectWiringProblems(readWith(withoutCall))).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('src/games/breakout/view.ts 不再订阅共享手柄事件'),
+      ]),
+    );
+  });
+
+  it('keeps checking direct subscribe wiring on views not migrated to connectGamepadView', () => {
+    const snakePath = 'src/games/snake/snake-view.ts';
+    const snake = readSourceFile(snakePath);
+    const wrongFilter = snake
+      .split("gameId: 'snake'")
+      .join("gameId: 'tetris'");
+    expect(wrongFilter).not.toBe(snake);
+    expect(
+      collectWiringProblems((relativePath) =>
+        relativePath === snakePath ? wrongFilter : readSourceFile(relativePath),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `${snakePath} 的手柄订阅不再按 gameId=snake 过滤`,
+        ),
+      ]),
+    );
   });
 });
 
