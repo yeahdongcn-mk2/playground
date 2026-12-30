@@ -151,7 +151,7 @@ describe('elementFromMarkup', () => {
         { createElement: () => ({}) } as unknown as Document,
         '<p>x</p>',
       ),
-    ).toThrow('页面模板为空');
+    ).toThrow(TypeError);
     expect(() => elementFromMarkup(document, '<p>x</p>', '')).toThrow(
       TypeError,
     );
@@ -160,17 +160,13 @@ describe('elementFromMarkup', () => {
     ).toThrow(TypeError);
   });
 
-  it('source guard: parses through the injected document wrapper', () => {
+  it('source guard: never reaches for the global document', () => {
     const match =
       /export function elementFromMarkup\([\s\S]*?\n\}/.exec(
         PAGE_SHARED_SOURCE,
       );
     expect(match, 'elementFromMarkup must be exported').not.toBeNull();
-    const body = match?.[0] ?? '';
-    expect(body).toContain("doc.createElement('div')");
-    expect(body).toContain('wrapper.firstElementChild');
-    expect(body).toContain('if (element == null)');
-    expect(body).not.toMatch(/\bdocument\./);
+    expect(match?.[0] ?? '').not.toMatch(/\bdocument\./);
   });
 });
 

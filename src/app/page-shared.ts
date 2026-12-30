@@ -11,13 +11,14 @@
  * This module owns those mechanics so pages only contribute their own DOM
  * class names, test ids, copy and data mapping. Every user-facing string and
  * every page-specific class stays at the call site; helpers here take content
- * and copy as arguments and never import a page, shell or game module. The only
- * dependency is the lightweight `core/dom` escaping helper, so importing this
- * module can never pull a lazy page or a game runtime into the eager entry
- * chunk.
+ * and copy as arguments and never import a page, shell or game module. Its
+ * dependencies are the lightweight `core/dom` helpers and `core/validation`,
+ * so importing this module can never pull a lazy page or a game runtime into
+ * the eager entry chunk.
  */
 
 import { escapeHtml, resolveDocument } from '../core/dom';
+import { isRecord } from '../core/validation';
 
 /** Value an HTML attribute can carry. Boolean attributes render bare when true. */
 type HtmlAttributeValue =
@@ -31,10 +32,6 @@ type HtmlAttributeValue =
 type HtmlAttributes = Readonly<Record<string, HtmlAttributeValue>>;
 
 const ATTRIBUTE_NAME = /^[A-Za-z_:][A-Za-z0-9_.:-]*$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -189,7 +186,7 @@ export function elementFromMarkup(
   markup: string,
   emptyMessage = '页面模板为空',
 ): HTMLElement {
-  if (!isElementFactory(doc)) {
+  if (!isDocumentCandidate(doc)) {
     throw new TypeError('Expected a Document.');
   }
   const source = requireString(markup);
