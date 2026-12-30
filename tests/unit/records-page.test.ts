@@ -222,7 +222,9 @@ describe('renderRecordsPage empty state', () => {
     const home = page.element.querySelector('[data-testid="records-home"]');
     expect(home).not.toBeNull();
     expect(home?.tagName).toBe('A');
+    expect(home?.className).toBe('button button--primary');
     expect(home?.getAttribute('href')).toBe('#/');
+    expect(home?.textContent).toBe('返回大厅');
   });
 });
 
@@ -289,9 +291,11 @@ describe('renderRecordsPage list', () => {
     expect(lost?.textContent).toContain('1、2');
 
     expect(page.querySelector('[data-testid="records-clear"]')).not.toBeNull();
-    expect(
-      page.querySelector('[data-testid="records-home"]')?.getAttribute('href'),
-    ).toBe('#/');
+    const home = page.querySelector('[data-testid="records-home"]');
+    expect(home?.tagName).toBe('A');
+    expect(home?.className).toBe('button button--ghost');
+    expect(home?.getAttribute('href')).toBe('#/');
+    expect(home?.textContent).toBe('返回大厅');
     expect(page.querySelector('[data-testid="records-empty"]')).toBeNull();
   });
 
@@ -409,6 +413,9 @@ describe('renderRecordsPage clear interaction', () => {
     );
     expect(clear).not.toBeNull();
     expect(clear?.tagName).toBe('BUTTON');
+    expect(clear?.className).toBe('button button--ghost');
+    expect(clear?.getAttribute('type')).toBe('button');
+    expect(clear?.textContent).toBe('清空战绩');
 
     clear?.click();
 
@@ -545,6 +552,9 @@ describe('renderRecordsPage achievements entry', () => {
     );
     const emptyEntry = achievementsEntries(empty)[0];
     expect(emptyEntry?.tagName).toBe('A');
+    expect(emptyEntry?.className).toBe('button button--ghost');
+    expect(emptyEntry?.getAttribute('data-testid')).toBe('enter-achievements');
+    expect(emptyEntry?.getAttribute('type')).toBeNull();
     expect(emptyEntry?.classList.contains('button')).toBe(true);
     expect(emptyEntry?.classList.contains('button--ghost')).toBe(true);
     // The accessible name is the text content, not a separate label.
@@ -562,6 +572,9 @@ describe('renderRecordsPage achievements entry', () => {
     );
     const listEntry = achievementsEntries(list)[0];
     expect(listEntry?.tagName).toBe('A');
+    expect(listEntry?.className).toBe('button button--ghost');
+    expect(listEntry?.getAttribute('data-testid')).toBe('enter-achievements');
+    expect(listEntry?.getAttribute('type')).toBeNull();
     expect(listEntry?.classList.contains('button')).toBe(true);
     expect(listEntry?.classList.contains('button--ghost')).toBe(true);
     expect(listEntry?.textContent).toBe('成就墙');
@@ -695,6 +708,10 @@ describe('renderRecordsPage save export', () => {
     );
     expect(emptyButton).not.toBeNull();
     expect(emptyButton?.tagName).toBe('BUTTON');
+    expect(emptyButton?.className).toBe(
+      'button button--ghost records-page__export',
+    );
+    expect(emptyButton?.getAttribute('type')).toBe('button');
     expect(emptyButton?.textContent).toBe('导出存档');
     expect(emptyButton?.disabled).toBe(false);
     expect(emptyButton?.getAttribute('aria-describedby')).toBeNull();
@@ -713,6 +730,10 @@ describe('renderRecordsPage save export', () => {
       '[data-testid="save-export"]',
     );
     expect(listButton).not.toBeNull();
+    expect(listButton?.className).toBe(
+      'button button--ghost records-page__export',
+    );
+    expect(listButton?.getAttribute('type')).toBe('button');
     expect(listButton?.disabled).toBe(false);
     // Same action area as clear and home.
     const actions = list.querySelector('.records-page__actions');
@@ -732,6 +753,10 @@ describe('renderRecordsPage save export', () => {
     const button = page.querySelector<HTMLButtonElement>(
       '[data-testid="save-export"]',
     );
+    expect(button?.className).toBe(
+      'button button--ghost records-page__export',
+    );
+    expect(button?.getAttribute('type')).toBe('button');
     expect(button?.disabled).toBe(true);
     expect(button?.getAttribute('aria-describedby')).toBe('records-export-reason');
 
@@ -1139,11 +1164,17 @@ describe('renderRecordsPage save import', () => {
     const emptyInput = importInput(empty);
     expect(emptyButton).not.toBeNull();
     expect(emptyButton?.tagName).toBe('BUTTON');
+    expect(emptyButton?.className).toBe(
+      'button button--ghost records-page__import',
+    );
+    expect(emptyButton?.getAttribute('type')).toBe('button');
     expect(emptyButton?.textContent).toBe('导入存档');
     expect(emptyButton?.disabled).toBe(false);
     expect(emptyButton?.getAttribute('aria-describedby')).toBeNull();
+    expect(emptyInput.className).toBe('records-page__import-input');
     expect(emptyInput.type).toBe('file');
     expect(emptyInput.getAttribute('accept')).toBe('.json,application/json');
+    expect(emptyInput.getAttribute('data-testid')).toBe('save-import-input');
     expect(emptyInput.hasAttribute('hidden')).toBe(true);
     const emptyActions = empty.querySelector('.records-page__actions');
     expect(emptyActions?.contains(emptyButton ?? null)).toBe(true);
@@ -1164,8 +1195,13 @@ describe('renderRecordsPage save import', () => {
     const listInput = importInput(list);
     expect(listButton).not.toBeNull();
     expect(listButton?.tagName).toBe('BUTTON');
+    expect(listButton?.className).toBe(
+      'button button--ghost records-page__import',
+    );
+    expect(listButton?.getAttribute('type')).toBe('button');
     expect(listButton?.textContent).toBe('导入存档');
     expect(listButton?.disabled).toBe(false);
+    expect(listInput.className).toBe('records-page__import-input');
     expect(listInput.getAttribute('accept')).toBe('.json,application/json');
     expect(listInput.hasAttribute('hidden')).toBe(true);
     // Same action area as export, clear and home.
@@ -1220,6 +1256,10 @@ describe('renderRecordsPage save import', () => {
     const button = page.querySelector<HTMLButtonElement>(
       '[data-testid="save-import"]',
     );
+    expect(button?.className).toBe(
+      'button button--ghost records-page__import',
+    );
+    expect(button?.getAttribute('type')).toBe('button');
     expect(button?.disabled).toBe(true);
     expect(button?.getAttribute('aria-describedby')).toBe(
       'records-import-reason',
@@ -2033,11 +2073,45 @@ describe('renderRecordsPage local best scores', () => {
 
       const section = page.querySelector('[data-testid="records-best"]');
       expect(section).not.toBeNull();
+      expect(section?.tagName).toBe('SECTION');
+      expect(section?.className).toBe('records-page__best');
+      expect(section?.getAttribute('aria-labelledby')).toBe(
+        'records-best-title',
+      );
+      expect(
+        section?.querySelector('.records-page__best-header h2')?.textContent,
+      ).toBe('本机最高分');
+      const list = section?.querySelector('ul.records-page__best-list');
+      expect(list).not.toBeNull();
+      expect(list?.children).toHaveLength(BEST_SCORE_GAME_IDS.length);
       expect(section?.textContent).toContain('本机最高分');
       expect(
         section?.querySelectorAll('.records-page__best-tier'),
       ).toHaveLength(12);
       for (const gameId of BEST_SCORE_GAME_IDS) {
+        const game = section?.querySelector(
+          `li.records-page__best-game[data-testid="records-best-game-${gameId}"]`,
+        );
+        expect(game).not.toBeNull();
+        expect(game?.parentElement).toBe(list);
+        expect(
+          game?.querySelector('h3.records-page__best-game-title')?.textContent,
+        ).toBe(GAME_TITLES[gameId]);
+        const scores = game?.querySelector('dl.records-page__best-scores');
+        expect(scores?.children).toHaveLength(DIFFICULTY_TIERS.length);
+        for (const row of Array.from(scores?.children ?? [])) {
+          expect(row.tagName).toBe('DIV');
+          expect(row.className).toBe('records-page__best-row');
+          expect(row.children).toHaveLength(2);
+          expect(row.children[0]?.tagName).toBe('DT');
+          expect(row.children[0]?.className).toBe(
+            'records-page__best-tier',
+          );
+          expect(row.children[1]?.tagName).toBe('DD');
+          expect(row.children[1]?.className).toBe(
+            'records-page__best-value',
+          );
+        }
         expect(section?.textContent).toContain(GAME_TITLES[gameId]);
         for (const difficulty of DIFFICULTY_TIERS) {
           const cell = section?.querySelector(
@@ -2366,6 +2440,8 @@ describe('records page and save modules reuse page-shared helpers', () => {
     for (const helper of [
       'actionsMarkup',
       'announceStatus',
+      'buttonMarkup',
+      'cardMarkup',
       'emptyMarkup',
       'entryMarkup',
       'formatNumber',
@@ -2397,6 +2473,8 @@ describe('records page and save modules reuse page-shared helpers', () => {
       'function announceStatus',
       'function formatNumber',
       'function resultLabel',
+      'function buttonMarkup',
+      'function cardMarkup',
       'const RESULT_LABELS',
     ]) {
       expect(
@@ -2404,6 +2482,20 @@ describe('records page and save modules reuse page-shared helpers', () => {
         `records-page.ts must not keep the local ${duplicate}`,
       ).not.toContain(duplicate);
     }
+
+    // The shared helpers own every button, list and block template on the
+    // page; restoring a hand-written copy would bypass them.
+    expect(source).not.toContain('<button');
+    expect(source).not.toContain('class="button');
+    expect(source).not.toContain('<a class="button');
+    expect(source).not.toContain('<section');
+    expect(source).not.toContain('<ul');
+    expect(source).not.toContain('<div class="records-page__best');
+    // The hidden file input has no shared equivalent, so it stays inline with
+    // its picker attributes.
+    expect(source).toContain(
+      '<input class="records-page__import-input" type="file" accept=".json,application/json" data-testid="save-import-input" hidden>',
+    );
   });
 
   it('builds import and export failures with the shared constructor', () => {

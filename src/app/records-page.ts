@@ -55,6 +55,11 @@
  * constructing that history or an import confirmation, no game mount, no
  * network request and no last-played key.
  *
+ * Buttons, the action area, the best-scores section / list / rows, the report
+ * list and the empty state are built with the shared page helpers in
+ * `page-shared` instead of local DOM templates; the hidden import file input
+ * stays inline because it has no shared equivalent.
+ *
  * Stored cards are untrusted input. Every card text reaches the DOM through
  * {@link escapeHtml}, and a card whose game is unknown or whose link cannot be
  * encoded becomes a non-clickable row with a hub link instead of throwing.
@@ -84,6 +89,8 @@ import type { SaveFileStorage } from '../share/save-file';
 import {
   actionsMarkup,
   announceStatus,
+  buttonMarkup,
+  cardMarkup,
   emptyMarkup,
   entryMarkup,
   formatNumber,
@@ -360,11 +367,14 @@ const EXPORT_ALERT_ID = 'records-export-alert';
  * `disabled` flag.
  */
 function exportButtonMarkup(probe: SaveStorageProbe): string {
-  const disabled = probe.available ? '' : ' disabled';
-  const describedBy = probe.available
-    ? ''
-    : ` aria-describedby="${EXPORT_REASON_ID}"`;
-  return `<button class="button button--ghost records-page__export" type="button" data-testid="save-export"${disabled}${describedBy}>导出存档</button>`;
+  return buttonMarkup({
+    content: '导出存档',
+    variant: 'ghost',
+    className: 'records-page__export',
+    testId: 'save-export',
+    disabled: !probe.available,
+    describedBy: probe.available ? undefined : EXPORT_REASON_ID,
+  });
 }
 
 /**
@@ -423,11 +433,15 @@ function importDisabledReason(probe: SaveStorageProbe): string {
  * browser opens the file picker from the user's gesture.
  */
 function importControlsMarkup(probe: SaveStorageProbe): string {
-  const disabled = probe.available ? '' : ' disabled';
-  const describedBy = probe.available
-    ? ''
-    : ` aria-describedby="${IMPORT_REASON_ID}"`;
-  return `<button class="button button--ghost records-page__import" type="button" data-testid="save-import"${disabled}${describedBy}>导入存档</button>
+  const button = buttonMarkup({
+    content: '导入存档',
+    variant: 'ghost',
+    className: 'records-page__import',
+    testId: 'save-import',
+    disabled: !probe.available,
+    describedBy: probe.available ? undefined : IMPORT_REASON_ID,
+  });
+  return `${button}
     <input class="records-page__import-input" type="file" accept=".json,application/json" data-testid="save-import-input" hidden>`;
 }
 
@@ -481,7 +495,12 @@ function importLiveRegionMarkup(): string {
  * export controls beside it keep their existing behaviour.
  */
 function achievementsEntryMarkup(): string {
-  return '<a class="button button--ghost" href="#/achievements" data-testid="enter-achievements">成就墙</a>';
+  return buttonMarkup({
+    content: '成就墙',
+    variant: 'ghost',
+    href: '#/achievements',
+    testId: 'enter-achievements',
+  });
 }
 
 /** Format one best score defensively as a non-negative integer. */
@@ -500,27 +519,46 @@ function bestScoreText(value: unknown): string {
  * The page only reads here: it never writes a best-score key.
  */
 function bestScoresMarkup(storage: StorageService): string {
-  const games = BEST_SCORE_GAME_IDS.map((gameId) => {
-    const scores = readBestScores(storage, gameId);
-    const tiers = DIFFICULTY_TIERS.map((difficulty) => {
-      const value = bestScoreText(scores[difficulty]);
-      return `<div class="records-page__best-row">
+  const list = listMarkup({
+    className: 'records-page__best-list',
+    items: BEST_SCORE_GAME_IDS,
+    item: (gameId) => {
+      const scores = readBestScores(storage, gameId);
+      const tiers = DIFFICULTY_TIERS.map((difficulty) => {
+        const value = bestScoreText(scores[difficulty]);
+        return cardMarkup({
+          tag: 'div',
+          className: 'records-page__best-row',
+          content: `
         <dt class="records-page__best-tier">${escapeHtml(DIFFICULTY_LABELS[difficulty])}</dt>
         <dd class="records-page__best-value" data-testid="records-best-${gameId}-${difficulty}">${value}</dd>
-      </div>`;
-    }).join('');
-    return `<li class="records-page__best-game" data-testid="records-best-game-${gameId}">
+      `,
+        });
+      }).join('');
+      return `<li class="records-page__best-game" data-testid="records-best-game-${gameId}">
       <h3 class="records-page__best-game-title">${escapeHtml(BEST_SCORE_GAME_TITLES[gameId])}</h3>
       <dl class="records-page__best-scores">${tiers}</dl>
     </li>`;
-  }).join('');
-  return `<section class="records-page__best" data-testid="records-best" aria-labelledby="records-best-title">
-    <div class="records-page__best-header">
+    },
+  });
+  const header = cardMarkup({
+    tag: 'div',
+    className: 'records-page__best-header',
+    content: `
       <h2 class="records-page__best-title" id="records-best-title">本机最高分</h2>
       <p class="records-page__best-note">按游戏与难度分档保存在本机。</p>
-    </div>
-    <ul class="records-page__best-list">${games}</ul>
-  </section>`;
+    `,
+  });
+  return cardMarkup({
+    tag: 'section',
+    className: 'records-page__best',
+    testId: 'records-best',
+    ariaLabelledBy: 'records-best-title',
+    content: `
+    ${header}
+    ${list}
+  `,
+  });
 }
 
 /**
@@ -536,9 +574,18 @@ function actionAreaMarkup(
   probe: SaveStorageProbe,
 ): string {
   const clear = hasEntries
-    ? '<button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>'
+    ? buttonMarkup({
+        content: '清空战绩',
+        variant: 'ghost',
+        testId: 'records-clear',
+      })
     : null;
-  const homeClass = hasEntries ? 'button button--ghost' : 'button button--primary';
+  const home = buttonMarkup({
+    content: '返回大厅',
+    variant: hasEntries ? 'ghost' : 'primary',
+    href: '#/',
+    testId: 'records-home',
+  });
   return actionsMarkup({
     className: 'records-page__actions',
     items: [
@@ -546,7 +593,7 @@ function actionAreaMarkup(
       importControlsMarkup(probe),
       clear,
       achievementsEntryMarkup(),
-      `<a class="${homeClass}" href="#/" data-testid="records-home">返回大厅</a>`,
+      home,
       exportFeedbackMarkup(probe),
       importReasonMarkup(probe),
     ],
