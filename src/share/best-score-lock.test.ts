@@ -914,7 +914,7 @@ describe('lock degradation paths', () => {
     });
   });
 
-  it('degrades when the lock manager resolves without running the critical section', async () => {
+  it('handles lock managers that skip the callback or resolve non-boolean / false results', async () => {
     const locks = new SkippingLockManager();
     const { store, storage } = newStorage();
     await expect(
@@ -927,6 +927,33 @@ describe('lock degradation paths', () => {
       fallbackReason: 'lock-request-failed',
       degradedAttempts: 1,
     });
+
+    let calls = 0;
+    const resolvingLocks: BestScoreLockManager = {
+      async request<T>(_name: string, callback: () => T | Promise<T>): Promise<T> {
+        calls += 1;
+        await callback();
+        return 'done' as unknown as T;
+      },
+    };
+    const resolved = newStorage();
+    await expect(
+      recordBestScore(resolved.storage, 'snake', 'easy', 4, { locks: resolvingLocks }),
+    ).resolves.toBe(true);
+    expect(calls).toBe(1);
+    expect(resolved.store.values.get(namespacedKey('snake.best.easy'))).toBe('4');
+
+    const falseLocks: BestScoreLockManager = {
+      async request<T>(_name: string, callback: () => T | Promise<T>): Promise<T> {
+        await callback();
+        return false as unknown as T;
+      },
+    };
+    const second = newStorage();
+    await expect(
+      recordBestScore(second.storage, 'snake', 'easy', 4, { locks: falseLocks }),
+    ).resolves.toBe(false);
+    expect(second.store.values.get(namespacedKey('snake.best.easy'))).toBe('4');
   });
 
   it('marks unsupported degradation when locks are explicitly forced off', async () => {

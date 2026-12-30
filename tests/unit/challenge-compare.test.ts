@@ -222,7 +222,17 @@ describe('compareChallenge incomparable reasons', () => {
   });
 
   it('reports unsupported-game for a non-string or wrongly-cased game id', () => {
-    for (const gameId of [42, null, undefined, 'Snake', 'tetris ']) {
+    for (const gameId of [
+      42,
+      null,
+      undefined,
+      true,
+      {},
+      [],
+      Symbol('snake'),
+      'Snake',
+      'tetris ',
+    ]) {
       const yours = rawSide({ gameId });
       const result = expectIncomparable(
         compareChallenge(yours, side('snake', 100)),

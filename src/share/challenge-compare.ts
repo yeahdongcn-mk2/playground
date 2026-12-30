@@ -25,7 +25,6 @@
 
 import {
   CHALLENGE_PRIMARY_DIRECTIONS_BY_GAME,
-  type ChallengeComparableComparison,
   type ChallengeComparison,
   type ChallengeIncomparableComparison,
   type ChallengeReportableGameId,
@@ -37,10 +36,7 @@ import { REPORT_SUMMARY_GAME_IDS } from './report-summary';
 function isChallengeReportableGameId(
   gameId: unknown,
 ): gameId is ChallengeReportableGameId {
-  return (
-    typeof gameId === 'string' &&
-    (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(gameId)
-  );
+  return (REPORT_SUMMARY_GAME_IDS as readonly unknown[]).includes(gameId);
 }
 
 /** True when `value` is a string with at least one non-whitespace character. */
@@ -118,9 +114,10 @@ export function compareChallenge(
     direction === 'higher-is-better'
       ? target.primaryNumber > yours.primaryNumber
       : target.primaryNumber < yours.primaryNumber;
-
-  const outcome: ChallengeComparableComparison['outcome'] = targetIsBetter
-    ? 'loss'
-    : 'win';
-  return { outcome, reason: null, yours, target };
+  return {
+    outcome: targetIsBetter ? 'loss' : 'win',
+    reason: null,
+    yours,
+    target,
+  };
 }
