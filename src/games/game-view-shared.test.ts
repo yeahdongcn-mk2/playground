@@ -25,6 +25,7 @@ import {
   createGamepadView,
   createResumeController,
   createSettlementActions,
+  difficultyButtonsHtml,
   readAchievementSnapshot,
   syncDifficultySelector,
   syncResumePrompt,
@@ -194,6 +195,76 @@ describe('syncDifficultySelector', () => {
       'false',
       'false',
     ]);
+  });
+});
+
+describe('difficultyButtonsHtml', () => {
+  it('renders the shared tiers in order with the active tier pressed', () => {
+    const root = document.createElement('div');
+    root.innerHTML = difficultyButtonsHtml(
+      'normal',
+      'button button--ghost custom-difficulty',
+    );
+    const buttons = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
+    );
+
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    expect(buttons.map((button) => button.dataset.testid)).toEqual([
+      'difficulty-easy',
+      'difficulty-normal',
+      'difficulty-hard',
+    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    for (const button of buttons) {
+      expect(button.type).toBe('button');
+      expect(button.className).toBe('button button--ghost custom-difficulty');
+    }
+  });
+
+  it('presses no tier for null or an unknown value and uses the shared default class', () => {
+    for (const active of [null, 'expert'] as const) {
+      const root = document.createElement('div');
+      root.innerHTML = difficultyButtonsHtml(active);
+      const buttons = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
+      );
+      expect(buttons).toHaveLength(3);
+      expect(buttons.every((button) => button.ariaPressed === 'false')).toBe(
+        true,
+      );
+      expect(
+        buttons.every((button) => button.className === 'button button--ghost'),
+      ).toBe(true);
+    }
+  });
+
+  it('keeps the rendered buttons compatible with syncDifficultySelector', () => {
+    const root = document.createElement('div');
+    const selector = document.createElement('div');
+    selector.dataset.testid = 'difficulty-selector';
+    selector.innerHTML = difficultyButtonsHtml('easy');
+    root.append(selector);
+
+    syncDifficultySelector(root, 'hard');
+    expect(
+      Array.from(selector.querySelectorAll('button')).map(
+        (button) => button.getAttribute('aria-pressed'),
+      ),
+    ).toEqual(['false', 'false', 'true']);
   });
 });
 

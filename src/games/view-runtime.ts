@@ -6,6 +6,8 @@
  * bytes in seven game chunks, and later views can reuse the same behaviour.
  */
 
+import type { GameStart } from '../core/game';
+
 /** Build the `AbortError` thrown or rejected when a mount is cancelled. */
 export function abortError(): DOMException {
   return new DOMException('Game mount aborted', 'AbortError');
@@ -76,7 +78,30 @@ export function nextSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
-function parseDebugInt(
+/**
+ * Typed view of the shared `window.__playground` test seam.
+ *
+ * Every game view installs one API object under this property and removes it
+ * when the mount is destroyed. The property name is shared across games, so
+ * this one generic cast replaces the per-view `DebugWindow` interfaces and
+ * conflicting global `Window` declarations. The returned object is the live
+ * window: assigning `api.__playground` exposes it to tests, and deleting the
+ * property removes only this seam.
+ */
+export function debugWindow<TApi>(): { __playground?: TApi } {
+  return window as unknown as { __playground?: TApi };
+}
+
+/**
+ * Resolve one bounded debug integer query parameter.
+ *
+ * The token is trimmed; an absent, blank, non-integer, non-finite or
+ * out-of-range value returns `undefined` instead of throwing. Both ends of the
+ * inclusive `[min, max]` range are accepted, and callers pass the tightest
+ * range their seam accepts (for example a uint32 seed or a non-negative step
+ * count).
+ */
+export function resolveDebugInt(
   raw: string | null,
   min: number,
   max: number,
@@ -94,12 +119,33 @@ function parseDebugInt(
 
 /** Resolve a debug `seed` parameter to a uint32, or `undefined` when absent. */
 export function resolveDebugSeed(raw: string | null): number | undefined {
-  return parseDebugInt(raw, 0, 0xffff_ffff);
+  return resolveDebugInt(raw, 0, 0xffff_ffff);
 }
 
 /** Resolve a debug `ticks` parameter to a bounded tick count. */
 export function resolveDebugTicks(raw: string | null): number | undefined {
-  return parseDebugInt(raw, 0, 100_000);
+  return resolveDebugInt(raw, 0, 100_000);
+}
+
+/**
+ * Resolve the seed that opens one mounted round.
+ *
+ * A challenge / daily `start` seed wins over the debug seam. Otherwise an
+ * explicit `debugSeed` (already filtered by `debugEnabled` and
+ * {@link resolveDebugSeed} or a game's fixed default) pins the round, and
+ * without either a fresh random seed is drawn. Every result is normalized to
+ * the uint32 range with `>>> 0`, matching both the engine RNG and the
+ * challenge-link wire format; `0` is a valid seed and is never mistaken for
+ * "absent".
+ */
+export function resolveOpeningSeed(
+  start: Pick<GameStart, 'seed'> | undefined,
+  debugSeed: number | undefined,
+): number {
+  if (start) {
+    return start.seed >>> 0;
+  }
+  return debugSeed === undefined ? nextSeed() : debugSeed >>> 0;
 }
 
 /**
