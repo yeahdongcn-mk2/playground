@@ -529,6 +529,61 @@ function collectMappingProblems(section: string): string[] {
   return problems;
 }
 
+/**
+ * Extract the third argument (`gameId`) of every `connectGamepadView(...)`
+ * call in a view source. A file-wide `'<id>'` substring is not enough: the
+ * same literal appears in hints or debug APIs and would hide a wrong
+ * subscription filter. The scanner skips nested arguments and string
+ * literals so only the call's own third argument counts.
+ */
+function sharedGamepadSubscriptionGameIds(source: string): string[] {
+  const results: string[] = [];
+  const marker = 'connectGamepadView(';
+  let index = source.indexOf(marker);
+  while (index !== -1) {
+    const args: string[] = [];
+    let depth = 0;
+    let quote: string | undefined;
+    let argStart = index + marker.length;
+    for (let cursor = argStart; cursor < source.length; cursor += 1) {
+      const char = source[cursor];
+      if (char === undefined) break;
+      if (quote !== undefined) {
+        if (char === '\\') {
+          cursor += 1;
+        } else if (char === quote) {
+          quote = undefined;
+        }
+        continue;
+      }
+      if (char === "'" || char === '"' || char === '`') {
+        quote = char;
+        continue;
+      }
+      if (char === '(' || char === '[' || char === '{') {
+        depth += 1;
+        continue;
+      }
+      if (char === ')' || char === ']' || char === '}') {
+        if (char === ')' && depth === 0) {
+          args.push(source.slice(argStart, cursor).trim());
+          break;
+        }
+        depth -= 1;
+        continue;
+      }
+      if (char === ',' && depth === 0) {
+        args.push(source.slice(argStart, cursor).trim());
+        argStart = cursor + 1;
+      }
+    }
+    const gameIdArg = args[2];
+    if (gameIdArg !== undefined) results.push(gameIdArg);
+    index = source.indexOf(marker, index + marker.length);
+  }
+  return results;
+}
+
 /** Collect every problem where the documented wiring drifted from the source. */
 function collectWiringProblems(): string[] {
   const problems: string[] = [];
@@ -541,14 +596,18 @@ function collectWiringProblems(): string[] {
 
   for (const { id, path, gameIdToken, sharedSubscription } of VIEW_GAMEPAD_SOURCES) {
     const source = readFileSync(join(ROOT, path), 'utf8');
+    const expectedSharedGameId = gameIdToken.replace(/^gameId:\s*/u, '');
     const sharedWiring =
       sharedSubscription === true &&
-      source.includes('connectGamepadView(') &&
-      source.includes(`'${id}'`);
+      sharedGamepadSubscriptionGameIds(source).includes(expectedSharedGameId);
     if (!source.includes('.subscribe(') && !sharedWiring) {
       problems.push(`${path} 不再订阅共享手柄事件`);
     }
-    if (!source.includes(gameIdToken) && !sharedWiring) {
+    if (sharedSubscription === true) {
+      if (!sharedWiring) {
+        problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
+      }
+    } else if (!source.includes(gameIdToken)) {
       problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
     }
     if (!source.includes('gamepadHintFor(')) {
