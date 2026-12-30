@@ -3,13 +3,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   abortError,
   blurActiveElement,
+  debugEnabled,
+  debugParams,
+  debugWindow,
+  nextSeed,
   queryAll,
+  resolveDebugInt,
+  resolveDebugSeed,
+  resolveDebugSeedOrDefault,
+  resolveDebugTicks,
+  resolveOpeningSeed,
   waitForReady,
 } from './view-runtime';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   document.body.innerHTML = '';
+  delete (window as unknown as { __playground?: unknown }).__playground;
+  window.history.replaceState(null, '', '/');
 });
 
 describe('abortError', () => {
@@ -99,5 +112,182 @@ describe('queryAll', () => {
     expect(Array.isArray(matches)).toBe(true);
     expect(matches).toHaveLength(2);
     expect(matches.every((element) => element instanceof HTMLSpanElement)).toBe(true);
+  });
+});
+
+describe('debugParams', () => {
+  it('reads the hash query first and falls back to the page search query', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?seed=page&ticks=9#/games/2048?seed=hash&steps=4',
+    );
+    const params = debugParams();
+    expect(params.get('seed')).toBe('hash');
+    expect(params.get('steps')).toBe('4');
+    expect(params.get('ticks')).toBeNull();
+
+    window.history.replaceState(null, '', '/?debug=1&seed=page#/games/2048');
+    const fallback = debugParams();
+    expect(fallback.has('debug')).toBe(true);
+    expect(fallback.get('seed')).toBe('page');
+  });
+});
+
+describe('debugEnabled', () => {
+  it('is always true on the Vite dev server', () => {
+    vi.stubEnv('DEV', true);
+    window.history.replaceState(null, '', '/#/games/2048');
+    expect(debugEnabled()).toBe(true);
+  });
+
+  it('reads the hash debug flag in a build and ignores other query keys', () => {
+    vi.stubEnv('DEV', false);
+    for (const [url, expected] of [
+      ['/#/games/2048?debug=1', true],
+      ['/#/games/2048?debug', true],
+      ['/#/games/2048?seed=7', false],
+      ['/#/games/2048', false],
+      ['/', false],
+    ] as const) {
+      window.history.replaceState(null, '', url);
+      expect(debugEnabled(), url).toBe(expected);
+    }
+  });
+});
+
+describe('nextSeed', () => {
+  it('mixes the clock and random value into a uint32', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(0x1234_5678);
+    vi.spyOn(Math, 'random').mockReturnValue(0.25);
+    expect(nextSeed()).toBe(
+      ((0x1234_5678 ^ Math.floor(0.25 * 0xffff_ffff)) >>> 0),
+    );
+    expect(nextSeed()).toBeGreaterThanOrEqual(0);
+    expect(nextSeed()).toBeLessThanOrEqual(0xffff_ffff);
+  });
+});
+
+describe('resolveDebugInt', () => {
+  it('parses trimmed integers within inclusive bounds', () => {
+    expect(resolveDebugInt('42', 0, 100)).toBe(42);
+    expect(resolveDebugInt(' 42 ', 0, 100)).toBe(42);
+    expect(resolveDebugInt('0', 0, 0)).toBe(0);
+    expect(resolveDebugInt('100', 0, 100)).toBe(100);
+    expect(resolveDebugInt('-3', -5, 5)).toBe(-3);
+  });
+
+  it('rejects absent, blank, non-integer and out-of-range tokens', () => {
+    for (const raw of [
+      null,
+      '',
+      '   ',
+      'abc',
+      '1.5',
+      'Infinity',
+      'NaN',
+      '12px',
+      '-1',
+      '101',
+    ]) {
+      expect(resolveDebugInt(raw, 0, 100), String(raw)).toBeUndefined();
+    }
+    expect(resolveDebugInt('6', 0, 5)).toBeUndefined();
+    // An inverted range accepts nothing instead of throwing.
+    expect(resolveDebugInt('1', 5, 0)).toBeUndefined();
+  });
+});
+
+describe('resolveDebugSeed', () => {
+  it('accepts the full uint32 range and rejects anything outside it', () => {
+    expect(resolveDebugSeed('0')).toBe(0);
+    expect(resolveDebugSeed(' 7 ')).toBe(7);
+    expect(resolveDebugSeed('4294967295')).toBe(0xffff_ffff);
+    expect(resolveDebugSeed('4294967296')).toBeUndefined();
+    expect(resolveDebugSeed('-1')).toBeUndefined();
+    expect(resolveDebugSeed('1.5')).toBeUndefined();
+    expect(resolveDebugSeed(null)).toBeUndefined();
+    expect(resolveDebugSeed('')).toBeUndefined();
+  });
+});
+
+describe('resolveDebugTicks', () => {
+  it('accepts 0 through 100000 and rejects anything outside it', () => {
+    expect(resolveDebugTicks('0')).toBe(0);
+    expect(resolveDebugTicks(' 120 ')).toBe(120);
+    expect(resolveDebugTicks('100000')).toBe(100_000);
+    expect(resolveDebugTicks('100001')).toBeUndefined();
+    expect(resolveDebugTicks('-1')).toBeUndefined();
+    expect(resolveDebugTicks('1.5')).toBeUndefined();
+    expect(resolveDebugTicks(null)).toBeUndefined();
+    expect(resolveDebugTicks('')).toBeUndefined();
+  });
+});
+
+describe('resolveDebugSeedOrDefault', () => {
+  it('keeps any explicit finite number, including 0, negative and fractional values', () => {
+    expect(resolveDebugSeedOrDefault('0', 1)).toBe(0);
+    expect(resolveDebugSeedOrDefault('7', 1)).toBe(7);
+    expect(resolveDebugSeedOrDefault(' 7 ', 1)).toBe(7);
+    expect(resolveDebugSeedOrDefault('-3', 1)).toBe(-3);
+    expect(resolveDebugSeedOrDefault('1.5', 1)).toBe(1.5);
+  });
+
+  it('falls back for absent, blank and non-finite values', () => {
+    for (const raw of [null, '', '   ', 'abc', 'Infinity', '-Infinity', 'NaN']) {
+      expect(resolveDebugSeedOrDefault(raw, 1), String(raw)).toBe(1);
+    }
+    expect(resolveDebugSeedOrDefault('Infinity', 42)).toBe(42);
+  });
+});
+
+describe('resolveOpeningSeed', () => {
+  it('prefers a start seed over the debug seed and normalizes it to uint32', () => {
+    const random = vi.spyOn(Math, 'random');
+    expect(resolveOpeningSeed({ seed: 7 }, 99)).toBe(7);
+    expect(resolveOpeningSeed({ seed: -1 }, 99)).toBe(0xffff_ffff);
+    expect(resolveOpeningSeed({ seed: 0 }, 99)).toBe(0);
+    expect(resolveOpeningSeed({ seed: 0x1_0000_0005 }, 99)).toBe(5);
+    expect(random).not.toHaveBeenCalled();
+  });
+
+  it('uses an explicit debug seed, including zero, when no start exists', () => {
+    const random = vi.spyOn(Math, 'random');
+    expect(resolveOpeningSeed(undefined, 0)).toBe(0);
+    expect(resolveOpeningSeed(undefined, 42)).toBe(42);
+    expect(resolveOpeningSeed(undefined, -1)).toBe(0xffff_ffff);
+    expect(random).not.toHaveBeenCalled();
+  });
+
+  it('draws a fresh seed only when neither a start nor a debug seed exists', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.spyOn(Math, 'random').mockReturnValue(0.25);
+    expect(resolveOpeningSeed(undefined, undefined)).toBe(
+      Math.floor(0.25 * 0xffff_ffff) >>> 0,
+    );
+  });
+});
+
+describe('debugWindow', () => {
+  it('returns the live window and exposes, reads and removes the shared seam', () => {
+    interface TestDebugApi {
+      readonly gameId: 'test';
+      readonly getState: () => number;
+    }
+    const api = debugWindow<TestDebugApi>();
+    expect(api as unknown).toBe(window);
+    expect(api.__playground).toBeUndefined();
+
+    const seam: TestDebugApi = { gameId: 'test', getState: () => 1 };
+    api.__playground = seam;
+    expect(
+      (window as unknown as { __playground?: TestDebugApi }).__playground,
+    ).toBe(seam);
+
+    delete api.__playground;
+    expect(api.__playground).toBeUndefined();
+    expect(
+      (window as unknown as { __playground?: TestDebugApi }).__playground,
+    ).toBeUndefined();
   });
 });

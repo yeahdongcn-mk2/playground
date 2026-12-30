@@ -32,6 +32,7 @@ import type {
   ChallengeStartConfig,
 } from '../share/challenge-link';
 import type { DailyGameId } from '../share/daily';
+import { DIFFICULTY_LABELS, DIFFICULTY_TIERS } from '../share/difficulty';
 import type { GamepadAction } from '../share/gamepad-controls';
 import type { ReportCard } from '../share/report-card';
 import {
@@ -54,7 +55,7 @@ import {
 } from './report-save-action';
 
 /** Game ids supported by both the challenge-link and daily-round contracts. */
-export type SettlementGameId = ChallengeGameId & DailyGameId;
+type SettlementGameId = ChallengeGameId & DailyGameId;
 
 /**
  * Sync a difficulty selector inside `root` so exactly the button matching
@@ -78,6 +79,28 @@ export const syncDifficultySelector = (
     button.ariaPressed = `${button.dataset.difficulty === difficulty}`;
   }
 };
+
+/**
+ * Render the three shared difficulty-tier selector buttons.
+ *
+ * `active` marks the matching tier pressed, or `null` when no tier is active.
+ * The shared contract keeps the button order and labels from
+ * `DIFFICULTY_TIERS` / `DIFFICULTY_LABELS`, and every button carries
+ * `data-difficulty`, `data-testid="difficulty-<tier>"` and `aria-pressed` so
+ * {@link syncDifficultySelector} and the existing click handlers keep working.
+ * `className` supplies the game's own button class list; it is inserted as a
+ * literal class attribute and must be trusted static markup.
+ */
+export function difficultyButtonsHtml(
+  active: string | null,
+  className = 'button button--ghost',
+): string {
+  return DIFFICULTY_TIERS.map(
+    (tier) => `<button class="${className}" type="button"
+      data-difficulty="${tier}" data-testid="difficulty-${tier}"
+      aria-pressed="${String(tier === active)}">${DIFFICULTY_LABELS[tier]}</button>`,
+  ).join('');
+}
 
 /**
  * Read one achievement snapshot, or `null` when the read fails.
@@ -107,7 +130,7 @@ export const readAchievementSnapshot = (
  * removes the actions when leaving the settlement state before a later
  * outcome.
  */
-export type SettlementActions<TState> = readonly [
+type SettlementActions<TState> = readonly [
   ensure: (
     state: TState,
     seed: number,
@@ -122,7 +145,7 @@ export type SettlementActions<TState> = readonly [
  * custom action uses the same summary and settlement instant as the shared
  * actions and records.
  */
-export interface SettlementActionContext<TState> {
+interface SettlementActionContext<TState> {
   readonly state: TState;
   readonly seed: number;
   readonly config: ChallengeStartConfig;
@@ -131,19 +154,19 @@ export interface SettlementActionContext<TState> {
 }
 
 /** One custom action: an element (or list) the lifecycle appends and clears. */
-export type SettlementActionInput =
+type SettlementActionInput =
   | HTMLElement
   | readonly (HTMLElement | null | undefined)[]
   | null
   | undefined;
 
 /** Build one custom settlement action from the frozen round context. */
-export type SettlementActionFactory<TState> = (
+type SettlementActionFactory<TState> = (
   context: SettlementActionContext<TState>,
 ) => SettlementActionInput;
 
 /** Settlement action slots whose DOM order a view can customize. */
-export type SettlementActionSlot =
+type SettlementActionSlot =
   | 'save'
   | 'extra'
   | 'achievement'
@@ -178,7 +201,7 @@ const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
  * the shared save action, a throwing `createExtraActions` adds no extra
  * actions, and the settlement writes and remaining actions still run.
  */
-export interface SettlementActionsOptions<TState> {
+interface SettlementActionsOptions<TState> {
   readonly createSaveAction?: SettlementActionFactory<TState>;
   readonly createExtraActions?: SettlementActionFactory<TState>;
   readonly compactAchievement?: boolean;
@@ -348,7 +371,7 @@ export function createSettlementActions<TState>(
  * - `destroy()` ignores completions of already-started writes after the view
  *   is gone.
  */
-export type BestScoreTracker = readonly [
+type BestScoreTracker = readonly [
   getBest: () => number,
   beginRound: (difficulty: BestScoreDifficulty, reread?: boolean) => void,
   syncScore: (score: number, difficulty: BestScoreDifficulty) => void,
@@ -507,7 +530,7 @@ export function createBestScoreTracker(
 export type GamepadViewPhase = 'press' | 'release';
 
 /** Where the connection hint node is inserted relative to its anchor. */
-export type GamepadHintPlacement = 'before' | 'after' | 'append';
+type GamepadHintPlacement = 'before' | 'after' | 'append';
 
 /**
  * Optional gamepad view configuration:
@@ -545,7 +568,7 @@ export interface GamepadViewOptions {
  * - `dispose()` removes the hint, forgets held directions / handled presses
  *   and ignores any later event.
  */
-export type GamepadView = readonly [
+type GamepadView = readonly [
   syncHint: (connected: boolean) => void,
   handleEvent: (event: GamepadEvent) => void,
   dispose: () => void,
@@ -661,7 +684,7 @@ export function createGamepadView(
  * - `clear()` removes only this game's resume key and forgets the last
  *   fingerprint.
  */
-export type ResumeController<TState> = readonly [
+type ResumeController<TState> = readonly [
   mode: RunSaveMode | null,
   dailyDate: string | null,
   pending: TState | null,
