@@ -33,6 +33,26 @@ const PAGE_CSS = readFileSync(
   'utf8',
 );
 
+/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
+function sharedPageImports(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(
+    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
+  )) {
+    for (const entry of match[1]?.split(',') ?? []) {
+      const name = entry
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim();
+      if (name !== undefined && name.length > 0) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
 /** Build a complete progress value with every unspecified count at 0. */
 function progressWith(
   plays: Readonly<Partial<Record<AchievementGameId, number>>> = {},
@@ -289,6 +309,9 @@ describe('achievements page next badge', () => {
     const label = next.getAttribute('aria-label') ?? '';
 
     expect(nextAchievement(fullyUnlockedProgress())).toBeNull();
+    expect(next.className).toBe(
+      'achievements-page__next achievements-page__next--complete',
+    );
     expect(next.getAttribute('data-state')).toBe('complete');
     expect(next.textContent).toContain('18 枚徽章已全部解锁');
     expect(label).toContain('18 枚徽章已全部解锁');
@@ -447,6 +470,77 @@ describe('achievements page groups and order', () => {
       'achievements-group-zhen-sha',
       'achievements-group-global',
     ]);
+  });
+});
+
+describe('achievements page shared page helpers', () => {
+  it('imports the shared page helpers instead of keeping local templates', () => {
+    const imports = sharedPageImports(PAGE_SOURCE);
+    for (const helper of [
+      'requireDocument',
+      'cardMarkup',
+      'listMarkup',
+      'buttonMarkup',
+    ]) {
+      expect(imports, `achievements-page should import shared ${helper}`).toContain(
+        helper,
+      );
+      expect(
+        PAGE_SOURCE,
+        `achievements-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*(?:<[^>]*>\\s*)?\\(`));
+      expect(
+        PAGE_SOURCE,
+        `achievements-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
+      );
+    }
+
+    // Hand-written copies of the section, badge-list and home-button templates
+    // would be behavior-equivalent duplicates the shared helpers already own.
+    expect(PAGE_SOURCE).not.toContain('<ul class="achievements-page__badges"');
+    expect(PAGE_SOURCE).not.toContain(
+      '<section class="achievements-page__group"',
+    );
+    expect(PAGE_SOURCE).not.toContain('<section class="achievements-page__next');
+    expect(PAGE_SOURCE).not.toContain('<a class="button button--ghost');
+    expect(PAGE_SOURCE).not.toContain("doc.createElement('section')");
+  });
+
+  it('keeps the shared markup output for the sections, badge list and home link', () => {
+    const page = render();
+    const root = page.element;
+
+    expect(root.className).toBe('achievements-page');
+    expect(root.getAttribute('aria-labelledby')).toBe('achievements-title');
+
+    const groups = Array.from(
+      root.querySelectorAll<HTMLElement>('.achievements-page__group'),
+    );
+    expect(groups).toHaveLength(ACHIEVEMENT_GAME_IDS.length + 1);
+    for (const group of groups) {
+      expect(group.tagName).toBe('SECTION');
+      expect(group.getAttribute('data-testid')).toMatch(
+        /^achievements-group-/,
+      );
+      expect(group.getAttribute('aria-labelledby')).toBe(
+        group.querySelector('h2')?.getAttribute('id'),
+      );
+      expect(group.querySelector('ul.achievements-page__badges')).not.toBeNull();
+    }
+
+    const next = nextBlockOf(root);
+    expect(next.tagName).toBe('SECTION');
+    expect(next.className).toBe('achievements-page__next');
+    expect(next.getAttribute('data-testid')).toBe('achievement-next');
+
+    const home = byTestId(root, 'achievements-home');
+    expect(home.tagName).toBe('A');
+    expect(home.className).toBe(
+      'button button--ghost achievements-page__home',
+    );
+    expect(home.getAttribute('href')).toBe('#/');
   });
 });
 

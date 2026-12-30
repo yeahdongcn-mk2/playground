@@ -23,8 +23,10 @@
  * Badge text comes from the catalogue, which is untrusted only in the sense
  * that the page must not be able to turn it into markup: every title and
  * condition goes through {@link escapeHtml} before it is interpolated into a
- * template. The shell lazily dispatches `#/achievements` and mounts this page;
- * only the hub entry link is left to a later ticket.
+ * template. The page sections, badge lists and home link are built with the
+ * shared page helpers in `page-shared` instead of local DOM templates. The
+ * shell lazily dispatches `#/achievements` and mounts this page; only the hub
+ * entry link is left to a later ticket.
  */
 
 import { escapeHtml } from '../core/dom';
@@ -41,7 +43,12 @@ import {
   type AchievementGameId,
   type AchievementProgress,
 } from '../share/achievements';
-import { requireDocument } from './page-shared';
+import {
+  buttonMarkup,
+  cardMarkup,
+  listMarkup,
+  requireDocument,
+} from './page-shared';
 import './achievements-page.css';
 
 /** Page heading; the shell appends its own `· Playground Arcade` suffix. */
@@ -202,12 +209,20 @@ function badgeMarkup(view: BadgeView): string {
 function nextBadgeMarkup(progress: AchievementProgress): string {
   const next = nextAchievement(progress);
   if (next === null) {
-    return `<section class="achievements-page__next achievements-page__next--complete" data-testid="achievement-next" data-state="complete" aria-label="${escapeHtml(
-      NEXT_BADGE_COMPLETE_TEXT,
-    )}">
+    return cardMarkup({
+      tag: 'section',
+      className:
+        'achievements-page__next achievements-page__next--complete',
+      testId: 'achievement-next',
+      attributes: {
+        'data-state': 'complete',
+        'aria-label': NEXT_BADGE_COMPLETE_TEXT,
+      },
+      content: `
       <p class="achievements-page__next-kicker">${escapeHtml(NEXT_BADGE_KICKER)}</p>
       <p class="achievements-page__next-complete">${escapeHtml(NEXT_BADGE_COMPLETE_TEXT)}</p>
-    </section>`;
+    `,
+    });
   }
 
   const title = next.definition.title;
@@ -215,14 +230,21 @@ function nextBadgeMarkup(progress: AchievementProgress): string {
   const unit = achievementUnitLabel(next.unit);
   const remainingText = `还差 ${next.remaining} ${unit}`;
   const label = `${NEXT_BADGE_KICKER}：${title}，${condition}，${remainingText}`;
-  return `<section class="achievements-page__next" data-testid="achievement-next" data-state="in-progress" aria-label="${escapeHtml(
-    label,
-  )}">
+  return cardMarkup({
+    tag: 'section',
+    className: 'achievements-page__next',
+    testId: 'achievement-next',
+    attributes: {
+      'data-state': 'in-progress',
+      'aria-label': label,
+    },
+    content: `
     <p class="achievements-page__next-kicker">${escapeHtml(NEXT_BADGE_KICKER)}</p>
     <p class="achievements-page__next-title">${escapeHtml(title)}</p>
     <p class="achievements-page__next-condition">${escapeHtml(condition)}</p>
     <p class="achievements-page__next-remaining">${escapeHtml(remainingText)}</p>
-  </section>`;
+  `,
+  });
 }
 
 /** One group, labelled by its own heading. */
@@ -230,16 +252,31 @@ function groupMarkup(group: BadgeGroup, index: number): string {
   // The index keeps heading ids unique even if a caller ever renders two walls
   // in one document; the visible title itself stays the plain game name.
   const headingId = `achievements-group-${index}-title`;
-  const key = escapeHtml(group.key);
-  const title = escapeHtml(group.title);
-  return `<section class="achievements-page__group" data-testid="achievements-group-${key}" aria-labelledby="${escapeHtml(
-    headingId,
-  )}">
-    <h2 class="achievements-page__group-title" id="${headingId}">${title}</h2>
-    <ul class="achievements-page__badges">
-      ${group.badges.map(badgeMarkup).join('')}
-    </ul>
-  </section>`;
+  return cardMarkup({
+    tag: 'section',
+    className: 'achievements-page__group',
+    testId: `achievements-group-${group.key}`,
+    ariaLabelledBy: headingId,
+    content: `
+    <h2 class="achievements-page__group-title" id="${headingId}">${escapeHtml(group.title)}</h2>
+    ${listMarkup({
+      className: 'achievements-page__badges',
+      items: group.badges,
+      item: badgeMarkup,
+    })}
+  `,
+  });
+}
+
+/** Parse one shared helper's markup into an element owned by `doc`. */
+function elementFromMarkup(doc: Document, markup: string): HTMLElement {
+  const wrapper = doc.createElement('div');
+  wrapper.innerHTML = markup;
+  const element = wrapper.firstElementChild;
+  if (element === null) {
+    throw new Error('成就墙页面模板为空');
+  }
+  return element as HTMLElement;
 }
 
 /**
@@ -258,11 +295,14 @@ export function renderAchievementsPage(
   const groups = badgeGroups(views);
   const summary = `已解锁 ${unlockedAchievementCount(options.progress)} / ${ACHIEVEMENT_TOTAL}`;
 
-  const section = doc.createElement('section');
-  section.className = 'achievements-page';
-  section.setAttribute('aria-labelledby', 'achievements-title');
-  section.setAttribute('data-testid', 'achievements-page');
-  section.innerHTML = `
+  const section = elementFromMarkup(
+    doc,
+    cardMarkup({
+      tag: 'section',
+      className: 'achievements-page',
+      testId: 'achievements-page',
+      ariaLabelledBy: 'achievements-title',
+      content: `
     <header class="achievements-page__header">
       <p class="panel-kicker">ACHIEVEMENTS · 成就墙</p>
       <h1 id="achievements-title">${escapeHtml(ACHIEVEMENTS_PAGE_TITLE)}</h1>
@@ -276,9 +316,17 @@ export function renderAchievementsPage(
       ${groups.map(groupMarkup).join('')}
     </div>
     <footer class="achievements-page__footer">
-      <a class="button button--ghost achievements-page__home" href="#/" data-testid="achievements-home">返回大厅</a>
+      ${buttonMarkup({
+        content: '返回大厅',
+        variant: 'ghost',
+        className: 'achievements-page__home',
+        href: '#/',
+        testId: 'achievements-home',
+      })}
     </footer>
-  `;
+  `,
+    }),
+  );
 
   return { element: section, title: ACHIEVEMENTS_PAGE_TITLE };
 }
