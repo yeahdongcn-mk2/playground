@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GamepadEvent } from '../core/gamepad';
+import type {
+  GamepadEvent,
+  GamepadListener,
+  GamepadRuntime,
+  GamepadSubscriptionOptions,
+} from '../core/gamepad';
 import { StorageService, type KeyValueStore } from '../core/storage';
 import {
   ACHIEVEMENT_GAME_IDS,
@@ -21,6 +26,7 @@ import {
   type RunSaveGameId,
 } from '../share/run-save';
 import {
+  connectGamepadView,
   createBestScoreTracker,
   createGamepadView,
   createResumeController,
@@ -1606,6 +1612,214 @@ describe('gamepad view helper', () => {
       ['right', 0],
       ['primary', 2],
     ]);
+  });
+});
+
+describe('connectGamepadView', () => {
+  class FakeGamepadRuntime implements GamepadRuntime {
+    readonly subscriptions = new Map<
+      GamepadListener,
+      GamepadSubscriptionOptions | undefined
+    >();
+    readonly unsubscribed: GamepadListener[] = [];
+    connected: readonly number[] = [0];
+    connectedReads = 0;
+    throwOnConnected = false;
+
+    subscribe(
+      listener: GamepadListener,
+      options?: GamepadSubscriptionOptions,
+    ): () => void {
+      this.subscriptions.set(listener, options);
+      return () => {
+        this.unsubscribed.push(listener);
+        this.subscriptions.delete(listener);
+      };
+    }
+
+    isPressed(): boolean {
+      return false;
+    }
+
+    pressedActions(): readonly GamepadAction[] {
+      return [];
+    }
+
+    connectedIndices(): readonly number[] {
+      this.connectedReads += 1;
+      if (this.throwOnConnected) {
+        throw new Error('connected list unavailable');
+      }
+      return this.connected;
+    }
+
+    destroy(): void {
+      this.subscriptions.clear();
+    }
+
+    emit(event: GamepadEvent): void {
+      for (const listener of this.subscriptions.keys()) {
+        listener(event);
+      }
+    }
+  }
+
+  function setup(hintText: string | null = gamepadHintFor('breakout')) {
+    const root = document.createElement('div');
+    const anchor = document.createElement('div');
+    anchor.className = 'anchor';
+    root.append(anchor);
+    document.body.append(root);
+    const actions: Array<readonly [GamepadAction, number]> = [];
+    const view = createGamepadView(
+      anchor,
+      'breakout-hint',
+      hintText,
+      (action, index) => {
+        actions.push([action, index]);
+      },
+      { hintPlacement: 'after' },
+    );
+    return { root, anchor, actions, view };
+  }
+
+  function hints(root: ParentNode): NodeListOf<HTMLElement> {
+    return root.querySelectorAll<HTMLElement>('[data-testid="gamepad-hint"]');
+  }
+
+  it('subscribes with the game id, seeds the hint and detaches on abort', () => {
+    const context = setup();
+    const runtime = new FakeGamepadRuntime();
+    const controller = new AbortController();
+    const detach = connectGamepadView(
+      context.view,
+      runtime,
+      'breakout',
+      controller.signal,
+    );
+
+    expect(runtime.subscriptions.size).toBe(1);
+    const [listener, options] = [...runtime.subscriptions.entries()][0] ?? [];
+    expect(listener).toBeTypeOf('function');
+    expect(options).toEqual({ gameId: 'breakout' });
+    expect(runtime.connectedReads).toBe(1);
+    expect(hints(context.root)).toHaveLength(1);
+    expect(hints(context.root)[0]?.previousElementSibling).toBe(context.anchor);
+
+    runtime.emit({
+      type: 'action',
+      index: 0,
+      action: 'left',
+      phase: 'press',
+      pressed: true,
+    });
+    expect(context.actions).toEqual([['left', 0]]);
+
+    controller.abort();
+    expect(runtime.unsubscribed).toEqual([listener]);
+    expect(runtime.subscriptions.size).toBe(0);
+    expect(hints(context.root)).toHaveLength(0);
+    runtime.emit({
+      type: 'action',
+      index: 0,
+      action: 'right',
+      phase: 'press',
+      pressed: true,
+    });
+    expect(context.actions).toEqual([['left', 0]]);
+
+    detach();
+    detach();
+    expect(runtime.unsubscribed).toEqual([listener]);
+  });
+
+  it('treats an unreadable connected list as disconnected and still follows later connections', () => {
+    const context = setup();
+    const runtime = new FakeGamepadRuntime();
+    runtime.throwOnConnected = true;
+    const controller = new AbortController();
+    const detach = connectGamepadView(
+      context.view,
+      runtime,
+      'breakout',
+      controller.signal,
+    );
+
+    expect(hints(context.root)).toHaveLength(0);
+    expect(runtime.subscriptions.size).toBe(1);
+
+    runtime.throwOnConnected = false;
+    runtime.emit({
+      type: 'connection',
+      index: 0,
+      connected: true,
+      connectedIndices: [0],
+    });
+    expect(hints(context.root)).toHaveLength(1);
+    detach();
+    expect(hints(context.root)).toHaveLength(0);
+    expect(runtime.unsubscribed).toHaveLength(1);
+    expect(runtime.subscriptions.size).toBe(0);
+    runtime.emit({
+      type: 'action',
+      index: 0,
+      action: 'left',
+      phase: 'press',
+      pressed: true,
+    });
+    expect(context.actions).toEqual([]);
+  });
+
+  it('does not subscribe and disposes the view when the mount signal is already aborted', () => {
+    const context = setup();
+    const runtime = new FakeGamepadRuntime();
+    const controller = new AbortController();
+    controller.abort();
+    const detach = connectGamepadView(
+      context.view,
+      runtime,
+      'breakout',
+      controller.signal,
+    );
+
+    expect(runtime.subscriptions.size).toBe(0);
+    expect(runtime.connectedReads).toBe(0);
+    expect(hints(context.root)).toHaveLength(0);
+    context.view[1]({
+      type: 'action',
+      index: 0,
+      action: 'left',
+      phase: 'press',
+      pressed: true,
+    });
+    expect(context.actions).toEqual([]);
+    detach();
+  });
+
+  it('still owns hint cleanup when no gamepad runtime is available', () => {
+    const context = setup();
+    const controller = new AbortController();
+    const detach = connectGamepadView(
+      context.view,
+      undefined,
+      'breakout',
+      controller.signal,
+    );
+    context.view[0](true);
+    expect(hints(context.root)).toHaveLength(1);
+
+    controller.abort();
+    expect(hints(context.root)).toHaveLength(0);
+    context.view[1]({
+      type: 'action',
+      index: 0,
+      action: 'left',
+      phase: 'press',
+      pressed: true,
+    });
+    expect(context.actions).toEqual([]);
+    detach();
+    detach();
   });
 });
 
