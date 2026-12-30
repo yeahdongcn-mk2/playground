@@ -92,9 +92,10 @@ type SettlementExtraFactory = (context: {
   readonly settledAt: Date;
 }) => unknown;
 
-/** The view's `createExtraActions` callback captured from the shared controller. */
+/** The view's settlement extra-action wiring captured from the shared controller. */
 const settlementExtraActions = vi.hoisted(() => ({
   current: null as SettlementExtraFactory | null,
+  recoverable: null as ((error: unknown) => boolean) | null,
 }));
 
 vi.mock('./ghost-session', async (importOriginal) => {
@@ -129,10 +130,19 @@ vi.mock('../game-view-shared', async (importOriginal) => {
   return {
     ...actual,
     createSettlementActions: (...args: unknown[]) => {
-      const options = args[6] as { createExtraActions?: unknown } | undefined;
+      const options = args[6] as
+        | {
+            createExtraActions?: unknown;
+            isRecoverableExtraActionError?: unknown;
+          }
+        | undefined;
       if (typeof options?.createExtraActions === 'function') {
         settlementExtraActions.current =
           options.createExtraActions as SettlementExtraFactory;
+      }
+      if (typeof options?.isRecoverableExtraActionError === 'function') {
+        settlementExtraActions.recoverable =
+          options.isRecoverableExtraActionError as (error: unknown) => boolean;
       }
       return (
         actual.createSettlementActions as (...params: unknown[]) => unknown
@@ -5859,6 +5869,32 @@ describe('zhen-sha gamepad controls', () => {
     expect(api.getState().charging).toBe(false);
   });
 
+  it('keeps controller 0 as the held press owner when controller 1 is rejected', () => {
+    const gamepad = new FakeGamepadService();
+    const view = mountDebugView(undefined, servicesWithGamepad(gamepad));
+    const api = gamepadApi();
+    reachBreak(gamepad, api);
+
+    gamepad.press('primary', 0);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+
+    // Controller 1's press is rejected while controller 0 is holding. The
+    // shared controller must keep controller 0 as owner, so controller 1's
+    // release is ignored and controller 0's later release still ends the hold.
+    gamepad.press('primary', 1);
+    gamepad.release('primary', 1);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+
+    gamepad.release('primary', 0);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+
+    // Once released, controller 1 becomes the owner of the next accepted press.
+    gamepad.press('primary', 1);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    gamepad.release('primary', 1);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+  });
+
   it('charges at HOLD_TO_CHARGE_MS and strikes on the A release', () => {
     const gamepad = new FakeGamepadService();
     const view = mountDebugView(undefined, servicesWithGamepad(gamepad));
@@ -6271,11 +6307,13 @@ describe('zhen-sha ghost settlement error handling', () => {
   beforeEach(() => {
     ghostFinishError.current = null;
     settlementExtraActions.current = null;
+    settlementExtraActions.recoverable = null;
   });
 
   afterEach(() => {
     ghostFinishError.current = null;
     settlementExtraActions.current = null;
+    settlementExtraActions.recoverable = null;
   });
 
   function mountedExtraFactory(): SettlementExtraFactory {
@@ -6303,18 +6341,46 @@ describe('zhen-sha ghost settlement error handling', () => {
     expect(() => factory(terminalContext())).toThrow('programming failure');
   });
 
-  it('degrades a recorder RangeError to a null extra action', () => {
+  it('rethrows a recorder RangeError for the shared recovery policy', () => {
     const factory = mountedExtraFactory();
     ghostFinishError.current = new RangeError('recorder limit');
-    expect(factory(terminalContext())).toBeNull();
+    expect(() => factory(terminalContext())).toThrow(RangeError);
   });
 
-  it('degrades a GhostReplayError to a null extra action', () => {
+  it('rethrows a GhostReplayError for the shared recovery policy', () => {
     const factory = mountedExtraFactory();
     ghostFinishError.current = new GhostReplayError(
       'result-mismatch',
       'ghost does not reproduce',
     );
-    expect(factory(terminalContext())).toBeNull();
+    expect(() => factory(terminalContext())).toThrow(GhostReplayError);
+  });
+
+  it('declares only RangeError and GhostReplayError recoverable for the shared settlement', () => {
+    mountedExtraFactory();
+    const recoverable = settlementExtraActions.recoverable;
+    expect(recoverable).not.toBeNull();
+    expect(recoverable?.(new RangeError('recorder limit'))).toBe(true);
+    expect(
+      recoverable?.(
+        new GhostReplayError('result-mismatch', 'ghost does not reproduce'),
+      ),
+    ).toBe(true);
+    expect(recoverable?.(new Error('programming failure'))).toBe(false);
+    expect(recoverable?.('not an error')).toBe(false);
+  });
+
+  it('propagates an unexpected finishLocal error out of settlement after saving the report', () => {
+    const services = createServices();
+    mountDebugView(undefined, services);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    ghostFinishError.current = new Error('programming failure');
+
+    expect(() => playWin(api)).toThrow('programming failure');
+    expect(api.getState().status).toBe('won');
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
   });
 });

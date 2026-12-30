@@ -174,13 +174,23 @@ const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
  *   before-write snapshot failed, matching views that expect two achievement
  *   reads instead of the default third read.
  *
- * Each custom factory is isolated: a throwing `createSaveAction` falls back to
- * the shared save action, a throwing `createExtraActions` adds no extra
- * actions, and the settlement writes and remaining actions still run.
+ * `createSaveAction` stays isolated: a throwing factory falls back to the
+ * shared save action. A throwing `createExtraActions` drops only the extra
+ * actions when `isRecoverableExtraActionError` classifies its error as
+ * recoverable; the remaining save / achievement / challenge actions then
+ * still settle. Any other error propagates after the report and daily writes
+ * have completed, without building or appending later actions.
  */
 export interface SettlementActionsOptions<TState> {
   readonly createSaveAction?: SettlementActionFactory<TState>;
   readonly createExtraActions?: SettlementActionFactory<TState>;
+  /**
+   * Classifies an error thrown by `createExtraActions` as recoverable. A
+   * recoverable error drops only the extra actions; every other error
+   * propagates out of `ensure()`. Views declare their own recoverable boundary
+   * here instead of relying on a blanket catch in the shared controller.
+   */
+  readonly isRecoverableExtraActionError?: (error: unknown) => boolean;
   readonly compactAchievement?: boolean;
   readonly actionOrder?: readonly SettlementActionSlot[];
   readonly skipAfterFailedRead?: boolean;
@@ -284,10 +294,17 @@ export function createSettlementActions<TState>(
       if (dailyDate) {
         recordDaily(dailyDate, gameId, summary, storage);
       }
-      try {
-        addAction('extra', options.createExtraActions?.(context));
-      } catch {
-        // A failed custom action factory never blocks the other actions.
+      if (options.createExtraActions) {
+        try {
+          addAction('extra', options.createExtraActions(context));
+        } catch (error) {
+          // The view owns the recoverable boundary: drop only errors it
+          // explicitly classifies, and let unexpected failures surface after
+          // the report / daily writes above.
+          if (!options.isRecoverableExtraActionError?.(error)) {
+            throw error;
+          }
+        }
       }
       const achievementAfter =
         achievementBefore || !options.skipAfterFailedRead
@@ -519,12 +536,19 @@ export type GamepadHintPlacement = 'before' | 'after' | 'append';
  *   `['press']`, preserving press-only consumers. Including `release` routes
  *   held presses and their owned releases (the controller that pressed an
  *   action owns its release even after the first controller changes).
- * - `tap` treats a `tap` edge as a press fallback when no press edge was
- *   delivered for it, and suppresses the paired tap after a press edge.
+ * - `tap` treats a `tap` edge as a press fallback when it is not paired with an
+ *   accepted press edge from that controller, and suppresses the paired tap
+ *   after an accepted press edge. A rejected press does not claim ownership,
+ *   so its paired tap is still offered as a press fallback.
  * - `first` returns the first connected controller index, or `null` when
  *   none is connected. When provided, presses from any other controller are
  *   ignored; a held action's release still reaches the controller that pressed
  *   it.
+ *
+ * `onAction` may return `false` from a press to reject it (a void return is
+ * accepted, preserving existing handlers). Only an accepted press claims
+ * ownership, so a rejected press from another controller leaves the existing
+ * owner and its later release intact.
  */
 export interface GamepadViewOptions {
   readonly hintTag?: string;
@@ -552,6 +576,16 @@ export type GamepadView = readonly [
 ];
 
 /**
+ * Action callback for one view: return `false` from a press to reject it;
+ * returning `void` accepts it, so existing press-only handlers stay compatible.
+ */
+export type GamepadViewActionHandler = (
+  action: GamepadAction,
+  index: number,
+  phase: GamepadViewPhase,
+) => boolean | void;
+
+/**
  * Create the gamepad event plumbing for one view: the single `gamepad-hint`
  * node shown while at least one controller is connected, and action routing.
  *
@@ -568,7 +602,7 @@ export function createGamepadView(
   hintAnchor: HTMLElement,
   hintClassName: string,
   hintText: string | null,
-  onAction: (action: GamepadAction, index: number, phase: GamepadViewPhase) => void,
+  onAction: GamepadViewActionHandler,
   options: GamepadViewOptions = {},
 ): GamepadView {
   let hintElement: HTMLElement | null = null;
@@ -613,25 +647,29 @@ export function createGamepadView(
         return;
       }
       owners[action] = -1;
-    } else if (phase === 'press' || tap) {
+      if (phases.includes('release')) {
+        onAction(action, index, 'release');
+      }
+      return;
+    }
+    if (phase === 'press' || tap) {
       if (
         (first && index !== first()) ||
-        (tap && owners[action] === index)
+        (tap && owners[action] === index) ||
+        !phases.includes('press')
       ) {
         return;
       }
-      // Only a real press edge holds the action until release. A tap-only
-      // fallback has no release edge, so it must stay repeatable and must not
-      // swallow a later press or tap for the same action.
-      if (phase === 'press') {
+      // Only a real press edge holds the action until release, and only an
+      // accepted press claims ownership. A rejected press from another
+      // controller must not take the action away from its current owner. A
+      // tap-only fallback has no release edge, so it must stay repeatable and
+      // must not swallow a later press or tap for the same action.
+      const accepted = onAction(action, index, 'press');
+      if (phase === 'press' && accepted !== false) {
         owners[action] = index;
       }
-      phase = 'press';
-    } else {
       return;
-    }
-    if (phases.includes(phase as GamepadViewPhase)) {
-      onAction(action, index, phase);
     }
   };
 

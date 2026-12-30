@@ -101,6 +101,16 @@ const GAMEPAD_GAME_ID = 'zhen-sha';
 const GAMEPAD_HINT = gamepadHintFor(GAMEPAD_GAME_ID);
 
 /**
+ * Ghost settlement failures that may drop only the shareable run: the
+ * recorder contract limit (`RangeError`) and a replayed ghost that does not
+ * reproduce (`GhostReplayError`). Every other failure is a programming error
+ * and must surface instead of being swallowed by the shared settlement.
+ */
+function isRecoverableGhostSettlementError(error: unknown): boolean {
+  return error instanceof RangeError || error instanceof GhostReplayError;
+}
+
+/**
  * Keys and action copy come straight from the shared keyboard contract so the
  * hints, CONTROLS panel and key handling cannot drift from the other games.
  */
@@ -527,6 +537,7 @@ export function mountZhenSha(
       friendCard,
       {
         createSaveAction: () => null,
+        isRecoverableExtraActionError: isRecoverableGhostSettlementError,
         createExtraActions: ({ state: reportState, settledAt }) => {
           if (reportState.status === 'playing') {
             return null;
@@ -540,30 +551,28 @@ export function mountZhenSha(
             perfects: reportState.settlement.perfects,
           };
           let finishedRun: GhostRun | null = null;
-          let ghostVerified = true;
           if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
             try {
               finishedRun = ghostSession.finishLocal(result);
             } catch (error) {
-              // Freezing the recording can fail at the contract limit
-              // (RangeError) and verifying a replayed ghost can fail when it
-              // does not reproduce (GhostReplayError). Neither may take down
-              // the local result page, so drop only the ghost run. Any other
-              // error is a programming error and must stay visible.
-              if (
-                !(error instanceof RangeError) &&
-                !(error instanceof GhostReplayError)
-              ) {
+              // Recoverable failures may take down only the ghost run: clear
+              // the ghost state, then rethrow so the shared settlement policy
+              // drops the extra action while keeping the result page. Unknown
+              // errors propagate as programming failures.
+              if (!isRecoverableGhostSettlementError(error)) {
                 throw error;
               }
-              ghostVerified = false;
               pendingRecordings = [];
               if (ghostSession.mode === 'recording') {
                 ghostRecordingStopped = true;
               }
+              ghostComparison = null;
+              setText(ghostCompare, '');
+              ghostCompare.hidden = true;
+              throw error;
             }
           }
-          ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
+          ghostComparison = ghostSession.compareLocal(result);
           setText(ghostCompare, ghostComparison?.label ?? '');
           ghostCompare.hidden = ghostComparison === null;
           if (ghostSession.mode !== 'recording' || finishedRun === null) {
@@ -1190,40 +1199,47 @@ export function mountZhenSha(
     action: GamepadAction,
     index: number,
     phase: GamepadViewPhase,
-  ): void {
+  ): boolean {
     if (!running) {
-      return;
+      return false;
     }
     if (action === 'restart') {
       if (phase === 'press') {
         restart();
+        return true;
       }
-      return;
+      return false;
     }
     if (action !== 'primary') {
-      return;
+      return false;
     }
     if (phase === 'press') {
       // Space / Enter keep native activation on interactive controls; A must
-      // not start a duel press while focus sits on one of them either.
+      // not start a duel press while focus sits on one of them either. A
+      // rejected press returns false so the shared controller does not hand
+      // action ownership to a controller the view ignored.
       if (
         hasInteractiveFocus() ||
         resumePending ||
         engine.currentStatus !== 'playing' ||
         pointerDown
       ) {
-        return;
+        return false;
       }
       pressSource = 'gamepad';
       activeGamepadIndex = index;
       beginPress();
-    } else if (
+      return true;
+    }
+    if (
       phase === 'release' &&
       pressSource === 'gamepad' &&
       activeGamepadIndex === index
     ) {
       endPress();
+      return true;
     }
+    return false;
   }
 
   function onKeyDown(event: KeyboardEvent): void {
