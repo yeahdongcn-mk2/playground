@@ -36,12 +36,17 @@ import {
   type InitialBall,
 } from './engine';
 import {
+  announcerHtml,
   connectGamepadView,
   createBestScoreTracker,
   createGamepadView,
   createResumeController,
   createSettlementActions,
   difficultyButtonsHtml,
+  gameHeadingHtml,
+  gameOverlayHtml,
+  gamePageShellHtml,
+  panelCardHtml,
   syncDifficultySelector,
   syncResumePrompt,
   type GamepadViewPhase,
@@ -128,57 +133,50 @@ function breakoutControlsHtml(): string {
             <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
 }
 
-const VIEW_HTML = `
-  <section class="breakout-game" data-testid="breakout-game" data-status="loading">
-    <div class="game-heading">
-      <a class="back-link" href="#/">
-        <span aria-hidden="true">←</span> 返回大厅
-      </a>
-      <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
-        <h1>打砖块 <span>Breakout</span></h1>
-      </div>
-      <dl class="breakout-hud" aria-label="游戏数据">
-        <div class="breakout-stat">
-          <dt>得分</dt>
-          <dd data-testid="score">0</dd>
-        </div>
-        <div class="breakout-stat">
-          <dt>生命</dt>
-          <dd data-testid="lives">3</dd>
-        </div>
-        <div class="breakout-stat">
-          <dt>关卡</dt>
-          <dd data-testid="level">1</dd>
-        </div>
-        <div class="breakout-stat">
-          <dt>最高分</dt>
-          <dd data-testid="best">0</dd>
-        </div>
-      </dl>
-    </div>
-
-    <div class="breakout-layout">
-      <div class="breakout-main">
-        <div class="breakout-stage" data-testid="breakout-stage">
-          <div class="breakout-board" data-testid="breakout-board"></div>
-          <div class="breakout-overlay" data-testid="overlay" role="group" aria-labelledby="breakout-overlay-title">
-            <div class="breakout-overlay-card">
-              <p class="panel-kicker" data-testid="overlay-kicker">LOADING</p>
-              <h2 id="breakout-overlay-title" data-testid="overlay-title">正在准备球场</h2>
-              <p class="breakout-overlay-body" data-testid="overlay-body">
-                引擎加载中，马上开始。
-              </p>
-              <p class="breakout-overlay-score" data-testid="overlay-score" hidden></p>
-              <div class="breakout-overlay-actions" data-testid="overlay-actions">
-                <button class="button button--primary" type="button" data-action="primary" disabled>
+/** Action buttons filling the shared overlay's action slot. */
+function breakoutOverlayActionsHtml(): string {
+  return `<button class="button button--primary" type="button" data-action="primary" disabled>
                   开始游戏
                 </button>
                 <button class="button button--ghost" type="button" data-action="run-discard"
-                  data-testid="run-discard" hidden>重新开始</button>
-              </div>
-            </div>
-          </div>
+                  data-testid="run-discard" hidden>重新开始</button>`;
+}
+
+/**
+ * Compose the Breakout page from the shared page-template helpers.
+ *
+ * Only Breakout's own copy, stats, panels and stage/board markup live here;
+ * the page shell, heading, panel cards, overlay skeleton and announcer region
+ * come from `game-view-shared.ts` so every game keeps the same DOM contract.
+ */
+function breakoutViewHtml(): string {
+  return gamePageShellHtml({
+    className: 'breakout-game',
+    testId: 'breakout-game',
+    status: 'loading',
+    headingHtml: gameHeadingHtml({
+      prefix: 'breakout',
+      eyebrow: '2D · 街机 · Canvas 2D',
+      title: '打砖块',
+      englishTitle: 'Breakout',
+      stats: [
+        { label: '得分', value: '0', testId: 'score' },
+        { label: '生命', value: '3', testId: 'lives' },
+        { label: '关卡', value: '1', testId: 'level' },
+        { label: '最高分', value: '0', testId: 'best' },
+      ],
+    }),
+    contentHtml: `<div class="breakout-layout">
+      <div class="breakout-main">
+        <div class="breakout-stage" data-testid="breakout-stage">
+          <div class="breakout-board" data-testid="breakout-board"></div>
+          ${gameOverlayHtml({
+            prefix: 'breakout',
+            kicker: 'LOADING',
+            title: '正在准备球场',
+            body: '引擎加载中，马上开始。',
+            actionsHtml: breakoutOverlayActionsHtml(),
+          })}
         </div>
 
         <p class="breakout-touch-hint" data-testid="touch-hint">
@@ -187,41 +185,43 @@ const VIEW_HTML = `
       </div>
 
       <aside class="breakout-panel" aria-label="操作与状态">
-        <div class="panel-card">
-          <p class="panel-kicker">CONTROLS</p>
-          <h2>操作</h2>
-          <dl class="control-list">
+        ${panelCardHtml({
+          kicker: 'CONTROLS',
+          title: '操作',
+          body: `<dl class="control-list">
             ${breakoutControlsHtml()}
-          </dl>
-        </div>
+          </dl>`,
+        })}
 
-        <div class="panel-card breakout-difficulty" aria-labelledby="breakout-difficulty-title">
-          <p class="panel-kicker">DIFFICULTY</p>
-          <h2 id="breakout-difficulty-title">难度</h2>
-          <div class="breakout-difficulty-selector" data-testid="difficulty-selector"
-            role="group" aria-label="难度"></div>
-        </div>
+        ${panelCardHtml({
+          kicker: 'DIFFICULTY',
+          title: '难度',
+          className: 'breakout-difficulty',
+          titleId: 'breakout-difficulty-title',
+          body: `<div class="breakout-difficulty-selector" data-testid="difficulty-selector"
+            role="group" aria-label="难度"></div>`,
+        })}
 
-        <div class="panel-card">
-          <p class="panel-kicker">STATUS</p>
-          <h2>本局</h2>
-          <p class="breakout-row"><span>状态</span><strong data-testid="status">待开始</strong></p>
+        ${panelCardHtml({
+          kicker: 'STATUS',
+          title: '本局',
+          body: `<p class="breakout-row"><span>状态</span><strong data-testid="status">待开始</strong></p>
           <p class="breakout-row"><span>球速</span><strong data-testid="speed">320</strong></p>
           <p class="breakout-row"><span>剩余砖块</span><strong data-testid="bricks-left">0</strong></p>
           <div class="panel-actions">
             <button class="button button--ghost" type="button" data-action="restart"
               data-testid="restart-button" disabled>重开</button>
-          </div>
-        </div>
+          </div>`,
+        })}
 
         <p class="breakout-hint">
           挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。
         </p>
-        <p class="sr-only" data-testid="announcer" aria-live="polite"></p>
+        ${announcerHtml()}
       </aside>
-    </div>
-  </section>
-`;
+    </div>`,
+  });
+}
 
 /** Debug snapshot: the engine state plus the seed of the round on screen. */
 type BreakoutDebugState = BreakoutSnapshot & { readonly seed: number };
@@ -477,7 +477,7 @@ export async function mountBreakout(
     // restored difficulty while the resume choice is on screen.
     currentDifficulty = pendingResume.difficulty;
   }
-  root.innerHTML = VIEW_HTML;
+  root.innerHTML = breakoutViewHtml();
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="breakout-game"]');
   const difficultySelector = query<HTMLElement>(

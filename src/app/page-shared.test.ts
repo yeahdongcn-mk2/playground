@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pageShared from './page-shared';
 import {
@@ -7,6 +10,7 @@ import {
   buttonMarkup,
   canvasTextAlternative,
   cardMarkup,
+  elementFromMarkup,
   emptyMarkup,
   entryMarkup,
   failure,
@@ -19,10 +23,21 @@ import {
   requireDocument,
   resultLabel,
   sortedEntries,
-  type EntryGuard,
-  type HtmlAttributes,
   type RenderableEntry,
 } from './page-shared';
+
+type TestEntryGuard<T extends RenderableEntry = RenderableEntry> = (
+  entry: RenderableEntry,
+) => entry is T;
+
+type TestAttributes = Readonly<
+  Record<string, string | number | boolean | null | undefined>
+>;
+
+const PAGE_SHARED_SOURCE = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), 'page-shared.ts'),
+  'utf8',
+);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -76,6 +91,79 @@ describe('requireDocument', () => {
     expect(() => requireDocument(undefined, 1 as unknown as string)).toThrow(
       TypeError,
     );
+  });
+});
+
+describe('elementFromMarkup', () => {
+  it('parses shared helper markup into a detached element', () => {
+    const element = elementFromMarkup(
+      document,
+      buttonMarkup({ content: '返回大厅', href: '#/', testId: 'home' }),
+    );
+    expect(element.tagName).toBe('A');
+    expect(element.getAttribute('href')).toBe('#/');
+    expect(element.getAttribute('data-testid')).toBe('home');
+    expect(element.textContent).toBe('返回大厅');
+    expect(element.isConnected).toBe(false);
+    expect(element.ownerDocument).toBe(document);
+  });
+
+  it('keeps the injected document as the ownerDocument', () => {
+    const other = document.implementation.createHTMLDocument('other');
+    const element = elementFromMarkup(
+      other,
+      cardMarkup({ className: 'card', content: '<h1>标题</h1>' }),
+    );
+    expect(element.tagName).toBe('ARTICLE');
+    expect(element.ownerDocument).toBe(other);
+    expect(element.ownerDocument).not.toBe(document);
+    expect(element.isConnected).toBe(false);
+    expect(element.querySelector('h1')?.ownerDocument).toBe(other);
+  });
+
+  it('throws on empty or text-only markup with the default copy', () => {
+    for (const markup of ['', '   ', 'text only']) {
+      expect(() => elementFromMarkup(document, markup)).toThrow(
+        '页面模板为空',
+      );
+    }
+  });
+
+  it('uses a caller-supplied empty-template message', () => {
+    expect(() =>
+      elementFromMarkup(document, '', '战报页面模板为空'),
+    ).toThrow(new Error('战报页面模板为空'));
+    expect(() =>
+      elementFromMarkup(document, '', '成就墙页面模板为空'),
+    ).toThrow('成就墙页面模板为空');
+  });
+
+  it('rejects invalid documents, markup and messages', () => {
+    expect(() => elementFromMarkup(document, 1 as never)).toThrow(TypeError);
+    expect(() => elementFromMarkup({} as Document, '<p>x</p>')).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      elementFromMarkup(
+        { createElement: () => ({}) } as unknown as Document,
+        '<p>x</p>',
+      ),
+    ).toThrow(TypeError);
+    expect(() => elementFromMarkup(document, '<p>x</p>', '')).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      elementFromMarkup(document, '<p>x</p>', 1 as never),
+    ).toThrow(TypeError);
+  });
+
+  it('source guard: never reaches for the global document', () => {
+    const match =
+      /export function elementFromMarkup\([\s\S]*?\n\}/.exec(
+        PAGE_SHARED_SOURCE,
+      );
+    expect(match, 'elementFromMarkup must be exported').not.toBeNull();
+    expect(match?.[0] ?? '').not.toMatch(/\bdocument\./);
   });
 });
 
@@ -202,7 +290,7 @@ describe('buttonMarkup', () => {
       }),
     ).toThrow(TypeError);
     expect(() =>
-      buttonMarkup({ content: 'x', attributes: [] as unknown as HtmlAttributes }),
+      buttonMarkup({ content: 'x', attributes: [] as unknown as TestAttributes }),
     ).toThrow(TypeError);
   });
 });
@@ -629,7 +717,7 @@ describe('isRenderableEntry', () => {
   interface CodedEntry extends RenderableEntry {
     readonly kind: string;
   }
-  const isCodedEntry: EntryGuard<CodedEntry> = (
+  const isCodedEntry: TestEntryGuard<CodedEntry> = (
     entry: RenderableEntry,
   ): entry is CodedEntry =>
     typeof (entry as { readonly kind?: unknown }).kind === 'string';
@@ -673,15 +761,15 @@ describe('isRenderableEntry', () => {
   });
 
   it('rejects a guard that returns a truthy non-boolean', () => {
-    const truthy = (() => 1) as unknown as EntryGuard<RenderableEntry>;
-    const falsy = (() => 0) as unknown as EntryGuard<RenderableEntry>;
+    const truthy = (() => 1) as unknown as TestEntryGuard<RenderableEntry>;
+    const falsy = (() => 0) as unknown as TestEntryGuard<RenderableEntry>;
     expect(isRenderableEntry({ at: 1 }, truthy)).toBe(false);
     expect(isRenderableEntry({ at: 1 }, falsy)).toBe(false);
   });
 
   it('rejects a non-function guard', () => {
     expect(() =>
-      isRenderableEntry({ at: 1 }, 'nope' as unknown as EntryGuard),
+      isRenderableEntry({ at: 1 }, 'nope' as unknown as TestEntryGuard),
     ).toThrow(TypeError);
   });
 });
@@ -690,7 +778,7 @@ describe('sortedEntries', () => {
   interface CodedEntry extends RenderableEntry {
     readonly kind: string;
   }
-  const isCodedEntry: EntryGuard<CodedEntry> = (
+  const isCodedEntry: TestEntryGuard<CodedEntry> = (
     entry: RenderableEntry,
   ): entry is CodedEntry =>
     typeof (entry as { readonly kind?: unknown }).kind === 'string';
@@ -752,7 +840,7 @@ describe('sortedEntries', () => {
         throw new Error('boom');
       }
       return entry.at === 1;
-    }) as EntryGuard<CodedEntry>;
+    }) as TestEntryGuard<CodedEntry>;
     expect(
       sortedEntries(
         source<readonly unknown[]>([
@@ -763,7 +851,7 @@ describe('sortedEntries', () => {
         { validate: throwingGuard },
       ),
     ).toEqual([{ at: 1, kind: 'a' }]);
-    const nonBooleanGuard = (() => 'yes') as unknown as EntryGuard<CodedEntry>;
+    const nonBooleanGuard = (() => 'yes') as unknown as TestEntryGuard<CodedEntry>;
     expect(
       sortedEntries(source<readonly unknown[]>([{ at: 1, kind: 'a' }]), {
         validate: nonBooleanGuard,
@@ -1173,6 +1261,7 @@ describe('export surface', () => {
       'buttonMarkup',
       'canvasTextAlternative',
       'cardMarkup',
+      'elementFromMarkup',
       'emptyMarkup',
       'entryMarkup',
       'failure',
