@@ -309,6 +309,9 @@ describe('achievements page next badge', () => {
     const label = next.getAttribute('aria-label') ?? '';
 
     expect(nextAchievement(fullyUnlockedProgress())).toBeNull();
+    expect(next.className).toBe(
+      'achievements-page__next achievements-page__next--complete',
+    );
     expect(next.getAttribute('data-state')).toBe('complete');
     expect(next.textContent).toContain('18 枚徽章已全部解锁');
     expect(label).toContain('18 枚徽章已全部解锁');
