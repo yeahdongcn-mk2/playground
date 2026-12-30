@@ -915,6 +915,7 @@ export function connectGamepadView(
     detached = true;
     signal?.removeEventListener('abort', detach);
     unsubscribe?.();
+    unsubscribe = undefined;
     dispose();
   };
   if (signal?.aborted) {

@@ -109,8 +109,10 @@ export function debugEnabled(): boolean {
  *
  * Views that need one or more query parameters can gate and parse in one call
  * instead of repeating `debugEnabled() ? debugParams() : ...` at each seam.
- * A missing debug flag and an absent hash query both yield `null`, while an
- * enabled mount keeps the {@link debugParams} hash-then-search precedence.
+ * Outside debug mode it returns `null`. In debug mode — always true on the dev
+ * server — it returns {@link debugParams} even without a `debug` flag or hash
+ * query, so callers still check for the parameters they need. The parsed query
+ * keeps the {@link debugParams} hash-then-search precedence.
  */
 export function debugQuery(): URLSearchParams | null {
   return debugEnabled() ? debugParams() : null;

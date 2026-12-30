@@ -218,6 +218,8 @@ describe('debugQuery', () => {
     expect(debugQuery()?.has('debug')).toBe(true);
 
     vi.stubEnv('DEV', true);
+    window.history.replaceState(null, '', '/#/games/2048');
+    expect(debugQuery()).toEqual(new URLSearchParams());
     window.history.replaceState(null, '', '/#/games/2048?seed=dev');
     expect(debugQuery()?.get('seed')).toBe('dev');
   });
