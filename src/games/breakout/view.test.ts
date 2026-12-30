@@ -5461,17 +5461,17 @@ describe('breakout shared view skeleton wiring', () => {
     }
     for (const name of [
       'createMountSignal',
-      'debugQuery',
       'installDebugApi',
       'resolveDebugInt',
-      'resolveDebugSeed',
       'resolveOpeningSeed',
     ]) {
       expect(viewSource).toMatch(
         new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./view-runtime';`),
       );
     }
-    expect(viewSource).toContain("resolveDebugSeed(debugQuery()?.get('seed'))");
+    expect(viewSource).toMatch(
+      /debugEnabled\(\)\s*\?\s*resolveDebugInt\(debugParams\(\)\.get\('seed'\), 0, 0xffff_ffff\)\s*:\s*undefined/,
+    );
     expect(viewSource).toContain(
       "'button button--ghost breakout-difficulty__button'",
     );

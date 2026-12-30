@@ -253,6 +253,7 @@ describe('resolveDebugInt', () => {
   it('rejects absent, blank, non-integer and out-of-range tokens', () => {
     for (const raw of [
       null,
+      undefined,
       '',
       '   ',
       'abc',
@@ -280,6 +281,7 @@ describe('resolveDebugSeed', () => {
     expect(resolveDebugSeed('-1')).toBeUndefined();
     expect(resolveDebugSeed('1.5')).toBeUndefined();
     expect(resolveDebugSeed(null)).toBeUndefined();
+    expect(resolveDebugSeed(undefined)).toBeUndefined();
     expect(resolveDebugSeed('')).toBeUndefined();
   });
 });
@@ -293,6 +295,7 @@ describe('resolveDebugTicks', () => {
     expect(resolveDebugTicks('-1')).toBeUndefined();
     expect(resolveDebugTicks('1.5')).toBeUndefined();
     expect(resolveDebugTicks(null)).toBeUndefined();
+    expect(resolveDebugTicks(undefined)).toBeUndefined();
     expect(resolveDebugTicks('')).toBeUndefined();
   });
 });
@@ -307,7 +310,16 @@ describe('resolveDebugSeedOrDefault', () => {
   });
 
   it('falls back for absent, blank and non-finite values', () => {
-    for (const raw of [null, '', '   ', 'abc', 'Infinity', '-Infinity', 'NaN']) {
+    for (const raw of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'abc',
+      'Infinity',
+      '-Infinity',
+      'NaN',
+    ]) {
       expect(resolveDebugSeedOrDefault(raw, 1), String(raw)).toBe(1);
     }
     expect(resolveDebugSeedOrDefault('Infinity', 42)).toBe(42);
