@@ -487,7 +487,95 @@ describe('settlement actions', () => {
     expect(overlayActions.children).toHaveLength(0);
   });
 
-  it('isolates throwing custom factories and still settles the remaining actions', () => {
+  it('keeps the shared save fallback and drops only recoverable extra-action errors', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const classified: unknown[] = [];
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      '1970-01-03',
+      null,
+      {
+        createSaveAction: () => {
+          throw new Error('save action failed');
+        },
+        createExtraActions: () => {
+          throw new RangeError('recording limit');
+        },
+        isRecoverableExtraActionError: (error) => {
+          classified.push(error);
+          return error instanceof RangeError;
+        },
+      },
+    );
+
+    expect(() =>
+      ensure(SETTLED_STATE, 1, { difficulty: 'normal' }),
+    ).not.toThrow();
+
+    expect(classified).toHaveLength(1);
+    expect(classified[0]).toBeInstanceOf(RangeError);
+    expect(
+      overlayActions.querySelector('[data-testid="report-save-action"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="achievement-feedback"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="challenge-action"]'),
+    ).not.toBeNull();
+    expect(overlayActions.querySelector('.custom-extra')).toBeNull();
+    expect(createReportHistory(storage).list()).toHaveLength(1);
+    expect(createDailyRecords(storage).list()).toHaveLength(1);
+
+    ensure(SETTLED_STATE, 1, { difficulty: 'normal' });
+    expect(createReportHistory(storage).list()).toHaveLength(1);
+
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
+
+  it('propagates unexpected extra-action errors after preserving report and daily writes', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      '1970-01-03',
+      null,
+      {
+        createExtraActions: () => {
+          throw new Error('extra action failed');
+        },
+        isRecoverableExtraActionError: (error) => error instanceof RangeError,
+      },
+    );
+
+    expect(() =>
+      ensure(SETTLED_STATE, 1, { difficulty: 'normal' }),
+    ).toThrow('extra action failed');
+
+    expect(createReportHistory(storage).list()).toHaveLength(1);
+    expect(createDailyRecords(storage).list()).toHaveLength(1);
+
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
+
+  it('propagates extra-action errors when the view declares no recoverable policy', () => {
     const store = new MemoryStore();
     seedAchievements(store);
     const storage = service(store);
@@ -502,31 +590,15 @@ describe('settlement actions', () => {
       null,
       null,
       {
-        createSaveAction: () => {
-          throw new Error('save action failed');
-        },
         createExtraActions: () => {
-          throw new Error('extra action failed');
+          throw new RangeError('no policy declared');
         },
       },
     );
 
     expect(() =>
       ensure(SETTLED_STATE, 1, { difficulty: 'normal' }),
-    ).not.toThrow();
-
-    expect(
-      overlayActions.querySelector('[data-testid="report-save-action"]'),
-    ).not.toBeNull();
-    expect(
-      overlayActions.querySelector('[data-testid="achievement-feedback"]'),
-    ).not.toBeNull();
-    expect(
-      overlayActions.querySelector('[data-testid="challenge-action"]'),
-    ).not.toBeNull();
-    expect(createReportHistory(storage).list()).toHaveLength(1);
-
-    ensure(SETTLED_STATE, 1, { difficulty: 'normal' });
+    ).toThrow('no policy declared');
     expect(createReportHistory(storage).list()).toHaveLength(1);
 
     clear();
@@ -1345,6 +1417,48 @@ describe('gamepad view helper', () => {
       ['right', 1, 'press'],
       ['right', 1, 'release'],
       ['primary', 1, 'press'],
+    ]);
+    dispose();
+  });
+
+  it('keeps the owner when a press is rejected and updates it only for accepted presses', () => {
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    const events: Array<readonly [GamepadAction, number, string]> = [];
+    let reject = 1;
+    const [, handleEvent, dispose] = createGamepadView(
+      anchor,
+      'game-hint',
+      null,
+      (action, index, phase) => {
+        events.push([action, index, phase]);
+        if (phase === 'press' && index === reject) {
+          return false;
+        }
+        return undefined;
+      },
+      { phases: ['press', 'release'] },
+    );
+
+    // Controller 1's press is rejected, so controller 0 keeps ownership and
+    // its release is still delivered even after controller 1 released.
+    handleEvent(actionEvent('primary', 'press', 0));
+    handleEvent(actionEvent('primary', 'press', 1));
+    handleEvent(actionEvent('primary', 'release', 1));
+    handleEvent(actionEvent('primary', 'release', 0));
+
+    // An accepted press updates ownership; the old owner's release is ignored.
+    reject = -1;
+    handleEvent(actionEvent('primary', 'press', 1));
+    handleEvent(actionEvent('primary', 'release', 0));
+    handleEvent(actionEvent('primary', 'release', 1));
+
+    expect(events).toEqual([
+      ['primary', 0, 'press'],
+      ['primary', 1, 'press'],
+      ['primary', 0, 'release'],
+      ['primary', 1, 'press'],
+      ['primary', 1, 'release'],
     ]);
     dispose();
   });
