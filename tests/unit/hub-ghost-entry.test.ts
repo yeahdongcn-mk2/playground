@@ -274,8 +274,9 @@ describe('hub local ghost entry', () => {
     // The shared replay codec validates the run first; an entry with an
     // invalid elapsedMs is omitted like any other unencodable run, so the
     // duration formatter never receives it and no dead replay control is
-    // painted. This pins the invalid-input behavior the hub keeps through the
-    // shared `formatDuration` helper.
+    // painted. This pins the codec rejection path and whole-block omission;
+    // the shared `formatDuration` fallback for invalid input is covered by
+    // src/app/page-shared.test.ts.
     for (const elapsedMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
       const entry: GhostLedgerEntry = {
         ...NEWER_ENTRY,
