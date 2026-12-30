@@ -80,26 +80,6 @@ function byTestId<T extends HTMLElement = HTMLElement>(
   return element;
 }
 
-/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
-function sharedPageImports(source: string): string[] {
-  const names: string[] = [];
-  for (const match of source.matchAll(
-    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
-  )) {
-    for (const entry of match[1]?.split(',') ?? []) {
-      const name = entry
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-        ?.trim();
-      if (name !== undefined && name.length > 0) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
-}
-
 function inputByTestId(testId: string): HTMLInputElement {
   return byTestId<HTMLInputElement>(document, testId);
 }
@@ -817,8 +797,7 @@ describe('settings page boundaries', () => {
     expect(PAGE_SOURCE).toMatch(/^import '\.\/settings-page\.css';$/m);
   });
 
-  it('reuses the shared document, card, button and live-region helpers', () => {
-    const imports = sharedPageImports(PAGE_SOURCE);
+  it('calls the shared document, card, button and live-region helpers', () => {
     for (const helper of [
       'requireDocument',
       'cardMarkup',
@@ -826,9 +805,6 @@ describe('settings page boundaries', () => {
       'liveRegionMarkup',
       'announceStatus',
     ]) {
-      expect(imports, `settings-page should import shared ${helper}`).toContain(
-        helper,
-      );
       expect(
         PAGE_SOURCE,
         `settings-page should call shared ${helper}`,

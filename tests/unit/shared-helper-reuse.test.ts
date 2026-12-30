@@ -181,6 +181,20 @@ describe('shared app and scene reuse', () => {
         ],
       ],
       ['src/app/achievements-page.ts', ['requireDocument']],
+      [
+        'src/app/about-page.ts',
+        ['requireDocument', 'cardMarkup', 'buttonMarkup'],
+      ],
+      [
+        'src/app/settings-page.ts',
+        [
+          'requireDocument',
+          'cardMarkup',
+          'buttonMarkup',
+          'liveRegionMarkup',
+          'announceStatus',
+        ],
+      ],
     ];
     for (const [path, helpers] of expectations) {
       const source = read(path);
