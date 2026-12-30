@@ -779,6 +779,8 @@ describe('ghost wall shared page helpers', () => {
       'listMarkup',
       'emptyMarkup',
       'actionsMarkup',
+      'buttonMarkup',
+      'cardMarkup',
       'liveRegionMarkup',
       'announceStatus',
     ]) {
@@ -799,6 +801,76 @@ describe('ghost wall shared page helpers', () => {
     expect(PAGE_SOURCE).not.toMatch(
       /\b(?:function|const|let|var)\s+isRenderableEntry\b/,
     );
+  });
+
+  it('keeps no hand-written button, action-group or confirmation templates', () => {
+    expect(PAGE_SOURCE).not.toContain('class="button');
+    expect(PAGE_SOURCE).not.toContain('<button');
+    expect(PAGE_SOURCE).not.toContain('<div class="ghosts-page__confirm');
+    expect(PAGE_SOURCE).not.toContain(
+      '<div class="ghosts-page__confirm-actions"',
+    );
+  });
+
+  it('renders every ghost wall control with its shared markup and attributes', () => {
+    const empty = renderFromStore(new MemoryStore());
+    const start = byTestId<HTMLAnchorElement>(empty.element, 'ghosts-start');
+    expect(start.className).toBe('button button--primary');
+    expect(start.getAttribute('href')).toBe('#/games/zhen-sha');
+    expect(start.textContent).toBe('去镇煞打一局');
+    const emptyHome = byTestId<HTMLAnchorElement>(empty.element, 'ghosts-home');
+    expect(emptyHome.className).toBe('button button--ghost');
+    expect(emptyHome.getAttribute('href')).toBe('#/');
+    expect(emptyHome.textContent).toBe('返回大厅');
+
+    const store = new MemoryStore();
+    seedLedger(store, [makeEntry(NOW, makeRun({ seed: 91 }))]);
+    const page = renderFromStore(store);
+    mount(page);
+    const clear = byTestId<HTMLButtonElement>(page.element, 'ghosts-clear');
+    expect(clear.className).toBe('button button--ghost');
+    expect(clear.type).toBe('button');
+    expect(clear.textContent).toBe('清空幽灵墙');
+    expect(clear.getAttribute('aria-expanded')).toBe('false');
+    const listHome = byTestId<HTMLAnchorElement>(page.element, 'ghosts-home');
+    expect(listHome.className).toBe('button button--ghost');
+    expect(listHome.getAttribute('href')).toBe('#/');
+
+    clear.click();
+    const confirm = byTestId<HTMLDivElement>(
+      page.element,
+      'ghosts-clear-confirm',
+    );
+    expect(confirm.className).toBe('ghosts-page__confirm');
+    expect(confirm.id).toBe('ghosts-clear-confirm');
+    expect(confirm.tabIndex).toBe(-1);
+    expect(confirm.getAttribute('role')).toBe('group');
+    expect(confirm.getAttribute('aria-labelledby')).toBe(
+      'ghosts-clear-confirm-title',
+    );
+    expect(confirm.getAttribute('aria-describedby')).toBe(
+      'ghosts-clear-confirm-text',
+    );
+    const yes = byTestId<HTMLButtonElement>(
+      page.element,
+      'ghosts-clear-confirm-yes',
+    );
+    expect(yes.className).toBe('button button--primary');
+    expect(yes.type).toBe('button');
+    expect(yes.textContent).toBe('确认清空');
+    const cancel = byTestId<HTMLButtonElement>(
+      page.element,
+      'ghosts-clear-cancel',
+    );
+    expect(cancel.className).toBe('button button--ghost');
+    expect(cancel.type).toBe('button');
+    expect(cancel.textContent).toBe('取消');
+    const confirmActions = confirm.querySelector(
+      '.ghosts-page__confirm-actions',
+    );
+    expect(confirmActions?.children).toHaveLength(2);
+    expect(confirmActions?.children[0]).toBe(yes);
+    expect(confirmActions?.children[1]).toBe(cancel);
   });
 
   it('keeps report-only statuses unknown while delegating labels to the shared helper', () => {
