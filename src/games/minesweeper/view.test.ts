@@ -1252,6 +1252,16 @@ describe('minesweeper debug query boundaries', () => {
         services,
         `#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=${token}&mines=0,0`,
       );
+      // A blank or unknown safeFirst token only falls back for that field: the
+      // valid rows/cols/mineCount board must survive instead of collapsing to
+      // the default beginner board.
+      const state = gameState();
+      expect(
+        { rows: state.rows, cols: state.cols, mines: state.mineCount },
+        token,
+      ).toEqual({ rows: 5, cols: 5, mines: 1 });
+      expect(textOf(root, 'remaining-mines'), token).toBe('1');
+      expect(root.querySelectorAll('[data-cell]'), token).toHaveLength(25);
       clickCell(root, MINE_ROW, MINE_COL);
       expect(statusOf(root), token).toBe('playing');
       mounted?.handle.destroy();
@@ -1266,6 +1276,67 @@ describe('minesweeper debug query boundaries', () => {
     );
     clickCell(root, MINE_ROW, MINE_COL);
     expect(statusOf(root)).toBe('lost');
+  });
+
+  async function plantedMines(hash: string): Promise<string[]> {
+    const { services } = createServices();
+    const root = await mount(services, hash);
+    clickCell(root, 4, 4);
+    expect(statusOf(root)).toBe('playing');
+    const mines = mineCells(gameState());
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    return mines;
+  }
+
+  it('locks shared integer parsing for whitespace and non-decimal mine tokens', async () => {
+    const base =
+      '#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=3&safeFirst=0';
+    expect(
+      await plantedMines(`${base}&mines=0,0;%201%20,%201%20;1,2`),
+    ).toEqual(['0,0', '1,1', '1,2']);
+    // `resolveDebugInt` parses with `Number()`, so explicit plus signs,
+    // hexadecimal numerals and scientific notation are valid integer tokens.
+    expect(await plantedMines(`${base}&mines=%2B0,0;1,0x1;1e0,2`)).toEqual([
+      '0,0',
+      '1,1',
+      '1,2',
+    ]);
+  });
+
+  it('rejects blank, malformed, out-of-range and duplicate mine layouts as a whole', async () => {
+    const oneMine =
+      '#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=0';
+    // Without a fixed layout the seeded board plants (3,0) for seed 1.
+    const randomOne = ['3,0'];
+    expect(await plantedMines(oneMine)).toEqual(randomOne);
+    for (const layout of [
+      '',
+      '0,',
+      ',0',
+      '0',
+      '0,1.5',
+      '0,5',
+      '0,0,0',
+      '0,0;0,1',
+    ]) {
+      expect(
+        await plantedMines(`${oneMine}&mines=${layout}`),
+        layout,
+      ).toEqual(randomOne);
+    }
+
+    const twoMines =
+      '#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=2&safeFirst=0';
+    const randomTwo = await plantedMines(twoMines);
+    expect(randomTwo).toEqual(['0,0', '3,0']);
+    for (const layout of ['0,0;0,0', '0,0', '0,5;0,0']) {
+      expect(
+        await plantedMines(`${twoMines}&mines=${layout}`),
+        layout,
+      ).toEqual(randomTwo);
+    }
   });
 
   it('keeps the documented debug seed 1 for a blank seed token', async () => {
