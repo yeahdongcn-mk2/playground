@@ -11,16 +11,23 @@ import {
 } from '../../share/keyboard-controls';
 import type { ReportCard } from '../../share/report-card';
 import {
+  announcerHtml,
+  connectGamepadView,
   createGamepadView,
   createResumeController,
   createSettlementActions,
+  gameHeadingHtml,
+  gameOverlayHtml,
+  gamePageShellHtml,
+  panelCardHtml,
   syncDifficultySelector,
 } from '../game-view-shared';
 import {
   abortError,
+  createMountSignal,
   debugEnabled,
   debugParams,
-  debugWindow,
+  installDebugApi,
   resolveDebugInt,
   resolveOpeningSeed,
 } from '../view-runtime';
@@ -126,71 +133,7 @@ function keyboardHelpHtml(testId: string): string {
 
 /** Render the shell for one board configuration; the board itself is rebuilt later. */
 function viewHtml(config: Readonly<MinesweeperConfig>): string {
-  return `
-  <section class="minesweeper-game" data-testid="minesweeper-game" data-status="ready">
-    <div class="game-heading">
-      <a class="back-link" href="#/">
-        <span aria-hidden="true">←</span> 返回大厅
-      </a>
-      <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> DOM · 益智 · 经典</p>
-        <h1>扫雷 <span>Minesweeper</span></h1>
-      </div>
-      <dl class="minesweeper-hud" aria-label="游戏数据">
-        <div class="minesweeper-stat">
-          <dt>剩余雷数</dt>
-          <dd data-testid="remaining-mines">${config.mines}</dd>
-        </div>
-        <div class="minesweeper-stat">
-          <dt>用时</dt>
-          <dd data-testid="timer">0:00</dd>
-        </div>
-        <div class="minesweeper-stat">
-          <dt>状态</dt>
-          <dd data-testid="status">待开始</dd>
-        </div>
-      </dl>
-    </div>
-
-    <div class="minesweeper-layout">
-      <div class="minesweeper-main">
-        <div class="minesweeper-stage" data-testid="minesweeper-stage">
-          <div class="minesweeper-board" data-testid="minesweeper-board" role="group"
-            aria-label="${config.rows} × ${config.cols} 扫雷棋盘"></div>
-          <div class="minesweeper-overlay" data-testid="overlay" role="group"
-            aria-labelledby="minesweeper-overlay-title" hidden>
-            <div class="minesweeper-overlay-card">
-              <p class="panel-kicker" data-testid="overlay-kicker">RESULT</p>
-              <h2 id="minesweeper-overlay-title" data-testid="overlay-title">棋局结束</h2>
-              <p class="minesweeper-overlay-body" data-testid="overlay-body">点击「再来一局」重新开始。</p>
-              <div class="minesweeper-overlay-actions" data-testid="overlay-actions">
-                <button class="button button--primary" type="button" data-action="restart"
-                  data-testid="overlay-primary">再来一局</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <p class="minesweeper-board-size-warning" data-testid="board-size-warning"
-          role="status">
-          大棋盘在窄屏下按比例缩小，≥36px 的触控目标只对 9×9 保证；建议横屏或改用更小的棋盘。
-        </p>
-        <p class="minesweeper-hint minesweeper-pointer-hint">
-          左键翻开格子，右键插旗标记地雷。第一次翻开总是安全的，雷区在第一次翻开后生成。
-        </p>
-        <p class="minesweeper-touch-hint" data-testid="touch-hint">
-          轻点翻开格子，长按约 0.5 秒插旗 / 取消旗。长按期间移动或滚动会取消，不会误触。
-        </p>
-        <div class="minesweeper-touch-actions">
-          <button class="button button--ghost" type="button" data-action="restart"
-            data-testid="mobile-restart-button">重开</button>
-        </div>
-      </div>
-
-      <aside class="minesweeper-panel" aria-label="操作与状态">
-        <div class="panel-card">
-          <p class="panel-kicker">CONTROLS</p>
-          <h2>操作</h2>
-          <dl class="control-list">
+  const controlsBody = `<dl class="control-list">
             <div>
               <dt><span class="pointer-glyph" aria-hidden="true"></span> 左键</dt>
               <dd>翻开格子</dd>
@@ -199,24 +142,14 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
             <div><dt>触屏</dt><dd>轻点翻开 / 长按插旗</dd></div>
             <div><dt>按钮</dt><dd>重开 / 返回大厅</dd></div>
           </dl>
-          ${keyboardHelpHtml('keyboard-help-controls')}
-        </div>
-
-        <div class="panel-card">
-          <p class="panel-kicker">STATUS</p>
-          <h2>本局</h2>
-          <p class="minesweeper-summary"><span>已插旗</span><strong data-testid="flag-count">0</strong></p>
+          ${keyboardHelpHtml('keyboard-help-controls')}`;
+  const statusBody = `<p class="minesweeper-summary"><span>已插旗</span><strong data-testid="flag-count">0</strong></p>
           <p class="minesweeper-summary"><span>棋盘</span><strong data-testid="board-summary">${config.rows} × ${config.cols} · ${config.mines} 雷</strong></p>
           <div class="panel-actions">
             <button class="button button--ghost" type="button" data-action="restart"
               data-testid="restart-button">重开</button>
-          </div>
-        </div>
-
-        <div class="panel-card minesweeper-difficulty" aria-labelledby="minesweeper-difficulty-title">
-          <p class="panel-kicker">DIFFICULTY</p>
-          <h2 id="minesweeper-difficulty-title">难度</h2>
-          <div class="minesweeper-presets" role="group" aria-label="预设难度"
+          </div>`;
+  const difficultyBody = `<div class="minesweeper-presets" role="group" aria-label="预设难度"
             data-testid="difficulty-presets">
             ${difficultyPresetButtonsHtml(config)}
           </div>
@@ -247,14 +180,8 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
             <p class="minesweeper-error" id="minesweeper-difficulty-error" role="alert"
               data-testid="difficulty-error" hidden></p>
           </form>
-          ${keyboardHelpHtml('keyboard-help-difficulty')}
-        </div>
-
-        <div class="panel-card minesweeper-scores" data-testid="scores-panel"
-          aria-labelledby="minesweeper-scores-title">
-          <p class="panel-kicker">BEST TIMES</p>
-          <h2 id="minesweeper-scores-title">最高用时</h2>
-          <p class="minesweeper-scores-empty" data-testid="scores-empty">还没有记录</p>
+          ${keyboardHelpHtml('keyboard-help-difficulty')}`;
+  const scoresBody = `<p class="minesweeper-scores-empty" data-testid="scores-empty">还没有记录</p>
           <dl class="minesweeper-scores-list" data-testid="scores-presets" hidden>
             ${scorePresetRowsHtml()}
           </dl>
@@ -266,15 +193,90 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
               data-action="clear-scores" data-testid="clear-scores-button"
               aria-label="清空记录">清空记录</button>
           </div>
-          ${keyboardHelpHtml('keyboard-help-scores')}
+          ${keyboardHelpHtml('keyboard-help-scores')}`;
+  const contentHtml = `<div class="minesweeper-layout">
+      <div class="minesweeper-main">
+        <div class="minesweeper-stage" data-testid="minesweeper-stage">
+          <div class="minesweeper-board" data-testid="minesweeper-board" role="group"
+            aria-label="${config.rows} × ${config.cols} 扫雷棋盘"></div>
+          ${gameOverlayHtml({
+            prefix: 'minesweeper',
+            kicker: 'RESULT',
+            title: '棋局结束',
+            body: '点击「再来一局」重新开始。',
+            actionsHtml: `<button class="button button--primary" type="button" data-action="restart"
+                  data-testid="overlay-primary">再来一局</button>`,
+            hidden: true,
+            showScore: false,
+          })}
         </div>
+        <p class="minesweeper-board-size-warning" data-testid="board-size-warning"
+          role="status">
+          大棋盘在窄屏下按比例缩小，≥36px 的触控目标只对 9×9 保证；建议横屏或改用更小的棋盘。
+        </p>
+        <p class="minesweeper-hint minesweeper-pointer-hint">
+          左键翻开格子，右键插旗标记地雷。第一次翻开总是安全的，雷区在第一次翻开后生成。
+        </p>
+        <p class="minesweeper-touch-hint" data-testid="touch-hint">
+          轻点翻开格子，长按约 0.5 秒插旗 / 取消旗。长按期间移动或滚动会取消，不会误触。
+        </p>
+        <div class="minesweeper-touch-actions">
+          <button class="button button--ghost" type="button" data-action="restart"
+            data-testid="mobile-restart-button">重开</button>
+        </div>
+      </div>
+
+      <aside class="minesweeper-panel" aria-label="操作与状态">
+        ${panelCardHtml({
+          kicker: 'CONTROLS',
+          title: '操作',
+          body: controlsBody,
+        })}
+
+        ${panelCardHtml({
+          kicker: 'STATUS',
+          title: '本局',
+          body: statusBody,
+        })}
+
+        ${panelCardHtml({
+          kicker: 'DIFFICULTY',
+          title: '难度',
+          body: difficultyBody,
+          className: 'minesweeper-difficulty',
+          titleId: 'minesweeper-difficulty-title',
+        })}
+
+        ${panelCardHtml({
+          kicker: 'BEST TIMES',
+          title: '最高用时',
+          body: scoresBody,
+          className: 'minesweeper-scores',
+          titleId: 'minesweeper-scores-title',
+          testId: 'scores-panel',
+        })}
 
         <p class="minesweeper-hint">全部安全格翻开即获胜；插旗数量可以超过雷数，剩余雷数会随之变为负数。</p>
-        <p class="sr-only" data-testid="announcer" aria-live="polite"></p>
+        ${announcerHtml()}
       </aside>
-    </div>
-  </section>
-`;
+    </div>`;
+  return gamePageShellHtml({
+    className: 'minesweeper-game',
+    testId: 'minesweeper-game',
+    status: 'ready',
+    headingHtml: gameHeadingHtml({
+      prefix: 'minesweeper',
+      eyebrow: 'DOM · 益智 · 经典',
+      title: '扫雷',
+      englishTitle: 'Minesweeper',
+      stats: [
+        { label: '剩余雷数', value: String(config.mines), testId: 'remaining-mines' },
+        { label: '用时', value: '0:00', testId: 'timer' },
+        { label: '状态', value: '待开始', testId: 'status' },
+      ],
+    }),
+    contentHtml,
+  });
 }
 
 /** Build the row-major button grid for one board configuration. */
@@ -645,16 +647,7 @@ export async function mountMinesweeper(
   }));
   const scores = createMinesweeperScores(services.storage);
 
-  const controller = new AbortController();
-  const listenerSignal = controller.signal;
-  const onMountAbort = (): void => {
-    // Route teardown aborts the mount signal before (or alongside) destroy,
-    // so the gamepad subscription ends on that path without a second abort
-    // listener on the listener signal.
-    cleanupGamepad();
-    controller.abort();
-  };
-  mountSignal.addEventListener('abort', onMountAbort, { once: true });
+  const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);
 
   let clock: number | null = null;
   let lastTickAt = 0;
@@ -1871,13 +1864,6 @@ export async function mountMinesweeper(
   window.addEventListener('pagehide', onPageHide);
 
   let destroyed = false;
-  let unsubscribeGamepad: (() => void) | null = null;
-
-  function cleanupGamepad(): void {
-    unsubscribeGamepad?.();
-    unsubscribeGamepad = null;
-    disposeGamepadView();
-  }
 
   function applyGamepadAction(action: GamepadAction): void {
     if (resumePending) {
@@ -1917,39 +1903,36 @@ export async function mountMinesweeper(
   // Shared gamepad view: the single connection hint appended to the controls
   // card while any controller is connected, plus press / tap routing. `tap`
   // keeps the tap-only service fallback, while a press/tap pair still fires
-  // once. The view keeps its one-line gameId subscription and abort cleanup.
-  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] = createGamepadView(
-    controlsCard,
-    'minesweeper-hint',
-    gamepadHintFor('minesweeper'),
-    applyGamepadAction,
-    { hintPlacement: 'append', tap: true },
+  // once. connectGamepadView owns the gameId subscription, the initial hint
+  // sync and the signal cleanup; leaving the route aborts listenerSignal, which
+  // stops gamepad input even before the shell finishes tearing the view down.
+  connectGamepadView(
+    createGamepadView(
+      controlsCard,
+      'minesweeper-hint',
+      gamepadHintFor('minesweeper'),
+      applyGamepadAction,
+      { hintPlacement: 'append', tap: true },
+    ),
+    services.gamepad,
+    'minesweeper',
+    listenerSignal,
   );
 
-  const gamepad = services.gamepad;
-  if (gamepad !== undefined) {
-    unsubscribeGamepad = gamepad.subscribe(onGamepadEvent, {
-      gameId: 'minesweeper',
-    });
-    syncGamepadHint(gamepad.connectedIndices().length > 0);
-  }
-
-  const debug = debugWindow<MinesweeperDebugApi>();
+  let uninstallDebugApi: (() => void) | undefined;
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
-    cleanupGamepad();
+    disposeListenerSignal();
     // Leaving the route flushes the latest elapsed state; settled, ready and
     // prompt-blocked rounds are no-ops inside persistRun.
     persistRun(true);
-    // The board and restart listeners are signal-bound; the clock and the
-    // mountSignal bridge are not, so both are released explicitly here.
+    // The board and restart listeners are signal-bound; these document/window
+    // listeners are still bound manually, so release them explicitly here.
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('pagehide', onPageHide);
-    mountSignal.removeEventListener('abort', onMountAbort);
-    controller.abort();
     cancelTouchGesture();
     // No further click can reach this mount; drop any pending suppression
     // tokens and the pointer liveness they consult.
@@ -1959,20 +1942,17 @@ export async function mountMinesweeper(
     // The mount may be detached without its root being removed immediately, so
     // a finished game's settlement actions must not survive `destroy`.
     clearSettlementActions();
-    const api = debug.__playground;
-    if (api?.gameId === 'minesweeper' && api.destroy === destroy) {
-      delete debug.__playground;
-    }
+    uninstallDebugApi?.();
   };
 
   if (debugEnabled()) {
-    debug.__playground = {
+    uninstallDebugApi = installDebugApi<MinesweeperDebugApi>({
       gameId: 'minesweeper',
       getState: () => engine.state,
       setConfig: (config) => applyConfig(config),
       sync,
       destroy,
-    };
+    });
   }
 
   sync();

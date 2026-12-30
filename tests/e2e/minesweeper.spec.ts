@@ -491,8 +491,9 @@ test.describe('minesweeper gameplay', () => {
     expect(await listenerCount(page, 'board', 'click')).toBe(1);
     expect(await listenerCount(page, 'board', 'contextmenu')).toBe(1);
     expect(await activeIntervalCount(page)).toBe(0);
-    // The view bridges the mount signal onto its own listener AbortController.
-    expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
+    // The view registers two bounded abort listeners: the mount-signal bridge
+    // and the gamepad view subscription.
+    expect(await abortListenerCount(page)).toBe(baselineAbort + 2);
 
     await cellLocator(page, LOSS_SAFE_CLICK.row, LOSS_SAFE_CLICK.col).click();
     await expect(page.getByTestId('status')).toHaveText('进行中');
@@ -506,7 +507,7 @@ test.describe('minesweeper gameplay', () => {
     await expect.poll(() => listenerCount(page, 'board', 'click')).toBe(0);
     await expect.poll(() => listenerCount(page, 'board', 'contextmenu')).toBe(0);
     expect(await listenerCount(page, 'window', 'keydown')).toBe(baselineKeydown);
-    // The mount-signal bridge is removed explicitly, and the debug seam is gone.
+    // Both abort listeners are released explicitly, and the debug seam is gone.
     await expect.poll(() => abortListenerCount(page)).toBe(baselineAbort);
     await expectNoDebugSeam(page);
 
@@ -518,7 +519,8 @@ test.describe('minesweeper gameplay', () => {
     // the resume prompt first; discard it to start the second clean round.
     await discardResumePromptIfPresent(page);
     await trackProbeTarget(page, 'board', '[data-testid="minesweeper-board"]');
-    expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
+    // A fresh mount registers the same two bounded abort listeners.
+    expect(await abortListenerCount(page)).toBe(baselineAbort + 2);
     await cellLocator(page, LOSS_SAFE_CLICK.row, LOSS_SAFE_CLICK.col).click();
     await expect(page.getByTestId('status')).toHaveText('进行中');
     expect(await activeIntervalCount(page)).toBe(1);

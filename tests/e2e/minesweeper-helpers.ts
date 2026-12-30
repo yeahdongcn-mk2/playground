@@ -705,8 +705,10 @@ interface AbortProbeWindow {
 
 /**
  * Track active `abort` listeners added to `AbortSignal` instances. The view
- * registers one on the mount signal and must remove it on destroy; the shared
- * listener probe cannot identify a transient signal by selector.
+ * registers two bounded listeners on mount — one bridging the mount signal to
+ * its listener signal and one for the gamepad view subscription — and must
+ * release both on destroy; the shared listener probe cannot identify a
+ * transient signal by selector.
  *
  * Install this after `installListenerProbe`: it layers on the current
  * `addEventListener`, and the listener probe's own signal-bound cleanup would
