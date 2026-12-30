@@ -2,9 +2,8 @@
  * Shared building blocks for page and shell modules.
  *
  * The lobby shell and the lazily loaded pages repeat the same page-level
- * plumbing: resolving the owning `Document`, parsing shared markup into
- * detached injected-document elements, building buttons / cards / lists / empty
- * states / rows, validating and sorting stored entries without trusting an
+ * plumbing: resolving the owning `Document`, building buttons / cards / lists /
+ * empty states / rows, validating and sorting stored entries without trusting an
  * injected seam, formatting numbers, result labels and durations, building
  * failure results and announcing outcomes through `role="status"` regions.
  *
@@ -171,33 +170,6 @@ export function requireDocument(
     return candidate;
   }
   return resolveDocument(undefined, `${pageName}需要在浏览器文档中渲染`);
-}
-
-/**
- * Parse one shared helper's markup into a detached element owned by `doc`.
- *
- * The temporary wrapper never enters the document tree, so the returned
- * element stays detached and its `ownerDocument` is the injected document. A
- * markup string without an element child throws with `emptyMessage`, letting
- * each page keep its own diagnostic copy.
- */
-export function elementFromMarkup(
-  doc: Document,
-  markup: string,
-  emptyMessage = '页面模板为空',
-): HTMLElement {
-  if (!isDocumentCandidate(doc)) {
-    throw new TypeError('Expected a Document.');
-  }
-  const source = requireString(markup);
-  const message = requireNonEmptyString(emptyMessage);
-  const wrapper = doc.createElement('div');
-  wrapper.innerHTML = source;
-  const element = wrapper.firstElementChild;
-  if (element == null) {
-    throw new Error(message);
-  }
-  return element as HTMLElement;
 }
 
 /* --------------------------------------------------------------------------

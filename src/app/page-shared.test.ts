@@ -10,7 +10,6 @@ import {
   buttonMarkup,
   canvasTextAlternative,
   cardMarkup,
-  elementFromMarkup,
   emptyMarkup,
   entryMarkup,
   failure,
@@ -36,29 +35,281 @@ type TestAttributes = Readonly<
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
-const PAGE_SHARED_SOURCE = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), 'page-shared.ts'),
-  'utf8',
-);
+interface SourceToken {
+  readonly kind: 'identifier' | 'string' | 'punctuation';
+  readonly value: string;
+}
 
-/** Named runtime bindings one module imports from page-shared. */
-function importedPageSharedNames(source: string): string[] {
-  const names: string[] = [];
-  const pattern =
-    /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]*page-shared['"]/g;
-  for (const match of source.matchAll(pattern)) {
-    for (const raw of (match[1] ?? '').split(',')) {
-      const part = raw.trim();
-      if (part === '' || part.startsWith('type ')) {
+/** Tokenize enough of a module to read its static import declarations. */
+function sourceTokens(source: string): SourceToken[] {
+  const tokens: SourceToken[] = [];
+  const length = source.length;
+  let index = 0;
+
+  function skipQuoted(quote: string): string {
+    let value = '';
+    index += 1;
+    while (index < length) {
+      const char = source[index];
+      if (char === '\\') {
+        value += source[index + 1] ?? '';
+        index += 2;
         continue;
       }
-      const [name] = part.split(/\s+as\s+/);
-      if (name !== undefined && name !== '') {
-        names.push(name.trim());
+      index += 1;
+      if (char === quote) {
+        break;
+      }
+      value += char ?? '';
+    }
+    return value;
+  }
+
+  function skipLineComment(): void {
+    while (index < length && source[index] !== '\n') {
+      index += 1;
+    }
+  }
+
+  function skipBlockComment(): void {
+    const end = source.indexOf('*/', index + 2);
+    index = end === -1 ? length : end + 2;
+  }
+
+  function skipTemplate(): void {
+    index += 1;
+    while (index < length) {
+      const char = source[index];
+      if (char === '\\') {
+        index += 2;
+      } else if (char === '`') {
+        index += 1;
+        return;
+      } else if (char === '$' && source[index + 1] === '{') {
+        index += 2;
+        skipBraced();
+      } else {
+        index += 1;
       }
     }
   }
+
+  function skipBraced(): void {
+    let depth = 1;
+    while (index < length && depth > 0) {
+      const char = source[index];
+      if (char === "'" || char === '"') {
+        skipQuoted(char);
+      } else if (char === '`') {
+        skipTemplate();
+      } else if (char === '/' && source[index + 1] === '/') {
+        skipLineComment();
+      } else if (char === '/' && source[index + 1] === '*') {
+        skipBlockComment();
+      } else {
+        if (char === '{') {
+          depth += 1;
+        } else if (char === '}') {
+          depth -= 1;
+        }
+        index += 1;
+      }
+    }
+  }
+
+  while (index < length) {
+    const char = source[index];
+    if (char === undefined) {
+      break;
+    }
+    if (/\s/.test(char)) {
+      index += 1;
+      continue;
+    }
+    if (char === '/' && source[index + 1] === '/') {
+      skipLineComment();
+      continue;
+    }
+    if (char === '/' && source[index + 1] === '*') {
+      skipBlockComment();
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      tokens.push({ kind: 'string', value: skipQuoted(char) });
+      continue;
+    }
+    if (char === '`') {
+      skipTemplate();
+      tokens.push({ kind: 'string', value: '' });
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(char)) {
+      let end = index + 1;
+      while (end < length && /[\w$]/.test(source[end] ?? '')) {
+        end += 1;
+      }
+      tokens.push({ kind: 'identifier', value: source.slice(index, end) });
+      index = end;
+      continue;
+    }
+    tokens.push({ kind: 'punctuation', value: char });
+    index += 1;
+  }
+  return tokens;
+}
+
+const PAGE_SHARED_IMPORT = /(?:^|\/)page-shared(?:\.[cm]?[jt]sx?)?$/;
+
+function collectSpecifier(
+  tokens: readonly SourceToken[],
+  start: number,
+  end: number,
+  names: string[],
+): void {
+  let position = start;
+  while (
+    position < end &&
+    tokens[position]?.kind === 'punctuation' &&
+    tokens[position]?.value === ','
+  ) {
+    position += 1;
+  }
+  const first = tokens[position];
+  if (position >= end || first === undefined) {
+    return;
+  }
+  const second = position + 1 < end ? tokens[position + 1] : undefined;
+  if (
+    first.kind === 'identifier' &&
+    first.value === 'type' &&
+    second !== undefined &&
+    !(second.kind === 'identifier' && second.value === 'as')
+  ) {
+    return;
+  }
+  if (first.kind === 'identifier' || first.kind === 'string') {
+    names.push(first.value);
+  }
+}
+
+function collectNamedImports(
+  tokens: readonly SourceToken[],
+  start: number,
+  end: number,
+  names: string[],
+): void {
+  let depth = 0;
+  let specifierStart = -1;
+  for (let scan = start; scan < end; scan += 1) {
+    const token = tokens[scan];
+    if (token?.kind !== 'punctuation') {
+      continue;
+    }
+    if (token.value === '{') {
+      depth += 1;
+      if (depth === 1) {
+        specifierStart = scan + 1;
+      }
+    } else if (token.value === '}') {
+      if (depth === 1 && specifierStart !== -1) {
+        collectSpecifier(tokens, specifierStart, scan, names);
+        specifierStart = -1;
+      }
+      depth -= 1;
+    } else if (
+      token.value === ',' &&
+      depth === 1 &&
+      specifierStart !== -1
+    ) {
+      collectSpecifier(tokens, specifierStart, scan, names);
+      specifierStart = scan + 1;
+    }
+  }
+}
+
+/** Named runtime value bindings one module imports from page-shared. */
+function importedPageSharedNames(source: string): string[] {
+  const tokens = sourceTokens(source);
+  const names: string[] = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const token = tokens[index];
+    index += 1;
+    if (token?.kind !== 'identifier' || token.value !== 'import') {
+      continue;
+    }
+    const first = tokens[index];
+    if (
+      first === undefined ||
+      first.kind === 'string' ||
+      (first.kind === 'punctuation' &&
+        (first.value === '(' || first.value === '.'))
+    ) {
+      continue;
+    }
+    let typeOnly = false;
+    if (first.kind === 'identifier' && first.value === 'type') {
+      const next = tokens[index + 1];
+      const isTypeOnlyPrefix =
+        next !== undefined &&
+        (next.value === '{' ||
+          next.value === '*' ||
+          (next.kind === 'identifier' && next.value !== 'from'));
+      if (isTypeOnlyPrefix) {
+        typeOnly = true;
+        index += 1;
+      }
+    }
+    const clauseStart = index;
+    let depth = 0;
+    let fromIndex = -1;
+    for (let scan = clauseStart; scan < tokens.length; scan += 1) {
+      const current = tokens[scan];
+      if (current === undefined) {
+        break;
+      }
+      if (current.kind === 'punctuation') {
+        if (current.value === '{') {
+          depth += 1;
+        } else if (current.value === '}') {
+          depth -= 1;
+        } else if (current.value === ';' && depth === 0) {
+          break;
+        }
+      }
+      if (
+        depth === 0 &&
+        current.kind === 'identifier' &&
+        current.value === 'from'
+      ) {
+        fromIndex = scan;
+        break;
+      }
+    }
+    if (fromIndex === -1) {
+      continue;
+    }
+    const specifier = tokens[fromIndex + 1];
+    index = fromIndex + 1;
+    if (
+      specifier?.kind !== 'string' ||
+      !PAGE_SHARED_IMPORT.test(specifier.value)
+    ) {
+      continue;
+    }
+    if (!typeOnly) {
+      collectNamedImports(tokens, clauseStart, fromIndex, names);
+    }
+  }
   return names;
+}
+
+const TEST_SOURCE_PATTERN =
+  /(?:^|\/)(?:tests|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+/** Runtime modules only; tests must not keep an export alive by themselves. */
+function isRuntimeSource(file: string): boolean {
+  return !TEST_SOURCE_PATTERN.test(file);
 }
 
 /** Every script file under the repository's source, test and tooling roots. */
@@ -141,79 +392,6 @@ describe('requireDocument', () => {
     expect(() => requireDocument(undefined, 1 as unknown as string)).toThrow(
       TypeError,
     );
-  });
-});
-
-describe('elementFromMarkup', () => {
-  it('parses shared helper markup into a detached element', () => {
-    const element = elementFromMarkup(
-      document,
-      buttonMarkup({ content: '返回大厅', href: '#/', testId: 'home' }),
-    );
-    expect(element.tagName).toBe('A');
-    expect(element.getAttribute('href')).toBe('#/');
-    expect(element.getAttribute('data-testid')).toBe('home');
-    expect(element.textContent).toBe('返回大厅');
-    expect(element.isConnected).toBe(false);
-    expect(element.ownerDocument).toBe(document);
-  });
-
-  it('keeps the injected document as the ownerDocument', () => {
-    const other = document.implementation.createHTMLDocument('other');
-    const element = elementFromMarkup(
-      other,
-      cardMarkup({ className: 'card', content: '<h1>标题</h1>' }),
-    );
-    expect(element.tagName).toBe('ARTICLE');
-    expect(element.ownerDocument).toBe(other);
-    expect(element.ownerDocument).not.toBe(document);
-    expect(element.isConnected).toBe(false);
-    expect(element.querySelector('h1')?.ownerDocument).toBe(other);
-  });
-
-  it('throws on empty or text-only markup with the default copy', () => {
-    for (const markup of ['', '   ', 'text only']) {
-      expect(() => elementFromMarkup(document, markup)).toThrow(
-        '页面模板为空',
-      );
-    }
-  });
-
-  it('uses a caller-supplied empty-template message', () => {
-    expect(() =>
-      elementFromMarkup(document, '', '战报页面模板为空'),
-    ).toThrow(new Error('战报页面模板为空'));
-    expect(() =>
-      elementFromMarkup(document, '', '成就墙页面模板为空'),
-    ).toThrow('成就墙页面模板为空');
-  });
-
-  it('rejects invalid documents, markup and messages', () => {
-    expect(() => elementFromMarkup(document, 1 as never)).toThrow(TypeError);
-    expect(() => elementFromMarkup({} as Document, '<p>x</p>')).toThrow(
-      TypeError,
-    );
-    expect(() =>
-      elementFromMarkup(
-        { createElement: () => ({}) } as unknown as Document,
-        '<p>x</p>',
-      ),
-    ).toThrow(TypeError);
-    expect(() => elementFromMarkup(document, '<p>x</p>', '')).toThrow(
-      TypeError,
-    );
-    expect(() =>
-      elementFromMarkup(document, '<p>x</p>', 1 as never),
-    ).toThrow(TypeError);
-  });
-
-  it('source guard: never reaches for the global document', () => {
-    const match =
-      /export function elementFromMarkup\([\s\S]*?\n\}/.exec(
-        PAGE_SHARED_SOURCE,
-      );
-    expect(match, 'elementFromMarkup must be exported').not.toBeNull();
-    expect(match?.[0] ?? '').not.toMatch(/\bdocument\./);
   });
 });
 
@@ -1312,7 +1490,6 @@ describe('export surface', () => {
       'buttonMarkup',
       'canvasTextAlternative',
       'cardMarkup',
-      'elementFromMarkup',
       'emptyMarkup',
       'entryMarkup',
       'failure',
@@ -1329,7 +1506,7 @@ describe('export surface', () => {
 
     const imported = new Set<string>();
     for (const file of repositorySourceFiles()) {
-      if (file === 'src/app/page-shared.ts') {
+      if (file === 'src/app/page-shared.ts' || !isRuntimeSource(file)) {
         continue;
       }
       const source = readFileSync(join(REPO_ROOT, file), 'utf8');
@@ -1338,6 +1515,45 @@ describe('export surface', () => {
       }
     }
     expect(exported.filter((name) => !imported.has(name))).toEqual([]);
+  });
+
+  it('counts only runtime value imports from page-shared', () => {
+    const source = [
+      "import type { actionsMarkup } from './page-shared';",
+      "import { type buttonMarkup, cardMarkup as card, formatCount } from './page-shared';",
+      "import * as pageShared from './page-shared';",
+      "import { failure } from './other-module';",
+      "// import { listMarkup } from './page-shared';",
+      "const text = \"import { emptyMarkup } from './page-shared'\";",
+      "const template = `import { liveRegionMarkup } from './page-shared'`;",
+      "const dynamic = import('./page-shared');",
+    ].join('\n');
+    expect(importedPageSharedNames(source)).toEqual([
+      'cardMarkup',
+      'formatCount',
+    ]);
+  });
+
+  it('never counts test files as runtime importers', () => {
+    expect(isRuntimeSource('src/app/page-shared.test.ts')).toBe(false);
+    expect(isRuntimeSource('src/app/app.test.tsx')).toBe(false);
+    expect(isRuntimeSource('src/app/app.spec.mts')).toBe(false);
+    expect(isRuntimeSource('tests/unit/page-shared.test.ts')).toBe(false);
+    expect(isRuntimeSource('tests/e2e/hub.spec.ts')).toBe(false);
+    expect(isRuntimeSource('src/app/hub.ts')).toBe(true);
+    expect(isRuntimeSource('scripts/check-budget.mjs')).toBe(true);
+
+    const allSources = repositorySourceFiles();
+    expect(allSources).toContain('src/app/page-shared.test.ts');
+    const runtimeImporters = allSources.filter(
+      (file) =>
+        file !== 'src/app/page-shared.ts' &&
+        isRuntimeSource(file) &&
+        importedPageSharedNames(
+          readFileSync(join(REPO_ROOT, file), 'utf8'),
+        ).length > 0,
+    );
+    expect(runtimeImporters).not.toContain('src/app/page-shared.test.ts');
   });
 
   it('drops unused template, date and alert helpers', () => {
