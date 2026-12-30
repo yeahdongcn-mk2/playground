@@ -1,13 +1,16 @@
 /**
  * Resolve the debug `seed` query parameter to a deterministic RNG seed.
  *
- * The debug seam defaults to seed 1, so a bare `?debug=1` page is still
- * deterministic. Only an explicitly supplied finite number (including `0`)
- * is used as-is; a missing, blank, non-numeric or non-finite value falls
- * back to 1.
+ * Parsing and numeric fallback live in the shared view runtime; this module
+ * only owns Minesweeper's documented default of seed 1. A missing, blank,
+ * non-numeric or non-finite value therefore falls back to 1, while an explicit
+ * finite number (including `0`) is used as-is.
  */
 import { resolveDebugSeedOrDefault } from '../view-runtime';
 
+/** Minesweeper's documented debug fallback seed for a missing/invalid `seed`. */
+export const MINESWEEPER_DEBUG_SEED = 1;
+
 export function resolveDebugSeed(raw: string | null): number {
-  return resolveDebugSeedOrDefault(raw, 1);
+  return resolveDebugSeedOrDefault(raw, MINESWEEPER_DEBUG_SEED);
 }

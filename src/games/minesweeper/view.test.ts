@@ -1117,16 +1117,163 @@ describe('minesweeper shared view skeleton wiring', () => {
   });
 
   it('reuses the shared debug helpers from view-runtime without local duplicates', () => {
-    expect(viewSource).toMatch(
-      /import \{[^}]*\babortError\b[^}]*\bdebugEnabled\b[^}]*\bdebugParams\b[^}]*\bnextSeed\b[^}]*\} from '\.\.\/view-runtime';/,
-    );
+    for (const name of [
+      'abortError',
+      'debugEnabled',
+      'debugParams',
+      'debugWindow',
+      'resolveDebugInt',
+      'resolveOpeningSeed',
+    ]) {
+      expect(viewSource).toMatch(
+        new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\.\\/view-runtime';`),
+      );
+    }
+    expect(viewSource).toContain('debugWindow<MinesweeperDebugApi>()');
+    expect(viewSource).toContain('resolveOpeningSeed(roundStart, debugSeed)');
     for (const local of [
       'function debugEnabled(',
       'function debugParams(',
       'function nextSeed(',
+      'function debugWindow(',
+      'interface MinesweeperDebugWindow',
+      'function parseDebugInteger(',
+      'function openingSeed(',
     ]) {
       expect(viewSource, local).not.toContain(local);
     }
+  });
+
+  it('reuses the shared keycap helper without local glyph mapping', () => {
+    expect(viewSource).toMatch(
+      /import \{[^}]*\bkeycapLabelForCode\b[^}]*\} from '\.\.\/\.\.\/share\/keyboard-controls';/,
+    );
+    expect(viewSource).toContain('keycapLabelForCode(control.code)');
+    for (const local of ['function keyGlyphForCode(', 'keyGlyphForCode(']) {
+      expect(viewSource, local).not.toContain(local);
+    }
+  });
+});
+
+describe('minesweeper debug query boundaries', () => {
+  interface DebugBoard {
+    readonly rows: number;
+    readonly cols: number;
+    readonly mines: number;
+  }
+
+  async function boardFor(hash: string): Promise<DebugBoard> {
+    const { services } = createServices();
+    const root = await mount(services, hash);
+    const state = gameState();
+    const board = { rows: state.rows, cols: state.cols, mines: state.mineCount };
+    expect(textOf(root, 'remaining-mines')).toBe(String(board.mines));
+    expect(root.querySelectorAll('[data-cell]')).toHaveLength(board.rows * board.cols);
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    return board;
+  }
+
+  it('accepts the inclusive debug row, column and mine-count bounds', async () => {
+    expect(
+      await boardFor(
+        '#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=0',
+      ),
+    ).toEqual({ rows: 5, cols: 5, mines: 1 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=30&cols=5&mineCount=10'),
+    ).toEqual({ rows: 30, cols: 5, mines: 10 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=5&cols=30&mineCount=10'),
+    ).toEqual({ rows: 5, cols: 30, mines: 10 });
+    expect(
+      await boardFor(
+        '#/games/minesweeper?debug=1&rows=30&cols=30&mineCount=899&safeFirst=0',
+      ),
+    ).toEqual({ rows: 30, cols: 30, mines: 899 });
+  });
+
+  it('falls back to the field default for an out-of-range debug value', async () => {
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=4&cols=16&mineCount=40'),
+    ).toEqual({ rows: 9, cols: 16, mines: 40 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=31&cols=16&mineCount=40'),
+    ).toEqual({ rows: 9, cols: 16, mines: 40 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=16&cols=4&mineCount=40'),
+    ).toEqual({ rows: 16, cols: 9, mines: 40 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=16&cols=31&mineCount=40'),
+    ).toEqual({ rows: 16, cols: 9, mines: 40 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=16&cols=16&mineCount=0'),
+    ).toEqual({ rows: 16, cols: 16, mines: 10 });
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=16&cols=16&mineCount=900'),
+    ).toEqual({ rows: 16, cols: 16, mines: 10 });
+  });
+
+  it('trims numeric tokens and falls back per field for blank or invalid tokens', async () => {
+    expect(
+      await boardFor(
+        '#/games/minesweeper?debug=1&rows=%2016%20&cols=%2016%20&mineCount=%2040%20',
+      ),
+    ).toEqual({ rows: 16, cols: 16, mines: 40 });
+    for (const token of ['%20', 'abc', '16.5', '-16']) {
+      expect(
+        await boardFor(
+          `#/games/minesweeper?debug=1&rows=${token}&cols=16&mineCount=40`,
+        ),
+        token,
+      ).toEqual({ rows: 9, cols: 16, mines: 40 });
+    }
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=16&cols=16&mineCount=abc'),
+    ).toEqual({ rows: 16, cols: 16, mines: 10 });
+  });
+
+  it('falls back to the beginner board for an invalid combination', async () => {
+    expect(
+      await boardFor('#/games/minesweeper?debug=1&rows=8&cols=8&mineCount=64'),
+    ).toEqual({ rows: 9, cols: 9, mines: 10 });
+    expect(
+      await boardFor(
+        '#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=20&safeFirst=1',
+      ),
+    ).toEqual({ rows: 9, cols: 9, mines: 10 });
+  });
+
+  it('falls back to first-click-safe for blank or invalid safeFirst tokens', async () => {
+    for (const token of ['%20', 'maybe', 'TRUE']) {
+      const { services } = createServices();
+      const root = await mount(
+        services,
+        `#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=${token}&mines=0,0`,
+      );
+      clickCell(root, MINE_ROW, MINE_COL);
+      expect(statusOf(root), token).toBe('playing');
+      mounted?.handle.destroy();
+      mounted?.root.remove();
+      mounted = null;
+    }
+
+    const { services } = createServices();
+    const root = await mount(
+      services,
+      '#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=0&mines=0,0',
+    );
+    clickCell(root, MINE_ROW, MINE_COL);
+    expect(statusOf(root)).toBe('lost');
+  });
+
+  it('keeps the documented debug seed 1 for a blank seed token', async () => {
+    const { services } = createServices();
+    const root = await mount(services, `${BOARD_HASH}&seed=%20`);
+    clickCell(root, 2, 2);
+    expect(statusOf(root)).toBe('won');
+    expect(decodeSettlementAction(root).seed).toBe(1);
   });
 });
 
