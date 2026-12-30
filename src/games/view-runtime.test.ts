@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   abortError,
   blurActiveElement,
+  createMountSignal,
   debugEnabled,
   debugParams,
   debugWindow,
+  installDebugApi,
   nextSeed,
   queryAll,
   resolveDebugInt,
@@ -75,6 +77,50 @@ describe('waitForReady', () => {
     controller.abort();
 
     await expect(ready).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('createMountSignal', () => {
+  it('forwards a mount abort to the listener signal', () => {
+    const mount = new AbortController();
+    const [signal, dispose] = createMountSignal(mount.signal);
+
+    expect(signal.aborted).toBe(false);
+    mount.abort();
+    expect(signal.aborted).toBe(true);
+    dispose();
+  });
+
+  it('detaches and aborts the listener signal on idempotent dispose', () => {
+    const mount = new AbortController();
+    const addSpy = vi.spyOn(mount.signal, 'addEventListener');
+    const removeSpy = vi.spyOn(mount.signal, 'removeEventListener');
+    const [signal, dispose] = createMountSignal(mount.signal);
+    const [, listener] = addSpy.mock.calls[0] ?? [];
+
+    expect(addSpy).toHaveBeenCalledWith('abort', expect.any(Function), { once: true });
+    expect(signal.aborted).toBe(false);
+
+    dispose();
+    expect(signal.aborted).toBe(true);
+    expect(removeSpy).toHaveBeenCalledWith('abort', listener);
+
+    dispose();
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+    mount.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('starts already aborted without attaching a listener to an aborted mount signal', () => {
+    const mount = new AbortController();
+    mount.abort();
+    const addSpy = vi.spyOn(mount.signal, 'addEventListener');
+    const [signal, dispose] = createMountSignal(mount.signal);
+
+    expect(signal.aborted).toBe(true);
+    expect(addSpy).not.toHaveBeenCalled();
+    dispose();
+    expect(signal.aborted).toBe(true);
   });
 });
 
@@ -289,5 +335,53 @@ describe('debugWindow', () => {
     expect(
       (window as unknown as { __playground?: TestDebugApi }).__playground,
     ).toBeUndefined();
+  });
+});
+
+describe('installDebugApi', () => {
+  interface TestDebugApi {
+    readonly gameId: 'test';
+    readonly destroy: () => void;
+  }
+
+  function currentSeam(): TestDebugApi | undefined {
+    return (window as unknown as { __playground?: TestDebugApi }).__playground;
+  }
+
+  it('installs the api and removes only its own instance', () => {
+    const first: TestDebugApi = { gameId: 'test', destroy: vi.fn() };
+    const second: TestDebugApi = { gameId: 'test', destroy: vi.fn() };
+
+    const uninstallFirst = installDebugApi(first);
+    expect(currentSeam()).toBe(first);
+
+    const uninstallSecond = installDebugApi(second);
+    expect(currentSeam()).toBe(second);
+
+    uninstallFirst();
+    expect(currentSeam()).toBe(second);
+    uninstallFirst();
+    expect(currentSeam()).toBe(second);
+
+    uninstallSecond();
+    expect(currentSeam()).toBeUndefined();
+    uninstallSecond();
+    expect(currentSeam()).toBeUndefined();
+  });
+
+  it('keeps a reinstall of the same api alive when an older cleanup runs again', () => {
+    const api: TestDebugApi = { gameId: 'test', destroy: vi.fn() };
+
+    const uninstallFirst = installDebugApi(api);
+    uninstallFirst();
+    expect(currentSeam()).toBeUndefined();
+
+    const uninstallSecond = installDebugApi(api);
+    expect(currentSeam()).toBe(api);
+    uninstallFirst();
+    expect(currentSeam()).toBe(api);
+
+    uninstallSecond();
+    expect(currentSeam()).toBeUndefined();
   });
 });

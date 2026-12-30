@@ -11,6 +11,7 @@ import {
   SETTINGS_PAGE_TITLE,
   renderSettingsPage,
   type RenderedSettingsPage,
+  type SettingsPageOptions,
 } from '../../src/app/settings-page';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
@@ -794,6 +795,51 @@ describe('settings page boundaries', () => {
       );
     }
     expect(PAGE_SOURCE).toMatch(/^import '\.\/settings-page\.css';$/m);
+  });
+
+  it('reuses the shared document, card, button and live-region helpers', () => {
+    for (const helper of [
+      'requireDocument',
+      'cardMarkup',
+      'buttonMarkup',
+      'liveRegionMarkup',
+      'announceStatus',
+    ]) {
+      expect(
+        PAGE_SOURCE,
+        `settings-page should import shared ${helper}`,
+      ).toMatch(
+        new RegExp(
+          `import\\s*\\{[^}]*\\b${helper}\\b[^}]*\\}\\s*from\\s*'\\./page-shared'`,
+        ),
+      );
+      expect(
+        PAGE_SOURCE,
+        `settings-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*\\(`));
+      expect(
+        PAGE_SOURCE,
+        `settings-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
+      );
+    }
+    // Cards, action buttons and status/alert regions must all come from the
+    // shared helpers rather than hand-written local markup.
+    expect(PAGE_SOURCE).not.toMatch(/\btypeof\s+document\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<button\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<a\s+class="button\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<section\s+class="settings-card"/);
+    expect(PAGE_SOURCE).not.toMatch(
+      /<p\s+data-testid="settings-reset-(?:status|alert)"/,
+    );
+  });
+
+  it('fails with the page-specific error when no browser document exists', () => {
+    vi.stubGlobal('document', undefined);
+    expect(() =>
+      renderSettingsPage({} as SettingsPageOptions),
+    ).toThrow('设置页需要在浏览器文档中渲染');
   });
 
   it('guards the shell top-bar settings entry 44px target and narrow visibility', () => {

@@ -15,7 +15,7 @@
  */
 
 import type { GameStart, GameServices } from '../core/game';
-import type { GamepadEvent } from '../core/gamepad';
+import type { GamepadEvent, GamepadRuntime } from '../core/gamepad';
 import {
   hasRecordedAchievementProgress,
   readAchievementProgressSnapshot,
@@ -592,7 +592,7 @@ export interface GamepadViewOptions {
  * - `dispose()` removes the hint, forgets held directions / handled presses
  *   and ignores any later event.
  */
-type GamepadView = readonly [
+export type GamepadView = readonly [
   syncHint: (connected: boolean) => void,
   handleEvent: (event: GamepadEvent) => void,
   dispose: () => void,
@@ -602,7 +602,7 @@ type GamepadView = readonly [
  * Action callback for one view: return `false` from a press to reject it;
  * returning `void` accepts it, so existing press-only handlers stay compatible.
  */
-export type GamepadViewActionHandler = (
+type GamepadViewActionHandler = (
   action: GamepadAction,
   index: number,
   phase: GamepadViewPhase,
@@ -618,8 +618,8 @@ export type GamepadViewActionHandler = (
  * `release` edges are ignored). Pass `phases: ['press', 'release']` for a game
  * whose held action has distinct press and release phases, or set `tap` to
  * treat tap-only input as a press fallback. Connection events always reconcile
- * the hint. The caller keeps the one-line subscription with its `gameId`
- * filter and lifecycle signal, then forwards every event here.
+ * the hint. {@link connectGamepadView} owns the runtime subscription, initial
+ * hint synchronisation and lifecycle cleanup for the returned view.
  */
 export function createGamepadView(
   hintAnchor: HTMLElement,
@@ -704,6 +704,64 @@ export function createGamepadView(
       syncHint(false);
     },
   ];
+}
+
+/**
+ * Bind one gamepad view to the shared runtime and mount lifecycle.
+ *
+ * Subscribes the view's event handler with the game id filter, initialises
+ * the connection hint from the controllers already connected at mount time,
+ * and returns one idempotent cleanup that unsubscribes, disposes the view
+ * (removing the hint and ignoring later events) and drops the abort listener.
+ * Aborting `signal` runs that cleanup immediately, which is the same teardown
+ * the view calls on destroy. Without a runtime the view still gets the same
+ * disposer so a mount has one cleanup path.
+ *
+ * A runtime whose connected list cannot be read is treated as disconnected:
+ * the view stays subscribed and still shows the hint on a later connection
+ * event instead of failing the mount.
+ */
+export function connectGamepadView(
+  view: GamepadView,
+  runtime: GamepadRuntime | undefined,
+  gameId: string,
+  signal?: AbortSignal,
+): () => void {
+  const [syncHint, handleEvent, dispose] = view;
+  let detached: boolean | undefined;
+  let unsubscribe: (() => void) | undefined;
+  const detach = (): void => {
+    if (detached) {
+      return;
+    }
+    detached = true;
+    signal?.removeEventListener('abort', detach);
+    unsubscribe?.();
+    unsubscribe = undefined;
+    dispose();
+  };
+  if (signal?.aborted) {
+    detach();
+    return detach;
+  }
+  signal?.addEventListener('abort', detach, { once: true });
+  if (runtime !== undefined) {
+    const subscription = runtime.subscribe(handleEvent, { gameId });
+    // subscribe may synchronously poll and abort the signal before it returns.
+    if (detached) {
+      subscription();
+      return detach;
+    }
+    unsubscribe = subscription;
+    let connected = false;
+    try {
+      connected = runtime.connectedIndices().length > 0;
+    } catch {
+      // An unreadable connected list simply shows no hint.
+    }
+    syncHint(connected);
+  }
+  return detach;
 }
 
 /**

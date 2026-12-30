@@ -39,18 +39,17 @@ export interface KeyboardControl {
   readonly phase: KeyboardPhase;
 }
 
-function defineControl(
-  code: string,
-  action: string,
-  phase: KeyboardPhase = 'tap',
-): KeyboardControl {
-  return Object.freeze({ code, action, phase });
-}
+/** Compact row: `[code, action, phase]`, with `tap` when phase is omitted. */
+type KeyboardControlRow = readonly [string, string, KeyboardPhase?];
 
 function defineControls(
-  ...controls: KeyboardControl[]
+  ...rows: KeyboardControlRow[]
 ): readonly KeyboardControl[] {
-  return Object.freeze(controls);
+  return Object.freeze(
+    rows.map(([code, action, phase = 'tap']) =>
+      Object.freeze({ code, action, phase }),
+    ),
+  );
 }
 
 const EMPTY_CONTROLS: readonly KeyboardControl[] = Object.freeze([]);
@@ -60,85 +59,85 @@ export const KEYBOARD_CONTROLS: Readonly<
   Record<KeyboardGameId, readonly KeyboardControl[]>
 > = Object.freeze({
   snake: defineControls(
-    defineControl('ArrowUp', '向上转向'),
-    defineControl('ArrowDown', '向下转向'),
-    defineControl('ArrowLeft', '向左转向'),
-    defineControl('ArrowRight', '向右转向'),
-    defineControl('KeyW', '向上转向'),
-    defineControl('KeyS', '向下转向'),
-    defineControl('KeyA', '向左转向'),
-    defineControl('KeyD', '向右转向'),
-    defineControl('Space', '开始 / 暂停 / 继续'),
-    defineControl('Enter', '开始 / 暂停 / 继续'),
-    defineControl('KeyP', '暂停 / 继续'),
-    defineControl('Escape', '暂停 / 继续'),
-    defineControl('KeyR', '重新开始'),
+    ['ArrowUp', '向上转向'],
+    ['ArrowDown', '向下转向'],
+    ['ArrowLeft', '向左转向'],
+    ['ArrowRight', '向右转向'],
+    ['KeyW', '向上转向'],
+    ['KeyS', '向下转向'],
+    ['KeyA', '向左转向'],
+    ['KeyD', '向右转向'],
+    ['Space', '开始 / 暂停 / 继续'],
+    ['Enter', '开始 / 暂停 / 继续'],
+    ['KeyP', '暂停 / 继续'],
+    ['Escape', '暂停 / 继续'],
+    ['KeyR', '重新开始'],
   ),
   tetris: defineControls(
-    defineControl('ArrowLeft', '向左移动方块'),
-    defineControl('ArrowRight', '向右移动方块'),
-    defineControl('ArrowUp', '旋转方块'),
-    defineControl('ArrowDown', '开始加速下落', 'press'),
-    defineControl('ArrowDown', '停止加速下落', 'release'),
-    defineControl('KeyA', '向左移动方块'),
-    defineControl('KeyD', '向右移动方块'),
-    defineControl('KeyW', '旋转方块'),
-    defineControl('KeyS', '开始加速下落', 'press'),
-    defineControl('KeyS', '停止加速下落', 'release'),
-    defineControl('Space', '开始 / 继续 / 硬降'),
-    defineControl('Enter', '开始 / 继续'),
-    defineControl('KeyP', '暂停 / 继续'),
-    defineControl('Escape', '暂停 / 继续'),
-    defineControl('KeyR', '重新开始'),
+    ['ArrowLeft', '向左移动方块'],
+    ['ArrowRight', '向右移动方块'],
+    ['ArrowUp', '旋转方块'],
+    ['ArrowDown', '开始加速下落', 'press'],
+    ['ArrowDown', '停止加速下落', 'release'],
+    ['KeyA', '向左移动方块'],
+    ['KeyD', '向右移动方块'],
+    ['KeyW', '旋转方块'],
+    ['KeyS', '开始加速下落', 'press'],
+    ['KeyS', '停止加速下落', 'release'],
+    ['Space', '开始 / 继续 / 硬降'],
+    ['Enter', '开始 / 继续'],
+    ['KeyP', '暂停 / 继续'],
+    ['Escape', '暂停 / 继续'],
+    ['KeyR', '重新开始'],
   ),
   '2048': defineControls(
-    defineControl('ArrowUp', '向上滑动'),
-    defineControl('ArrowDown', '向下滑动'),
-    defineControl('ArrowLeft', '向左滑动'),
-    defineControl('ArrowRight', '向右滑动'),
-    defineControl('KeyW', '向上滑动'),
-    defineControl('KeyS', '向下滑动'),
-    defineControl('KeyA', '向左滑动'),
-    defineControl('KeyD', '向右滑动'),
-    defineControl('Space', '开始 / 继续'),
-    defineControl('Enter', '开始 / 继续'),
-    defineControl('KeyP', '暂停 / 继续'),
-    defineControl('Escape', '暂停 / 继续'),
-    defineControl('KeyR', '开始 / 重新开始'),
+    ['ArrowUp', '向上滑动'],
+    ['ArrowDown', '向下滑动'],
+    ['ArrowLeft', '向左滑动'],
+    ['ArrowRight', '向右滑动'],
+    ['KeyW', '向上滑动'],
+    ['KeyS', '向下滑动'],
+    ['KeyA', '向左滑动'],
+    ['KeyD', '向右滑动'],
+    ['Space', '开始 / 继续'],
+    ['Enter', '开始 / 继续'],
+    ['KeyP', '暂停 / 继续'],
+    ['Escape', '暂停 / 继续'],
+    ['KeyR', '开始 / 重新开始'],
   ),
   breakout: defineControls(
-    defineControl('ArrowLeft', '按住向左移动挡板', 'press'),
-    defineControl('ArrowLeft', '停止向左移动挡板', 'release'),
-    defineControl('ArrowRight', '按住向右移动挡板', 'press'),
-    defineControl('ArrowRight', '停止向右移动挡板', 'release'),
-    defineControl('KeyA', '按住向左移动挡板', 'press'),
-    defineControl('KeyA', '停止向左移动挡板', 'release'),
-    defineControl('KeyD', '按住向右移动挡板', 'press'),
-    defineControl('KeyD', '停止向右移动挡板', 'release'),
-    defineControl('ArrowUp', '保留向上键位（打砖块不移动挡板）'),
-    defineControl('ArrowDown', '保留向下键位（打砖块不移动挡板）'),
-    defineControl('KeyW', '保留向上键位（打砖块不移动挡板）'),
-    defineControl('KeyS', '保留向下键位（打砖块不移动挡板）'),
-    defineControl('Space', '开始 / 发球 / 继续'),
-    defineControl('Enter', '开始 / 发球 / 继续'),
-    defineControl('KeyP', '暂停 / 继续'),
-    defineControl('Escape', '暂停 / 继续'),
-    defineControl('KeyR', '重新开始'),
+    ['ArrowLeft', '按住向左移动挡板', 'press'],
+    ['ArrowLeft', '停止向左移动挡板', 'release'],
+    ['ArrowRight', '按住向右移动挡板', 'press'],
+    ['ArrowRight', '停止向右移动挡板', 'release'],
+    ['KeyA', '按住向左移动挡板', 'press'],
+    ['KeyA', '停止向左移动挡板', 'release'],
+    ['KeyD', '按住向右移动挡板', 'press'],
+    ['KeyD', '停止向右移动挡板', 'release'],
+    ['ArrowUp', '保留向上键位（打砖块不移动挡板）'],
+    ['ArrowDown', '保留向下键位（打砖块不移动挡板）'],
+    ['KeyW', '保留向上键位（打砖块不移动挡板）'],
+    ['KeyS', '保留向下键位（打砖块不移动挡板）'],
+    ['Space', '开始 / 发球 / 继续'],
+    ['Enter', '开始 / 发球 / 继续'],
+    ['KeyP', '暂停 / 继续'],
+    ['Escape', '暂停 / 继续'],
+    ['KeyR', '重新开始'],
   ),
   minesweeper: defineControls(
-    defineControl('ArrowUp', '棋盘焦点上移'),
-    defineControl('ArrowDown', '棋盘焦点下移'),
-    defineControl('ArrowLeft', '棋盘焦点左移'),
-    defineControl('ArrowRight', '棋盘焦点右移'),
-    defineControl('Enter', '翻开当前格'),
-    defineControl('Space', '翻开当前格'),
-    defineControl('KeyF', '切换插旗'),
+    ['ArrowUp', '棋盘焦点上移'],
+    ['ArrowDown', '棋盘焦点下移'],
+    ['ArrowLeft', '棋盘焦点左移'],
+    ['ArrowRight', '棋盘焦点右移'],
+    ['Enter', '翻开当前格'],
+    ['Space', '翻开当前格'],
+    ['KeyF', '切换插旗'],
   ),
   'zhen-sha': defineControls(
-    defineControl('Space', '按下：格挡并开始蓄势', 'press'),
-    defineControl('Space', '松开：蓄势后棍击，短按只格挡', 'release'),
-    defineControl('Enter', '按下：格挡并开始蓄势', 'press'),
-    defineControl('Enter', '松开：蓄势后棍击，短按只格挡', 'release'),
+    ['Space', '按下：格挡并开始蓄势', 'press'],
+    ['Space', '松开：蓄势后棍击，短按只格挡', 'release'],
+    ['Enter', '按下：格挡并开始蓄势', 'press'],
+    ['Enter', '松开：蓄势后棍击，短按只格挡', 'release'],
   ),
 });
 
@@ -186,12 +185,11 @@ export function keyboardControlFor(
   code: string,
   phase?: KeyboardPhase,
 ): KeyboardControl | null {
-  const matches = keyboardControlsForCode(gameId, code).filter(
-    (control) => phase === undefined || control.phase === phase,
+  const matches = keyboardControlsFor(gameId).filter(
+    (control) =>
+      control.code === code &&
+      (phase === undefined || control.phase === phase),
   );
-  if (matches.length === 0) {
-    return null;
-  }
   return (
     matches.find((control) => control.phase === 'tap') ??
     matches.find((control) => control.phase === 'press') ??
@@ -237,10 +235,6 @@ export const KEYCAP_LABELS = Object.freeze({
 /** `KeyboardEvent.code` values that have explicit control-panel keycap copy. */
 export type KeyboardKeycapCode = keyof typeof KEYCAP_LABELS;
 
-function isKeycapCode(code: string): code is KeyboardKeycapCode {
-  return Object.hasOwn(KEYCAP_LABELS, code);
-}
-
 /** Display fallback for a code that has no explicit keycap copy. */
 export const UNKNOWN_KEYCAP_LABEL = '?';
 
@@ -261,7 +255,9 @@ const EMPTY_KEYCAPS: readonly KeyboardKeycap[] = Object.freeze([]);
  * `UNKNOWN_KEYCAP_LABEL` and never throw. Only own keys of KEYCAP_LABELS match.
  */
 export function keycapLabelForCode(code: string): string {
-  return isKeycapCode(code) ? KEYCAP_LABELS[code] : UNKNOWN_KEYCAP_LABEL;
+  return Object.hasOwn(KEYCAP_LABELS, code)
+    ? KEYCAP_LABELS[code as KeyboardKeycapCode]
+    : UNKNOWN_KEYCAP_LABEL;
 }
 
 /**
@@ -276,21 +272,11 @@ export function keyboardKeycapsFor(gameId: string): readonly KeyboardKeycap[] {
   if (controls.length === 0) {
     return EMPTY_KEYCAPS;
   }
-  const seen = new Set<string>();
-  const keycaps: KeyboardKeycap[] = [];
-  for (const control of controls) {
-    if (seen.has(control.code)) {
-      continue;
-    }
-    seen.add(control.code);
-    keycaps.push(
-      Object.freeze({
-        code: control.code,
-        keycap: keycapLabelForCode(control.code),
-      }),
-    );
-  }
-  return Object.freeze(keycaps);
+  return Object.freeze(
+    [...new Set(controls.map((control) => control.code))].map((code) =>
+      Object.freeze({ code, keycap: keycapLabelForCode(code) }),
+    ),
+  );
 }
 
 /**
@@ -301,9 +287,9 @@ export function keyboardKeycapsFor(gameId: string): readonly KeyboardKeycap[] {
  * `keycapLabelForCode`, so known codes always get their stable panel copy.
  */
 export function keyboardKeycapFor(gameId: string, code: string): string | null {
-  return keyboardControlFor(gameId, code) === null
-    ? null
-    : keycapLabelForCode(code);
+  return keyboardControlFor(gameId, code)
+    ? keycapLabelForCode(code)
+    : null;
 }
 
 /** ARIA roles that activate natively with Enter or Space. */
@@ -404,11 +390,8 @@ export function isInteractiveFocusTarget(
     typeof target.tagName === 'string'
       ? target.tagName.trim().toUpperCase()
       : '';
-  if (tag === 'A') {
-    if (target.href !== null && target.href !== undefined) {
-      return true;
-    }
-  } else if (
+  if (
+    (tag === 'A' && target.href != null) ||
     tag === 'BUTTON' ||
     tag === 'INPUT' ||
     tag === 'SELECT' ||
@@ -416,10 +399,7 @@ export function isInteractiveFocusTarget(
   ) {
     return true;
   }
-  if (target.isContentEditable === true) {
-    return true;
-  }
-  return hasInteractiveRole(target.role);
+  return target.isContentEditable === true || hasInteractiveRole(target.role);
 }
 
 /**
@@ -431,10 +411,10 @@ export function shouldPreserveNativeActivation(
   target: FocusTargetDescriptor | null | undefined,
   code: string,
 ): boolean {
-  if (!(NATIVE_ACTIVATION_CODES as readonly string[]).includes(code)) {
-    return false;
-  }
-  return isInteractiveFocusTarget(target);
+  return (
+    (NATIVE_ACTIVATION_CODES as readonly string[]).includes(code) &&
+    isInteractiveFocusTarget(target)
+  );
 }
 
 /** Selector of the existing polite live region used by all six games. */

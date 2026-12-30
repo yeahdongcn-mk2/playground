@@ -107,47 +107,36 @@ export interface BestScoreLockOptions {
 
 type BestScoreLockListener = (status: BestScoreLockStatus) => void;
 
-const GAME_IDS: readonly string[] = BEST_SCORE_GAME_IDS;
-const DIFFICULTY_VALUES: readonly string[] = DIFFICULTY_TIERS;
-const NON_NEGATIVE_INTEGER = /^\d+$/;
+function initialLockStatus(): BestScoreLockStatus {
+  return { degraded: false, fallbackReason: null, degradedAttempts: 0 };
+}
 
-let lockStatus: BestScoreLockStatus = {
-  degraded: false,
-  fallbackReason: null,
-  degradedAttempts: 0,
-};
+let lockStatus = initialLockStatus();
 const lockListeners = new Set<BestScoreLockListener>();
 
 function isBestScoreGameId(value: unknown): value is BestScoreGameId {
-  return typeof value === 'string' && GAME_IDS.includes(value);
+  return (BEST_SCORE_GAME_IDS as readonly unknown[]).includes(value);
 }
 
 function isBestScoreDifficulty(value: unknown): value is BestScoreDifficulty {
-  return typeof value === 'string' && DIFFICULTY_VALUES.includes(value);
+  return (DIFFICULTY_TIERS as readonly unknown[]).includes(value);
 }
 
 function isValidScore(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  );
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /** Parse one stored raw score with the read contract's canonical rules. */
 function parseStoredScore(raw: unknown): number | null {
-  if (typeof raw !== 'string' || !NON_NEGATIVE_INTEGER.test(raw)) {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
     return null;
   }
   const score = Number(raw);
-  return Number.isSafeInteger(score) && score >= 0 ? score : null;
+  return Number.isSafeInteger(score) ? score : null;
 }
 
 function isLockManager(value: unknown): value is BestScoreLockManager {
-  if (value === null || value === undefined) {
-    return false;
-  }
-  if (typeof value !== 'object' && typeof value !== 'function') {
+  if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
     return false;
   }
   try {
@@ -191,9 +180,8 @@ function resolveAmbientLocks(): BestScoreLockManager | null {
 export function getBestScoreLockCapability(
   locks?: BestScoreLockManager | null,
 ): BestScoreLockCapability {
-  const resolved = locks === undefined ? resolveAmbientLocks() : locks;
   return {
-    supported: isLockManager(resolved),
+    supported: isLockManager(resolveLocks({ locks })),
     lockName: BEST_SCORE_LOCK_NAME,
   };
 }
@@ -221,11 +209,7 @@ export function subscribeBestScoreLockStatus(
 
 /** Reset the observable degradation status, for example between test cases. */
 export function resetBestScoreLockStatus(): void {
-  lockStatus = {
-    degraded: false,
-    fallbackReason: null,
-    degradedAttempts: 0,
-  };
+  lockStatus = initialLockStatus();
   notifyLockListeners();
 }
 
@@ -277,10 +261,6 @@ function writeBestScoreInCriticalSection(
   const newKey = bestScoreStorageKey(gameId, difficulty);
   try {
     storage.set(newKey, score);
-  } catch {
-    return false;
-  }
-  try {
     return parseStoredScore(storage.getString(newKey, '')) === score;
   } catch {
     return false;
@@ -340,16 +320,14 @@ export async function recordBestScore(
       outcome = critical();
       return outcome;
     });
-    if (!executed) {
-      markLockFallback('lock-request-failed', options);
-      return critical();
+    if (executed) {
+      return typeof lockOutcome === 'boolean' ? lockOutcome : outcome;
     }
-    return typeof lockOutcome === 'boolean' ? lockOutcome : outcome;
   } catch {
     if (executed) {
       return outcome;
     }
-    markLockFallback('lock-request-failed', options);
-    return critical();
   }
+  markLockFallback('lock-request-failed', options);
+  return critical();
 }

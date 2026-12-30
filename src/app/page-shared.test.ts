@@ -948,6 +948,22 @@ describe('formatDuration', () => {
     expect(formatDuration(15)).toBe('用时 0.02 秒');
   });
 
+  it('degrades huge finite values instead of printing scientific notation', () => {
+    for (const value of [1e25, Number.MAX_VALUE]) {
+      const text = formatDuration(value);
+      expect(text, String(value)).toBe('用时未知');
+      expect(text, String(value)).not.toMatch(/e[+-]?\d/i);
+    }
+  });
+
+  it('keeps plain decimal seconds below the 1e21 second threshold', () => {
+    expect(formatDuration(1e23)).toBe('用时 100000000000000000000 秒');
+  });
+
+  it('degrades from the first rounded second count at or above 1e21', () => {
+    expect(formatDuration(1.0000000000000001e24)).toBe('用时未知');
+  });
+
   it('degrades invalid or negative values to the unknown label', () => {
     for (const value of [
       -1,
