@@ -331,8 +331,8 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
     // historical 77ca00c1 tree and the current hint implementation: the shared
     // contract still yields the captured copy, and the shared gamepad view
     // renders exactly one `gamepad-hint` with it. The Minesweeper view wires
-    // that shared view with append placement instead of creating the node
-    // itself.
+    // that shared view with append placement and the shared connectGamepadView
+    // subscription helper instead of creating the node or subscribing itself.
     expect(gamepadHintFor('minesweeper'), 'shared minesweeper hint copy').toBe(
       HINT_COPY,
     );
@@ -353,12 +353,16 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
     expect(currentView, 'view appends the shared hint to the controls card').toContain(
       "hintPlacement: 'append'",
     );
-    expect(currentView, 'view keeps its shared gamepad subscription').toContain(
-      '.subscribe(',
+    expect(
+      currentView,
+      'view routes its shared gamepad subscription through connectGamepadView',
+    ).toMatch(
+      /connectGamepadView\(\s*createGamepadView\([\s\S]*?services\.gamepad,\s*'minesweeper',\s*listenerSignal,\s*\)/,
     );
-    expect(currentView, 'view keeps its minesweeper gamepad filter').toContain(
-      "gameId: 'minesweeper'",
-    );
+    expect(
+      currentView,
+      'view no longer owns a direct gamepad subscription',
+    ).not.toContain('.subscribe(');
     expect(
       currentView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
       'view no longer renders a local gamepad-hint test id',

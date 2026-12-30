@@ -1107,21 +1107,53 @@ describe('minesweeper shared view skeleton wiring', () => {
       /syncDifficultySelector\(\s*root,\s*findDifficultyForConfig\(currentConfig\),\s*'\[data-testid="difficulty-presets"\]',\s*\)/,
     );
     expect(viewSource).toMatch(
-      /createGamepadView\(\s*controlsCard,\s*'minesweeper-hint',\s*gamepadHintFor\('minesweeper'\),\s*applyGamepadAction,\s*\{ hintPlacement: 'append', tap: true \},\s*\)/,
+      /connectGamepadView\(\s*createGamepadView\(\s*controlsCard,\s*'minesweeper-hint',\s*gamepadHintFor\('minesweeper'\),\s*applyGamepadAction,\s*\{ hintPlacement: 'append', tap: true \},\s*\),\s*services\.gamepad,\s*'minesweeper',\s*listenerSignal,\s*\)/,
     );
-    expect(viewSource).toContain('.subscribe(');
-    expect(viewSource).toContain("gameId: 'minesweeper'");
+    expect(viewSource).not.toContain('.subscribe(');
+    expect(viewSource).not.toContain('unsubscribeGamepad');
+    expect(viewSource).not.toContain('cleanupGamepad');
     expect(viewSource).not.toContain("dataset.testid = 'gamepad-hint'");
     expect(viewSource).not.toContain('handledGamepadPresses');
     expect(viewSource).not.toContain('gamepadHintElement');
   });
 
+  it('delegates the page shell, heading, cards, overlay and announcer to shared templates', () => {
+    for (const helper of [
+      'gamePageShellHtml',
+      'gameHeadingHtml',
+      'panelCardHtml',
+      'gameOverlayHtml',
+      'announcerHtml',
+    ]) {
+      expect(viewSource, helper).toMatch(
+        new RegExp(
+          `import \\{[^}]*\\b${helper}\\b[^}]*\\} from '\\.\\.\\/game-view-shared';`,
+        ),
+      );
+    }
+    expect(viewSource).toContain('return gamePageShellHtml({');
+    expect(viewSource).toContain('headingHtml: gameHeadingHtml({');
+    expect(viewSource).toMatch(/\$\{gameOverlayHtml\(\{/);
+    expect(viewSource).toContain('${announcerHtml()}');
+    expect(viewSource.match(/\$\{panelCardHtml\(\{/g)).toHaveLength(4);
+    for (const duplicate of [
+      '<section class="minesweeper-game"',
+      '<div class="game-heading">',
+      '<div class="panel-card',
+      '<p class="panel-kicker" data-testid="overlay-kicker"',
+      '<p class="sr-only" data-testid="announcer"',
+    ]) {
+      expect(viewSource, duplicate).not.toContain(duplicate);
+    }
+  });
+
   it('reuses the shared debug helpers from view-runtime without local duplicates', () => {
     for (const name of [
       'abortError',
+      'createMountSignal',
       'debugEnabled',
       'debugParams',
-      'debugWindow',
+      'installDebugApi',
       'resolveDebugInt',
       'resolveOpeningSeed',
     ]) {
@@ -1129,7 +1161,11 @@ describe('minesweeper shared view skeleton wiring', () => {
         new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\.\\/view-runtime';`),
       );
     }
-    expect(viewSource).toContain('debugWindow<MinesweeperDebugApi>()');
+    expect(viewSource).toContain(
+      'const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);',
+    );
+    expect(viewSource).toContain('installDebugApi<MinesweeperDebugApi>({');
+    expect(viewSource).toContain('uninstallDebugApi?.()');
     expect(viewSource).toContain('resolveOpeningSeed(roundStart, debugSeed)');
     for (const local of [
       'function debugEnabled(',
@@ -1139,6 +1175,10 @@ describe('minesweeper shared view skeleton wiring', () => {
       'interface MinesweeperDebugWindow',
       'function parseDebugInteger(',
       'function openingSeed(',
+      'onMountAbort',
+      'mountSignal.removeEventListener',
+      'controller.abort()',
+      '__playground',
     ]) {
       expect(viewSource, local).not.toContain(local);
     }
@@ -1151,6 +1191,150 @@ describe('minesweeper shared view skeleton wiring', () => {
     expect(viewSource).toContain('keycapLabelForCode(control.code)');
     for (const local of ['function keyGlyphForCode(', 'keyGlyphForCode(']) {
       expect(viewSource, local).not.toContain(local);
+    }
+  });
+});
+
+describe('minesweeper shared page template', () => {
+  it('renders the shared shell, heading, panel cards, overlay and announcer contract', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+
+    const section = root.querySelector<HTMLElement>(
+      '[data-testid="minesweeper-game"]',
+    );
+    expect(section?.tagName).toBe('SECTION');
+    expect(section?.className).toBe('minesweeper-game');
+    expect(section?.dataset.status).toBe('ready');
+    expect([...section!.children].map((child) => child.className)).toEqual([
+      'game-heading',
+      'minesweeper-layout',
+    ]);
+
+    const heading = section!.querySelector<HTMLElement>('.game-heading')!;
+    expect([...heading.children].map((child) => child.className)).toEqual([
+      'back-link',
+      'game-heading-copy',
+      'minesweeper-hud',
+    ]);
+    expect(heading.querySelector('.eyebrow')?.textContent?.trim()).toBe(
+      'DOM · 益智 · 经典',
+    );
+    expect(heading.querySelector('h1')?.textContent).toBe('扫雷 Minesweeper');
+    expect(
+      [...heading.querySelectorAll<HTMLElement>('.minesweeper-stat')].map(
+        (stat) => [
+          stat.querySelector('dt')?.textContent,
+          stat.querySelector('dd')?.dataset.testid,
+          stat.querySelector('dd')?.textContent,
+        ],
+      ),
+    ).toEqual([
+      ['剩余雷数', 'remaining-mines', '1'],
+      ['用时', 'timer', '0:00'],
+      ['状态', 'status', '待开始'],
+    ]);
+
+    const stage = root.querySelector<HTMLElement>(
+      '[data-testid="minesweeper-stage"]',
+    )!;
+    expect(
+      [...stage.children].map((child) => (child as HTMLElement).dataset.testid),
+    ).toEqual(['minesweeper-board', 'overlay']);
+    const overlay = stage.querySelector<HTMLElement>('[data-testid="overlay"]')!;
+    expect(overlay.className).toBe('minesweeper-overlay');
+    expect(overlay.hasAttribute('hidden')).toBe(true);
+    expect(overlay.getAttribute('role')).toBe('group');
+    expect(overlay.getAttribute('aria-labelledby')).toBe(
+      'minesweeper-overlay-title',
+    );
+    expect(
+      overlay.querySelector<HTMLElement>('#minesweeper-overlay-title')?.dataset.testid,
+    ).toBe('overlay-title');
+    expect(overlay.querySelector('[data-testid="overlay-score"]')).toBeNull();
+    expect(
+      [...overlay.querySelectorAll<HTMLElement>('[data-testid]')].map(
+        (element) => element.dataset.testid,
+      ),
+    ).toEqual([
+      'overlay-kicker',
+      'overlay-title',
+      'overlay-body',
+      'overlay-actions',
+      'overlay-primary',
+    ]);
+    expect(overlay.querySelector('[data-testid="overlay-primary"]')?.textContent).toBe(
+      '再来一局',
+    );
+
+    const aside = root.querySelector<HTMLElement>('.minesweeper-panel')!;
+    const cards = [...aside.children].filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement && child.classList.contains('panel-card'),
+    );
+    expect(
+      cards.map((card) => [
+        card.querySelector('.panel-kicker')?.textContent,
+        card.querySelector('h2')?.textContent,
+        card.dataset.testid ?? null,
+        card.getAttribute('aria-labelledby'),
+      ]),
+    ).toEqual([
+      ['CONTROLS', '操作', null, null],
+      ['STATUS', '本局', null, null],
+      ['DIFFICULTY', '难度', null, 'minesweeper-difficulty-title'],
+      ['BEST TIMES', '最高用时', 'scores-panel', 'minesweeper-scores-title'],
+    ]);
+    expect(cards[0]?.querySelector('[data-testid="keyboard-help-controls"]')).not.toBeNull();
+    expect(
+      cards[2]?.querySelector('[data-testid="keyboard-help-difficulty"]'),
+    ).not.toBeNull();
+    expect(cards[3]?.querySelector('[data-testid="keyboard-help-scores"]')).not.toBeNull();
+    expect(cards[1]?.querySelector('[data-testid="restart-button"]')?.textContent).toBe(
+      '重开',
+    );
+
+    const announcer = aside.lastElementChild;
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('data-testid')).toBe('announcer');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+  });
+});
+
+describe('minesweeper mount lifecycle helpers', () => {
+  it('keeps the newer debug API when an earlier mount is destroyed', async () => {
+    window.location.hash = BOARD_HASH;
+    const firstRoot = document.createElement('div');
+    const secondRoot = document.createElement('div');
+    document.body.append(firstRoot, secondRoot);
+    const firstHandle = await mountMinesweeper(
+      firstRoot,
+      createServices().services,
+      new AbortController().signal,
+    );
+    const firstApi = debugApi();
+    expect(firstApi).toBeDefined();
+    try {
+      const secondHandle = await mountMinesweeper(
+        secondRoot,
+        createServices().services,
+        new AbortController().signal,
+      );
+      const secondApi = debugApi();
+      expect(secondApi).toBeDefined();
+      expect(secondApi).not.toBe(firstApi);
+      try {
+        firstHandle.destroy();
+        expect(debugApi()).toBe(secondApi);
+      } finally {
+        secondHandle.destroy();
+      }
+      expect(debugApi()).toBeUndefined();
+    } finally {
+      firstHandle.destroy();
+      firstRoot.remove();
+      secondRoot.remove();
     }
   });
 });
@@ -1600,6 +1784,29 @@ describe('minesweeper gamepad controls', () => {
     expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
   });
 
+  it('mounts when the initial connected list is unreadable and hints on a later connection', async () => {
+    const gamepad = new FakeGamepad();
+    const connectedIndices = vi
+      .spyOn(gamepad, 'connectedIndices')
+      .mockImplementation(() => {
+        throw new Error('unavailable');
+      });
+    const root = await mount(createServices(new MemoryStore(), gamepad).services);
+
+    expect(gamepad.subscribeCalls).toBe(1);
+    expect(gamepad.options).toEqual({ gameId: 'minesweeper' });
+    expect(gamepadHint(root)).toBeNull();
+
+    gamepad.emit({
+      type: 'connection',
+      index: 0,
+      connected: true,
+      connectedIndices: [0],
+    });
+    expect(gamepadHint(root)?.textContent).toBe(gamepadHintFor('minesweeper'));
+    connectedIndices.mockRestore();
+  });
+
   it('reads d-pad and left-stick edges through the shared runtime', async () => {
     let frame: ((time: number) => void) | null = null;
     const pad = {
@@ -1675,6 +1882,12 @@ describe('minesweeper gamepad controls', () => {
     controller.abort();
     expect(gamepad.unsubscribeCalls).toBe(1);
     expect(gamepadHint(root)).toBeNull();
+
+    // The listener-scoped signal is aborted with the mount, so the board
+    // click listener stopped working too instead of acting on the dead mount.
+    clickCell(root, MINE_ROW, MINE_COL);
+    expect(statusOf(root)).toBe('ready');
+    expect(cell(root, MINE_ROW, MINE_COL).dataset.revealed).toBeUndefined();
 
     gamepad.press('primary');
     gamepad.press('restart');
