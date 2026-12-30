@@ -357,6 +357,100 @@ function createServices(
   };
 }
 
+interface AbortListenerProbe {
+  count(): number;
+  restore(): void;
+}
+
+/**
+ * Count live bounded (`once: true`) `abort` listeners registered on
+ * `AbortSignal` instances, matching the view's e2e abort listener contract in
+ * tests/e2e/minesweeper-helpers.ts. The shared view registers two bounded
+ * listeners on mount — the mount-signal bridge and the gamepad view cleanup —
+ * and releases both on destroy/abort. Unbounded listeners are skipped because
+ * Vitest's jsdom environment adds its own compat listener whenever the view
+ * binds a DOM listener with `{ signal }`. Pin the bounded count here so a
+ * wiring regression fails in the fast unit suite before the e2e gate notices
+ * stale expectations. Always call `restore()` in `finally`.
+ */
+function installAbortListenerProbe(): AbortListenerProbe {
+  // Under Vitest's jsdom environment the global AbortSignal inherits its
+  // EventTarget methods from a different prototype than `window.EventTarget`,
+  // so patch the prototype that actually implements them on the signal chain.
+  const signalTarget = Object.getPrototypeOf(
+    AbortSignal.prototype,
+  ) as EventTarget;
+  const nativeAdd = signalTarget.addEventListener;
+  const nativeRemove = signalTarget.removeEventListener;
+  const trackers = new WeakMap<
+    AbortSignal,
+    Map<EventListenerOrEventListenerObject, EventListener>
+  >();
+  let active = 0;
+  const isBoundedAbortListener = (
+    target: EventTarget,
+    type: string,
+    options?: boolean | AddEventListenerOptions,
+  ): boolean =>
+    target instanceof AbortSignal &&
+    type === 'abort' &&
+    typeof options === 'object' &&
+    options.once === true;
+  signalTarget.addEventListener = function (
+    this: EventTarget,
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
+    if (listener && isBoundedAbortListener(this, type, options)) {
+      const signal = this as AbortSignal;
+      if (!signal.aborted) {
+        let signalTrackers = trackers.get(signal);
+        if (!signalTrackers) {
+          signalTrackers = new Map();
+          trackers.set(signal, signalTrackers);
+        }
+        if (!signalTrackers.has(listener)) {
+          const signalMap = signalTrackers;
+          const tracker = (): void => {
+            if (signalMap.delete(listener)) {
+              active -= 1;
+            }
+          };
+          signalMap.set(listener, tracker);
+          active += 1;
+          nativeAdd.call(signal, 'abort', tracker, { once: true });
+        }
+      }
+    }
+    nativeAdd.call(this, type, listener, options);
+  } as typeof EventTarget.prototype.addEventListener;
+  signalTarget.removeEventListener = function (
+    this: EventTarget,
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void {
+    if (listener && type === 'abort' && this instanceof AbortSignal) {
+      const signalTrackers = trackers.get(this as AbortSignal);
+      const tracker = signalTrackers?.get(listener);
+      if (signalTrackers && tracker) {
+        signalTrackers.delete(listener);
+        nativeRemove.call(this, 'abort', tracker);
+        active -= 1;
+      }
+    }
+    nativeRemove.call(this, type, listener, options);
+  } as typeof EventTarget.prototype.removeEventListener;
+  return {
+    count: () => active,
+    restore: () => {
+      signalTarget.addEventListener = nativeAdd;
+      signalTarget.removeEventListener = nativeRemove;
+    },
+  };
+}
+
 interface TestDebugApi {
   readonly setConfig: (config: MinesweeperConfig) => void;
   readonly getState: () => MinesweeperSnapshot;
@@ -1890,78 +1984,98 @@ describe('minesweeper gamepad controls', () => {
   });
 
   it('releases the subscription and hint when the mount signal aborts', async () => {
-    const gamepad = new FakeGamepad();
-    gamepad.connect(0);
-    const controller = new AbortController();
-    const root = await mount(
-      createServices(new MemoryStore(), gamepad).services,
-      BOARD_HASH,
-      undefined,
-      controller.signal,
-    );
-    expect(gamepadHint(root)).not.toBeNull();
-    const listener = gamepad.listener;
+    const probe = installAbortListenerProbe();
+    try {
+      const gamepad = new FakeGamepad();
+      gamepad.connect(0);
+      const controller = new AbortController();
+      const baselineAbort = probe.count();
+      const root = await mount(
+        createServices(new MemoryStore(), gamepad).services,
+        BOARD_HASH,
+        undefined,
+        controller.signal,
+      );
+      expect(gamepadHint(root)).not.toBeNull();
+      // Mount bridges the mount signal and registers the gamepad view cleanup.
+      expect(probe.count()).toBe(baselineAbort + 2);
+      const listener = gamepad.listener;
 
-    controller.abort();
-    expect(gamepad.unsubscribeCalls).toBe(1);
-    expect(gamepadHint(root)).toBeNull();
+      controller.abort();
+      expect(gamepad.unsubscribeCalls).toBe(1);
+      expect(gamepadHint(root)).toBeNull();
+      expect(probe.count()).toBe(baselineAbort);
 
-    // The listener-scoped signal is aborted with the mount, so the board
-    // click listener stopped working too instead of acting on the dead mount.
-    clickCell(root, MINE_ROW, MINE_COL);
-    expect(statusOf(root)).toBe('ready');
-    expect(cell(root, MINE_ROW, MINE_COL).dataset.revealed).toBeUndefined();
+      // The listener-scoped signal is aborted with the mount, so the board
+      // click listener stopped working too instead of acting on the dead mount.
+      clickCell(root, MINE_ROW, MINE_COL);
+      expect(statusOf(root)).toBe('ready');
+      expect(cell(root, MINE_ROW, MINE_COL).dataset.revealed).toBeUndefined();
 
-    gamepad.press('primary');
-    gamepad.press('restart');
-    listener?.({ type: 'action', index: 0, action: 'primary', phase: 'tap', pressed: true });
-    expect(statusOf(root)).toBe('ready');
-    expect(snapshotCell(0, 0).revealed).toBe(false);
-    expect(snapshotCell(0, 0).flagged).toBe(false);
+      gamepad.press('primary');
+      gamepad.press('restart');
+      listener?.({ type: 'action', index: 0, action: 'primary', phase: 'tap', pressed: true });
+      expect(statusOf(root)).toBe('ready');
+      expect(snapshotCell(0, 0).revealed).toBe(false);
+      expect(snapshotCell(0, 0).flagged).toBe(false);
+    } finally {
+      probe.restore();
+    }
   });
 
   it('releases the subscription and ignores late gamepad events after destroy', async () => {
-    const gamepad = new FakeGamepad();
-    const root = await mount(createServices(new MemoryStore(), gamepad).services);
-    gamepad.connect(0);
-    gamepad.press('right');
-    gamepad.release('right');
-    gamepad.press('primary');
-    gamepad.release('primary');
-    expect(document.activeElement).toBe(cell(root, 0, 1));
-    expect(snapshotCell(0, 1).revealed).toBe(true);
-    expect(statusOf(root)).toBe('playing');
-    expect(gamepadHint(root)).not.toBeNull();
-    const listener = gamepad.listener;
-    expect(listener).not.toBeNull();
+    const probe = installAbortListenerProbe();
+    try {
+      const gamepad = new FakeGamepad();
+      const baselineAbort = probe.count();
+      const root = await mount(createServices(new MemoryStore(), gamepad).services);
+      // Mount registers two bounded abort listeners: the mount-signal bridge
+      // and the gamepad view cleanup.
+      expect(probe.count()).toBe(baselineAbort + 2);
+      gamepad.connect(0);
+      gamepad.press('right');
+      gamepad.release('right');
+      gamepad.press('primary');
+      gamepad.release('primary');
+      expect(document.activeElement).toBe(cell(root, 0, 1));
+      expect(snapshotCell(0, 1).revealed).toBe(true);
+      expect(statusOf(root)).toBe('playing');
+      expect(gamepadHint(root)).not.toBeNull();
+      const listener = gamepad.listener;
+      expect(listener).not.toBeNull();
 
-    mounted?.handle.destroy();
-    expect(gamepad.unsubscribeCalls).toBe(1);
-    expect(gamepadHint(root)).toBeNull();
+      mounted?.handle.destroy();
+      expect(gamepad.unsubscribeCalls).toBe(1);
+      expect(gamepadHint(root)).toBeNull();
+      // Destroy releases both bounded listeners and returns to the baseline.
+      expect(probe.count()).toBe(baselineAbort);
 
-    // Even a service that keeps pushing events cannot act on the dead mount.
-    gamepad.press('restart');
-    gamepad.press('down');
-    gamepad.press('flag');
-    listener?.({
-      type: 'action',
-      index: 0,
-      action: 'restart',
-      phase: 'tap',
-      pressed: true,
-    });
-    listener?.({
-      type: 'connection',
-      index: 0,
-      connected: true,
-      connectedIndices: [0],
-    });
-    // The debug seam is gone after destroy, so assert on the visible board.
-    expect(statusOf(root)).toBe('playing');
-    expect(cell(root, 0, 1).dataset.revealed).toBe('true');
-    expect(cell(root, 1, 1).dataset.state).toBe('hidden');
-    expect(document.activeElement).toBe(cell(root, 0, 1));
-    expect(gamepadHint(root)).toBeNull();
+      // Even a service that keeps pushing events cannot act on the dead mount.
+      gamepad.press('restart');
+      gamepad.press('down');
+      gamepad.press('flag');
+      listener?.({
+        type: 'action',
+        index: 0,
+        action: 'restart',
+        phase: 'tap',
+        pressed: true,
+      });
+      listener?.({
+        type: 'connection',
+        index: 0,
+        connected: true,
+        connectedIndices: [0],
+      });
+      // The debug seam is gone after destroy, so assert on the visible board.
+      expect(statusOf(root)).toBe('playing');
+      expect(cell(root, 0, 1).dataset.revealed).toBe('true');
+      expect(cell(root, 1, 1).dataset.state).toBe('hidden');
+      expect(document.activeElement).toBe(cell(root, 0, 1));
+      expect(gamepadHint(root)).toBeNull();
+    } finally {
+      probe.restore();
+    }
   });
 
   it('drives the board without keyboard events, clicks, new storage keys, or network requests', async () => {
