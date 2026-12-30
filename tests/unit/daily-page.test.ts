@@ -129,6 +129,18 @@ function href(element: Element, selector: string): string | null {
   return found?.getAttribute('href') ?? null;
 }
 
+/** Full control attributes of the `.daily-page__actions` row, in DOM order. */
+function actionControls(element: Element) {
+  const actions = element.querySelector('.daily-page__actions');
+  return Array.from(actions?.children ?? []).map((control) => ({
+    tag: control.tagName,
+    className: control.getAttribute('class'),
+    testId: control.getAttribute('data-testid'),
+    href: control.getAttribute('href'),
+    text: control.textContent,
+  }));
+}
+
 interface RenderedSnapshot {
   readonly kind: RenderedDailyPage['state']['kind'];
   readonly title: string;
@@ -293,16 +305,7 @@ describe('daily page unplayed state', () => {
       streak: 2,
     });
 
-    const actions = page.element.querySelector('.daily-page__actions');
-    expect(
-      Array.from(actions?.children ?? []).map((control) => ({
-        tag: control.tagName,
-        className: control.getAttribute('class'),
-        testId: control.getAttribute('data-testid'),
-        href: control.getAttribute('href'),
-        text: control.textContent,
-      })),
-    ).toEqual([
+    expect(actionControls(page.element)).toEqual([
       {
         tag: 'A',
         className: 'button button--primary daily-page__cta',
@@ -459,6 +462,22 @@ describe('daily page played state', () => {
     expect(challengeLink?.textContent).toBe('再去挑战朋友');
     expect(challengeLink?.getAttribute('href')).toBe(expectedChallenge);
     expect(challengeLink?.getAttribute('tabindex')).not.toBe('-1');
+    expect(actionControls(page.element)).toEqual([
+      {
+        tag: 'A',
+        className: 'button button--primary daily-page__cta',
+        testId: 'daily-challenge',
+        href: expectedChallenge,
+        text: '再去挑战朋友',
+      },
+      {
+        tag: 'A',
+        className: 'button button--ghost',
+        testId: 'daily-home',
+        href: '#/',
+        text: '返回大厅',
+      },
+    ]);
   });
 
   it('paints the shared report card with the existing renderer', () => {
@@ -508,6 +527,15 @@ describe('daily page played state', () => {
     expect(page.state.kind).toBe('played');
     expect(page.element.querySelector('[data-testid="daily-challenge"]')).toBeNull();
     expect(page.element.querySelector('[data-testid="daily-result"]')).not.toBeNull();
+    expect(actionControls(page.element)).toEqual([
+      {
+        tag: 'A',
+        className: 'button button--ghost',
+        testId: 'daily-home',
+        href: '#/',
+        text: '返回大厅',
+      },
+    ]);
   });
 });
 
