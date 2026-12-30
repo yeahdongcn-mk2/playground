@@ -110,6 +110,47 @@ const runtimeState = vi.hoisted(() => ({
   runtimes: [] as FakeCanvas2DRuntime[],
 }));
 
+/**
+ * Runtime calls through the shared page-template helpers. Wrapping the real
+ * helpers records each mount's wiring without changing the rendered markup.
+ */
+const sharedTemplateCalls = vi.hoisted(() => ({
+  shell: [] as unknown[],
+  heading: [] as unknown[],
+  panel: [] as unknown[],
+  overlay: [] as unknown[],
+  announcer: 0,
+}));
+
+vi.mock('../game-view-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-shared')>();
+  return {
+    ...actual,
+    announcerHtml: () => {
+      sharedTemplateCalls.announcer += 1;
+      return actual.announcerHtml();
+    },
+    gameHeadingHtml: (options: Parameters<typeof actual.gameHeadingHtml>[0]) => {
+      sharedTemplateCalls.heading.push(options);
+      return actual.gameHeadingHtml(options);
+    },
+    gameOverlayHtml: (options: Parameters<typeof actual.gameOverlayHtml>[0]) => {
+      sharedTemplateCalls.overlay.push(options);
+      return actual.gameOverlayHtml(options);
+    },
+    gamePageShellHtml: (
+      options: Parameters<typeof actual.gamePageShellHtml>[0],
+    ) => {
+      sharedTemplateCalls.shell.push(options);
+      return actual.gamePageShellHtml(options);
+    },
+    panelCardHtml: (options: Parameters<typeof actual.panelCardHtml>[0]) => {
+      sharedTemplateCalls.panel.push(options);
+      return actual.panelCardHtml(options);
+    },
+  };
+});
+
 vi.mock('./scene', () => ({
   BreakoutScene: class {
     constructor(
@@ -735,6 +776,11 @@ beforeEach(() => {
   sceneState.advanceOnUpdate = false;
   runtimeState.configs.length = 0;
   runtimeState.runtimes.length = 0;
+  sharedTemplateCalls.shell.length = 0;
+  sharedTemplateCalls.heading.length = 0;
+  sharedTemplateCalls.panel.length = 0;
+  sharedTemplateCalls.overlay.length = 0;
+  sharedTemplateCalls.announcer = 0;
   clickedAnchors.length = 0;
   renderedTexts.length = 0;
   requestedCanvases.length = 0;
@@ -5381,13 +5427,34 @@ describe('breakout shared view skeleton wiring', () => {
       'createChallengeSettlement(',
       'createReportSaveAction(',
       'toReportSummary(',
+      'const VIEW_HTML',
+      '<section class="breakout-game"',
+      '<div class="game-heading">',
+      '<div class="game-heading-copy">',
+      '<dl class="breakout-hud"',
+      '<div class="breakout-stat">',
+      '<div class="panel-card',
+      '<p class="panel-kicker">',
+      '<div class="breakout-overlay"',
+      '<div class="breakout-overlay-card">',
+      '<p class="breakout-overlay-body"',
+      '<div class="breakout-overlay-actions"',
+      '<p class="sr-only" data-testid="announcer"',
     ]) {
       expect(viewSource).not.toContain(removed);
     }
   });
 
-  it('wires the difficulty, gamepad and lifecycle helpers to the shared modules', () => {
-    for (const name of ['connectGamepadView', 'difficultyButtonsHtml']) {
+  it('wires the page templates, difficulty, gamepad and lifecycle helpers to the shared modules', () => {
+    for (const name of [
+      'announcerHtml',
+      'connectGamepadView',
+      'difficultyButtonsHtml',
+      'gameHeadingHtml',
+      'gameOverlayHtml',
+      'gamePageShellHtml',
+      'panelCardHtml',
+    ]) {
       expect(viewSource).toMatch(
         new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`),
       );
@@ -5611,5 +5678,179 @@ describe('breakout shared view skeleton wiring', () => {
     expect(settlement[1]).toBe(challengeActions(root)[0]);
     expect(settlement[2]).toBe(achievementFeedback(root)[0]);
     expect(settlement).toHaveLength(3);
+  });
+});
+
+describe('breakout shared page template wiring', () => {
+  const READY_HASH = '#/games/breakout?debug=1&seed=99';
+
+  it('composes the page shell, heading, cards, overlay and announcer through the shared helpers', async () => {
+    await mount(READY_HASH);
+
+    expect(sharedTemplateCalls.shell).toEqual([
+      expect.objectContaining({
+        className: 'breakout-game',
+        testId: 'breakout-game',
+        status: 'loading',
+        headingHtml: expect.stringContaining('打砖块'),
+        contentHtml: expect.stringContaining(
+          'data-testid="breakout-stage"',
+        ),
+      }),
+    ]);
+    expect(sharedTemplateCalls.heading).toEqual([
+      {
+        prefix: 'breakout',
+        eyebrow: '2D · 街机 · Canvas 2D',
+        title: '打砖块',
+        englishTitle: 'Breakout',
+        stats: [
+          { label: '得分', value: '0', testId: 'score' },
+          { label: '生命', value: '3', testId: 'lives' },
+          { label: '关卡', value: '1', testId: 'level' },
+          { label: '最高分', value: '0', testId: 'best' },
+        ],
+      },
+    ]);
+    expect(sharedTemplateCalls.panel).toEqual([
+      expect.objectContaining({ kicker: 'CONTROLS', title: '操作' }),
+      expect.objectContaining({
+        kicker: 'DIFFICULTY',
+        title: '难度',
+        className: 'breakout-difficulty',
+        titleId: 'breakout-difficulty-title',
+      }),
+      expect.objectContaining({ kicker: 'STATUS', title: '本局' }),
+    ]);
+    expect(sharedTemplateCalls.overlay).toEqual([
+      expect.objectContaining({
+        prefix: 'breakout',
+        kicker: 'LOADING',
+        title: '正在准备球场',
+        body: '引擎加载中，马上开始。',
+        actionsHtml: expect.stringContaining('data-testid="run-discard"'),
+      }),
+    ]);
+    expect(sharedTemplateCalls.announcer).toBe(1);
+  });
+
+  it('keeps the rendered heading, cards, overlay and announcer DOM contract', async () => {
+    const root = await mount(READY_HASH);
+
+    const shell = root.querySelector<HTMLElement>(
+      '[data-testid="breakout-game"]',
+    );
+    expect(shell?.tagName).toBe('SECTION');
+    expect(shell?.className).toBe('breakout-game');
+    expect(
+      [...(shell?.children ?? [])].map((child) => child.className),
+    ).toEqual(['game-heading', 'breakout-layout']);
+
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(
+      heading?.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute(
+        'href',
+      ),
+    ).toBe('#/');
+    expect(
+      heading
+        ?.querySelector('.eyebrow')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('2D · 街机 · Canvas 2D');
+    expect(
+      heading?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('打砖块 Breakout');
+    const hud = heading?.querySelector<HTMLElement>('.breakout-hud');
+    expect(hud?.getAttribute('aria-label')).toBe('游戏数据');
+    const stats = [
+      ...(hud?.querySelectorAll<HTMLElement>('.breakout-stat') ?? []),
+    ].map((stat) => ({
+      label: stat.querySelector('dt')?.textContent?.trim() ?? '',
+      testId: stat.querySelector('dd')?.dataset.testid ?? '',
+      value: stat.querySelector('dd')?.textContent?.trim() ?? '',
+    }));
+    expect(stats).toEqual([
+      { label: '得分', testId: 'score', value: '0' },
+      { label: '生命', testId: 'lives', value: '3' },
+      { label: '关卡', testId: 'level', value: '1' },
+      { label: '最高分', testId: 'best', value: '0' },
+    ]);
+
+    const panel = root.querySelector<HTMLElement>('aside.breakout-panel');
+    expect(panel?.getAttribute('aria-label')).toBe('操作与状态');
+    const cards = [...(panel?.children ?? [])].filter((child) =>
+      child.classList.contains('panel-card'),
+    );
+    expect(
+      cards.map((card) => ({
+        kicker: card.querySelector('.panel-kicker')?.textContent?.trim() ?? '',
+        title: card.querySelector('h2')?.textContent?.trim() ?? '',
+      })),
+    ).toEqual([
+      { kicker: 'CONTROLS', title: '操作' },
+      { kicker: 'DIFFICULTY', title: '难度' },
+      { kicker: 'STATUS', title: '本局' },
+    ]);
+    const difficulty = cards[1];
+    expect(difficulty?.className).toBe('panel-card breakout-difficulty');
+    expect(difficulty?.querySelector('h2')?.id).toBe(
+      'breakout-difficulty-title',
+    );
+    expect(difficulty?.getAttribute('aria-labelledby')).toBe(
+      'breakout-difficulty-title',
+    );
+    expect(
+      difficulty?.querySelector(
+        '[data-testid="difficulty-selector"][role="group"][aria-label="难度"]',
+      ),
+    ).not.toBeNull();
+
+    const overlay = root.querySelector<HTMLElement>(
+      '.breakout-stage > [data-testid="overlay"]',
+    );
+    expect(overlay?.className).toBe('breakout-overlay');
+    expect(overlay?.getAttribute('role')).toBe('group');
+    expect(overlay?.getAttribute('aria-labelledby')).toBe(
+      'breakout-overlay-title',
+    );
+    expect(overlay?.querySelector('.breakout-overlay-card')).not.toBeNull();
+    expect(
+      overlay?.querySelector('[data-testid="overlay-title"]')?.id,
+    ).toBe('breakout-overlay-title');
+    expect(
+      overlay?.querySelector('[data-testid="overlay-kicker"]')?.className,
+    ).toBe('panel-kicker');
+    expect(
+      overlay?.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.className,
+    ).toBe('breakout-overlay-body');
+    const overlayScore = overlay?.querySelector<HTMLElement>(
+      '[data-testid="overlay-score"]',
+    );
+    expect(overlayScore?.className).toBe('breakout-overlay-score');
+    expect(overlayScore?.hidden).toBe(true);
+    const actionButtons = [
+      ...(overlay?.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="overlay-actions"] > button',
+      ) ?? []),
+    ];
+    expect(actionButtons.map((button) => button.dataset.action)).toEqual([
+      'primary',
+      'run-discard',
+    ]);
+    expect(actionButtons[1]?.hidden).toBe(true);
+
+    const announcer = root.querySelector<HTMLElement>(
+      '[data-testid="announcer"]',
+    );
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+    expect(announcer?.parentElement).toBe(panel);
+    expect(panel?.lastElementChild).toBe(announcer);
+    expect(
+      announcer?.previousElementSibling?.classList.contains('breakout-hint'),
+    ).toBe(true);
   });
 });

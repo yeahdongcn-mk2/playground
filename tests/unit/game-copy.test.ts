@@ -334,9 +334,18 @@ describe('Canvas 2D engine identity and copy (#1207)', () => {
   it('switches every 2D game eyebrow to Canvas 2D without touching DOM games', () => {
     for (const [game, file] of Object.entries(VIEW_FILES)) {
       const source = read(file);
-      expect(source, `${game} eyebrow`).toMatch(
-        /class="eyebrow"[\s\S]*?Canvas 2D/,
-      );
+      // A view either writes the eyebrow markup itself or passes its copy to
+      // the shared page-heading template; the wired form must still provide
+      // the Canvas 2D eyebrow that the shared template renders.
+      if (/\bgameHeadingHtml\(/.test(source)) {
+        expect(source, `${game} shared eyebrow`).toMatch(
+          /gameHeadingHtml\(\{[\s\S]*?eyebrow:\s*'[^']*Canvas 2D[^']*'/,
+        );
+      } else {
+        expect(source, `${game} eyebrow`).toMatch(
+          /class="eyebrow"[\s\S]*?Canvas 2D/,
+        );
+      }
       expect(source, `${game} view`).not.toMatch(/Phaser/i);
     }
 
