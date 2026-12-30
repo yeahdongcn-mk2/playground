@@ -1107,9 +1107,8 @@ describe('minesweeper shared view skeleton wiring', () => {
       /syncDifficultySelector\(\s*root,\s*findDifficultyForConfig\(currentConfig\),\s*'\[data-testid="difficulty-presets"\]',\s*\)/,
     );
     expect(viewSource).toMatch(
-      /createGamepadView\(\s*controlsCard,\s*'minesweeper-hint',\s*gamepadHintFor\('minesweeper'\),\s*applyGamepadAction,\s*\{ hintPlacement: 'append', tap: true \},\s*\)/,
+      /connectGamepadView\(\s*createGamepadView\(\s*controlsCard,\s*'minesweeper-hint',\s*gamepadHintFor\('minesweeper'\),\s*applyGamepadAction,\s*\{ hintPlacement: 'append', tap: true \},\s*\),\s*services\.gamepad,\s*'minesweeper',\s*listenerSignal,\s*\);/,
     );
-    expect(viewSource).toContain('.subscribe(');
     expect(viewSource).toContain("gameId: 'minesweeper'");
     expect(viewSource).not.toContain("dataset.testid = 'gamepad-hint'");
     expect(viewSource).not.toContain('handledGamepadPresses');
@@ -1119,9 +1118,11 @@ describe('minesweeper shared view skeleton wiring', () => {
   it('reuses the shared debug helpers from view-runtime without local duplicates', () => {
     for (const name of [
       'abortError',
+      'createMountSignal',
       'debugEnabled',
       'debugParams',
-      'debugWindow',
+      'debugQuery',
+      'installDebugApi',
       'resolveDebugInt',
       'resolveOpeningSeed',
     ]) {
@@ -1129,7 +1130,7 @@ describe('minesweeper shared view skeleton wiring', () => {
         new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\.\\/view-runtime';`),
       );
     }
-    expect(viewSource).toContain('debugWindow<MinesweeperDebugApi>()');
+    expect(viewSource).toContain('installDebugApi<MinesweeperDebugApi>(');
     expect(viewSource).toContain('resolveOpeningSeed(roundStart, debugSeed)');
     for (const local of [
       'function debugEnabled(',
@@ -1139,9 +1140,36 @@ describe('minesweeper shared view skeleton wiring', () => {
       'interface MinesweeperDebugWindow',
       'function parseDebugInteger(',
       'function openingSeed(',
+      'new AbortController',
+      'mountSignal.addEventListener',
+      'mountSignal.removeEventListener',
+      'onMountAbort',
+      'cleanupGamepad',
+      'unsubscribeGamepad',
+      'services.gamepad.subscribe',
+      'delete debug.__playground',
     ]) {
       expect(viewSource, local).not.toContain(local);
     }
+  });
+
+  it('removes only its own debug seam when one of two mounts is destroyed', async () => {
+    const firstRoot = await mount(createServices().services);
+    const firstHandle = mounted?.handle;
+    const firstApi = debugApi();
+    expect(firstApi).toBeDefined();
+
+    const secondRoot = await mount(createServices().services);
+    expect(secondRoot).not.toBe(firstRoot);
+    const secondApi = debugApi();
+    expect(secondApi).toBeDefined();
+    expect(secondApi).not.toBe(firstApi);
+
+    firstHandle?.destroy();
+    firstRoot.remove();
+    expect(debugApi()).toBe(secondApi);
+    mounted?.handle.destroy();
+    expect(debugApi()).toBeUndefined();
   });
 
   it('reuses the shared keycap helper without local glyph mapping', () => {

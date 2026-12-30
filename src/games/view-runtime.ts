@@ -98,11 +98,22 @@ export function debugParams(): URLSearchParams {
 
 /** True on the Vite dev server, or in a build opened with `?debug=1`. */
 export function debugEnabled(): boolean {
-  if (import.meta.env.DEV) {
-    return true;
-  }
-  const query = window.location.hash.split('?')[1];
-  return query ? new URLSearchParams(query).has('debug') : false;
+  return (
+    import.meta.env.DEV ||
+    new URLSearchParams(window.location.hash.split('?')[1]).has('debug')
+  );
+}
+
+/**
+ * The parsed debug query, or `null` outside debug mode.
+ *
+ * Views that need one or more query parameters can gate and parse in one call
+ * instead of repeating `debugEnabled() ? debugParams() : ...` at each seam.
+ * A missing debug flag and an absent hash query both yield `null`, while an
+ * enabled mount keeps the {@link debugParams} hash-then-search precedence.
+ */
+export function debugQuery(): URLSearchParams | null {
+  return debugEnabled() ? debugParams() : null;
 }
 
 /** Fresh non-deterministic opening seed, used when no seed is injected. */
@@ -137,12 +148,12 @@ export function debugWindow<TApi>(): { __playground?: TApi } {
 export function installDebugApi<TApi>(api: TApi): () => void {
   const seam = debugWindow<TApi>();
   seam.__playground = api;
-  let installed: boolean | undefined = true;
+  let installed = true;
   return () => {
     if (!installed) {
       return;
     }
-    installed = undefined;
+    installed = false;
     if (seam.__playground === api) {
       delete seam.__playground;
     }
@@ -159,7 +170,7 @@ export function installDebugApi<TApi>(api: TApi): () => void {
  * count).
  */
 export function resolveDebugInt(
-  raw: string | null,
+  raw: string | null | undefined,
   min: number,
   max: number,
 ): number | undefined {
@@ -175,12 +186,12 @@ export function resolveDebugInt(
 }
 
 /** Resolve a debug `seed` parameter to a uint32, or `undefined` when absent. */
-export function resolveDebugSeed(raw: string | null): number | undefined {
+export function resolveDebugSeed(raw: string | null | undefined): number | undefined {
   return resolveDebugInt(raw, 0, 0xffff_ffff);
 }
 
 /** Resolve a debug `ticks` parameter to a bounded tick count. */
-export function resolveDebugTicks(raw: string | null): number | undefined {
+export function resolveDebugTicks(raw: string | null | undefined): number | undefined {
   return resolveDebugInt(raw, 0, 100_000);
 }
 
@@ -210,7 +221,7 @@ export function resolveOpeningSeed(
  * seed when the value is missing or not a finite number.
  */
 export function resolveDebugSeedOrDefault(
-  raw: string | null,
+  raw: string | null | undefined,
   fallback: number,
 ): number {
   const token = raw?.trim() ?? '';

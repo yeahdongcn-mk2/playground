@@ -11,6 +11,7 @@ import {
 } from '../../share/keyboard-controls';
 import type { ReportCard } from '../../share/report-card';
 import {
+  connectGamepadView,
   createGamepadView,
   createResumeController,
   createSettlementActions,
@@ -18,9 +19,11 @@ import {
 } from '../game-view-shared';
 import {
   abortError,
+  createMountSignal,
   debugEnabled,
   debugParams,
-  debugWindow,
+  debugQuery,
+  installDebugApi,
   resolveDebugInt,
   resolveOpeningSeed,
 } from '../view-runtime';
@@ -421,12 +424,13 @@ function engineSeamOptions(
   start: GameStart | undefined,
   seed: number,
 ): Pick<MinesweeperOptions, 'initialMines' | 'rng'> {
-  if (start !== undefined || !debugEnabled()) {
+  const params = start === undefined ? debugQuery() : null;
+  if (!params) {
     return { rng: createSeededRng(seed) };
   }
   return {
     rng: createSeededRng(seed),
-    initialMines: parseDebugMines(debugParams().get('mines'), config),
+    initialMines: parseDebugMines(params.get('mines'), config),
   };
 }
 
@@ -645,16 +649,9 @@ export async function mountMinesweeper(
   }));
   const scores = createMinesweeperScores(services.storage);
 
-  const controller = new AbortController();
-  const listenerSignal = controller.signal;
-  const onMountAbort = (): void => {
-    // Route teardown aborts the mount signal before (or alongside) destroy,
-    // so the gamepad subscription ends on that path without a second abort
-    // listener on the listener signal.
-    cleanupGamepad();
-    controller.abort();
-  };
-  mountSignal.addEventListener('abort', onMountAbort, { once: true });
+  // Route teardown aborts this listener-scoped signal before (or alongside)
+  // destroy, so signal-bound listeners and the gamepad view stop on that path.
+  const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);
 
   let clock: number | null = null;
   let lastTickAt = 0;
@@ -1871,13 +1868,7 @@ export async function mountMinesweeper(
   window.addEventListener('pagehide', onPageHide);
 
   let destroyed = false;
-  let unsubscribeGamepad: (() => void) | null = null;
-
-  function cleanupGamepad(): void {
-    unsubscribeGamepad?.();
-    unsubscribeGamepad = null;
-    disposeGamepadView();
-  }
+  let uninstallDebugApi: (() => void) | undefined;
 
   function applyGamepadAction(action: GamepadAction): void {
     if (resumePending) {
@@ -1917,39 +1908,35 @@ export async function mountMinesweeper(
   // Shared gamepad view: the single connection hint appended to the controls
   // card while any controller is connected, plus press / tap routing. `tap`
   // keeps the tap-only service fallback, while a press/tap pair still fires
-  // once. The view keeps its one-line gameId subscription and abort cleanup.
-  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] = createGamepadView(
-    controlsCard,
-    'minesweeper-hint',
-    gamepadHintFor('minesweeper'),
-    applyGamepadAction,
-    { hintPlacement: 'append', tap: true },
+  // once. connectGamepadView owns the gameId subscription, initial hint sync
+  // and listener-signal cleanup.
+  const detachGamepad = connectGamepadView(
+    createGamepadView(
+      controlsCard,
+      'minesweeper-hint',
+      gamepadHintFor('minesweeper'),
+      applyGamepadAction,
+      { hintPlacement: 'append', tap: true },
+    ),
+    services.gamepad,
+    'minesweeper',
+    listenerSignal,
   );
 
-  const gamepad = services.gamepad;
-  if (gamepad !== undefined) {
-    unsubscribeGamepad = gamepad.subscribe(onGamepadEvent, {
-      gameId: 'minesweeper',
-    });
-    syncGamepadHint(gamepad.connectedIndices().length > 0);
-  }
-
-  const debug = debugWindow<MinesweeperDebugApi>();
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
-    cleanupGamepad();
+    detachGamepad();
     // Leaving the route flushes the latest elapsed state; settled, ready and
     // prompt-blocked rounds are no-ops inside persistRun.
     persistRun(true);
-    // The board and restart listeners are signal-bound; the clock and the
-    // mountSignal bridge are not, so both are released explicitly here.
+    // The board and restart listeners are signal-bound; the clock and page
+    // listeners are not, so both are released explicitly here.
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('pagehide', onPageHide);
-    mountSignal.removeEventListener('abort', onMountAbort);
-    controller.abort();
+    disposeListenerSignal();
     cancelTouchGesture();
     // No further click can reach this mount; drop any pending suppression
     // tokens and the pointer liveness they consult.
@@ -1959,20 +1946,17 @@ export async function mountMinesweeper(
     // The mount may be detached without its root being removed immediately, so
     // a finished game's settlement actions must not survive `destroy`.
     clearSettlementActions();
-    const api = debug.__playground;
-    if (api?.gameId === 'minesweeper' && api.destroy === destroy) {
-      delete debug.__playground;
-    }
+    uninstallDebugApi?.();
   };
 
   if (debugEnabled()) {
-    debug.__playground = {
+    uninstallDebugApi = installDebugApi<MinesweeperDebugApi>({
       gameId: 'minesweeper',
       getState: () => engine.state,
       setConfig: (config) => applyConfig(config),
       sync,
       destroy,
-    };
+    });
   }
 
   sync();

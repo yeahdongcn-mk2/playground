@@ -6,6 +6,7 @@ import {
   createMountSignal,
   debugEnabled,
   debugParams,
+  debugQuery,
   debugWindow,
   installDebugApi,
   nextSeed,
@@ -199,6 +200,32 @@ describe('debugEnabled', () => {
       window.history.replaceState(null, '', url);
       expect(debugEnabled(), url).toBe(expected);
     }
+  });
+});
+
+describe('debugQuery', () => {
+  it('returns null while debug mode is off and the parsed query while on', () => {
+    vi.stubEnv('DEV', false);
+    window.history.replaceState(null, '', '/?seed=page#/games/2048');
+    expect(debugQuery()).toBeNull();
+
+    window.history.replaceState(
+      null,
+      '',
+      '/?seed=page#/games/2048?debug=1&seed=hash',
+    );
+    expect(debugQuery()?.get('seed')).toBe('hash');
+    expect(debugQuery()?.has('debug')).toBe(true);
+
+    vi.stubEnv('DEV', true);
+    window.history.replaceState(null, '', '/#/games/2048?seed=dev');
+    expect(debugQuery()?.get('seed')).toBe('dev');
+  });
+
+  it('keeps the page-search fallback while debug mode is on', () => {
+    vi.stubEnv('DEV', true);
+    window.history.replaceState(null, '', '/?seed=page#/games/2048');
+    expect(debugQuery()?.get('seed')).toBe('page');
   });
 });
 

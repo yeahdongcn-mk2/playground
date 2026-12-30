@@ -55,12 +55,12 @@ import {
   abortError,
   blurActiveElement,
   createMountSignal,
-  debugEnabled,
-  debugParams,
+  debugQuery,
   installDebugApi,
   nextSeed,
   queryAll,
   resolveDebugInt,
+  resolveDebugSeed,
   resolveOpeningSeed,
   waitForReady,
 } from '../view-runtime';
@@ -300,10 +300,10 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
  */
 function engineConfig(difficulty: BreakoutDifficulty): BreakoutConfig {
   const base = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, difficulty);
-  if (!debugEnabled()) {
+  const params = debugQuery();
+  if (!params) {
     return { ...base };
   }
-  const params = debugParams();
   const lives = resolveDebugInt(params.get('lives'), 1, 9);
   const speed = resolveDebugInt(
     params.get('speed'),
@@ -334,10 +334,10 @@ function engineOptions(
     initialBricks?: BrickSpec[];
     initialBall?: InitialBall;
   } = { ...engineConfig(difficulty), rng: createSeededRng(seed) };
-  if (!debugEnabled()) {
+  const params = debugQuery();
+  if (!params) {
     return options;
   }
-  const params = debugParams();
 
   const level = resolveDebugInt(params.get('level'), 1, 99);
   if (level !== undefined) {
@@ -523,9 +523,7 @@ export async function mountBreakout(
    */
   let roundSeed = resolveOpeningSeed(
     start,
-    debugEnabled()
-      ? resolveDebugInt(debugParams().get('seed'), 0, 0xffff_ffff)
-      : undefined,
+    resolveDebugSeed(debugQuery()?.get('seed')),
   );
   /** Set when this mount is destroyed so late callbacks do nothing. */
   let destroyed = false;
@@ -584,9 +582,7 @@ export async function mountBreakout(
   // serve and pause the loop, so the captured state depends only on the seed
   // and the step count. Undefined outside debug mode or for an absent /
   // invalid value, leaving normal play and every other debug scene untouched.
-  const fixedStepCount = debugEnabled()
-    ? resolveDebugInt(debugParams().get('steps'), 0, 100_000)
-    : undefined;
+  const fixedStepCount = resolveDebugInt(debugQuery()?.get('steps'), 0, 100_000);
   let started = pendingResume === null && engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
   /**
@@ -1393,7 +1389,7 @@ export async function mountBreakout(
     activeRuntime.destroy();
   };
 
-  if (debugEnabled()) {
+  if (debugQuery()) {
     uninstallDebugApi = installDebugApi<BreakoutDebugApi>({
       gameId: 'breakout',
       // Expose the same live roundSeed the settlement link reads, so the debug
