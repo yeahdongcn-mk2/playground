@@ -276,6 +276,363 @@ function archiveIsLocal(commit: string): boolean {
   );
 }
 
+interface ParsedCall {
+  readonly args: string[];
+  readonly end: number;
+}
+
+/** Advance past one quoted literal, handling escapes. */
+function skipQuotedLiteral(source: string, start: number): number {
+  const quote = source[start];
+  let cursor = start + 1;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '\\') {
+      cursor += 2;
+      continue;
+    }
+    if (char === quote) {
+      return cursor + 1;
+    }
+    cursor += 1;
+  }
+  return source.length;
+}
+
+/** Advance past a line or block comment starting at `start`, else return null. */
+function skipComment(source: string, start: number): number | null {
+  if (source[start] !== '/') {
+    return null;
+  }
+  if (source[start + 1] === '/') {
+    const newline = source.indexOf('\n', start + 2);
+    return newline === -1 ? source.length : newline + 1;
+  }
+  if (source[start + 1] === '*') {
+    const end = source.indexOf('*/', start + 2);
+    return end === -1 ? source.length : end + 2;
+  }
+  return null;
+}
+
+/** Advance past whitespace and comments. */
+function skipTrivia(source: string, start: number): number {
+  let cursor = start;
+  while (cursor < source.length) {
+    if (/\s/u.test(source[cursor] ?? '')) {
+      cursor += 1;
+      continue;
+    }
+    const commentEnd = skipComment(source, cursor);
+    if (commentEnd !== null) {
+      cursor = commentEnd;
+      continue;
+    }
+    break;
+  }
+  return cursor;
+}
+
+/** Remove comments while preserving quoted literals and token separation. */
+function stripComments(text: string): string {
+  let result = '';
+  let cursor = 0;
+  while (cursor < text.length) {
+    const commentEnd = skipComment(text, cursor);
+    if (commentEnd !== null) {
+      result += ' ';
+      cursor = commentEnd;
+      continue;
+    }
+    const char = text[cursor];
+    if (char === "'" || char === '"' || char === '`') {
+      const end = skipQuotedLiteral(text, cursor);
+      result += text.slice(cursor, end);
+      cursor = end;
+      continue;
+    }
+    result += char;
+    cursor += 1;
+  }
+  return result;
+}
+
+/** Parse the top-level arguments of the call whose `(` is at `openIndex`. */
+function parseCall(source: string, openIndex: number): ParsedCall | null {
+  if (source[openIndex] !== '(') {
+    return null;
+  }
+  const args: string[] = [];
+  let argStart = openIndex + 1;
+  let depth = 0;
+  let cursor = openIndex + 1;
+  while (cursor < source.length) {
+    const commentEnd = skipComment(source, cursor);
+    if (commentEnd !== null) {
+      cursor = commentEnd;
+      continue;
+    }
+    const char = source[cursor];
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ')' || char === ']' || char === '}') {
+      if (char === ')' && depth === 0) {
+        const last = stripComments(source.slice(argStart, cursor)).trim();
+        if (last.length > 0) {
+          args.push(last);
+        }
+        return { args, end: cursor + 1 };
+      }
+      depth -= 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ',' && depth === 0) {
+      args.push(stripComments(source.slice(argStart, cursor)).trim());
+      argStart = cursor + 1;
+    }
+    cursor += 1;
+  }
+  return null;
+}
+
+/** Find real calls to `name` outside comments and string literals. */
+function callsInSource(source: string, name: string): string[][] {
+  const calls: string[][] = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const commentEnd = skipComment(source, cursor);
+    if (commentEnd !== null) {
+      cursor = commentEnd;
+      continue;
+    }
+    const char = source[cursor];
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (!source.startsWith(name, cursor)) {
+      cursor += 1;
+      continue;
+    }
+    const before = source[cursor - 1];
+    const after = source[cursor + name.length];
+    if (
+      (before !== undefined && /[\w$]/u.test(before)) ||
+      (after !== undefined && /[\w$]/u.test(after))
+    ) {
+      cursor += 1;
+      continue;
+    }
+    const open = skipTrivia(source, cursor + name.length);
+    if (source[open] === '(') {
+      const parsed = parseCall(source, open);
+      if (parsed !== null) {
+        calls.push(parsed.args);
+        cursor = parsed.end;
+        continue;
+      }
+    }
+    cursor += name.length;
+  }
+  return calls;
+}
+
+/** Parse `text` as exactly one call to `name`, returning its top-level args. */
+function singleCallArguments(text: string, name: string): string[] | null {
+  const cursor = skipTrivia(text, 0);
+  if (!text.startsWith(name, cursor)) {
+    return null;
+  }
+  if (/[\w$]/u.test(text[cursor + name.length] ?? '')) {
+    return null;
+  }
+  const open = skipTrivia(text, cursor + name.length);
+  if (text[open] !== '(') {
+    return null;
+  }
+  const parsed = parseCall(text, open);
+  if (parsed === null || skipTrivia(text, parsed.end) !== text.length) {
+    return null;
+  }
+  return parsed.args;
+}
+
+/** Read a string literal argument; templates with interpolation are rejected. */
+function stringLiteralValue(text: string): string | null {
+  const source = stripComments(text).trim();
+  const quote = source[0];
+  if (quote !== "'" && quote !== '"' && quote !== '`') {
+    return null;
+  }
+  let value = '';
+  let cursor = 1;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '\\') {
+      value += source[cursor + 1] ?? '';
+      cursor += 2;
+      continue;
+    }
+    if (char === quote) {
+      return cursor === source.length - 1 ? value : null;
+    }
+    if (quote === '`' && char === '$' && source[cursor + 1] === '{') {
+      return null;
+    }
+    value += char;
+    cursor += 1;
+  }
+  return null;
+}
+
+/** Read a top-level string literal property from an object argument. */
+function stringProperty(objectSource: string, property: string): string | null {
+  const text = stripComments(objectSource).trim();
+  if (!text.startsWith('{') || !text.endsWith('}')) {
+    return null;
+  }
+  const end = text.length - 1;
+  let cursor = 1;
+  let depth = 0;
+  while (cursor < end) {
+    const char = text[cursor];
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(text, cursor);
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+      cursor += 1;
+      continue;
+    }
+    if (char === ')' || char === ']' || char === '}') {
+      depth -= 1;
+      cursor += 1;
+      continue;
+    }
+    if (
+      depth === 0 &&
+      text.startsWith(property, cursor) &&
+      !/[\w$]/u.test(text[cursor - 1] ?? '') &&
+      !/[\w$]/u.test(text[cursor + property.length] ?? '')
+    ) {
+      let valueStart = skipTrivia(text, cursor + property.length);
+      if (text[valueStart] === ':') {
+        valueStart = skipTrivia(text, valueStart + 1);
+        const quote = text[valueStart];
+        if (quote !== "'" && quote !== '"' && quote !== '`') {
+          return null;
+        }
+        const valueEnd = skipQuotedLiteral(text, valueStart);
+        const afterValue = skipTrivia(text, valueEnd);
+        if (text[afterValue] !== ',' && afterValue !== end) {
+          return null;
+        }
+        return stringLiteralValue(text.slice(valueStart, valueEnd));
+      }
+    }
+    cursor += 1;
+  }
+  return null;
+}
+
+/** True when `token` appears in code, ignoring comments and string literals. */
+function containsInCode(source: string, token: string): boolean {
+  let cursor = 0;
+  while (cursor < source.length) {
+    const commentEnd = skipComment(source, cursor);
+    if (commentEnd !== null) {
+      cursor = commentEnd;
+      continue;
+    }
+    const char = source[cursor];
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (source.startsWith(token, cursor)) {
+      return true;
+    }
+    cursor += 1;
+  }
+  return false;
+}
+
+/**
+ * Validate the Minesweeper view's shared gamepad wiring by parsing real calls
+ * instead of matching source formatting. Equivalent formatting and unrelated
+ * comments pass; comment-only mentions, wrong game ids and direct
+ * subscriptions fail.
+ */
+function sharedGamepadWiringProblems(source: string): string[] {
+  const problems: string[] = [];
+  const connections = callsInSource(source, 'connectGamepadView');
+  if (connections.length !== 1) {
+    problems.push(
+      `expected one connectGamepadView call, found ${connections.length}`,
+    );
+    return problems;
+  }
+  const [viewArg, runtimeArg, gameIdArg, signalArg, ...extra] =
+    connections[0] ?? [];
+  if (extra.length > 0) {
+    problems.push('connectGamepadView receives extra arguments');
+  }
+  if (runtimeArg?.trim() !== 'services.gamepad') {
+    problems.push(
+      `connectGamepadView runtime should be services.gamepad, got ${runtimeArg ?? '<missing>'}`,
+    );
+  }
+  if (stringLiteralValue(gameIdArg ?? '') !== 'minesweeper') {
+    problems.push(
+      `connectGamepadView gameId should be 'minesweeper', got ${gameIdArg ?? '<missing>'}`,
+    );
+  }
+  if (signalArg?.trim() !== 'listenerSignal') {
+    problems.push(
+      `connectGamepadView signal should be listenerSignal, got ${signalArg ?? '<missing>'}`,
+    );
+  }
+  const gamepadView = singleCallArguments(viewArg ?? '', 'createGamepadView');
+  if (gamepadView === null) {
+    problems.push(
+      'connectGamepadView first argument should be a createGamepadView call',
+    );
+  } else {
+    const [anchor, , hintText, , options, ...extraView] = gamepadView;
+    if (extraView.length > 0) {
+      problems.push('createGamepadView receives extra arguments');
+    }
+    if (anchor?.trim() !== 'controlsCard') {
+      problems.push(
+        `createGamepadView anchor should be controlsCard, got ${anchor ?? '<missing>'}`,
+      );
+    }
+    if (hintText?.trim() !== "gamepadHintFor('minesweeper')") {
+      problems.push(
+        `createGamepadView hint should be gamepadHintFor('minesweeper'), got ${hintText ?? '<missing>'}`,
+      );
+    }
+    if (stringProperty(options ?? '', 'hintPlacement') !== 'append') {
+      problems.push(
+        "createGamepadView options should set hintPlacement: 'append'",
+      );
+    }
+  }
+  if (containsInCode(source, '.subscribe(')) {
+    problems.push('view still owns a direct gamepad subscription');
+  }
+  return problems;
+}
+
 /**
  * `git archive` parity needs both pinned commits to be proven reachable from
  * `origin/main`, their objects present and `git archive` able to expand them
@@ -343,26 +700,10 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
     expect(currentView, 'view derives its hint copy from gamepadHintFor').toContain(
       "gamepadHintFor('minesweeper')",
     );
-    expect(currentView, 'view mounts the shared gamepad view').toContain(
-      'createGamepadView(',
-    );
     expect(
-      currentView,
-      'view anchors the shared gamepad view to the controls card',
-    ).toMatch(/createGamepadView\(\s*controlsCard,/);
-    expect(currentView, 'view appends the shared hint to the controls card').toContain(
-      "hintPlacement: 'append'",
-    );
-    expect(
-      currentView,
-      'view routes its shared gamepad subscription through connectGamepadView',
-    ).toMatch(
-      /connectGamepadView\(\s*createGamepadView\([\s\S]*?services\.gamepad,\s*'minesweeper',\s*listenerSignal,\s*\)/,
-    );
-    expect(
-      currentView,
-      'view no longer owns a direct gamepad subscription',
-    ).not.toContain('.subscribe(');
+      sharedGamepadWiringProblems(currentView),
+      'view routes its gamepad subscription through the shared connectGamepadView helper',
+    ).toEqual([]);
     expect(
       currentView.match(/dataset\.testid = 'gamepad-hint'/g) ?? [],
       'view no longer renders a local gamepad-hint test id',
@@ -439,6 +780,67 @@ describe('evidence/plan-1877/t1 evidence guard', () => {
       expect(captureSource).toContain(`width: ${viewport.width}`);
       expect(captureSource).toContain(`height: ${viewport.height}`);
     }
+  });
+
+  it('parses shared gamepad wiring by call arguments rather than source formatting', () => {
+    const wiring = (
+      overrides: {
+        readonly gameId?: string;
+        readonly runtime?: string;
+        readonly signal?: string;
+        readonly comment?: string;
+        readonly subscribe?: string;
+      } = {},
+    ): string => `${overrides.comment ?? ''}
+      mount(() => {
+        connectGamepadView(
+          createGamepadView(
+            controlsCard,
+            'minesweeper-hint',
+            gamepadHintFor('minesweeper'),
+            applyGamepadAction,
+            { hintPlacement: 'append', tap: true },
+          ),
+          ${overrides.runtime ?? 'services.gamepad'},
+          ${overrides.gameId ?? "'minesweeper'"},
+          ${overrides.signal ?? 'listenerSignal'},
+        );
+        ${overrides.subscribe ?? ''}
+      });`;
+    expect(sharedGamepadWiringProblems(wiring())).toEqual([]);
+    // Equivalent formatting and comments between arguments must still pass.
+    const reformatted = `mount(() => { connectGamepadView( /* view */ createGamepadView(controlsCard, 'minesweeper-hint', gamepadHintFor('minesweeper'), applyGamepadAction, { hintPlacement: 'append', tap: true }), services.gamepad, 'minesweeper', listenerSignal ); /* old .subscribe( gameId: 'minesweeper' */ });`;
+    expect(sharedGamepadWiringProblems(reformatted)).toEqual([]);
+    expect(
+      sharedGamepadWiringProblems(wiring({ gameId: "'breakout'" })),
+    ).toContain(
+      "connectGamepadView gameId should be 'minesweeper', got 'breakout'",
+    );
+    expect(sharedGamepadWiringProblems(wiring({ runtime: 'undefined' }))).toContain(
+      'connectGamepadView runtime should be services.gamepad, got undefined',
+    );
+    expect(sharedGamepadWiringProblems(wiring({ signal: 'undefined' }))).toContain(
+      'connectGamepadView signal should be listenerSignal, got undefined',
+    );
+    // Mentions in comments and string literals must not satisfy the guard.
+    const commentOnly = `// connectGamepadView(createGamepadView(controlsCard, 'hint', gamepadHintFor('minesweeper'), applyGamepadAction, { hintPlacement: 'append' }), services.gamepad, 'minesweeper', listenerSignal);
+const note = 'connectGamepadView(...) .subscribe(';`;
+    expect(sharedGamepadWiringProblems(commentOnly)).toEqual([
+      'expected one connectGamepadView call, found 0',
+    ]);
+    expect(
+      sharedGamepadWiringProblems(
+        wiring({ comment: "// .subscribe( gameId: 'minesweeper'" }),
+      ),
+    ).toEqual([]);
+    expect(
+      sharedGamepadWiringProblems(
+        wiring({
+          subscribe:
+            'services.gamepad.subscribe(() => {}, { gameId: "minesweeper" });',
+        }),
+      ),
+    ).toEqual(['view still owns a direct gamepad subscription']);
   });
 
   it('records the expected hint state and no errors for both phases', () => {
