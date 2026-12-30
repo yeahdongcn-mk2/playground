@@ -102,6 +102,185 @@ export function difficultyButtonsHtml(
   ).join('');
 }
 
+/** One HUD stat shown in {@link gameHeadingHtml}. */
+interface GameHeadingStat {
+  readonly label: string;
+  readonly value: string;
+  readonly testId: string;
+}
+
+/** Options for {@link gameHeadingHtml}; every string is trusted static markup. */
+interface GameHeadingOptions {
+  readonly prefix: string;
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly englishTitle: string;
+  readonly stats?: readonly GameHeadingStat[];
+  readonly trailingHtml?: string;
+}
+
+/**
+ * Render the shared game page heading: the back-to-hub link, the title block
+ * and the per-game HUD stats.
+ *
+ * `prefix` supplies the HUD class prefix (`<prefix>-hud` / `<prefix>-stat`).
+ * An empty or omitted `stats` list omits the whole HUD, and `trailingHtml`
+ * adds trusted static markup after it (for example a route pill). The copy,
+ * class names and `aria-label` keep the existing game page contract.
+ */
+export function gameHeadingHtml({
+  prefix,
+  eyebrow,
+  title,
+  englishTitle,
+  stats = [],
+  trailingHtml = '',
+}: GameHeadingOptions): string {
+  const hud = stats.length
+    ? `<dl class="${prefix}-hud" aria-label="游戏数据">${stats
+        .map(
+          ({ label, value, testId }) =>
+            `<div class="${prefix}-stat"><dt>${label}</dt><dd data-testid="${testId}">${value}</dd></div>`,
+        )
+        .join('')}</dl>`
+    : '';
+  return `<div class="game-heading">
+      <a class="back-link" href="#/">
+        <span aria-hidden="true">←</span> 返回大厅
+      </a>
+      <div class="game-heading-copy">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> ${eyebrow}</p>
+        <h1>${title} <span>${englishTitle}</span></h1>
+      </div>${hud}${trailingHtml}
+    </div>`;
+}
+
+/** Options for {@link panelCardHtml}; `body` is trusted static markup. */
+interface PanelCardOptions {
+  readonly kicker: string;
+  readonly title: string;
+  readonly body: string;
+  readonly className?: string;
+  readonly titleId?: string;
+  readonly testId?: string;
+  readonly role?: string;
+}
+
+/**
+ * Render one side-panel card: the `panel-card` wrapper, kicker, title and
+ * view-provided body markup.
+ *
+ * `className` appends game-specific classes after `panel-card`. When
+ * `titleId` is set it is put on the `h2` and referenced by the card's
+ * `aria-labelledby`; `testId` and `role` add the optional attributes a panel
+ * needs (for example a difficulty group or a scores region).
+ */
+export function panelCardHtml({
+  kicker,
+  title,
+  body,
+  className,
+  titleId,
+  testId,
+  role,
+}: PanelCardOptions): string {
+  const attributes = [
+    `class="panel-card${className ? ` ${className}` : ''}"`,
+    testId ? `data-testid="${testId}"` : '',
+    role ? `role="${role}"` : '',
+    titleId ? `aria-labelledby="${titleId}"` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return `<div ${attributes}>
+      <p class="panel-kicker">${kicker}</p>
+      <h2${titleId ? ` id="${titleId}"` : ''}>${title}</h2>
+      ${body}
+    </div>`;
+}
+
+/** Options for {@link gameOverlayHtml}; copy and actions are trusted markup. */
+interface GameOverlayOptions {
+  readonly prefix: string;
+  readonly kicker: string;
+  readonly title: string;
+  readonly body: string;
+  readonly actionsHtml: string;
+  readonly hidden?: boolean;
+  readonly showScore?: boolean;
+}
+
+/**
+ * Render the shared game overlay skeleton used for loading, ready and
+ * settlement states.
+ *
+ * `prefix` derives every game-specific class and the default
+ * `<prefix>-overlay-title` id used by `aria-labelledby`. The overlay keeps the
+ * shared `overlay` / `overlay-kicker` / `overlay-title` / `overlay-body` /
+ * `overlay-actions` test ids and DOM order. `hidden` starts a closed overlay
+ * hidden (as Minesweeper's result overlay does); `showScore` includes the
+ * initially hidden score line (as the engine games do).
+ */
+export function gameOverlayHtml({
+  prefix,
+  kicker,
+  title,
+  body,
+  actionsHtml,
+  hidden = false,
+  showScore = true,
+}: GameOverlayOptions): string {
+  const titleId = `${prefix}-overlay-title`;
+  const score = showScore
+    ? `\n        <p class="${prefix}-overlay-score" data-testid="overlay-score" hidden></p>`
+    : '';
+  return `<div class="${prefix}-overlay" data-testid="overlay" role="group" aria-labelledby="${titleId}"${hidden ? ' hidden' : ''}>
+      <div class="${prefix}-overlay-card">
+        <p class="panel-kicker" data-testid="overlay-kicker">${kicker}</p>
+        <h2 id="${titleId}" data-testid="overlay-title">${title}</h2>
+        <p class="${prefix}-overlay-body" data-testid="overlay-body">${body}</p>${score}
+        <div class="${prefix}-overlay-actions" data-testid="overlay-actions">${actionsHtml}</div>
+      </div>
+    </div>`;
+}
+
+/** Render the shared visually-hidden live region every game view announces through. */
+export function announcerHtml(): string {
+  return '<p class="sr-only" data-testid="announcer" aria-live="polite"></p>';
+}
+
+/** Options for {@link gamePageShellHtml}; heading and content are trusted markup. */
+interface GamePageShellOptions {
+  readonly className: string;
+  readonly testId: string;
+  readonly status?: string;
+  readonly headingHtml: string;
+  readonly contentHtml: string;
+}
+
+/**
+ * Render the outer `<section>` of a game page with its optional status marker,
+ * shared heading placement and view-specific content.
+ *
+ * Views compose `headingHtml` and `contentHtml` from {@link gameHeadingHtml},
+ * {@link panelCardHtml}, {@link gameOverlayHtml} and {@link announcerHtml}, so
+ * the section class, test id and child order stay consistent across games.
+ */
+export function gamePageShellHtml({
+  className,
+  testId,
+  status,
+  headingHtml,
+  contentHtml,
+}: GamePageShellOptions): string {
+  return `<section class="${className}" data-testid="${testId}"${
+    status ? ` data-status="${status}"` : ''
+  }>
+    ${headingHtml}
+    ${contentHtml}
+  </section>`;
+}
+
 /**
  * Read one achievement snapshot, or `null` when the read fails.
  *
@@ -110,7 +289,7 @@ export function difficultyButtonsHtml(
  * settlement feedback while the existing save, challenge and best-score paths
  * still proceed.
  */
-export const readAchievementSnapshot = (
+const readAchievementSnapshot = (
   storage: GameServices['storage'],
 ): AchievementProgress | null =>
   readAchievementProgressSnapshot(storage).progress;

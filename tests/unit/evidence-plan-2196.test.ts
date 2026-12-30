@@ -12,12 +12,12 @@ import {
 } from '../../scripts/lib/pr-evidence-links.mjs';
 
 /**
- * Structural guard for the Issue #2196 t1 non-visual Before / After evidence.
- * The change only finalizes the shared view-skeleton modules and their
- * colocated unit tests; the DOM, copy, layout and user-visible behaviour stay
- * the same. The evidence directory must honestly record that limitation: no
- * fabricated screenshots, no capture script, only immutable links pinned to
- * the Before baseline and the After change revision.
+ * Structural guard for the Issue #2196 shared-view-skeleton non-visual
+ * Before / After evidence. The change only finalizes the shared view-skeleton
+ * interface and its colocated contract tests; the DOM, copy, layout and
+ * user-visible behaviour stay the same. The evidence directory must honestly
+ * record that limitation: no fabricated screenshots, no capture script, only
+ * immutable links pinned to the Before baseline and the After change revision.
  *
  * The suite only reads committed text and the PR evidence-link contract: no
  * browser, network, build or container runs.
@@ -30,24 +30,20 @@ const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const README_RELATIVE = `${EVIDENCE_RELATIVE}/README.md`;
 const TEST_RELATIVE = 'tests/unit/evidence-plan-2196.test.ts';
 
-const BEFORE_COMMIT = 'cb61bfd01c01be2e860aad661ea995e3c0a34558';
-const AFTER_COMMIT = 'fb521095397be4bbc611f7ba0c36db51620555ae';
+const BEFORE_COMMIT = '328b3b15b2f71f36a882a1a8df713259e0c3e6a6';
+const AFTER_COMMIT = 'fea76482c94c1c140cd5585f604275d2ad6ef63d';
 const SHARED_SOURCE = 'src/games/game-view-shared.ts';
 const SHARED_TEST = 'src/games/game-view-shared.test.ts';
-const RUNTIME_SOURCE = 'src/games/view-runtime.ts';
-const RUNTIME_TEST = 'src/games/view-runtime.test.ts';
-const BEFORE_PATHS = [SHARED_SOURCE, SHARED_TEST, RUNTIME_SOURCE, RUNTIME_TEST];
-const AFTER_PATHS = [SHARED_SOURCE, SHARED_TEST, RUNTIME_SOURCE, RUNTIME_TEST];
+const BEFORE_PATHS = [SHARED_SOURCE, SHARED_TEST];
+const AFTER_PATHS = [SHARED_SOURCE, SHARED_TEST];
 const PR_CHANGED_FILES = [
   SHARED_SOURCE,
   SHARED_TEST,
-  RUNTIME_SOURCE,
-  RUNTIME_TEST,
   README_RELATIVE,
   TEST_RELATIVE,
 ];
 const REPOSITORY_BLOB_ROOT = 'https://github.com/yeahdongcn-mk2/playground/blob';
-const MUTABLE_BRANCH = 'agent/plan-2196-t0';
+const MUTABLE_BRANCH = 'agent/plan-2196-t1';
 
 const readme = readFileSync(README_PATH, 'utf8');
 
@@ -111,18 +107,21 @@ describe('evidence/plan-2196 inventory', () => {
     expect(readme).toContain('不伪造截图');
     expect(readme).toContain('mockup');
     expect(readme).toContain('Issue #2196');
-    expect(readme).toContain('PR #2255');
     expect(readme).toContain(SHARED_SOURCE);
     expect(readme).toContain(SHARED_TEST);
-    expect(readme).toContain(RUNTIME_SOURCE);
-    expect(readme).toContain(RUNTIME_TEST);
-    expect(readme).toContain('difficultyButtonsHtml');
-    expect(readme).toContain('debugWindow');
-    expect(readme).toContain('resolveDebugInt');
-    expect(readme).toContain('resolveOpeningSeed');
+    for (const helper of [
+      'gameHeadingHtml',
+      'panelCardHtml',
+      'gameOverlayHtml',
+      'announcerHtml',
+      'gamePageShellHtml',
+    ]) {
+      expect(readme).toContain(helper);
+    }
     expect(readme).toContain(BEFORE_COMMIT);
     expect(readme).toContain(AFTER_COMMIT);
     expect(readme).toContain(MUTABLE_BRANCH);
+    expect(readme).not.toContain('PR #2255');
   });
 });
 
@@ -158,7 +157,7 @@ describe('evidence/plan-2196 Before / After groups', () => {
     expect(markdownSection(readme, '## After')).toContain(AFTER_COMMIT);
   });
 
-  it('pins every Before link to the baseline commit and lists the four files', () => {
+  it('pins every Before link to the baseline commit and lists the two files', () => {
     const beforeSection = markdownSection(readme, '## Before');
     const beforeLinks = parsePrEvidenceLinks(beforeSection);
     expect(beforeLinks.length).toBeGreaterThanOrEqual(BEFORE_PATHS.length);
@@ -174,7 +173,7 @@ describe('evidence/plan-2196 Before / After groups', () => {
     expect(beforeSection).not.toContain(AFTER_COMMIT);
   });
 
-  it('pins every After link to the change revision and lists the four files', () => {
+  it('pins every After link to the change revision and lists the two files', () => {
     const afterSection = markdownSection(readme, '## After');
     const afterLinks = parsePrEvidenceLinks(afterSection);
     expect(afterLinks.length).toBeGreaterThanOrEqual(AFTER_PATHS.length);
@@ -190,11 +189,9 @@ describe('evidence/plan-2196 Before / After groups', () => {
     expect(afterSection).not.toContain(BEFORE_COMMIT);
   });
 
-  it('passes the PR evidence-link contract for the PR #2255 changed files', () => {
+  it('passes the PR evidence-link contract for the changed files', () => {
     expect(classifyPrEvidenceChangedFile(SHARED_SOURCE)).toBe('ui');
-    expect(classifyPrEvidenceChangedFile(RUNTIME_SOURCE)).toBe('ui');
     expect(classifyPrEvidenceChangedFile(SHARED_TEST)).toBe('test');
-    expect(classifyPrEvidenceChangedFile(RUNTIME_TEST)).toBe('test');
     expect(classifyPrEvidenceChangedFile(README_RELATIVE)).toBe('other');
     expect(classifyPrEvidenceChangedFile(TEST_RELATIVE)).toBe('test');
 
@@ -243,7 +240,7 @@ describe('evidence/plan-2196 Before / After groups', () => {
       `${BEFORE_COMMIT}..${AFTER_COMMIT}`,
     ]);
     expect(changed.status).toBe(0);
-    for (const path of [SHARED_SOURCE, SHARED_TEST, RUNTIME_SOURCE, RUNTIME_TEST]) {
+    for (const path of [SHARED_SOURCE, SHARED_TEST]) {
       expect(changed.stdout.split('\n')).toContain(path);
     }
   });

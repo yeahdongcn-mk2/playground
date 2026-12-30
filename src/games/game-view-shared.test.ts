@@ -26,13 +26,17 @@ import {
   type RunSaveGameId,
 } from '../share/run-save';
 import {
+  announcerHtml,
   connectGamepadView,
   createBestScoreTracker,
   createGamepadView,
   createResumeController,
   createSettlementActions,
   difficultyButtonsHtml,
-  readAchievementSnapshot,
+  gameHeadingHtml,
+  gameOverlayHtml,
+  gamePageShellHtml,
+  panelCardHtml,
   syncDifficultySelector,
   syncResumePrompt,
   type GamepadViewOptions,
@@ -274,21 +278,278 @@ describe('difficultyButtonsHtml', () => {
   });
 });
 
-describe('readAchievementSnapshot', () => {
-  it('returns the stored progress and null for a failed read', () => {
-    const store = new MemoryStore();
-    seedAchievements(store);
-    const progress = readAchievementSnapshot(service(store));
-    expect(progress?.plays['2048']).toBe(0);
+describe('gamePageShellHtml', () => {
+  it('renders the section class, test id, optional status and child order', () => {
+    const root = document.createElement('div');
+    root.innerHTML = gamePageShellHtml({
+      className: 'breakout-game',
+      testId: 'breakout-game',
+      status: 'loading',
+      headingHtml: '<div class="game-heading"></div>',
+      contentHtml: '<div class="breakout-layout"></div>',
+    });
+    const section = root.querySelector('section');
+    expect(section?.className).toBe('breakout-game');
+    expect(section?.dataset.testid).toBe('breakout-game');
+    expect(section?.dataset.status).toBe('loading');
+    expect(
+      Array.from(section?.children ?? []).map((child) => child.className),
+    ).toEqual(['game-heading', 'breakout-layout']);
 
-    const failing: KeyValueStore = {
-      getItem: () => {
-        throw new Error('storage unavailable');
-      },
-      setItem: () => undefined,
-      removeItem: () => undefined,
-    };
-    expect(readAchievementSnapshot(service(failing))).toBeNull();
+    root.innerHTML = gamePageShellHtml({
+      className: 'blank-game',
+      testId: 'blank-game',
+      headingHtml: '<div class="game-heading"></div>',
+      contentHtml: '<div class="blank-layout"></div>',
+    });
+    expect(root.querySelector('section')?.hasAttribute('data-status')).toBe(false);
+    expect(root.querySelector('section')?.dataset.testid).toBe('blank-game');
+  });
+});
+
+describe('gameHeadingHtml', () => {
+  it('renders the back link, title block and HUD stats in order', () => {
+    const root = document.createElement('div');
+    root.innerHTML = gameHeadingHtml({
+      prefix: 'breakout',
+      eyebrow: '2D · 街机 · Canvas 2D',
+      title: '打砖块',
+      englishTitle: 'Breakout',
+      stats: [
+        { label: '得分', value: '0', testId: 'score' },
+        { label: '生命', value: '3', testId: 'lives' },
+        { label: '关卡', value: '1', testId: 'level' },
+        { label: '最高分', value: '0', testId: 'best' },
+      ],
+    });
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(heading).not.toBeNull();
+    expect(
+      Array.from(heading?.children ?? []).map((child) => child.tagName),
+    ).toEqual(['A', 'DIV', 'DL']);
+
+    const back = heading?.children[0] as HTMLAnchorElement;
+    expect(back.className).toBe('back-link');
+    expect(back.getAttribute('href')).toBe('#/');
+    expect(back.querySelector('span')?.getAttribute('aria-hidden')).toBe('true');
+    expect(back.textContent?.trim()).toBe('← 返回大厅');
+
+    const copy = heading?.children[1] as HTMLElement;
+    expect(copy.className).toBe('game-heading-copy');
+    const eyebrow = copy.children[0] as HTMLElement;
+    expect(eyebrow.className).toBe('eyebrow');
+    expect(eyebrow.querySelector('.status-dot')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(eyebrow.textContent?.trim()).toBe('2D · 街机 · Canvas 2D');
+    const title = copy.children[1] as HTMLElement;
+    expect(title.textContent).toBe('打砖块 Breakout');
+    expect(title.querySelector('span')?.textContent).toBe('Breakout');
+
+    const hud = heading?.children[2] as HTMLElement;
+    expect(hud.className).toBe('breakout-hud');
+    expect(hud.getAttribute('aria-label')).toBe('游戏数据');
+    expect(
+      Array.from(hud.children).map((stat) => stat.className),
+    ).toEqual([
+      'breakout-stat',
+      'breakout-stat',
+      'breakout-stat',
+      'breakout-stat',
+    ]);
+    expect(Array.from(hud.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(
+      ['得分', '生命', '关卡', '最高分'],
+    );
+    expect(
+      Array.from(hud.querySelectorAll('dd')).map((dd) => [
+        dd.dataset.testid,
+        dd.textContent,
+      ]),
+    ).toEqual([
+      ['score', '0'],
+      ['lives', '3'],
+      ['level', '1'],
+      ['best', '0'],
+    ]);
+  });
+
+  it('omits the HUD without stats and appends trailing markup after the title block', () => {
+    const root = document.createElement('div');
+    root.innerHTML = gameHeadingHtml({
+      prefix: 'blank',
+      eyebrow: '2D · 框架演示',
+      title: '空白画布',
+      englishTitle: 'Blank Canvas',
+      trailingHtml:
+        '<p class="route-pill" aria-label="当前路由">#/games/blank</p>',
+    });
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(heading?.querySelector('dl')).toBeNull();
+    expect(
+      Array.from(heading?.children ?? []).map((child) => child.className),
+    ).toEqual(['back-link', 'game-heading-copy', 'route-pill']);
+    expect(heading?.querySelector('.route-pill')?.textContent).toBe(
+      '#/games/blank',
+    );
+  });
+});
+
+describe('panelCardHtml', () => {
+  it('renders kicker, title and body in order with optional panel attributes', () => {
+    const root = document.createElement('div');
+    root.innerHTML = panelCardHtml({
+      kicker: 'DIFFICULTY',
+      title: '难度',
+      body: '<div data-testid="difficulty-selector"></div>',
+      className: 'breakout-difficulty',
+      titleId: 'breakout-difficulty-title',
+    });
+    const card = root.querySelector<HTMLElement>('.panel-card');
+    expect(card?.className).toBe('panel-card breakout-difficulty');
+    expect(card?.getAttribute('aria-labelledby')).toBe(
+      'breakout-difficulty-title',
+    );
+    expect(card?.dataset.testid).toBeUndefined();
+    expect(card?.getAttribute('role')).toBeNull();
+    expect(
+      Array.from(card?.children ?? []).map((child) => child.tagName),
+    ).toEqual(['P', 'H2', 'DIV']);
+    expect(card?.children[0]?.className).toBe('panel-kicker');
+    expect(card?.children[0]?.textContent).toBe('DIFFICULTY');
+    const title = card?.children[1] as HTMLElement;
+    expect(title.id).toBe('breakout-difficulty-title');
+    expect(title.textContent).toBe('难度');
+    expect(
+      card?.querySelector('[data-testid="difficulty-selector"]'),
+    ).not.toBeNull();
+  });
+
+  it('supports a plain card and a titled test-id/role card', () => {
+    const plain = document.createElement('div');
+    plain.innerHTML = panelCardHtml({
+      kicker: 'CONTROLS',
+      title: '操作',
+      body: '<dl class="control-list"></dl>',
+    });
+    const plainCard = plain.querySelector<HTMLElement>('.panel-card');
+    expect(plainCard?.className).toBe('panel-card');
+    expect(plainCard?.hasAttribute('aria-labelledby')).toBe(false);
+    expect(plainCard?.querySelector('h2')?.hasAttribute('id')).toBe(false);
+
+    const grouped = document.createElement('div');
+    grouped.innerHTML = panelCardHtml({
+      kicker: 'DIFFICULTY',
+      title: '难度',
+      body: '',
+      className: 'game-2048-difficulty',
+      titleId: 'game-2048-difficulty-title',
+      testId: 'difficulty-selector',
+      role: 'group',
+    });
+    const groupedCard = grouped.querySelector<HTMLElement>('.panel-card');
+    expect(groupedCard?.dataset.testid).toBe('difficulty-selector');
+    expect(groupedCard?.getAttribute('role')).toBe('group');
+    expect(groupedCard?.getAttribute('aria-labelledby')).toBe(
+      'game-2048-difficulty-title',
+    );
+    expect(groupedCard?.querySelector('h2')?.id).toBe(
+      'game-2048-difficulty-title',
+    );
+  });
+});
+
+describe('gameOverlayHtml', () => {
+  it('renders the shared overlay skeleton in order with the score line', () => {
+    const root = document.createElement('div');
+    root.innerHTML = gameOverlayHtml({
+      prefix: 'breakout',
+      kicker: 'LOADING',
+      title: '正在准备球场',
+      body: '引擎加载中，马上开始。',
+      actionsHtml:
+        '<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button>',
+    });
+    const overlay = root.querySelector<HTMLElement>('.breakout-overlay');
+    expect(overlay?.dataset.testid).toBe('overlay');
+    expect(overlay?.getAttribute('role')).toBe('group');
+    expect(overlay?.getAttribute('aria-labelledby')).toBe(
+      'breakout-overlay-title',
+    );
+    expect(overlay?.hasAttribute('hidden')).toBe(false);
+    const card = overlay?.querySelector<HTMLElement>('.breakout-overlay-card');
+    expect(
+      Array.from(card?.children ?? []).map((child) => child.tagName),
+    ).toEqual(['P', 'H2', 'P', 'P', 'DIV']);
+    const kicker = card?.children[0] as HTMLElement;
+    expect(kicker.className).toBe('panel-kicker');
+    expect(kicker.dataset.testid).toBe('overlay-kicker');
+    expect(kicker.textContent).toBe('LOADING');
+    const title = card?.children[1] as HTMLElement;
+    expect(title.id).toBe('breakout-overlay-title');
+    expect(title.dataset.testid).toBe('overlay-title');
+    expect(title.textContent).toBe('正在准备球场');
+    const body = card?.children[2] as HTMLElement;
+    expect(body.className).toBe('breakout-overlay-body');
+    expect(body.dataset.testid).toBe('overlay-body');
+    expect(body.textContent).toBe('引擎加载中，马上开始。');
+    const score = card?.children[3] as HTMLElement;
+    expect(score.className).toBe('breakout-overlay-score');
+    expect(score.dataset.testid).toBe('overlay-score');
+    expect(score.hidden).toBe(true);
+    const actions = card?.children[4] as HTMLElement;
+    expect(actions.className).toBe('breakout-overlay-actions');
+    expect(actions.dataset.testid).toBe('overlay-actions');
+    expect(actions.querySelector('[data-action="primary"]')?.textContent).toBe(
+      '开始游戏',
+    );
+  });
+
+  it('starts hidden without a score line for the Minesweeper result overlay', () => {
+    const root = document.createElement('div');
+    root.innerHTML = gameOverlayHtml({
+      prefix: 'minesweeper',
+      kicker: 'RESULT',
+      title: '棋局结束',
+      body: '点击「再来一局」重新开始。',
+      actionsHtml:
+        '<button class="button button--primary" type="button" data-action="restart" data-testid="overlay-primary">再来一局</button>',
+      hidden: true,
+      showScore: false,
+    });
+    const overlay = root.querySelector<HTMLElement>('.minesweeper-overlay');
+    expect(overlay?.hidden).toBe(true);
+    expect(overlay?.getAttribute('aria-labelledby')).toBe(
+      'minesweeper-overlay-title',
+    );
+    expect(overlay?.querySelector('[data-testid="overlay-score"]')).toBeNull();
+    expect(
+      overlay?.querySelector('[data-testid="overlay-primary"]')?.textContent,
+    ).toBe('再来一局');
+    const card = overlay?.querySelector<HTMLElement>('.minesweeper-overlay-card');
+    expect(
+      Array.from(card?.children ?? []).map(
+        (child) => (child as HTMLElement).dataset.testid,
+      ),
+    ).toEqual([
+      'overlay-kicker',
+      'overlay-title',
+      'overlay-body',
+      'overlay-actions',
+    ]);
+  });
+});
+
+describe('announcerHtml', () => {
+  it('renders the shared empty polite live region', () => {
+    const root = document.createElement('div');
+    root.innerHTML = announcerHtml();
+    const announcer = root.querySelector<HTMLElement>(
+      '[data-testid="announcer"]',
+    );
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+    expect(announcer?.textContent).toBe('');
   });
 });
 
