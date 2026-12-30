@@ -10,6 +10,7 @@ import {
   buttonMarkup,
   canvasTextAlternative,
   cardMarkup,
+  elementFromMarkup,
   emptyMarkup,
   entryMarkup,
   failure,
@@ -33,11 +34,49 @@ type TestAttributes = Readonly<
   Record<string, string | number | boolean | null | undefined>
 >;
 
+const PAGE_SHARED_SOURCE = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), 'page-shared.ts'),
+  'utf8',
+);
+
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 interface SourceToken {
-  readonly kind: 'identifier' | 'string' | 'punctuation';
+  readonly kind: 'identifier' | 'string' | 'number' | 'punctuation';
   readonly value: string;
+}
+
+const REGEX_PREFIX_KEYWORDS = new Set([
+  'await',
+  'case',
+  'delete',
+  'do',
+  'else',
+  'extends',
+  'in',
+  'instanceof',
+  'new',
+  'of',
+  'return',
+  'throw',
+  'typeof',
+  'void',
+  'yield',
+]);
+
+/** Whether a `/` after these tokens opens a regex instead of division. */
+function canStartRegexLiteral(tokens: readonly SourceToken[]): boolean {
+  const previous = tokens[tokens.length - 1];
+  if (previous === undefined) {
+    return true;
+  }
+  if (previous.kind === 'identifier') {
+    return REGEX_PREFIX_KEYWORDS.has(previous.value);
+  }
+  if (previous.kind === 'number' || previous.kind === 'string') {
+    return false;
+  }
+  return previous.value !== ')' && previous.value !== ']';
 }
 
 /** Tokenize enough of a module to read its static import declarations. */
@@ -45,6 +84,33 @@ function sourceTokens(source: string): SourceToken[] {
   const tokens: SourceToken[] = [];
   const length = source.length;
   let index = 0;
+
+  function skipRegex(): void {
+    index += 1;
+    let inCharacterClass = false;
+    while (index < length) {
+      const char = source[index];
+      if (char === '\\') {
+        index += 2;
+        continue;
+      }
+      if (char === '\n' || char === '\r') {
+        break;
+      }
+      if (char === '[') {
+        inCharacterClass = true;
+      } else if (char === ']') {
+        inCharacterClass = false;
+      } else if (char === '/' && !inCharacterClass) {
+        index += 1;
+        break;
+      }
+      index += 1;
+    }
+    while (index < length && /[a-z]/i.test(source[index] ?? '')) {
+      index += 1;
+    }
+  }
 
   function skipQuoted(quote: string): string {
     let value = '';
@@ -134,6 +200,10 @@ function sourceTokens(source: string): SourceToken[] {
       skipBlockComment();
       continue;
     }
+    if (char === '/' && canStartRegexLiteral(tokens)) {
+      skipRegex();
+      continue;
+    }
     if (char === "'" || char === '"') {
       tokens.push({ kind: 'string', value: skipQuoted(char) });
       continue;
@@ -149,6 +219,15 @@ function sourceTokens(source: string): SourceToken[] {
         end += 1;
       }
       tokens.push({ kind: 'identifier', value: source.slice(index, end) });
+      index = end;
+      continue;
+    }
+    if (/[0-9]/.test(char)) {
+      let end = index + 1;
+      while (end < length && /[0-9A-Za-z_.]/.test(source[end] ?? '')) {
+        end += 1;
+      }
+      tokens.push({ kind: 'number', value: source.slice(index, end) });
       index = end;
       continue;
     }
@@ -392,6 +471,79 @@ describe('requireDocument', () => {
     expect(() => requireDocument(undefined, 1 as unknown as string)).toThrow(
       TypeError,
     );
+  });
+});
+
+describe('elementFromMarkup', () => {
+  it('parses shared helper markup into a detached element', () => {
+    const element = elementFromMarkup(
+      document,
+      buttonMarkup({ content: '返回大厅', href: '#/', testId: 'home' }),
+    );
+    expect(element.tagName).toBe('A');
+    expect(element.getAttribute('href')).toBe('#/');
+    expect(element.getAttribute('data-testid')).toBe('home');
+    expect(element.textContent).toBe('返回大厅');
+    expect(element.isConnected).toBe(false);
+    expect(element.ownerDocument).toBe(document);
+  });
+
+  it('keeps the injected document as the ownerDocument', () => {
+    const other = document.implementation.createHTMLDocument('other');
+    const element = elementFromMarkup(
+      other,
+      cardMarkup({ className: 'card', content: '<h1>标题</h1>' }),
+    );
+    expect(element.tagName).toBe('ARTICLE');
+    expect(element.ownerDocument).toBe(other);
+    expect(element.ownerDocument).not.toBe(document);
+    expect(element.isConnected).toBe(false);
+    expect(element.querySelector('h1')?.ownerDocument).toBe(other);
+  });
+
+  it('throws on empty or text-only markup with the default copy', () => {
+    for (const markup of ['', '   ', 'text only']) {
+      expect(() => elementFromMarkup(document, markup)).toThrow(
+        '页面模板为空',
+      );
+    }
+  });
+
+  it('uses a caller-supplied empty-template message', () => {
+    expect(() =>
+      elementFromMarkup(document, '', '战报页面模板为空'),
+    ).toThrow(new Error('战报页面模板为空'));
+    expect(() =>
+      elementFromMarkup(document, '', '成就墙页面模板为空'),
+    ).toThrow('成就墙页面模板为空');
+  });
+
+  it('rejects invalid documents, markup and messages', () => {
+    expect(() => elementFromMarkup(document, 1 as never)).toThrow(TypeError);
+    expect(() => elementFromMarkup({} as Document, '<p>x</p>')).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      elementFromMarkup(
+        { createElement: () => ({}) } as unknown as Document,
+        '<p>x</p>',
+      ),
+    ).toThrow(TypeError);
+    expect(() => elementFromMarkup(document, '<p>x</p>', '')).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      elementFromMarkup(document, '<p>x</p>', 1 as never),
+    ).toThrow(TypeError);
+  });
+
+  it('source guard: never reaches for the global document', () => {
+    const match =
+      /export function elementFromMarkup\([\s\S]*?\n\}/.exec(
+        PAGE_SHARED_SOURCE,
+      );
+    expect(match, 'elementFromMarkup must be exported').not.toBeNull();
+    expect(match?.[0] ?? '').not.toMatch(/\bdocument\./);
   });
 });
 
@@ -1481,6 +1633,14 @@ describe('announceStatus', () => {
   });
 });
 
+/**
+ * Exports whose shared implementation already landed while their page
+ * consumers are still being migrated by #2285 (plan t2). The runtime-import
+ * proof must not delete these or the migration would lose its shared helper;
+ * remove an entry once its consumers import it.
+ */
+const PENDING_CONSUMER_EXPORTS = new Set(['elementFromMarkup']);
+
 describe('export surface', () => {
   it('only exposes helpers used by runtime pages or the shared skeleton API', () => {
     const exported = Object.keys(pageShared).sort();
@@ -1490,6 +1650,7 @@ describe('export surface', () => {
       'buttonMarkup',
       'canvasTextAlternative',
       'cardMarkup',
+      'elementFromMarkup',
       'emptyMarkup',
       'entryMarkup',
       'failure',
@@ -1514,7 +1675,11 @@ describe('export surface', () => {
         imported.add(name);
       }
     }
-    expect(exported.filter((name) => !imported.has(name))).toEqual([]);
+    expect(
+      exported.filter(
+        (name) => !imported.has(name) && !PENDING_CONSUMER_EXPORTS.has(name),
+      ),
+    ).toEqual([]);
   });
 
   it('counts only runtime value imports from page-shared', () => {
@@ -1527,6 +1692,9 @@ describe('export surface', () => {
       "const text = \"import { emptyMarkup } from './page-shared'\";",
       "const template = `import { liveRegionMarkup } from './page-shared'`;",
       "const dynamic = import('./page-shared');",
+      "const regex = /import { foo } from '.\\/page-shared'/;",
+      "const slashRegex = /\\/\\/ not a comment \\/\\* still a regex \\*\\//;",
+      'const division = 100 / 2;',
     ].join('\n');
     expect(importedPageSharedNames(source)).toEqual([
       'cardMarkup',
