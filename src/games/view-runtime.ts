@@ -7,36 +7,33 @@
  */
 
 import type { GameStart } from '../core/game';
+// Keep the shared view skeleton in the same chunk as these runtime helpers so
+// game views share one gzip stream instead of fetching overlapping chunks.
+import './game-view-shared';
 
 /** Build the `AbortError` thrown or rejected when a mount is cancelled. */
-export function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
+export const abortError = (): DOMException =>
+  new DOMException('Game mount aborted', 'AbortError');
 
 /**
  * Wait for a game to become ready, giving up as soon as its mount signal is
  * aborted. The abort listener is removed whichever way `ready` settles, and
  * aborting rejects with the same `AbortError` a cancelled mount throws.
  */
-export function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(abortError());
-  }
-  return new Promise((resolve, reject) => {
+export const waitForReady = (
+  ready: Promise<void>,
+  signal: AbortSignal,
+): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      return reject(abortError());
+    }
     const onAbort = (): void => reject(abortError());
     signal.addEventListener('abort', onAbort, { once: true });
-    ready.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
+    ready
+      .finally(() => signal.removeEventListener('abort', onAbort))
+      .then(resolve, reject);
   });
-}
 
 /**
  * Create the listener-scoped abort signal a view uses for its DOM and runtime
@@ -48,9 +45,9 @@ export function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise
  * and aborts `signal`. When the mount signal is already aborted, `signal`
  * starts aborted and no listener is attached.
  */
-export function createMountSignal(
+export const createMountSignal = (
   mountSignal: AbortSignal,
-): readonly [signal: AbortSignal, dispose: () => void] {
+): readonly [signal: AbortSignal, dispose: () => void] => {
   const controller = new AbortController();
   const onMountAbort = (): void => controller.abort();
   let disposed: boolean | undefined;
@@ -68,41 +65,37 @@ export function createMountSignal(
     mountSignal.addEventListener('abort', onMountAbort, { once: true });
   }
   return [controller.signal, dispose];
-}
+};
 
 /** Blur the focused element, but only when it is an `HTMLElement`. */
-export function blurActiveElement(): void {
+export const blurActiveElement = (): void => {
   const active = document.activeElement;
   if (active instanceof HTMLElement) {
     active.blur();
   }
-}
+};
 
 /** `querySelectorAll` as an array, so callers can use array methods directly. */
-export function queryAll<T extends Element>(root: ParentNode, selector: string): T[] {
-  return Array.from(root.querySelectorAll<T>(selector));
-}
+export const queryAll = <T extends Element>(
+  root: ParentNode,
+  selector: string,
+): T[] => Array.from(root.querySelectorAll<T>(selector));
 
 /**
  * Parse the debug query string after the hash route, falling back to the page
  * search query when the hash carries no `?` query. Shared by every game view
  * so one query parser stays in the lazy view runtime chunk.
  */
-export function debugParams(): URLSearchParams {
-  const hash = window.location.hash;
-  const queryIndex = hash.indexOf('?');
-  return new URLSearchParams(
-    queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
-  );
-}
+export const debugParams = (): URLSearchParams => {
+  const { hash, search } = location;
+  const index = hash.indexOf('?');
+  return new URLSearchParams(index < 0 ? search : hash.slice(index + 1));
+};
 
 /** True on the Vite dev server, or in a build opened with `?debug=1`. */
-export function debugEnabled(): boolean {
-  return (
-    import.meta.env.DEV ||
-    new URLSearchParams(window.location.hash.split('?')[1]).has('debug')
-  );
-}
+export const debugEnabled = (): boolean =>
+  import.meta.env.DEV ||
+  new URLSearchParams(location.hash.split('?')[1]).has('debug');
 
 /**
  * The parsed debug query, or `null` outside debug mode.
@@ -114,14 +107,12 @@ export function debugEnabled(): boolean {
  * query, so callers still check for the parameters they need. The parsed query
  * keeps the {@link debugParams} hash-then-search precedence.
  */
-export function debugQuery(): URLSearchParams | null {
-  return debugEnabled() ? debugParams() : null;
-}
+export const debugQuery = (): URLSearchParams | null =>
+  debugEnabled() ? debugParams() : null;
 
 /** Fresh non-deterministic opening seed, used when no seed is injected. */
-export function nextSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-}
+export const nextSeed = (): number =>
+  (Date.now() ^ (Math.random() * 0xffff_ffff)) >>> 0;
 
 /**
  * Typed view of the shared `window.__playground` test seam.
@@ -133,9 +124,8 @@ export function nextSeed(): number {
  * window: assigning `api.__playground` exposes it to tests, and deleting the
  * property removes only this seam.
  */
-export function debugWindow<TApi>(): { __playground?: TApi } {
-  return window as unknown as { __playground?: TApi };
-}
+export const debugWindow = <TApi>(): { __playground?: TApi } =>
+  window as unknown as { __playground?: TApi };
 
 /**
  * Install one view's debug API on the shared `window.__playground` seam and
@@ -147,7 +137,7 @@ export function debugWindow<TApi>(): { __playground?: TApi } {
  * {@link debugEnabled} themselves; this helper only owns the install / remove
  * lifecycle.
  */
-export function installDebugApi<TApi>(api: TApi): () => void {
+export const installDebugApi = <TApi>(api: TApi): (() => void) => {
   const seam = debugWindow<TApi>();
   seam.__playground = api;
   let installed = true;
@@ -160,7 +150,7 @@ export function installDebugApi<TApi>(api: TApi): () => void {
       delete seam.__playground;
     }
   };
-}
+};
 
 /**
  * Resolve one bounded debug integer query parameter.
@@ -171,31 +161,26 @@ export function installDebugApi<TApi>(api: TApi): () => void {
  * range their seam accepts (for example a uint32 seed or a non-negative step
  * count).
  */
-export function resolveDebugInt(
+export const resolveDebugInt = (
   raw: string | null | undefined,
   min: number,
   max: number,
-): number | undefined {
-  const token = raw?.trim() ?? '';
-  if (token === '') {
-    return undefined;
-  }
-  const value = Number(token);
-  if (!Number.isInteger(value) || value < min || value > max) {
-    return undefined;
-  }
-  return value;
-}
+): number | undefined => {
+  const value = Number(raw);
+  return raw?.trim() && value % 1 === 0 && value >= min && value <= max
+    ? value
+    : undefined;
+};
 
 /** Resolve a debug `seed` parameter to a uint32, or `undefined` when absent. */
-export function resolveDebugSeed(raw: string | null | undefined): number | undefined {
-  return resolveDebugInt(raw, 0, 0xffff_ffff);
-}
+export const resolveDebugSeed = (
+  raw: string | null | undefined,
+): number | undefined => resolveDebugInt(raw, 0, 0xffff_ffff);
 
 /** Resolve a debug `ticks` parameter to a bounded tick count. */
-export function resolveDebugTicks(raw: string | null | undefined): number | undefined {
-  return resolveDebugInt(raw, 0, 100_000);
-}
+export const resolveDebugTicks = (
+  raw: string | null | undefined,
+): number | undefined => resolveDebugInt(raw, 0, 100_000);
 
 /**
  * Resolve the seed that opens one mounted round.
@@ -208,28 +193,17 @@ export function resolveDebugTicks(raw: string | null | undefined): number | unde
  * challenge-link wire format; `0` is a valid seed and is never mistaken for
  * "absent".
  */
-export function resolveOpeningSeed(
+export const resolveOpeningSeed = (
   start: Pick<GameStart, 'seed'> | undefined,
   debugSeed: number | undefined,
-): number {
-  if (start) {
-    return start.seed >>> 0;
-  }
-  return debugSeed === undefined ? nextSeed() : debugSeed >>> 0;
-}
+): number => (start ? start.seed : debugSeed ?? nextSeed()) >>> 0;
 
 /**
  * Resolve a debug `seed` parameter for games whose seam defaults to a fixed
  * seed when the value is missing or not a finite number.
  */
-export function resolveDebugSeedOrDefault(
+export const resolveDebugSeedOrDefault = (
   raw: string | null | undefined,
   fallback: number,
-): number {
-  const token = raw?.trim() ?? '';
-  if (token === '') {
-    return fallback;
-  }
-  const seed = Number(token);
-  return Number.isFinite(seed) ? seed : fallback;
-}
+): number =>
+  raw?.trim() && Number.isFinite(Number(raw)) ? Number(raw) : fallback;

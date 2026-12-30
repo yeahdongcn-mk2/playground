@@ -91,16 +91,14 @@ export const syncDifficultySelector = (
  * `className` supplies the game's own button class list; it is inserted as a
  * literal class attribute and must be trusted static markup.
  */
-export function difficultyButtonsHtml(
+export const difficultyButtonsHtml = (
   active: string | null,
   className = 'button button--ghost',
-): string {
-  return DIFFICULTY_TIERS.map(
-    (tier) => `<button class="${className}" type="button"
-      data-difficulty="${tier}" data-testid="difficulty-${tier}"
-      aria-pressed="${tier === active}">${DIFFICULTY_LABELS[tier]}</button>`,
+): string =>
+  DIFFICULTY_TIERS.map(
+    (tier) =>
+      `<button class="${className}" type=button data-difficulty="${tier}" data-testid="difficulty-${tier}" aria-pressed="${tier === active}">${DIFFICULTY_LABELS[tier]}</button>`,
   ).join('');
-}
 
 /** One HUD stat shown in {@link gameHeadingHtml}. */
 interface GameHeadingStat {
@@ -128,31 +126,23 @@ interface GameHeadingOptions {
  * adds trusted static markup after it (for example a route pill). The copy,
  * class names and `aria-label` keep the existing game page contract.
  */
-export function gameHeadingHtml({
+export const gameHeadingHtml = ({
   prefix,
   eyebrow,
   title,
   englishTitle,
   stats = [],
   trailingHtml = '',
-}: GameHeadingOptions): string {
+}: GameHeadingOptions): string => {
   const hud = stats.length
-    ? `<dl class="${prefix}-hud" aria-label="游戏数据">${stats
+    ? `<dl class="${prefix}-hud" aria-label=游戏数据>${stats
         .map(
-          ({ label, value, testId }) =>
-            `<div class="${prefix}-stat"><dt>${label}</dt><dd data-testid="${testId}">${value}</dd></div>`,
+          (stat) =>
+            `<div class="${prefix}-stat"><dt>${stat.label}<dd data-testid="${stat.testId}">${stat.value}</div>`,
         )
         .join('')}</dl>`
     : '';
-  return `<div class="game-heading">
-      <a class="back-link" href="#/">
-        <span aria-hidden="true">←</span> 返回大厅
-      </a>
-      <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> ${eyebrow}</p>
-        <h1>${title} <span>${englishTitle}</span></h1>
-      </div>${hud}${trailingHtml}
-    </div>`;
+  return `<div class=game-heading><a class=back-link href=#/><span aria-hidden=true>←</span> 返回大厅</a><div class=game-heading-copy><p class=eyebrow><span class=status-dot aria-hidden=true></span> ${eyebrow}<h1>${title} <span>${englishTitle}</span></h1></div>${hud}${trailingHtml}</div>`;
 }
 
 /** Options for {@link panelCardHtml}; `body` is trusted static markup. */
@@ -175,7 +165,7 @@ interface PanelCardOptions {
  * `aria-labelledby`; `testId` and `role` add the optional attributes a panel
  * needs (for example a difficulty group or a scores region).
  */
-export function panelCardHtml({
+export const panelCardHtml = ({
   kicker,
   title,
   body,
@@ -183,20 +173,15 @@ export function panelCardHtml({
   titleId,
   testId,
   role,
-}: PanelCardOptions): string {
-  const attributes = [
-    `class="panel-card${className ? ` ${className}` : ''}"`,
-    testId ? `data-testid="${testId}"` : '',
-    role ? `role="${role}"` : '',
-    titleId ? `aria-labelledby="${titleId}"` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  return `<div ${attributes}>
-      <p class="panel-kicker">${kicker}</p>
-      <h2${titleId ? ` id="${titleId}"` : ''}>${title}</h2>
-      ${body}
-    </div>`;
+}: PanelCardOptions): string => {
+  const attributes = `class="panel-card${className ? ` ${className}` : ''}"${
+    testId ? ` data-testid="${testId}"` : ''
+  }${role ? ` role="${role}"` : ''}${
+    titleId ? ` aria-labelledby="${titleId}"` : ''
+  }`;
+  return `<div ${attributes}><p class=panel-kicker>${kicker}<h2${
+    titleId ? ` id="${titleId}"` : ''
+  }>${title}</h2>${body}</div>`;
 }
 
 /** Options for {@link gameOverlayHtml}; copy and actions are trusted markup. */
@@ -221,7 +206,7 @@ interface GameOverlayOptions {
  * hidden (as Minesweeper's result overlay does); `showScore` includes the
  * initially hidden score line (as the engine games do).
  */
-export function gameOverlayHtml({
+export const gameOverlayHtml = ({
   prefix,
   kicker,
   title,
@@ -229,25 +214,19 @@ export function gameOverlayHtml({
   actionsHtml,
   hidden = false,
   showScore = true,
-}: GameOverlayOptions): string {
+}: GameOverlayOptions): string => {
   const titleId = `${prefix}-overlay-title`;
   const score = showScore
-    ? `\n        <p class="${prefix}-overlay-score" data-testid="overlay-score" hidden></p>`
+    ? `<p class="${prefix}-overlay-score" data-testid=overlay-score hidden></p>`
     : '';
-  return `<div class="${prefix}-overlay" data-testid="overlay" role="group" aria-labelledby="${titleId}"${hidden ? ' hidden' : ''}>
-      <div class="${prefix}-overlay-card">
-        <p class="panel-kicker" data-testid="overlay-kicker">${kicker}</p>
-        <h2 id="${titleId}" data-testid="overlay-title">${title}</h2>
-        <p class="${prefix}-overlay-body" data-testid="overlay-body">${body}</p>${score}
-        <div class="${prefix}-overlay-actions" data-testid="overlay-actions">${actionsHtml}</div>
-      </div>
-    </div>`;
+  return `<div class="${prefix}-overlay" data-testid=overlay role=group aria-labelledby="${titleId}"${
+    hidden ? ' hidden' : ''
+  }><div class="${prefix}-overlay-card"><p class=panel-kicker data-testid=overlay-kicker>${kicker}<h2 id="${titleId}" data-testid=overlay-title>${title}</h2><p class="${prefix}-overlay-body" data-testid=overlay-body>${body}${score}<div class="${prefix}-overlay-actions" data-testid=overlay-actions>${actionsHtml}</div></div></div>`;
 }
 
 /** Render the shared visually-hidden live region every game view announces through. */
-export function announcerHtml(): string {
-  return '<p class="sr-only" data-testid="announcer" aria-live="polite"></p>';
-}
+export const announcerHtml = (): string =>
+  '<p class=sr-only data-testid=announcer aria-live=polite></p>';
 
 /** Options for {@link gamePageShellHtml}; heading and content are trusted markup. */
 interface GamePageShellOptions {
@@ -266,20 +245,16 @@ interface GamePageShellOptions {
  * {@link panelCardHtml}, {@link gameOverlayHtml} and {@link announcerHtml}, so
  * the section class, test id and child order stay consistent across games.
  */
-export function gamePageShellHtml({
+export const gamePageShellHtml = ({
   className,
   testId,
   status,
   headingHtml,
   contentHtml,
-}: GamePageShellOptions): string {
-  return `<section class="${className}" data-testid="${testId}"${
+}: GamePageShellOptions): string =>
+  `<section class="${className}" data-testid="${testId}"${
     status ? ` data-status="${status}"` : ''
-  }>
-    ${headingHtml}
-    ${contentHtml}
-  </section>`;
-}
+  }>${headingHtml}${contentHtml}</section>`;
 
 /**
  * Read one achievement snapshot, or `null` when the read fails.
@@ -351,12 +326,8 @@ type SettlementActionSlot =
   | 'achievement'
   | 'challenge';
 
-const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
-  'save',
-  'extra',
-  'achievement',
-  'challenge',
-];
+const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] =
+  Object.freeze(['save', 'extra', 'achievement', 'challenge']);
 
 /**
  * Optional settlement customization:
@@ -412,7 +383,7 @@ interface SettlementActionsOptions<TState> {
  * achievements and never builds extra actions. `clear()` removes every action
  * node this controller created; a later `ensure()` starts a fresh settlement.
  */
-export function createSettlementActions<TState>(
+export const createSettlementActions = <TState>(
   gameId: SettlementGameId,
   storage: GameServices['storage'],
   overlayActions: HTMLElement,
@@ -420,60 +391,46 @@ export function createSettlementActions<TState>(
   dailyDate: string | null,
   friendCard: ReportCard | null,
   options: SettlementActionsOptions<TState> = {},
-): SettlementActions<TState> {
-  const { createSaveAction } = options;
-  let elements: HTMLElement[] = [];
+): SettlementActions<TState> => {
+  const { createSaveAction, createExtraActions } = options;
   const slots = {} as Record<SettlementActionSlot, HTMLElement[]>;
+  let mounted = false;
 
-  function clear(): void {
-    elements.forEach((element) => element.remove());
-    elements = [];
+  const clear = (): void => {
     for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
+      slots[slot]?.forEach((element) => element.remove());
       slots[slot] = [];
     }
-  }
+    mounted = false;
+  };
 
-  // Also seeds the slot arrays before the first settlement.
-  clear();
-
-  function addAction(
+  const addAction = (
     slot: SettlementActionSlot,
     action: SettlementActionInput,
-  ): void {
+  ): void => {
     for (const element of [action].flat()) {
       if (element) {
         slots[slot].push(element);
       }
     }
-  }
+  };
 
-  function addSaveAction(
-    context: SettlementActionContext<TState>,
-    summary: ReportCard,
-  ): void {
-    if (createSaveAction) {
-      try {
-        addAction('save', createSaveAction(context));
-        return;
-      } catch {
-        // A failed custom save action falls back to the shared save button.
-      }
-    }
-    slots.save.push(createReportSaveAction(summary, { announcer }).element);
-  }
-
-  function ensure(
+  const ensure = (
     state: TState,
     seed: number,
     config: ChallengeStartConfig,
     terminal = true,
-  ): void {
-    if (elements.length) {
+  ): void => {
+    if (mounted) {
       return;
     }
     clear();
     const settledAt = new Date();
-    const summary = toReportSummary(gameId, state, formatReportTimeLabel(settledAt));
+    const summary = toReportSummary(
+      gameId,
+      state,
+      formatReportTimeLabel(settledAt),
+    );
     const context: SettlementActionContext<TState> = {
       state,
       seed,
@@ -487,7 +444,18 @@ export function createSettlementActions<TState>(
     const achievementBefore = terminal
       ? readAchievementSnapshot(storage)
       : null;
-    addSaveAction(context, summary);
+    let saved = false;
+    if (createSaveAction) {
+      try {
+        addAction('save', createSaveAction(context));
+        saved = true;
+      } catch {
+        // A failed custom save action falls back to the shared save button.
+      }
+    }
+    if (!saved) {
+      slots.save.push(createReportSaveAction(summary, { announcer }).element);
+    }
     if (terminal) {
       // Record the history before building the optional challenge action, so a
       // link problem can never lose the finished run's report record.
@@ -495,9 +463,9 @@ export function createSettlementActions<TState>(
       if (dailyDate) {
         recordDaily(dailyDate, gameId, summary, storage);
       }
-      if (options.createExtraActions) {
+      if (createExtraActions) {
         try {
-          addAction('extra', options.createExtraActions(context));
+          addAction('extra', createExtraActions(context));
         } catch (error) {
           // The view owns the recoverable boundary: drop only errors it
           // explicitly classifies, and let unexpected failures surface after
@@ -541,13 +509,13 @@ export function createSettlementActions<TState>(
       ...DEFAULT_SETTLEMENT_ACTION_ORDER,
     ]);
     for (const slot of order) {
-      elements.push(...slots[slot]);
+      overlayActions.append(...slots[slot]);
     }
-    overlayActions.append(...elements);
-  }
+    mounted = true;
+  };
 
   return [ensure, clear];
-}
+};
 
 /**
  * Shared per-difficulty best-score state and asynchronous write reconciler:
@@ -593,13 +561,13 @@ interface PendingBestWrite {
  * same tier and score while a write is in flight coalesces into that write
  * and shares its recorded ownership instead of queueing a duplicate.
  */
-export function createBestScoreTracker(
+export const createBestScoreTracker = (
   storage: GameServices['storage'],
   gameId: BestScoreGameId,
   difficulty: BestScoreDifficulty,
   readScore: () => number,
   onChange: () => void,
-): BestScoreTracker {
+): BestScoreTracker => {
   let tier = difficulty;
   let best = readBestScore(storage, gameId, tier);
   let runStartBest = best;
@@ -617,10 +585,10 @@ export function createBestScoreTracker(
       (write) => write.d === difficulty && write.s === score,
     );
 
-  function beginRound(
+  const beginRound = (
     difficulty: BestScoreDifficulty,
     reread?: boolean,
-  ): void {
+  ): void => {
     tier = difficulty;
     runToken += 1;
     if (reread) {
@@ -629,9 +597,9 @@ export function createBestScoreTracker(
     runStartBest = best;
     runRaisedBest = false;
     runRecordedBest = 0;
-  }
+  };
 
-  function syncScore(score: number, difficulty: BestScoreDifficulty): void {
+  const syncScore = (score: number, difficulty: BestScoreDifficulty): void => {
     tier = difficulty;
     // Reconcile with storage on every sync, not only when the score grows:
     // another tab can raise this tier's record after this run already wrote
@@ -674,8 +642,7 @@ export function createBestScoreTracker(
           runRecordedBest = score;
         }
         if (ownsWrite && stateScore === score) {
-          runRaisedBest =
-            stored <= score && (recorded || stored < score);
+          runRaisedBest = recorded ? stored <= score : stored < score;
           best = runRaisedBest ? score : stored;
         } else {
           // A higher score arrived while this write was queued, or a stale
@@ -695,22 +662,22 @@ export function createBestScoreTracker(
         settle,
         () => settle(false),
       );
-      return;
+    } else {
+      best = standingBest;
+      // Keep the flag when storage merely equals the score this run wrote
+      // itself, including while that asynchronous write is still pending; a
+      // higher stored record, or an equal one after this run's write failed,
+      // belongs to another tab and is only a tie.
+      if (
+        storedBest > score ||
+        (storedBest === score &&
+          runRecordedBest !== score &&
+          pendingBestWrite(score, difficulty)?.t !== runToken)
+      ) {
+        runRaisedBest = false;
+      }
     }
-    best = standingBest;
-    // Keep the flag when storage merely equals the score this run wrote
-    // itself, including while that asynchronous write is still pending; a
-    // higher stored record, or an equal one after this run's write failed,
-    // belongs to another tab and is only a tie.
-    if (
-      storedBest > score ||
-      (storedBest === score &&
-        runRecordedBest !== score &&
-        pendingBestWrite(score, difficulty)?.t !== runToken)
-    ) {
-      runRaisedBest = false;
-    }
-  }
+  };
 
   return [
     () => best,
@@ -799,17 +766,18 @@ type GamepadViewActionHandler = (
  * the hint. {@link connectGamepadView} owns the runtime subscription, initial
  * hint synchronisation and lifecycle cleanup for the returned view.
  */
-export function createGamepadView(
+export const createGamepadView = (
   hintAnchor: HTMLElement,
   hintClassName: string,
   hintText: string | null,
   onAction: GamepadViewActionHandler,
   options: GamepadViewOptions = {},
-): GamepadView {
+): GamepadView => {
   let hintElement: HTMLElement | null = null;
   let disposed: boolean | undefined;
   const {
     hintTag = 'p',
+    hintPlacement = 'before',
     phases = ['press'],
     tap,
     first,
@@ -830,7 +798,7 @@ export function createGamepadView(
       hint.textContent = hintText;
       hintElement = hint;
     }
-    hintAnchor[options.hintPlacement ?? 'before'](hintElement);
+    hintAnchor[hintPlacement](hintElement);
   };
 
   const handleEvent = (event: GamepadEvent): void => {
@@ -840,27 +808,25 @@ export function createGamepadView(
     if (event.type === 'connection') {
       return syncHint(event.connectedIndices.length > 0);
     }
-    let { index, action, phase } = event;
+    const { index, action, phase } = event;
+    const owner = owners[action];
     if (phase === 'release') {
       // Release the action this view actually applied, even when a disconnect
       // changed the first connected index before the edge.
-      if (owners[action] !== index) {
-        return;
-      }
-      owners[action] = -1;
-      if (phases.includes('release')) {
-        onAction(action, index, 'release');
+      if (owner === index) {
+        owners[action] = -1;
+        if (phases.includes('release')) {
+          onAction(action, index, 'release');
+        }
       }
       return;
     }
-    if (phase === 'press' || tap) {
-      if (
-        (first && index !== first()) ||
-        (tap && owners[action] === index) ||
-        !phases.includes('press')
-      ) {
-        return;
-      }
+    if (
+      (phase === 'press' || tap) &&
+      !(first && index !== first()) &&
+      !(tap && owner === index) &&
+      phases.includes('press')
+    ) {
       // Only a real press edge holds the action until release, and only an
       // accepted press claims ownership. A rejected press from another
       // controller must not take the action away from its current owner. A
@@ -870,7 +836,6 @@ export function createGamepadView(
       if (phase === 'press' && accepted !== false) {
         owners[action] = index;
       }
-      return;
     }
   };
 
@@ -889,8 +854,9 @@ export function createGamepadView(
  *
  * Subscribes the view's event handler with the game id filter, initialises
  * the connection hint from the controllers already connected at mount time,
- * and returns one idempotent cleanup that unsubscribes, disposes the view
- * (removing the hint and ignoring later events) and drops the abort listener.
+ * and returns one idempotent cleanup that unsubscribes, releases the
+ * subscription closure reference, disposes the view (removing the hint and
+ * ignoring later events) and drops the abort listener.
  * Aborting `signal` runs that cleanup immediately, which is the same teardown
  * the view calls on destroy. Without a runtime the view still gets the same
  * disposer so a mount has one cleanup path.
@@ -899,12 +865,12 @@ export function createGamepadView(
  * the view stays subscribed and still shows the hint on a later connection
  * event instead of failing the mount.
  */
-export function connectGamepadView(
+export const connectGamepadView = (
   view: GamepadView,
   runtime: GamepadRuntime | undefined,
   gameId: string,
   signal?: AbortSignal,
-): () => void {
+): () => void => {
   const [syncHint, handleEvent, dispose] = view;
   let detached: boolean | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -915,6 +881,8 @@ export function connectGamepadView(
     detached = true;
     signal?.removeEventListener('abort', detach);
     unsubscribe?.();
+    // Release the subscription closure so cleanup does not keep the runtime
+    // and listener it captured reachable for as long as the cleanup exists.
     unsubscribe = undefined;
     dispose();
   };
@@ -923,12 +891,11 @@ export function connectGamepadView(
     return detach;
   }
   signal?.addEventListener('abort', detach, { once: true });
-  if (runtime !== undefined) {
+  if (runtime) {
     const subscription = runtime.subscribe(handleEvent, { gameId });
     // subscribe may synchronously poll and abort the signal before it returns.
     if (detached) {
-      subscription();
-      return detach;
+      return subscription(), detach;
     }
     unsubscribe = subscription;
     let connected = false;
@@ -940,7 +907,7 @@ export function connectGamepadView(
     syncHint(connected);
   }
   return detach;
-}
+};
 
 /**
  * Shared resume-save entry state for one mounted view:
@@ -975,18 +942,19 @@ type ResumeController<TState> = readonly [
  * the snapshot so unchanged state is skipped, while `force` refreshes
  * `savedAt` on pause / page hide.
  */
-export function createResumeController<TState>(
+export const createResumeController = <TState>(
   storage: GameServices['storage'],
   gameId: RunSaveGameId,
   start: GameStart | undefined,
   validateState: (state: unknown) => TState | null | false,
-): ResumeController<TState> {
+): ResumeController<TState> => {
   const mode = runSaveModeForStart(start);
   const daily = start?.daily;
-  const pending = mode
-    ? (readRunSave<TState>(storage, gameId, validateState, { mode, daily })
-        ?.state ?? null)
-    : null;
+  const pending =
+    (mode &&
+      readRunSave<TState>(storage, gameId, validateState, { mode, daily })
+        ?.state) ??
+    null;
   let lastSavedFingerprint: string | null = null;
 
   return [
@@ -1001,16 +969,14 @@ export function createResumeController<TState>(
       if (!force && fingerprint === lastSavedFingerprint) {
         return false;
       }
-      const written = writeRunSave(storage, gameId, {
-        mode,
-        daily,
-        savedAt: Date.now(),
-        state,
-      });
-      if (written) {
-        lastSavedFingerprint = fingerprint;
-      }
-      return written;
+      return (
+        writeRunSave(storage, gameId, {
+          mode,
+          daily,
+          savedAt: Date.now(),
+          state,
+        }) && ((lastSavedFingerprint = fingerprint), true)
+      );
     },
     (): void => {
       if (mode) {
@@ -1019,7 +985,7 @@ export function createResumeController<TState>(
       lastSavedFingerprint = null;
     },
   ];
-}
+};
 
 /**
  * Toggle the resume prompt attributes on the existing ready-overlay controls.
