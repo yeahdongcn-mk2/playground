@@ -6,6 +6,7 @@ import {
   createMountSignal,
   debugEnabled,
   debugParams,
+  debugQuery,
   debugWindow,
   installDebugApi,
   nextSeed,
@@ -202,6 +203,34 @@ describe('debugEnabled', () => {
   });
 });
 
+describe('debugQuery', () => {
+  it('returns null while debug mode is off and the parsed query while on', () => {
+    vi.stubEnv('DEV', false);
+    window.history.replaceState(null, '', '/?seed=page#/games/2048');
+    expect(debugQuery()).toBeNull();
+
+    window.history.replaceState(
+      null,
+      '',
+      '/?seed=page#/games/2048?debug=1&seed=hash',
+    );
+    expect(debugQuery()?.get('seed')).toBe('hash');
+    expect(debugQuery()?.has('debug')).toBe(true);
+
+    vi.stubEnv('DEV', true);
+    window.history.replaceState(null, '', '/#/games/2048');
+    expect(debugQuery()).toEqual(new URLSearchParams());
+    window.history.replaceState(null, '', '/#/games/2048?seed=dev');
+    expect(debugQuery()?.get('seed')).toBe('dev');
+  });
+
+  it('keeps the page-search fallback while debug mode is on', () => {
+    vi.stubEnv('DEV', true);
+    window.history.replaceState(null, '', '/?seed=page#/games/2048');
+    expect(debugQuery()?.get('seed')).toBe('page');
+  });
+});
+
 describe('nextSeed', () => {
   it('mixes the clock and random value into a uint32', () => {
     vi.spyOn(Date, 'now').mockReturnValue(0x1234_5678);
@@ -226,6 +255,7 @@ describe('resolveDebugInt', () => {
   it('rejects absent, blank, non-integer and out-of-range tokens', () => {
     for (const raw of [
       null,
+      undefined,
       '',
       '   ',
       'abc',
@@ -253,6 +283,7 @@ describe('resolveDebugSeed', () => {
     expect(resolveDebugSeed('-1')).toBeUndefined();
     expect(resolveDebugSeed('1.5')).toBeUndefined();
     expect(resolveDebugSeed(null)).toBeUndefined();
+    expect(resolveDebugSeed(undefined)).toBeUndefined();
     expect(resolveDebugSeed('')).toBeUndefined();
   });
 });
@@ -266,6 +297,7 @@ describe('resolveDebugTicks', () => {
     expect(resolveDebugTicks('-1')).toBeUndefined();
     expect(resolveDebugTicks('1.5')).toBeUndefined();
     expect(resolveDebugTicks(null)).toBeUndefined();
+    expect(resolveDebugTicks(undefined)).toBeUndefined();
     expect(resolveDebugTicks('')).toBeUndefined();
   });
 });
@@ -280,7 +312,16 @@ describe('resolveDebugSeedOrDefault', () => {
   });
 
   it('falls back for absent, blank and non-finite values', () => {
-    for (const raw of [null, '', '   ', 'abc', 'Infinity', '-Infinity', 'NaN']) {
+    for (const raw of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'abc',
+      'Infinity',
+      '-Infinity',
+      'NaN',
+    ]) {
       expect(resolveDebugSeedOrDefault(raw, 1), String(raw)).toBe(1);
     }
     expect(resolveDebugSeedOrDefault('Infinity', 42)).toBe(42);

@@ -98,7 +98,7 @@ export function difficultyButtonsHtml(
   return DIFFICULTY_TIERS.map(
     (tier) => `<button class="${className}" type="button"
       data-difficulty="${tier}" data-testid="difficulty-${tier}"
-      aria-pressed="${String(tier === active)}">${DIFFICULTY_LABELS[tier]}</button>`,
+      aria-pressed="${tier === active}">${DIFFICULTY_LABELS[tier]}</button>`,
   ).join('');
 }
 
@@ -423,6 +423,7 @@ export function createSettlementActions<TState>(
 ): SettlementActions<TState> {
   const { createSaveAction } = options;
   let elements: HTMLElement[] = [];
+  const slots = {} as Record<SettlementActionSlot, HTMLElement[]>;
 
   function clear(): void {
     elements.forEach((element) => element.remove());
@@ -431,6 +432,9 @@ export function createSettlementActions<TState>(
       slots[slot] = [];
     }
   }
+
+  // Also seeds the slot arrays before the first settlement.
+  clear();
 
   function addAction(
     slot: SettlementActionSlot,
@@ -441,11 +445,6 @@ export function createSettlementActions<TState>(
         slots[slot].push(element);
       }
     }
-  }
-
-  const slots = {} as Record<SettlementActionSlot, HTMLElement[]>;
-  for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
-    slots[slot] = [];
   }
 
   function addSaveAction(
@@ -819,19 +818,19 @@ export function createGamepadView(
   const owners: Record<string, number | undefined> = {};
 
   const syncHint = (connected: boolean): void => {
-    if (hintText && connected) {
-      if (!hintElement) {
-        const hint = document.createElement(hintTag);
-        hint.className = hintClassName;
-        hint.dataset.testid = 'gamepad-hint';
-        hint.textContent = hintText;
-        hintElement = hint;
-      }
-      hintAnchor[options.hintPlacement ?? 'before'](hintElement);
+    if (!hintText || !connected) {
+      hintElement?.remove();
+      hintElement = null;
       return;
     }
-    hintElement?.remove();
-    hintElement = null;
+    if (!hintElement) {
+      const hint = document.createElement(hintTag);
+      hint.className = hintClassName;
+      hint.dataset.testid = 'gamepad-hint';
+      hint.textContent = hintText;
+      hintElement = hint;
+    }
+    hintAnchor[options.hintPlacement ?? 'before'](hintElement);
   };
 
   const handleEvent = (event: GamepadEvent): void => {
