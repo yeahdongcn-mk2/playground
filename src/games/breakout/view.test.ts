@@ -5292,27 +5292,6 @@ describe('breakout shared view skeleton wiring', () => {
     mounted = null;
   }
 
-  /** Named bindings imported from one module specifier, ignoring `type` and aliases. */
-  function importsFrom(source: string, specifier: string): string[] {
-    const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const names: string[] = [];
-    for (const match of source.matchAll(
-      new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'${escaped}'`, 'g'),
-    )) {
-      for (const entry of match[1]?.split(',') ?? []) {
-        const name = entry
-          .trim()
-          .replace(/^type\s+/, '')
-          .split(/\s+as\s+/)[0]
-          ?.trim();
-        if (name !== undefined && name.length > 0) {
-          names.push(name);
-        }
-      }
-    }
-    return names;
-  }
-
   // Explanatory guard only: runtime behaviour of the shared skeleton is covered
   // by the settlement, best-score, resume, difficulty and gamepad tests in this
   // file and gamepad.test.ts.
@@ -5346,15 +5325,16 @@ describe('breakout shared view skeleton wiring', () => {
   });
 
   it('wires the difficulty selector and debug helpers to the shared modules', () => {
-    expect(importsFrom(viewSource, '../game-view-shared')).toEqual(
-      expect.arrayContaining(['difficultyButtonsHtml']),
+    expect(viewSource).toMatch(
+      /import \{[^}]*\bdifficultyButtonsHtml\b[^}]*\} from '\.\.\/game-view-shared';/,
     );
-    expect(importsFrom(viewSource, '../view-runtime')).toEqual(
-      expect.arrayContaining([
-        'debugWindow',
-        'resolveDebugInt',
-        'resolveOpeningSeed',
-      ]),
+    for (const name of ['debugWindow', 'resolveDebugInt', 'resolveOpeningSeed']) {
+      expect(viewSource).toMatch(
+        new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./view-runtime';`),
+      );
+    }
+    expect(viewSource).toMatch(
+      /debugEnabled\(\)\s*\?\s*resolveDebugInt\(debugParams\(\)\.get\('seed'\), 0, 0xffff_ffff\)\s*:\s*undefined/,
     );
     expect(viewSource).toContain(
       "'button button--ghost breakout-difficulty__button'",

@@ -102,7 +102,7 @@ describe('breakout screenshot determinism guard', () => {
     // The seam is resolved through the existing debug gate, so a production
     // route without `?debug=1` never pauses or steps the game.
     expect(VIEW).toMatch(
-      /const fixedStepCount = debugEnabled\(\)\s*\?\s*resolveDebugInt\([\s\S]+?\)\s*:\s*undefined;/,
+      /const fixedStepCount = debugEnabled\(\)\s*\?\s*resolveDebugInt\([^;]+?\)\s*:\s*undefined;/,
     );
     expect(VIEW).toContain('gameRoot.dataset.debugSteps = String(steps);');
   });
