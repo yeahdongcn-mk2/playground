@@ -624,7 +624,11 @@ export function resultLabel(value: unknown): string {
  * Format one recorded duration as `用时 n 秒`.
  *
  * Milliseconds round to centiseconds with at most two decimals; invalid,
- * negative or non-finite values degrade to `用时未知`.
+ * negative or non-finite values degrade to `用时未知`. Finite values whose
+ * rounded second count reaches `1e21` (for example `1e25` milliseconds or
+ * `Number.MAX_VALUE`) also degrade to `用时未知` instead of letting
+ * JavaScript print scientific notation, so output is always plain decimal
+ * seconds.
  */
 export function formatDuration(elapsedMs: unknown): string {
   if (
@@ -637,6 +641,9 @@ export function formatDuration(elapsedMs: unknown): string {
   // Keep the toFixed/trim path: it preserves the historical output for large
   // non-integer seconds that String(seconds) would print differently.
   const seconds = Math.round(elapsedMs / 10) / 100;
+  if (seconds >= 1e21) {
+    return '用时未知';
+  }
   const text = Number.isInteger(seconds)
     ? String(seconds)
     : seconds
