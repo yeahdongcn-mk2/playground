@@ -5302,8 +5302,8 @@ describe('breakout shared view skeleton wiring', () => {
       for (const entry of match[1]?.split(',') ?? []) {
         const name = entry
           .trim()
-          .replace(/^type\\s+/, '')
-          .split(/\\s+as\\s+/)[0]
+          .replace(/^type\s+/, '')
+          .split(/\s+as\s+/)[0]
           ?.trim();
         if (name !== undefined && name.length > 0) {
           names.push(name);
