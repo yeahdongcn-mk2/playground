@@ -932,6 +932,15 @@ describe('formatDuration', () => {
     expect(formatDuration(1000000000)).toBe('用时 1000000 秒');
   });
 
+  it('keeps centisecond formatting for large non-integer seconds', () => {
+    expect(formatDuration(90071992547390100)).toBe(
+      '用时 90071992547390.09 秒',
+    );
+    expect(formatDuration(92226223933721620)).toBe(
+      '用时 92226223933721.63 秒',
+    );
+  });
+
   it('rounds to centiseconds at the half boundary', () => {
     expect(formatDuration(4)).toBe('用时 0 秒');
     expect(formatDuration(5)).toBe('用时 0.01 秒');
