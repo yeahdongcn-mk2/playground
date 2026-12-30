@@ -1221,6 +1221,10 @@ describe('minesweeper shared page template', () => {
       'DOM · 益智 · 经典',
     );
     expect(heading.querySelector('h1')?.textContent).toBe('扫雷 Minesweeper');
+    const backLink = heading.querySelector<HTMLAnchorElement>('.back-link');
+    expect(backLink?.getAttribute('href')).toBe('#/');
+    expect(backLink?.textContent?.trim()).toBe('← 返回大厅');
+    expect(backLink?.querySelector('[aria-hidden="true"]')?.textContent).toBe('←');
     expect(
       [...heading.querySelectorAll<HTMLElement>('.minesweeper-stat')].map(
         (stat) => [
@@ -1293,6 +1297,22 @@ describe('minesweeper shared page template', () => {
     expect(cards[1]?.querySelector('[data-testid="restart-button"]')?.textContent).toBe(
       '重开',
     );
+
+    const difficultyButtons = [
+      ...cards[2]!.querySelectorAll<HTMLButtonElement>('[data-difficulty]'),
+    ];
+    expect(
+      difficultyButtons.map((button) => [
+        button.getAttribute('type'),
+        button.dataset.difficulty,
+        button.dataset.testid,
+        button.getAttribute('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['button', 'beginner', 'difficulty-beginner', 'false'],
+      ['button', 'intermediate', 'difficulty-intermediate', 'false'],
+      ['button', 'expert', 'difficulty-expert', 'false'],
+    ]);
 
     const announcer = aside.lastElementChild;
     expect(announcer?.tagName).toBe('P');
