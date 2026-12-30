@@ -797,7 +797,7 @@ describe('settings page boundaries', () => {
     expect(PAGE_SOURCE).toMatch(/^import '\.\/settings-page\.css';$/m);
   });
 
-  it('calls the shared document, card, button and live-region helpers', () => {
+  it('reuses the shared document, card, button and live-region helpers', () => {
     for (const helper of [
       'requireDocument',
       'cardMarkup',
@@ -805,6 +805,14 @@ describe('settings page boundaries', () => {
       'liveRegionMarkup',
       'announceStatus',
     ]) {
+      expect(
+        PAGE_SOURCE,
+        `settings-page should import shared ${helper}`,
+      ).toMatch(
+        new RegExp(
+          `import\\s*\\{[^}]*\\b${helper}\\b[^}]*\\}\\s*from\\s*'\\./page-shared'`,
+        ),
+      );
       expect(
         PAGE_SOURCE,
         `settings-page should call shared ${helper}`,

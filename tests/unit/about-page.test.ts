@@ -208,8 +208,16 @@ describe('about page', () => {
     expect(now).toHaveBeenCalled();
   });
 
-  it('calls the shared document, card and button helpers', () => {
+  it('reuses the shared document, card and button helpers', () => {
     for (const helper of ['requireDocument', 'cardMarkup', 'buttonMarkup']) {
+      expect(
+        PAGE_SOURCE,
+        `about-page should import shared ${helper}`,
+      ).toMatch(
+        new RegExp(
+          `import\\s*\\{[^}]*\\b${helper}\\b[^}]*\\}\\s*from\\s*'\\./page-shared'`,
+        ),
+      );
       expect(
         PAGE_SOURCE,
         `about-page should call shared ${helper}`,
