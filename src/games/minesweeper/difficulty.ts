@@ -23,38 +23,21 @@ export interface DifficultyPreset extends MinesweeperConfig {
 /** Preset selected when no other difficulty is chosen. */
 export const DEFAULT_DIFFICULTY_ID: DifficultyId = 'beginner';
 
-const BEGINNER_DIFFICULTY: DifficultyPreset = Object.freeze({
-  id: 'beginner',
-  label: '初级',
-  rows: 9,
-  cols: 9,
-  mines: 10,
-  firstClickSafe: true,
-});
-
-const INTERMEDIATE_DIFFICULTY: DifficultyPreset = Object.freeze({
-  id: 'intermediate',
-  label: '中级',
-  rows: 16,
-  cols: 16,
-  mines: 40,
-  firstClickSafe: true,
-});
-
-const EXPERT_DIFFICULTY: DifficultyPreset = Object.freeze({
-  id: 'expert',
-  label: '高级',
-  rows: 16,
-  cols: 30,
-  mines: 99,
-  firstClickSafe: true,
-});
+function preset(
+  id: DifficultyId,
+  label: string,
+  rows: number,
+  cols: number,
+  mines: number,
+): DifficultyPreset {
+  return Object.freeze({ id, label, rows, cols, mines, firstClickSafe: true });
+}
 
 /** All built-in presets, ordered from the easiest to the hardest. */
 export const DIFFICULTY_PRESETS: readonly DifficultyPreset[] = Object.freeze([
-  BEGINNER_DIFFICULTY,
-  INTERMEDIATE_DIFFICULTY,
-  EXPERT_DIFFICULTY,
+  preset('beginner', '初级', 9, 9, 10),
+  preset('intermediate', '中级', 16, 16, 40),
+  preset('expert', '高级', 16, 30, 99),
 ]);
 
 /** Look up a preset by its stable id. */

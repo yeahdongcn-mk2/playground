@@ -10,6 +10,7 @@ import {
   DEFAULT_BREAKOUT_CONFIG,
   FIXED_STEP_MS,
   validateBreakoutEngineSnapshot,
+  type BreakoutConfig,
   type BreakoutEngineOptions,
   type Brick,
 } from './engine';
@@ -959,6 +960,64 @@ describe('snapshots and validation', () => {
           initialBall: { x: Number.NaN, y: 300, vx: 0, vy: 0 },
         }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('configuration field coverage', () => {
+  const overrides = {
+    width: 500,
+    height: 760,
+    paddleWidth: 100,
+    paddleHeight: 16,
+    paddleSpeed: 600,
+    paddleBottomMargin: 30,
+    ballRadius: 7,
+    ballSpeed: 300,
+    ballSpeedGain: 35,
+    maxBallSpeed: 700,
+    lives: 4,
+    brickColumns: 8,
+    brickRows: 3,
+    brickMaxRows: 8,
+    brickRowsPerLevel: 2,
+    brickTop: 60,
+    brickSideMargin: 20,
+    brickGap: 5,
+    brickHeight: 20,
+    scorePerBrick: 20,
+    serveAngleDegrees: 25,
+    maxBounceAngleDegrees: 55,
+  } satisfies Partial<BreakoutConfig>;
+
+  it('applies every configuration override and leaves the rest at defaults', () => {
+    const engine = new BreakoutEngine({ rng: createSeededRng(1), ...overrides });
+    expect(engine.snapshot().config).toEqual({
+      ...DEFAULT_BREAKOUT_CONFIG,
+      ...overrides,
+    });
+  });
+
+  it('falls back to defaults for undefined and null overrides at runtime', () => {
+    const engine = new BreakoutEngine({
+      rng: createSeededRng(1),
+      paddleWidth: undefined,
+      ballSpeed: null,
+    } as unknown as BreakoutEngineOptions);
+    expect(engine.snapshot().config).toEqual(DEFAULT_BREAKOUT_CONFIG);
+  });
+
+  it('reports a field-specific error for every non-finite snapshot config value', () => {
+    const snapshot = makeEngine().snapshot();
+    expect(Object.keys(snapshot.config)).toEqual(Object.keys(DEFAULT_BREAKOUT_CONFIG));
+    for (const key of Object.keys(DEFAULT_BREAKOUT_CONFIG) as (keyof BreakoutConfig)[]) {
+      const corrupted = {
+        ...snapshot,
+        config: { ...snapshot.config, [key]: Number.NaN },
+      };
+      expect(() => BreakoutEngine.fromSnapshot(corrupted), key).toThrow(
+        `Invalid Breakout engine snapshot: config.${key} must be a finite number.`,
+      );
+    }
   });
 });
 

@@ -1517,4 +1517,81 @@ describe('engine state snapshot and restore', () => {
     badStatus.status = 'lost';
     expect(parseMinesweeperSavedState(badStatus)).toBeNull();
   });
+
+  it('enforces integer and range boundaries on saved state fields', () => {
+    const engine = makeEngine({
+      config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },
+      initialMines: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+        { row: 0, col: 2 },
+      ],
+    });
+    engine.reveal(0, 0);
+    const saved = engine.exportState();
+    const clone = (): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
+
+    for (const rngState of [0, 0xffffffff]) {
+      const candidate = clone();
+      candidate.rngState = rngState;
+      expect(parseMinesweeperSavedState(candidate), String(rngState)).not.toBeNull();
+    }
+    for (const rngState of [-1, 0x100000000, 1.5, Number.NaN]) {
+      const candidate = clone();
+      candidate.rngState = rngState;
+      expect(parseMinesweeperSavedState(candidate), String(rngState)).toBeNull();
+    }
+    for (const flagged of [-1, 1.5]) {
+      const candidate = clone();
+      candidate.flagged = flagged;
+      expect(parseMinesweeperSavedState(candidate), String(flagged)).toBeNull();
+    }
+
+    const baseCells = saved.cells;
+    const firstSafe = baseCells.findIndex((cell) => !cell.mine);
+    expect(firstSafe).toBeGreaterThanOrEqual(0);
+    for (const adjacent of [-1, 9, 1.5]) {
+      const candidate = clone();
+      (candidate.cells as { adjacent: number }[])[firstSafe]!.adjacent = adjacent;
+      expect(parseMinesweeperSavedState(candidate), String(adjacent)).toBeNull();
+    }
+
+    for (const initialMineIndexes of [
+      [-1, 1, 2],
+      [0, 1, 25],
+      [0, 1, 1.5],
+      [0, 1, 1],
+      [0, 1, 2, 3],
+    ]) {
+      const candidate = clone();
+      candidate.initialMineIndexes = initialMineIndexes;
+      expect(
+        parseMinesweeperSavedState(candidate),
+        JSON.stringify(initialMineIndexes),
+      ).toBeNull();
+    }
+
+    // A non-mine cell bordered by all eight neighbours must validate with the
+    // maximum adjacent count, while an edge cell keeps the zero boundary.
+    const ringMines: Cell[] = [];
+    for (let row = 1; row <= 3; row += 1) {
+      for (let col = 1; col <= 3; col += 1) {
+        if (row !== 2 || col !== 2) {
+          ringMines.push({ row, col });
+        }
+      }
+    }
+    const ring = new MinesweeperEngine({
+      config: { rows: 5, cols: 5, mines: 8, firstClickSafe: false },
+      rng: createSeededRng(3),
+      initialMines: ringMines,
+    });
+    ring.reveal(2, 2);
+    const ringSaved = ring.exportState();
+    expect(ringSaved.cells[2 * 5 + 2]?.adjacent).toBe(8);
+    expect(parseMinesweeperSavedState(JSON.parse(JSON.stringify(ringSaved)))).toEqual(
+      ringSaved,
+    );
+  });
 });

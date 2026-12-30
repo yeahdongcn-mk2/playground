@@ -74,17 +74,21 @@ function customLabel(
   return `自定义 ${rows}×${cols} / ${mines} 雷${safety}`;
 }
 
+function frozenConfig(
+  rows: number,
+  cols: number,
+  mines: number,
+  firstClickSafe: boolean,
+): Readonly<MinesweeperConfig> {
+  return Object.freeze({ rows, cols, mines, firstClickSafe });
+}
+
 function presetBucket(id: DifficultyId): ScoreBucket {
   const preset = getDifficulty(id);
   return Object.freeze({
     id,
     label: preset.label,
-    config: Object.freeze({
-      rows: preset.rows,
-      cols: preset.cols,
-      mines: preset.mines,
-      firstClickSafe: preset.firstClickSafe,
-    }),
+    config: frozenConfig(preset.rows, preset.cols, preset.mines, preset.firstClickSafe),
   });
 }
 
@@ -101,12 +105,7 @@ export function bucketForConfig(config: MinesweeperConfig): ScoreBucket {
       firstClickSafe ? 'safe' : 'unsafe'
     }`,
     label: customLabel(config.rows, config.cols, config.mines, firstClickSafe),
-    config: Object.freeze({
-      rows: config.rows,
-      cols: config.cols,
-      mines: config.mines,
-      firstClickSafe,
-    }),
+    config: frozenConfig(config.rows, config.cols, config.mines, firstClickSafe),
   });
 }
 
@@ -145,36 +144,32 @@ function bucketForId(id: string): ScoreBucket | null {
   return bucket.id === id ? bucket : null;
 }
 
-type DecodedScores =
-  | { readonly ok: true; readonly records: ReadonlyMap<string, number> }
-  | { readonly ok: false };
-
 /** Parse and validate one raw storage value without touching the store. */
-function decodeScores(raw: string): DecodedScores {
+function decodeScores(raw: string): Map<string, number> | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { ok: false };
+    return null;
   }
 
   if (!isRecord(parsed) || parsed.version !== SCORES_VERSION) {
-    return { ok: false };
+    return null;
   }
   const rawRecords = parsed.records;
   if (!isRecord(rawRecords)) {
-    return { ok: false };
+    return null;
   }
 
   const records = new Map<string, number>();
   for (const [id, elapsedMs] of Object.entries(rawRecords)) {
     const bucket = bucketForId(id);
     if (bucket === null || !isValidElapsed(elapsedMs)) {
-      return { ok: false };
+      return null;
     }
     records.set(bucket.id, elapsedMs);
   }
-  return { ok: true, records };
+  return records;
 }
 
 /** Keep preset buckets in difficulty order, then custom boards by board size. */
@@ -279,12 +274,12 @@ export class MinesweeperScores {
       return new Map();
     }
 
-    const decoded = decodeScores(raw);
-    if (!decoded.ok) {
+    const records = decodeScores(raw);
+    if (records === null) {
       this.storage.remove(SCORES_STORAGE_KEY);
       return new Map();
     }
-    return new Map(decoded.records);
+    return records;
   }
 
   private writeRecords(records: ReadonlyMap<string, number>): void {

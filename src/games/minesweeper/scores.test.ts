@@ -178,6 +178,27 @@ describe('MinesweeperScores', () => {
     expect(store.values.has(RAW_KEY)).toBe(false);
   });
 
+  it('keeps a zero best time and decodes every record in one table', () => {
+    const { store, scores } = createScores();
+    const beginner = bucketForConfig(DEFAULT_MINESWEEPER_CONFIG);
+    const custom = bucketForConfig({
+      rows: 10,
+      cols: 10,
+      mines: 15,
+      firstClickSafe: false,
+    });
+    scores.record(beginner, 0);
+    scores.record(custom, 5_000);
+
+    const reloaded = createMinesweeperScores(new StorageService(store, NAMESPACE));
+    expect(reloaded.best(beginner)).toBe(0);
+    expect(reloaded.best(custom)).toBe(5_000);
+    expect(reloaded.list().map((entry) => [entry.bucket.id, entry.elapsedMs])).toEqual([
+      ['beginner', 0],
+      [custom.id, 5_000],
+    ]);
+  });
+
   it('isolates buckets and lists presets before custom boards', () => {
     const { scores } = createScores();
     const beginner = bucketForConfig(DEFAULT_MINESWEEPER_CONFIG);
