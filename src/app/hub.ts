@@ -10,7 +10,14 @@ import {
 import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import type { GhostLedgerEntry } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
-import { formatCount, formatDuration } from './page-shared';
+import {
+  actionsMarkup,
+  buttonMarkup,
+  cardMarkup,
+  formatCount,
+  formatDuration,
+  resultLabel,
+} from './page-shared';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
 import {
   aboutHref,
@@ -130,8 +137,35 @@ export function renderHub(
   const featureGame = games.find((game) => game.meta.id === FEATURE_GAME_ID);
   const gridGames = games.filter((game) => game.meta.id !== FEATURE_GAME_ID);
   // Evaluate the whole catalogue once for this render and hand the grouped
-  // counts to both card renderers.
+  // counts to the card renderer.
   const achievements = summarizeGameAchievements(progress);
+  const heroActions = actionsMarkup({
+    className: 'hero-actions',
+    items: [
+      buttonMarkup({
+        content: '开始《镇煞》 <span aria-hidden="true">→</span>',
+        variant: 'primary',
+        href: gameHref(FEATURE_GAME_ID),
+        testId: 'enter-zhen-sha',
+      }),
+      buttonMarkup({
+        content: '联机扫雷 <span aria-hidden="true">→</span>',
+        variant: 'ghost',
+        href: onlineRoomHref(),
+        testId: 'enter-online-minesweeper',
+      }),
+      buttonMarkup({
+        content: '进入空白画布',
+        variant: 'ghost',
+        href: gameHref('blank'),
+        testId: 'enter-blank',
+      }),
+    ],
+  });
+  const featureMarkup =
+    featureGame === undefined
+      ? ''
+      : renderGameCard(featureGame, playHistory, now, achievements, true);
   return `
     <section class="hub">
       <section class="hero" aria-labelledby="hero-title">
@@ -142,28 +176,14 @@ export function renderHub(
             贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》，六款游戏都已摆上机台；
             今天这一局也排好了，推门就开打。
           </p>
-          <div class="hero-actions">
-            <a class="button button--primary" href="${gameHref(FEATURE_GAME_ID)}" data-testid="enter-zhen-sha">
-              开始《镇煞》 <span aria-hidden="true">→</span>
-            </a>
-            <a class="button button--ghost" href="${onlineRoomHref()}" data-testid="enter-online-minesweeper">
-              联机扫雷 <span aria-hidden="true">→</span>
-            </a>
-            <a class="button button--ghost" href="${gameHref('blank')}" data-testid="enter-blank">
-              进入空白画布
-            </a>
-          </div>
+          ${heroActions}
           <p class="hero-made">
             <a href="${GITHUB_URL}" target="_blank" rel="noreferrer">这是流水线做的 · GitHub 源码</a>
           </p>
         </div>
         <div class="hero-visual">
           ${renderSecondaryEntries(games, now, today)}
-          ${
-            featureGame === undefined
-              ? ''
-              : renderFeaturedCard(featureGame, playHistory, now, achievements)
-          }
+          ${featureMarkup}
         </div>
       </section>
       ${renderGhostEntry(lastGhost)}
@@ -182,9 +202,12 @@ export function renderHub(
             .join('')}
         </div>
         <p class="section-note">
-          <a class="button button--ghost" href="${aboutHref()}" data-testid="enter-about">
-            这个街机厅是怎么造的 <span aria-hidden="true">→</span>
-          </a>
+          ${buttonMarkup({
+            content: '这个街机厅是怎么造的 <span aria-hidden="true">→</span>',
+            variant: 'ghost',
+            href: aboutHref(),
+            testId: 'enter-about',
+          })}
         </p>
       </section>
     </section>
@@ -211,78 +234,70 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
     return '';
   }
 
-  const won = entry.run.result.status === 'won';
-  const resultKind = won ? 'won' : 'lost';
-  const resultLabel = won ? '胜利' : '失败';
+  const resultKind = entry.run.result.status === 'won' ? 'won' : 'lost';
   const elapsedMs = entry.run.result.elapsedMs;
-  return `
-      <section class="hub-ghost" aria-labelledby="hub-ghost-title"
-        data-testid="hub-ghost" data-result="${resultKind}">
+  return cardMarkup({
+    tag: 'section',
+    className: 'hub-ghost',
+    testId: 'hub-ghost',
+    ariaLabelledBy: 'hub-ghost-title',
+    attributes: { 'data-result': resultKind },
+    content: `
         <div class="hub-ghost__copy">
           <p class="panel-kicker">REPLAY</p>
           <h2 id="hub-ghost-title">本机幽灵</h2>
           <p class="hub-ghost__meta">
             <span>最近一局</span>
             <span class="hub-ghost__result hub-ghost__result--${resultKind}"
-              data-testid="hub-ghost-result">${resultLabel}</span>
+              data-testid="hub-ghost-result">${resultLabel(resultKind)}</span>
             <span class="hub-ghost__duration" data-testid="hub-ghost-duration"
               data-elapsed-ms="${escapeHtml(String(elapsedMs))}">${escapeHtml(
                 formatDuration(elapsedMs),
               )}</span>
           </p>
         </div>
-        <a class="button button--ghost hub-ghost__replay" href="${escapeHtml(href)}"
-          data-testid="hub-ghost-replay">再打一局 <span aria-hidden="true">→</span></a>
-      </section>
-    `;
+        ${buttonMarkup({
+          content: '再打一局 <span aria-hidden="true">→</span>',
+          variant: 'ghost',
+          className: 'hub-ghost__replay',
+          href,
+          testId: 'hub-ghost-replay',
+        })}
+    `,
+  });
 }
 
+/**
+ * One game card, shared by the hero feature slot and the grid. The featured
+ * card keeps the same interactive link and body; only its class adds the
+ * `game-card--feature` modifier and its inline SVG art layer is always shown.
+ */
 function renderGameCard(
   game: GameModule,
   playHistory: PlayHistoryReader,
   now: number,
   achievements: ReadonlyMap<string, GameAchievementSummary>,
+  featured = false,
 ): string {
   const meta = game.meta;
   const art = cardArtFor(meta.id);
-  return `
-    <a class="game-card" href="${gameHref(meta.id)}" data-testid="game-card-${escapeHtml(meta.id)}"
-      style="--game-accent: ${escapeHtml(meta.accent)}">
-      <div class="game-card-art${art === 'default' ? '' : ` game-card-art--${art}`}"
+  const artClass =
+    featured || art !== 'default' ? ` game-card-art--${art}` : '';
+  return cardMarkup({
+    tag: 'a',
+    className: featured ? 'game-card game-card--feature' : 'game-card',
+    href: gameHref(meta.id),
+    testId: `game-card-${meta.id}`,
+    attributes: { style: `--game-accent: ${meta.accent}` },
+    content: `
+      <div class="game-card-art${artClass}"
         aria-hidden="true">
         <span class="game-card-engine">${escapeHtml(engineLabel(meta.engine))}</span>
         ${renderCardArt(art)}
       </div>
       ${renderCardBody(meta, playHistory, now, achievements)}
-    </a>
-  `;
-}
-
-/**
- * The hero feature card is the same interactive game-card as the grid, but its
- * art is inline SVG drawn here (not in app.css) because it now lives above the
- * grid. The decorative art layer keeps `aria-hidden`, while the card link and
- * its body stay in the accessibility tree.
- */
-function renderFeaturedCard(
-  game: GameModule,
-  playHistory: PlayHistoryReader,
-  now: number,
-  achievements: ReadonlyMap<string, GameAchievementSummary>,
-): string {
-  const meta = game.meta;
-  const art = cardArtFor(meta.id);
-  return `
-          <a class="game-card game-card--feature" href="${gameHref(meta.id)}"
-            data-testid="game-card-${escapeHtml(meta.id)}"
-            style="--game-accent: ${escapeHtml(meta.accent)}">
-            <div class="game-card-art game-card-art--${art}" aria-hidden="true">
-              <span class="game-card-engine">${escapeHtml(engineLabel(meta.engine))}</span>
-              ${renderCardArt(art)}
-            </div>
-            ${renderCardBody(meta, playHistory, now, achievements)}
-          </a>
-  `;
+    `,
+  });
 }
 
 /**
@@ -346,8 +361,13 @@ function renderDailyEntry(
     return '';
   }
   const status = played ? '已打' : '未打';
-  return `<a class="button button--ghost hero-records-entry" href="${dailyHref()}"
-            data-testid="enter-daily">今日一局 · ${status} <small>${escapeHtml(game.meta.title)}</small></a>`;
+  return buttonMarkup({
+    content: `今日一局 · ${status} <small>${escapeHtml(game.meta.title)}</small>`,
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: dailyHref(),
+    testId: 'enter-daily',
+  });
 }
 
 /**
@@ -362,8 +382,13 @@ function renderDailyEntry(
  * instead of adding a one-off control.
  */
 function renderRecordsEntry(recordCount: number): string {
-  return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
-            data-testid="enter-records">战绩册 · ${formatCount(recordCount)} 条</a>`;
+  return buttonMarkup({
+    content: `战绩册 · ${formatCount(recordCount)} 条`,
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: recordsHref(),
+    testId: 'enter-records',
+  });
 }
 
 /**
@@ -378,10 +403,15 @@ function renderRecordsEntry(recordCount: number): string {
  * can be opened in a new tab.
  */
 function renderAchievementsEntry(today: HubTodaySummary): string {
-  return `<a class="button button--ghost hero-records-entry" href="${achievementsHref()}"
-            data-testid="enter-achievements">成就墙 · ${formatCount(
-              today.achievementUnlocked,
-            )}/${formatCount(today.achievementTotal)}</a>`;
+  return buttonMarkup({
+    content: `成就墙 · ${formatCount(today.achievementUnlocked)}/${formatCount(
+      today.achievementTotal,
+    )}`,
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: achievementsHref(),
+    testId: 'enter-achievements',
+  });
 }
 
 /**
@@ -397,8 +427,13 @@ function renderAchievementsEntry(today: HubTodaySummary): string {
  * the shared ghost button vocabulary instead of adding a one-off control.
  */
 function renderGhostsEntry(): string {
-  return `<a class="button button--ghost hero-records-entry" href="${ghostsHref()}"
-            data-testid="enter-ghosts">幽灵墙 <span aria-hidden="true">→</span></a>`;
+  return buttonMarkup({
+    content: '幽灵墙 <span aria-hidden="true">→</span>',
+    variant: 'ghost',
+    className: 'hero-records-entry',
+    href: ghostsHref(),
+    testId: 'enter-ghosts',
+  });
 }
 
 function renderCardBody(

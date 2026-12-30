@@ -395,4 +395,60 @@ describe('hub local ghost entry', () => {
     );
     expect(APP_CSS).toMatch(/\.button\s*\{[^}]*min-height:\s*44px/);
   });
+
+  it('builds the ghost strip from the shared card, button, label and duration helpers', () => {
+    const importClause = /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/.exec(
+      HUB_SOURCE,
+    );
+    expect(importClause, 'hub.ts must import from ./page-shared').not.toBeNull();
+    const helpers = (importClause?.[1] ?? '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    for (const [helper, callSite] of [
+      ['buttonMarkup', /\bbuttonMarkup\s*\(/],
+      ['cardMarkup', /\bcardMarkup\s*\(/],
+      ['formatDuration', /\bformatDuration\s*\(/],
+      ['resultLabel', /\bresultLabel\s*\(/],
+    ] as const) {
+      expect(helpers, `hub.ts must import ${helper}`).toContain(helper);
+      expect(
+        HUB_SOURCE,
+        `${helper} must be used at a call site, not only imported`,
+      ).toMatch(callSite);
+    }
+
+    // A local label ternary or hand-written ghost card/button markup would be
+    // a behavior-equivalent duplicate the shared helpers already own.
+    expect(HUB_SOURCE).not.toMatch(/const resultLabel = won/);
+    expect(HUB_SOURCE).not.toContain("won ? '胜利' : '失败'");
+    expect(HUB_SOURCE).not.toContain('<section class="hub-ghost"');
+    expect(HUB_SOURCE).not.toContain('<a class="button');
+    for (const helper of ['html', 'rawHtml', 'formatIsoDateTime']) {
+      expect(helpers, `hub.ts must not import ${helper}`).not.toContain(helper);
+    }
+  });
+
+  it('rejects negative or non-finite elapsedMs before any duration formatting', () => {
+    // The shared replay codec validates the run first; an entry with an
+    // invalid elapsedMs is omitted like any other unencodable run, so the
+    // shared duration formatter never paints a dead replay control.
+    for (const elapsedMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const entry: GhostLedgerEntry = {
+        ...NEWER_ENTRY,
+        at: 3_000,
+        run: {
+          ...NEWER_RUN,
+          result: { ...NEWER_RUN.result, elapsedMs },
+        },
+      };
+      expect(ghostReplayHref(entry.run)).toBeNull();
+      const markup = renderWith(entry);
+      mount(markup);
+      expect(ghostBlock(), `elapsedMs=${String(elapsedMs)}`).toBeNull();
+      expect(markup).not.toContain('hub-ghost-duration');
+      expect(markup).not.toContain('用时未知');
+    }
+  });
 });
