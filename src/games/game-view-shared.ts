@@ -394,12 +394,14 @@ export const createSettlementActions = <TState>(
 ): SettlementActions<TState> => {
   const { createSaveAction, createExtraActions } = options;
   const slots = {} as Record<SettlementActionSlot, HTMLElement[]>;
+  let mounted = false;
 
   const clear = (): void => {
     for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
       slots[slot]?.forEach((element) => element.remove());
       slots[slot] = [];
     }
+    mounted = false;
   };
 
   const addAction = (
@@ -419,7 +421,7 @@ export const createSettlementActions = <TState>(
     config: ChallengeStartConfig,
     terminal = true,
   ): void => {
-    if (DEFAULT_SETTLEMENT_ACTION_ORDER.some((slot) => slots[slot]?.length)) {
+    if (mounted) {
       return;
     }
     clear();
@@ -509,6 +511,7 @@ export const createSettlementActions = <TState>(
     for (const slot of order) {
       overlayActions.append(...slots[slot]);
     }
+    mounted = true;
   };
 
   return [ensure, clear];
@@ -851,8 +854,9 @@ export const createGamepadView = (
  *
  * Subscribes the view's event handler with the game id filter, initialises
  * the connection hint from the controllers already connected at mount time,
- * and returns one idempotent cleanup that unsubscribes, disposes the view
- * (removing the hint and ignoring later events) and drops the abort listener.
+ * and returns one idempotent cleanup that unsubscribes, releases the
+ * subscription closure reference, disposes the view (removing the hint and
+ * ignoring later events) and drops the abort listener.
  * Aborting `signal` runs that cleanup immediately, which is the same teardown
  * the view calls on destroy. Without a runtime the view still gets the same
  * disposer so a mount has one cleanup path.
@@ -877,6 +881,9 @@ export const connectGamepadView = (
     detached = true;
     signal?.removeEventListener('abort', detach);
     unsubscribe?.();
+    // Release the subscription closure so cleanup does not keep the runtime
+    // and listener it captured reachable for as long as the cleanup exists.
+    unsubscribe = undefined;
     dispose();
   };
   if (signal?.aborted) {

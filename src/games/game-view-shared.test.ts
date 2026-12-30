@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { runInNewContext } from 'node:vm';
+import { setFlagsFromString } from 'node:v8';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   GamepadEvent,
@@ -111,6 +113,16 @@ async function flushPromises(): Promise<void> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
+}
+
+function forceGarbageCollection(): (() => void) | null {
+  const exposed = (globalThis as { readonly gc?: () => void }).gc;
+  if (typeof exposed === 'function') {
+    return exposed;
+  }
+  setFlagsFromString('--expose_gc');
+  const gc: unknown = runInNewContext('gc');
+  return typeof gc === 'function' ? (gc as () => void) : null;
 }
 
 afterEach(() => {
@@ -941,6 +953,53 @@ describe('settlement actions', () => {
 
     clear();
     expect(overlayActions.children).toHaveLength(0);
+  });
+
+  it('mounts actions on a later ensure after an unexpected extra-action error', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    let attempts = 0;
+    const [ensure] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      '1970-01-03',
+      null,
+      {
+        createExtraActions: () => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error('extra action failed');
+          }
+          return null;
+        },
+        isRecoverableExtraActionError: () => false,
+      },
+    );
+
+    expect(() =>
+      ensure(SETTLED_STATE, 1, { difficulty: 'normal' }),
+    ).toThrow('extra action failed');
+    expect(overlayActions.children).toHaveLength(0);
+
+    ensure(SETTLED_STATE, 1, { difficulty: 'normal' });
+
+    expect(attempts).toBe(2);
+    expect(overlayActions.children).toHaveLength(3);
+    expect(
+      overlayActions.querySelector('[data-testid="report-save-action"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="achievement-feedback"]'),
+    ).not.toBeNull();
+    expect(
+      overlayActions.querySelector('[data-testid="challenge-action"]'),
+    ).not.toBeNull();
   });
 
   it('propagates extra-action errors when the view declares no recoverable policy', () => {
@@ -2121,6 +2180,42 @@ describe('connectGamepadView', () => {
     detach();
     detach();
     expect(runtime.unsubscribed).toHaveLength(1);
+  });
+
+  it('releases the subscription closure reference when cleanup runs', async () => {
+    const context = setup();
+    let subscriptionRef: WeakRef<object> | undefined;
+    const runtime: GamepadRuntime = {
+      subscribe: () => {
+        const held = {};
+        subscriptionRef = new WeakRef(held);
+        return () => {
+          // The returned unsubscribe closure is the only reference that keeps
+          // this token alive.
+          void held;
+        };
+      },
+      isPressed: () => false,
+      pressedActions: () => [],
+      connectedIndices: () => [],
+      destroy: () => {},
+    };
+    const detach = connectGamepadView(context.view, runtime, 'breakout');
+    expect(subscriptionRef?.deref()).toBeDefined();
+
+    detach();
+
+    const gc = forceGarbageCollection();
+    expect(gc).toBeTypeOf('function');
+    for (
+      let attempt = 0;
+      attempt < 10 && subscriptionRef?.deref();
+      attempt += 1
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      gc?.();
+    }
+    expect(subscriptionRef?.deref()).toBeUndefined();
   });
 
   it('still owns hint cleanup when no gamepad runtime is available', () => {
