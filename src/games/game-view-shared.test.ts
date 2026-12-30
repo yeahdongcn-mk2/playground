@@ -1463,6 +1463,44 @@ describe('gamepad view helper', () => {
     dispose();
   });
 
+  it('offers the paired tap only when the press was rejected', () => {
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    const events: Array<readonly [GamepadAction, number, string]> = [];
+    let reject = true;
+    const [, handleEvent, dispose] = createGamepadView(
+      anchor,
+      'game-hint',
+      null,
+      (action, index, phase) => {
+        events.push([action, index, phase]);
+        if (phase === 'press' && reject) {
+          return false;
+        }
+        return undefined;
+      },
+      { tap: true },
+    );
+
+    // A rejected press does not claim ownership, so its paired tap is still
+    // offered as the press fallback.
+    handleEvent(actionEvent('left', 'press'));
+    handleEvent(actionEvent('left', 'tap'));
+    expect(events).toEqual([
+      ['left', 0, 'press'],
+      ['left', 0, 'press'],
+    ]);
+
+    // An accepted press claims ownership, so the paired tap is suppressed.
+    reject = false;
+    events.length = 0;
+    handleEvent(actionEvent('left', 'press'));
+    handleEvent(actionEvent('left', 'tap'));
+    handleEvent(actionEvent('left', 'release'));
+    expect(events).toEqual([['left', 0, 'press']]);
+    dispose();
+  });
+
   it('routes a tap-only fallback repeatably and dedupes paired press and tap edges', () => {
     const context = setup(null, { tap: true });
 
