@@ -471,9 +471,11 @@ describe('requireDocument', () => {
     expect(() => requireDocument('doc' as unknown as Document)).toThrow(
       TypeError,
     );
-    expect(() => requireDocument(undefined, '')).toThrow(TypeError);
+    expect(() => requireDocument(undefined, '')).toThrow(
+      'Expected a page name.',
+    );
     expect(() => requireDocument(undefined, 1 as unknown as string)).toThrow(
-      TypeError,
+      'Expected a page name.',
     );
   });
 });

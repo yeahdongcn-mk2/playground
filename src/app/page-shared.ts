@@ -12,9 +12,10 @@
  * class names, test ids, copy and data mapping. Every user-facing string and
  * every page-specific class stays at the call site; helpers here take content
  * and copy as arguments and never import a page, shell or game module. Its
- * dependencies are the lightweight `core/dom` helpers and `core/validation`,
- * so importing this module can never pull a lazy page or a game runtime into
- * the eager entry chunk.
+ * runtime dependencies are the lightweight `core/dom` and `core/validation`
+ * helpers plus the `share/failure` and `share/format` re-exports (which resolve
+ * to `core/storage` and `core/validation`), so importing this module can never
+ * pull a lazy page or a game runtime into the eager entry chunk.
  */
 
 import {
@@ -32,7 +33,6 @@ import { formatNumber as sharedFormatNumber } from '../share/format';
 
 /** Format one card number with the shared deterministic formatter. */
 export const formatNumber = sharedFormatNumber;
-
 
 /** Construct one failed result with the shared validation contract. */
 export const failure = sharedFailure;
@@ -155,7 +155,7 @@ export function requireDocument(
   candidate?: Document,
   pageName = '页面',
 ): Document {
-  requireNonEmptyString(pageName);
+  requireNonEmptyString(pageName, 'Expected a page name.');
   return requireSharedDocument(
     candidate,
     `${pageName}需要在浏览器文档中渲染`,

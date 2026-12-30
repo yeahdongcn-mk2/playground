@@ -238,7 +238,7 @@ describe('shared app and scene reuse', () => {
       [
         'src/share/ghost-link.ts',
         [
-          ['../core/dom', 'requireDocument'],
+          ['../core/dom', 'resolveDocument'],
           ['./failure', 'messageFailure'],
         ],
       ],
@@ -275,6 +275,19 @@ describe('shared app and scene reuse', () => {
       reason: '原因',
       removed: 2,
     });
+    expect(
+      failure('storage-remove-failed', '原因', {
+        ok: true,
+        code: 'forged',
+        reason: 'forged',
+        removed: 2,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'storage-remove-failed',
+      reason: '原因',
+      removed: 2,
+    });
     expect(messageFailure('empty', '消息')).toEqual({
       ok: false,
       code: 'empty',
@@ -283,6 +296,10 @@ describe('shared app and scene reuse', () => {
     for (const invalid of [
       () => failure('', '原因'),
       () => failure('code', ''),
+      () => messageFailure('', '消息'),
+      () => messageFailure('code', ''),
+      () => messageFailure(1 as unknown as string, '消息'),
+      () => messageFailure('code', null as unknown as string),
     ]) {
       expect(invalid).toThrow(TypeError);
     }
@@ -319,7 +336,7 @@ describe('shared app and scene reuse', () => {
       expect(source, path).not.toContain('globalThis.document');
     }
     const ghostLink = read('src/share/ghost-link.ts');
-    expect(importsFrom(ghostLink, '../core/dom')).toContain('requireDocument');
+    expect(importsFrom(ghostLink, '../core/dom')).toContain('resolveDocument');
     expect(ghostLink).not.toMatch(/\bfunction\s+requireDocument\b/);
     expect(ghostLink).not.toContain('globalThis.document');
     const pageShared = read('src/app/page-shared.ts');

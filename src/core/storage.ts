@@ -13,6 +13,10 @@ export interface MessageFailureResult<TCode extends string = string> {
   readonly message: string;
 }
 
+/**
+ * Construct one failed result whose `ok`, `code` and `reason` cannot be
+ * overridden by caller-supplied extra fields; both strings must be non-empty.
+ */
 export function failure<
   TCode extends string,
   TExtra extends object = Record<never, never>,
@@ -20,7 +24,7 @@ export function failure<
   code: TCode,
   reason: string,
   extra?: TExtra,
-): FailureResult<TCode> & TExtra {
+): FailureResult<TCode> & Omit<TExtra, 'ok' | 'code' | 'reason'> {
   if (
     typeof code !== 'string' ||
     !code ||
@@ -29,13 +33,30 @@ export function failure<
   ) {
     throw new TypeError('Expected a non-empty string.');
   }
-  return { ok: false, code, reason, ...extra } as FailureResult<TCode> & TExtra;
+  return {
+    ...extra,
+    ok: false,
+    code,
+    reason,
+  } as FailureResult<TCode> & Omit<TExtra, 'ok' | 'code' | 'reason'>;
 }
 
+/**
+ * Construct one message-carrying failed result; both `code` and `message`
+ * must be non-empty strings, matching {@link failure}.
+ */
 export function messageFailure<TCode extends string>(
   code: TCode,
   message: string,
 ): MessageFailureResult<TCode> {
+  if (
+    typeof code !== 'string' ||
+    !code ||
+    typeof message !== 'string' ||
+    !message
+  ) {
+    throw new TypeError('Expected a non-empty string.');
+  }
   return { ok: false, code, message };
 }
 

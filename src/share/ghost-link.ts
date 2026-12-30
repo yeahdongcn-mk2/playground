@@ -41,7 +41,7 @@ import {
   type GhostInput,
   type GhostRun,
 } from './ghost-contract';
-import { requireDocument } from '../core/dom';
+import { resolveDocument } from '../core/dom';
 import { messageFailure as failure } from './failure';
 
 /** Schema version written to and accepted from a ghost link. */
@@ -439,7 +439,7 @@ export function ghostSettlementUrl(
 
   const base = new URL(
     options.baseUrl ??
-      requireDocument(
+      resolveDocument(
         options.document,
         '生成幽灵链接需要在浏览器文档中创建',
       ).baseURI,
