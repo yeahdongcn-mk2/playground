@@ -41,6 +41,8 @@ import { formatReportTimeLabel } from '../share/report-time';
 import {
   actionsMarkup,
   announceStatus,
+  buttonMarkup,
+  cardMarkup,
   emptyMarkup,
   entryMarkup,
   formatDuration,
@@ -242,6 +244,16 @@ function rowMarkup(view: GhostView): string {
   });
 }
 
+/** Shared home link used by both the list actions and the empty state. */
+function homeActionMarkup(): string {
+  return buttonMarkup({
+    content: '返回大厅',
+    variant: 'ghost',
+    href: '#/',
+    testId: 'ghosts-home',
+  });
+}
+
 function pageListMarkup(
   views: readonly GhostView[],
   confirmationOpen: boolean,
@@ -255,8 +267,13 @@ function pageListMarkup(
   const actions = actionsMarkup({
     className: 'ghosts-page__actions',
     items: [
-      `<button class="button button--ghost" type="button" data-testid="ghosts-clear" aria-expanded="${confirmationOpen ? 'true' : 'false'}">清空幽灵墙</button>`,
-      `<a class="button button--ghost" href="#/" data-testid="ghosts-home">返回大厅</a>`,
+      buttonMarkup({
+        content: '清空幽灵墙',
+        variant: 'ghost',
+        testId: 'ghosts-clear',
+        expanded: confirmationOpen,
+      }),
+      homeActionMarkup(),
     ],
   });
   return `${list}${actions}${confirmationOpen ? confirmationMarkup(views.length) : ''}`;
@@ -264,14 +281,38 @@ function pageListMarkup(
 
 /** In-page second confirmation; only its confirm button clears the ledger. */
 function confirmationMarkup(count: number): string {
-  return `<div class="ghosts-page__confirm" id="ghosts-clear-confirm" data-testid="ghosts-clear-confirm" role="group" tabindex="-1" aria-labelledby="ghosts-clear-confirm-title" aria-describedby="ghosts-clear-confirm-text">
+  const actions = actionsMarkup({
+    className: 'ghosts-page__confirm-actions',
+    items: [
+      buttonMarkup({
+        content: '确认清空',
+        variant: 'primary',
+        testId: 'ghosts-clear-confirm-yes',
+      }),
+      buttonMarkup({
+        content: '取消',
+        variant: 'ghost',
+        testId: 'ghosts-clear-cancel',
+      }),
+    ],
+  });
+  return cardMarkup({
+    tag: 'div',
+    className: 'ghosts-page__confirm',
+    testId: 'ghosts-clear-confirm',
+    ariaLabelledBy: 'ghosts-clear-confirm-title',
+    attributes: {
+      id: 'ghosts-clear-confirm',
+      role: 'group',
+      tabindex: -1,
+      'aria-describedby': 'ghosts-clear-confirm-text',
+    },
+    content: `
     <p class="ghosts-page__confirm-title" id="ghosts-clear-confirm-title">确定清空这 ${escapeHtml(String(count))} 条幽灵吗？</p>
     <p class="ghosts-page__confirm-text" id="ghosts-clear-confirm-text">${escapeHtml(CLEAR_CONFIRM_TEXT)}</p>
-    <div class="ghosts-page__confirm-actions">
-      <button class="button button--primary" type="button" data-testid="ghosts-clear-confirm-yes">确认清空</button>
-      <button class="button button--ghost" type="button" data-testid="ghosts-clear-cancel">取消</button>
-    </div>
-  </div>`;
+    ${actions}
+  `,
+  });
 }
 
 /** The empty state, including how to leave a first ghost and a way back home. */
@@ -282,8 +323,15 @@ function pageEmptyMarkup(): string {
     tabIndex: -1,
     title: EMPTY_TITLE,
     text: EMPTY_TEXT,
-    actions: `<a class="button button--primary" href="#/games/zhen-sha" data-testid="ghosts-start">去镇煞打一局</a>
-      <a class="button button--ghost" href="#/" data-testid="ghosts-home">返回大厅</a>`,
+    actions: [
+      buttonMarkup({
+        content: '去镇煞打一局',
+        variant: 'primary',
+        href: '#/games/zhen-sha',
+        testId: 'ghosts-start',
+      }),
+      homeActionMarkup(),
+    ].join('\n      '),
   });
 }
 
