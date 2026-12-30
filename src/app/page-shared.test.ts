@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as pageShared from './page-shared';
 import {
-  RESULT_LABELS,
   actionsMarkup,
-  announce,
-  announceAlert,
   announceStatus,
   buttonMarkup,
   canvasTextAlternative,
@@ -14,23 +12,16 @@ import {
   failure,
   formatCount,
   formatDuration,
-  formatIsoDateTime,
-  formatLocalDate,
-  formatLocalDateTime,
   formatNumber,
-  html,
   isRenderableEntry,
   listMarkup,
   liveRegionMarkup,
-  rawHtml,
   requireDocument,
   resultLabel,
   sortedEntries,
   type EntryGuard,
   type HtmlAttributes,
-  type HtmlValue,
   type RenderableEntry,
-  type SafeHtml,
 } from './page-shared';
 
 afterEach(() => {
@@ -56,6 +47,15 @@ describe('requireDocument', () => {
     expect(requireDocument(fake)).toBe(fake);
   });
 
+  it('rejects a candidate missing one document method', () => {
+    expect(() =>
+      requireDocument({ createElement: () => ({}) } as unknown as Document),
+    ).toThrow(TypeError);
+    expect(() =>
+      requireDocument({ querySelector: () => null } as unknown as Document),
+    ).toThrow(TypeError);
+  });
+
   it('throws the page-specific error when no browser document exists', () => {
     vi.stubGlobal('document', undefined);
     expect(() => requireDocument()).toThrow('页面需要在浏览器文档中渲染');
@@ -79,73 +79,36 @@ describe('requireDocument', () => {
   });
 });
 
-describe('rawHtml and html template', () => {
-  it('marks a raw string without escaping it', () => {
-    const raw = rawHtml('<b>ok</b>');
-    expect(raw).toEqual({ __safeHtml: true, html: '<b>ok</b>' });
-    expect(Object.isFrozen(raw)).toBe(true);
-  });
-
-  it('inserts raw HTML into a template verbatim', () => {
-    expect(html`<div>${rawHtml('<b>ok</b>')}</div>`).toBe(
-      '<div><b>ok</b></div>',
-    );
-  });
-
-  it('escapes plain interpolations of every accepted primitive type', () => {
-    const value = `a<b & "c" 'd'`;
-    expect(html`<p>${value}</p>`).toBe(
-      '<p>a&lt;b &amp; &quot;c&quot; &#39;d&#39;</p>',
-    );
-    expect(
-      html`${2}${false}${true}${null}${undefined}${['x<', 3]}`,
-    ).toBe('2truex&lt;3');
-  });
-
-  it('keeps static template text and empty values unchanged', () => {
-    expect(html`plain`).toBe('plain');
-    expect(html`<b>${'x'}</b>`).toBe('<b>x</b>');
-    expect(html`${''}`).toBe('');
-    expect(html`${[rawHtml('<i>a</i>'), 'b<c']}`).toBe('<i>a</i>b&lt;c');
-  });
-
-  it('rejects non-string rawHtml input and illegal interpolation values', () => {
-    expect(() => rawHtml(1 as unknown as string)).toThrow(TypeError);
-    expect(() => rawHtml(null as unknown as string)).toThrow(TypeError);
-    const illegalValues: readonly unknown[] = [
-      {},
-      Symbol('x'),
-      1n,
-      () => 'x',
-      [{}, 'x'],
-    ];
-    for (const value of illegalValues) {
-      expect(() => html`${value as HtmlValue}`).toThrow(TypeError);
-    }
-  });
-
-  it('rejects malformed template calls and excessive nesting', () => {
-    expect(() => html(null as unknown as TemplateStringsArray)).toThrow(
-      TypeError,
-    );
-    expect(() =>
-      html(['a', 'b'] as unknown as TemplateStringsArray),
-    ).toThrow(TypeError);
-    expect(() =>
-      html(['a', 1] as unknown as TemplateStringsArray, 'x'),
-    ).toThrow(TypeError);
-    let nested: unknown = 'x';
-    for (let index = 0; index < 70; index += 1) {
-      nested = [nested];
-    }
-    expect(() => html`${nested as SafeHtml}`).toThrow(TypeError);
-  });
-});
-
 describe('buttonMarkup', () => {
   it('builds a default ghost button with a test id', () => {
     expect(buttonMarkup({ content: '导出存档', testId: 'save-export' })).toBe(
       '<button class="button button--ghost" type="button" data-testid="save-export">导出存档</button>',
+    );
+  });
+
+  it('treats null variant and type as their defaults', () => {
+    expect(
+      buttonMarkup({
+        content: 'x',
+        variant: null as never,
+        type: null as never,
+      }),
+    ).toBe(
+      '<button class="button button--ghost" type="button">x</button>',
+    );
+  });
+
+  it('escapes accessibility attributes on an anchor', () => {
+    expect(
+      buttonMarkup({
+        content: 'x',
+        href: '#/a?b="c"',
+        testId: 'id"q',
+        describedBy: 'why<&',
+        ariaLabel: 'a&b"c',
+      }),
+    ).toBe(
+      '<a class="button button--ghost" href="#/a?b=&quot;c&quot;" data-testid="id&quot;q" aria-describedby="why&lt;&amp;" aria-label="a&amp;b&quot;c">x</a>',
     );
   });
 
@@ -266,6 +229,20 @@ describe('cardMarkup', () => {
     );
   });
 
+  it('treats a null tag as the default article or anchor', () => {
+    expect(
+      cardMarkup({ className: 'c', content: 'x', tag: null as never }),
+    ).toBe('<article class="c">x</article>');
+    expect(
+      cardMarkup({
+        className: 'c',
+        content: 'x',
+        tag: null as never,
+        href: '#/',
+      }),
+    ).toBe('<a class="c" href="#/">x</a>');
+  });
+
   it('supports explicit section/div tags and empty content', () => {
     expect(
       cardMarkup({
@@ -326,6 +303,22 @@ describe('actionsMarkup', () => {
     ).toBe(
       '<div class="records-page__actions" data-testid="records-actions" role="group" aria-label="战绩操作" data-x="1"><button>a</button><a>b</a></div>',
     );
+  });
+
+  it('supports every allowed role and rejects a null role', () => {
+    for (const role of ['toolbar', 'menu', 'none', 'presentation'] as const) {
+      expect(actionsMarkup({ className: 'a', items: [], role })).toBe(
+        `<div class="a" role="${role}"></div>`,
+      );
+    }
+    expect(() =>
+      actionsMarkup({ className: 'a', items: [], role: null as never }),
+    ).toThrow(TypeError);
+  });
+
+  it('rejects primitive options values', () => {
+    expect(() => actionsMarkup('actions' as never)).toThrow(TypeError);
+    expect(() => actionsMarkup(1 as never)).toThrow(TypeError);
   });
 
   it('handles empty and all-falsy item lists', () => {
@@ -404,6 +397,21 @@ describe('listMarkup', () => {
     expect(calls).toBe(0);
   });
 
+  it('escapes the test id, label and attributes', () => {
+    expect(
+      listMarkup({
+        className: 'l',
+        items: [],
+        item: () => '',
+        testId: 't"q',
+        ariaLabel: 'a<&',
+        attributes: { title: 'x"y' },
+      }),
+    ).toBe(
+      '<ul class="l" data-testid="t&quot;q" aria-label="a&lt;&amp;" title="x&quot;y"></ul>',
+    );
+  });
+
   it('rejects illegal options and non-string item results', () => {
     expect(() => listMarkup(null as never)).toThrow(TypeError);
     expect(() =>
@@ -473,6 +481,19 @@ describe('emptyMarkup', () => {
     ).toBe(
       '<div class="c" tabindex="0"><p class="c-title"></p><p class="custom-text"></p><div class="custom-actions"></div></div>',
     );
+  });
+
+  it('rejects non-finite tab indexes and primitive options', () => {
+    for (const tabIndex of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      expect(() =>
+        emptyMarkup({ className: 'c', title: 'x', tabIndex }),
+      ).toThrow(TypeError);
+    }
+    expect(() => emptyMarkup('empty' as never)).toThrow(TypeError);
   });
 
   it('rejects illegal options', () => {
@@ -546,6 +567,22 @@ describe('entryMarkup', () => {
       }),
     ).toBe(
       '<li class="records-page__item"><div class="records-page__entry records-page__entry--unavailable" data-testid="records-entry" aria-disabled="true" data-at="1"><span>body</span><span>无法生成链接</span></div></li>',
+    );
+  });
+
+  it('escapes test ids and item attributes while keeping unavailable ordering', () => {
+    expect(
+      entryMarkup({
+        className: 'e"q',
+        itemClassName: 'i<&',
+        content: 'x',
+        itemTestId: 'item"q',
+        testId: 'row<&',
+        itemAttributes: { title: 'i"q' },
+        attributes: { 'data-k': 'a&b' },
+      }),
+    ).toBe(
+      '<li class="i&lt;&amp;" data-testid="item&quot;q" title="i&quot;q"><div class="e&quot;q e&quot;q--unavailable" data-testid="row&lt;&amp;" aria-disabled="true" data-k="a&amp;b">x</div></li>',
     );
   });
 
@@ -633,6 +670,13 @@ describe('isRenderableEntry', () => {
     ]) {
       expect(isRenderableEntry(value), String(value)).toBe(false);
     }
+  });
+
+  it('rejects a guard that returns a truthy non-boolean', () => {
+    const truthy = (() => 1) as unknown as EntryGuard<RenderableEntry>;
+    const falsy = (() => 0) as unknown as EntryGuard<RenderableEntry>;
+    expect(isRenderableEntry({ at: 1 }, truthy)).toBe(false);
+    expect(isRenderableEntry({ at: 1 }, falsy)).toBe(false);
   });
 
   it('rejects a non-function guard', () => {
@@ -752,6 +796,25 @@ describe('sortedEntries', () => {
     ).toEqual([]);
   });
 
+  it('returns a new array and leaves the source list untouched', () => {
+    const raw = [{ at: 2 }, { at: 1 }];
+    const sorted = sortedEntries(source<readonly unknown[]>(raw));
+    expect(sorted).toEqual([{ at: 2 }, { at: 1 }]);
+    expect(sorted).not.toBe(raw);
+    expect(raw).toEqual([{ at: 2 }, { at: 1 }]);
+  });
+
+  it('calls the list method with the source as its receiver', () => {
+    const raw = [{ at: 1 }];
+    const seam = {
+      raw,
+      list() {
+        return this.raw;
+      },
+    };
+    expect(sortedEntries(seam)).toEqual(raw);
+  });
+
   it('rejects illegal options', () => {
     const list = source<readonly unknown[]>([]);
     expect(() => sortedEntries(list, null as never)).toThrow(TypeError);
@@ -828,16 +891,7 @@ describe('formatCount', () => {
   });
 });
 
-describe('resultLabel and RESULT_LABELS', () => {
-  it('exposes the three shared result labels', () => {
-    expect(RESULT_LABELS).toEqual({
-      won: '胜利',
-      lost: '失败',
-      ended: '结束',
-    });
-    expect(Object.isFrozen(RESULT_LABELS)).toBe(true);
-  });
-
+describe('resultLabel', () => {
   it('maps known result keys', () => {
     expect(resultLabel('won')).toBe('胜利');
     expect(resultLabel('lost')).toBe('失败');
@@ -878,6 +932,13 @@ describe('formatDuration', () => {
     expect(formatDuration(1000000000)).toBe('用时 1000000 秒');
   });
 
+  it('rounds to centiseconds at the half boundary', () => {
+    expect(formatDuration(4)).toBe('用时 0 秒');
+    expect(formatDuration(5)).toBe('用时 0.01 秒');
+    expect(formatDuration(14)).toBe('用时 0.01 秒');
+    expect(formatDuration(15)).toBe('用时 0.02 秒');
+  });
+
   it('degrades invalid or negative values to the unknown label', () => {
     for (const value of [
       -1,
@@ -890,49 +951,6 @@ describe('formatDuration', () => {
       {},
     ]) {
       expect(formatDuration(value), String(value)).toBe('用时未知');
-    }
-  });
-});
-
-describe('date formatting', () => {
-  it('formats Date objects and numeric timestamps with local padding', () => {
-    const date = new Date(2026, 11, 29, 9, 5, 30);
-    expect(formatLocalDate(date)).toBe('2026-12-29');
-    expect(formatLocalDate(date.getTime())).toBe('2026-12-29');
-    expect(formatLocalDateTime(date)).toBe('2026-12-29 09:05');
-    expect(formatLocalDateTime(date.getTime())).toBe('2026-12-29 09:05');
-    expect(formatIsoDateTime(date)).toBe(date.toISOString());
-    expect(formatIsoDateTime(date.getTime())).toBe(date.toISOString());
-  });
-
-  it('pads small years and midnight values', () => {
-    const date = new Date(2026, 0, 2, 3, 4, 5);
-    date.setFullYear(7);
-    expect(formatLocalDate(date)).toBe('0007-01-02');
-    expect(formatLocalDateTime(date)).toBe('0007-01-02 03:04');
-    const midnight = new Date(2026, 0, 1, 0, 0, 0);
-    expect(formatLocalDateTime(midnight)).toBe('2026-01-01 00:00');
-  });
-
-  it('returns null for out-of-range or invalid dates', () => {
-    const farFuture = new Date(2026, 0, 1, 0, 0, 0);
-    farFuture.setFullYear(10000);
-    expect(formatLocalDate(farFuture)).toBeNull();
-    expect(formatLocalDateTime(farFuture)).toBeNull();
-    expect(formatIsoDateTime(farFuture)).toBe(farFuture.toISOString());
-    for (const value of [
-      new Date(Number.NaN),
-      Number.NaN,
-      Number.POSITIVE_INFINITY,
-      '2026-01-01',
-      null,
-      undefined,
-      {},
-      1n,
-    ]) {
-      expect(formatLocalDate(value), String(value)).toBeNull();
-      expect(formatLocalDateTime(value), String(value)).toBeNull();
-      expect(formatIsoDateTime(value), String(value)).toBeNull();
     }
   });
 });
@@ -1094,17 +1112,10 @@ describe('liveRegionMarkup', () => {
   });
 });
 
-describe('announceStatus, announceAlert and announce', () => {
-  function regions() {
+describe('announceStatus', () => {
+  it('sets and clears a single status region', () => {
     const status = document.createElement('p');
     const alert = document.createElement('p');
-    status.textContent = '';
-    alert.textContent = '';
-    return { status, alert };
-  }
-
-  it('sets and clears a single status region', () => {
-    const { status, alert } = regions();
     alert.textContent = 'untouched';
     announceStatus(status, '已保存');
     expect(status.textContent).toBe('已保存');
@@ -1116,83 +1127,54 @@ describe('announceStatus, announceAlert and announce', () => {
   it('treats absent regions as a no-op and validates messages', () => {
     expect(() => announceStatus(null, 'x')).not.toThrow();
     expect(() => announceStatus(undefined, 'x')).not.toThrow();
-    expect(() => announceAlert(null, 'x')).not.toThrow();
-    expect(() => announceAlert(undefined, 'x')).not.toThrow();
     expect(() => announceStatus(null, 1 as unknown as string)).toThrow(
       TypeError,
     );
-    expect(() => announceAlert(null, 1 as unknown as string)).toThrow(
-      TypeError,
-    );
-  });
-
-  it('sets and clears a single alert region', () => {
-    const { status, alert } = regions();
-    status.textContent = 'untouched';
-    announceAlert(alert, '导出失败');
-    expect(alert.textContent).toBe('导出失败');
-    expect(status.textContent).toBe('untouched');
-    announceAlert(alert, '');
-    expect(alert.textContent).toBe('');
   });
 
   it('rejects non-element regions', () => {
     expect(() => announceStatus({} as Element, 'x')).toThrow(TypeError);
-    expect(() => announceAlert('node' as unknown as Element, 'x')).toThrow(
+    expect(() => announceStatus('node' as unknown as Element, 'x')).toThrow(
       TypeError,
     );
   });
+});
 
-  it('paints one region of a pair and clears the other', () => {
-    const pair = regions();
-    progressText(pair);
-    announce(pair, 'status', '已导入');
-    expect(pair.status.textContent).toBe('已导入');
-    expect(pair.alert.textContent).toBe('');
-    announce(pair, 'alert', '导入失败');
-    expect(pair.status.textContent).toBe('');
-    expect(pair.alert.textContent).toBe('导入失败');
+describe('export surface', () => {
+  it('only exposes helpers used by runtime pages or the shared skeleton API', () => {
+    expect(Object.keys(pageShared).sort()).toEqual([
+      'actionsMarkup',
+      'announceStatus',
+      'buttonMarkup',
+      'canvasTextAlternative',
+      'cardMarkup',
+      'emptyMarkup',
+      'entryMarkup',
+      'failure',
+      'formatCount',
+      'formatDuration',
+      'formatNumber',
+      'isRenderableEntry',
+      'listMarkup',
+      'liveRegionMarkup',
+      'requireDocument',
+      'resultLabel',
+      'sortedEntries',
+    ]);
   });
 
-  it('clears both regions for null, undefined and empty messages', () => {
-    const pair = regions();
-    progressText(pair);
-    announce(pair, null, 'ignored');
-    expect(pair.status.textContent).toBe('');
-    expect(pair.alert.textContent).toBe('');
-    progressText(pair);
-    announce(pair, undefined as unknown as null, 'ignored');
-    expect(pair.status.textContent).toBe('');
-    expect(pair.alert.textContent).toBe('');
-    announce(pair, 'status', 'x');
-    announce(pair, 'status', '');
-    expect(pair.status.textContent).toBe('');
+  it('drops unused template, date and alert helpers', () => {
+    for (const name of [
+      'html',
+      'rawHtml',
+      'formatLocalDate',
+      'formatLocalDateTime',
+      'formatIsoDateTime',
+      'announce',
+      'announceAlert',
+      'RESULT_LABELS',
+    ]) {
+      expect(pageShared, name).not.toHaveProperty(name);
+    }
   });
-
-  it('handles missing regions in a pair', () => {
-    const pair = regions();
-    announce({ status: pair.status }, 'alert', 'bad');
-    expect(pair.status.textContent).toBe('');
-    expect(() => announce({ status: null, alert: null }, 'status', 'x')).not.toThrow();
-    expect(() => announce({}, 'alert', 'x')).not.toThrow();
-  });
-
-  it('rejects illegal announce inputs', () => {
-    const pair = regions();
-    expect(() => announce(null as never, 'status', 'x')).toThrow(TypeError);
-    expect(() => announce([] as never, 'status', 'x')).toThrow(TypeError);
-    expect(() => announce('pair' as never, 'status', 'x')).toThrow(TypeError);
-    expect(() => announce(pair, 'info' as never, 'x')).toThrow(TypeError);
-    expect(() => announce(pair, 'status', 1 as unknown as string)).toThrow(
-      TypeError,
-    );
-    expect(() =>
-      announce({ status: {} as Element, alert: pair.alert }, 'status', 'x'),
-    ).toThrow(TypeError);
-  });
-
-  function progressText(pair: { status: Element; alert: Element }): void {
-    pair.status.textContent = 'old status';
-    pair.alert.textContent = 'old alert';
-  }
 });
