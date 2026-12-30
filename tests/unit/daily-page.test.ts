@@ -292,6 +292,32 @@ describe('daily page unplayed state', () => {
       gameId: plan.gameId,
       streak: 2,
     });
+
+    const actions = page.element.querySelector('.daily-page__actions');
+    expect(
+      Array.from(actions?.children ?? []).map((control) => ({
+        tag: control.tagName,
+        className: control.getAttribute('class'),
+        testId: control.getAttribute('data-testid'),
+        href: control.getAttribute('href'),
+        text: control.textContent,
+      })),
+    ).toEqual([
+      {
+        tag: 'A',
+        className: 'button button--primary daily-page__cta',
+        testId: 'daily-start',
+        href: '#/games/minesweeper?daily=2026-12-07',
+        text: '开打今天这一局',
+      },
+      {
+        tag: 'A',
+        className: 'button button--ghost',
+        testId: 'daily-home',
+        href: '#/',
+        text: '返回大厅',
+      },
+    ]);
   });
 
   it('uses the caller date for the game and the start link', () => {
@@ -357,10 +383,26 @@ describe('daily page unplayed state', () => {
 
     expect(page.state.kind).toBe('invalid-date');
     expect(page.element.querySelectorAll('h1')).toHaveLength(1);
+    const invalid = page.element.querySelector('[data-testid="daily-invalid"]');
+    expect(invalid).not.toBeNull();
+    expect(invalid?.getAttribute('role')).toBe('status');
+    // The invalid state keeps its original direct-child structure: title,
+    // detail and one home link, with no shared empty-actions wrapper.
     expect(
-      page.element.querySelector('[data-testid="daily-invalid"]'),
-    ).not.toBeNull();
-    expect(href(page.element, '[data-testid="daily-home"]')).toBe('#/');
+      Array.from(invalid?.children ?? []).map((child) => child.tagName),
+    ).toEqual(['P', 'P', 'A']);
+    expect(
+      Array.from(invalid?.children ?? []).map((child) => child.className),
+    ).toEqual([
+      'daily-page__empty-title',
+      'daily-page__empty-text',
+      'button button--ghost',
+    ]);
+    const home = invalid?.querySelector<HTMLAnchorElement>(
+      '[data-testid="daily-home"]',
+    );
+    expect(home?.textContent).toBe('返回大厅');
+    expect(home?.getAttribute('href')).toBe('#/');
     expect(page.canvas).toBeNull();
   });
 });
@@ -519,6 +561,7 @@ describe('daily page source constraints', () => {
       'resultLabel',
       'canvasTextAlternative',
       'actionsMarkup',
+      'buttonMarkup',
     ]) {
       expect(imports, `daily-page should import shared ${helper}`).toContain(
         helper,
@@ -535,6 +578,13 @@ describe('daily page source constraints', () => {
       );
     }
     expect(source).not.toContain('RESULT_LABELS');
+    // All page buttons go through buttonMarkup; no hand-written button template
+    // may creep back in and drift from the shared class/attribute contract.
+    expect(source).not.toContain('class="button');
+    expect(source).not.toMatch(/<a\s/);
+    expect(
+      (source.match(/\bbuttonMarkup\s*\(/g) ?? []).length,
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it('reuses the shared report-card renderer and imports its own stylesheet', () => {
