@@ -978,7 +978,7 @@ describe('configuration field coverage', () => {
     lives: 4,
     brickColumns: 8,
     brickRows: 3,
-    brickMaxRows: 8,
+    brickMaxRows: 6,
     brickRowsPerLevel: 2,
     brickTop: 60,
     brickSideMargin: 20,
