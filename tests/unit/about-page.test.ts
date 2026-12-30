@@ -208,6 +208,39 @@ describe('about page', () => {
     expect(now).toHaveBeenCalled();
   });
 
+  it('reuses the shared document, card and button helpers', () => {
+    for (const helper of ['requireDocument', 'cardMarkup', 'buttonMarkup']) {
+      expect(
+        PAGE_SOURCE,
+        `about-page should import shared ${helper}`,
+      ).toMatch(
+        new RegExp(
+          `import\\s*\\{[^}]*\\b${helper}\\b[^}]*\\}\\s*from\\s*'\\./page-shared'`,
+        ),
+      );
+      expect(
+        PAGE_SOURCE,
+        `about-page should call shared ${helper}`,
+      ).toMatch(new RegExp(`\\b${helper}\\s*\\(`));
+      expect(
+        PAGE_SOURCE,
+        `about-page should not keep a local ${helper}`,
+      ).not.toMatch(
+        new RegExp(`\\b(?:function|const|let|var)\\s+${helper}\\b`),
+      );
+    }
+    // The document guard, feature/game cards and return-to-lobby link must come
+    // from page-shared instead of a local duplicate template.
+    expect(PAGE_SOURCE).not.toMatch(/\btypeof\s+document\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<article\b/);
+    expect(PAGE_SOURCE).not.toMatch(/<a\s+class="button\b/);
+  });
+
+  it('fails with the page-specific error when no browser document exists', () => {
+    vi.stubGlobal('document', undefined);
+    expect(() => render()).toThrow('关于页需要在浏览器文档中渲染');
+  });
+
   it('keeps the page logic free of storage, clock and network access', () => {
     // The page-level stylesheet rides with the lazy chunk; the shell's shared
     // stylesheet does not carry about-page layout.

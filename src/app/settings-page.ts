@@ -5,6 +5,13 @@ import {
   type LocalDataResetResult,
 } from '../share/local-data-reset';
 import type { Settings } from '../share/settings';
+import {
+  announceStatus,
+  buttonMarkup,
+  cardMarkup,
+  liveRegionMarkup,
+  requireDocument,
+} from './page-shared';
 import './settings-page.css';
 
 /** Page heading and document-title fragment for the settings route. */
@@ -51,18 +58,16 @@ export function renderSettingsPage(
   options: SettingsPageOptions,
 ): RenderedSettingsPage {
   const { settings, audio } = options;
-  const element = document.createElement('section');
+  const doc = requireDocument(undefined, '设置页');
+  const element = doc.createElement('section');
   element.className = 'settings-page';
   element.dataset.testid = 'settings-page';
   element.setAttribute('aria-labelledby', 'settings-title');
-  element.innerHTML = `
-    <header class="settings-page__header">
-      <p class="panel-kicker">SETTINGS · 设置</p>
-      <h1 id="settings-title">${SETTINGS_PAGE_TITLE}</h1>
-      <p class="settings-page__lede">音量、动画与音效的改动立即生效，并保存在本机。</p>
-    </header>
-    <div class="settings-page__groups">
-      <section class="settings-card" aria-labelledby="settings-sound-title">
+  const soundCard = cardMarkup({
+    tag: 'section',
+    className: 'settings-card',
+    ariaLabelledBy: 'settings-sound-title',
+    content: `
         <div class="settings-card__head">
           <div>
             <p class="panel-kicker">SOUND</p>
@@ -75,9 +80,13 @@ export function renderSettingsPage(
             role="switch" data-testid="settings-sound" aria-checked="true" />
           <span class="settings-switch__track" aria-hidden="true"></span>
           <span class="settings-switch__label">音效</span>
-        </label>
-      </section>
-      <section class="settings-card" aria-labelledby="settings-volume-title">
+        </label>`,
+  });
+  const volumeCard = cardMarkup({
+    tag: 'section',
+    className: 'settings-card',
+    ariaLabelledBy: 'settings-volume-title',
+    content: `
         <div class="settings-card__head">
           <div>
             <p class="panel-kicker">VOLUME</p>
@@ -92,9 +101,13 @@ export function renderSettingsPage(
           <output class="settings-volume__value" for="settings-volume-input"
             data-testid="settings-volume-value">100</output>
           <span class="settings-volume__unit" aria-hidden="true">%</span>
-        </div>
-      </section>
-      <section class="settings-card" aria-labelledby="settings-motion-title">
+        </div>`,
+  });
+  const motionCard = cardMarkup({
+    tag: 'section',
+    className: 'settings-card',
+    ariaLabelledBy: 'settings-motion-title',
+    content: `
         <div class="settings-card__head">
           <div>
             <p class="panel-kicker">MOTION</p>
@@ -116,23 +129,54 @@ export function renderSettingsPage(
             <span class="settings-choice__dot" aria-hidden="true"></span>
             <span class="settings-choice__text">始终减弱</span>
           </label>
-        </fieldset>
-      </section>
-      <section class="settings-card">
+        </fieldset>`,
+  });
+  const resetCard = cardMarkup({
+    tag: 'section',
+    className: 'settings-card',
+    content: `
         <h2>本机数据</h2>
-        <button class="button button--ghost" type="button" data-testid="settings-reset" aria-expanded="false">清空本机数据</button>
+        ${buttonMarkup({
+          content: '清空本机数据',
+          variant: 'ghost',
+          testId: 'settings-reset',
+          expanded: false,
+        })}
         <div data-testid="settings-reset-confirm" hidden>
           <p>会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。</p>
-          <button class="button button--primary" type="button" data-testid="settings-reset-confirm-yes">确认清空</button>
-          <button class="button button--ghost" type="button" data-testid="settings-reset-cancel">取消</button>
+          ${buttonMarkup({
+            content: '确认清空',
+            variant: 'primary',
+            testId: 'settings-reset-confirm-yes',
+          })}
+          ${buttonMarkup({
+            content: '取消',
+            variant: 'ghost',
+            testId: 'settings-reset-cancel',
+          })}
         </div>
-        <p data-testid="settings-reset-status" role="status"></p>
-        <p data-testid="settings-reset-alert" role="alert"></p>
-      </section>
+        ${liveRegionMarkup({ role: 'status', testId: 'settings-reset-status' })}
+        ${liveRegionMarkup({ role: 'alert', testId: 'settings-reset-alert' })}`,
+  });
+  element.innerHTML = `
+    <header class="settings-page__header">
+      <p class="panel-kicker">SETTINGS · 设置</p>
+      <h1 id="settings-title">${SETTINGS_PAGE_TITLE}</h1>
+      <p class="settings-page__lede">音量、动画与音效的改动立即生效，并保存在本机。</p>
+    </header>
+    <div class="settings-page__groups">
+      ${soundCard}
+      ${volumeCard}
+      ${motionCard}
+      ${resetCard}
     </div>
     <footer class="settings-page__footer">
-      <a class="button button--ghost settings-page__home" href="#/"
-        data-testid="settings-home">返回大厅</a>
+      ${buttonMarkup({
+        content: '返回大厅',
+        className: 'settings-page__home',
+        href: '#/',
+        testId: 'settings-home',
+      })}
     </footer>
   `;
 
@@ -241,7 +285,8 @@ export function renderSettingsPage(
     }
     setResetOpen(true);
     resetYes.disabled = false;
-    resetStatus.textContent = resetAlert.textContent = '';
+    announceStatus(resetStatus, '');
+    announceStatus(resetAlert, '');
   };
 
   const confirmReset = (): void => {
@@ -255,12 +300,12 @@ export function renderSettingsPage(
       result = clear ? clear() : resetLocalData(window.localStorage);
     } catch {}
     if (result?.ok) {
-      resetStatus.textContent = `已清空 ${result.removed} 条`;
+      announceStatus(resetStatus, `已清空 ${result.removed} 条`);
       closeReset();
     } else {
       resetYes.disabled = false;
       resetYes.focus();
-      resetAlert.textContent = '清空失败，请重试';
+      announceStatus(resetAlert, '清空失败，请重试');
     }
   };
 
@@ -274,7 +319,7 @@ export function renderSettingsPage(
   resetButton.addEventListener('click', openReset);
   resetCancel.addEventListener('click', closeReset);
   resetYes.addEventListener('click', confirmReset);
-  document.addEventListener('keydown', onKeydown);
+  doc.addEventListener('keydown', onKeydown);
 
   const unsubscribe = settings.subscribe(syncControls);
   syncControls();
@@ -288,7 +333,7 @@ export function renderSettingsPage(
         return;
       }
       disposed = true;
-      document.removeEventListener('keydown', onKeydown);
+      doc.removeEventListener('keydown', onKeydown);
       unsubscribe();
     },
   };
