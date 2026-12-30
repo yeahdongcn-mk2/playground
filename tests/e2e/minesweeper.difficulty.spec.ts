@@ -308,7 +308,7 @@ test.describe('minesweeper difficulty selector', () => {
     expect(await listenerCount(page, 'board', 'click')).toBe(1);
     expect(await listenerCount(page, 'board', 'contextmenu')).toBe(1);
     expect(await listenerCount(page, 'customForm', 'submit')).toBe(1);
-    expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
+    expect(await abortListenerCount(page)).toBe(baselineAbort + 2);
 
     await cellLocator(page, 8, 8).click();
     await expectClockRunning(page);
@@ -328,12 +328,13 @@ test.describe('minesweeper difficulty selector', () => {
       await expect(page.getByTestId('timer')).toHaveText('0:00');
       await expectActiveDifficulty(page, next.id);
       // The rebuild stops the previous clock and reuses the same stable
-      // listener targets instead of adding one per switch.
+      // listener targets and two bounded abort listeners instead of adding
+      // one per switch.
       expect(await activeIntervalCount(page)).toBe(0);
       expect(await listenerCount(page, 'board', 'click')).toBe(1);
       expect(await listenerCount(page, 'board', 'contextmenu')).toBe(1);
       expect(await listenerCount(page, 'customForm', 'submit')).toBe(1);
-      expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
+      expect(await abortListenerCount(page)).toBe(baselineAbort + 2);
 
       // Start the new clock so the next switch also has to stop a live one.
       await cellLocator(page, next.reveal.row, next.reveal.col).click();

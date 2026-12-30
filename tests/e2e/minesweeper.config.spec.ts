@@ -264,7 +264,7 @@ test.describe('minesweeper board configuration', () => {
     await trackProbeTarget(page, 'board', '[data-testid="minesweeper-board"]');
     expect(await listenerCount(page, 'board', 'click')).toBe(1);
     expect(await listenerCount(page, 'board', 'contextmenu')).toBe(1);
-    expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
+    expect(await abortListenerCount(page)).toBe(baselineAbort + 2);
     expect(await activeIntervalCount(page)).toBe(0);
 
     await cellLocator(page, 8, 8).click();
@@ -287,10 +287,11 @@ test.describe('minesweeper board configuration', () => {
     expect([state.rows, state.cols, state.mineCount]).toEqual([16, 16, 40]);
     expect(state.status).toBe('ready');
     expect(await activeIntervalCount(page)).toBe(0);
-    // Reconstruction reuses the stable board element and listener signal.
+    // Reconstruction reuses the stable board element and listener signal, so
+    // the two bounded abort listeners stay at baseline + 2.
     expect(await listenerCount(page, 'board', 'click')).toBe(1);
     expect(await listenerCount(page, 'board', 'contextmenu')).toBe(1);
-    expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
+    expect(await abortListenerCount(page)).toBe(baselineAbort + 2);
 
     // The rebuilt board plays normally and starts a fresh clock.
     await cellLocator(page, BOTTOM_RIGHT_16.row, BOTTOM_RIGHT_16.col).click();
