@@ -6,6 +6,7 @@ import {
   announcerMessageFor,
   keyboardControlFor,
   keyboardControlsFor,
+  keycapLabelForCode,
   type KeyboardControl,
 } from '../../share/keyboard-controls';
 import type { ReportCard } from '../../share/report-card';
@@ -15,7 +16,14 @@ import {
   createSettlementActions,
   syncDifficultySelector,
 } from '../game-view-shared';
-import { abortError, debugEnabled, debugParams, nextSeed } from '../view-runtime';
+import {
+  abortError,
+  debugEnabled,
+  debugParams,
+  debugWindow,
+  resolveDebugInt,
+  resolveOpeningSeed,
+} from '../view-runtime';
 import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
@@ -86,26 +94,6 @@ function scorePresetRowsHtml(): string {
   ).join('');
 }
 
-/** Human-readable key glyphs for the shared KeyboardEvent codes. */
-function keyGlyphForCode(code: string): string {
-  switch (code) {
-    case 'ArrowUp':
-      return '↑';
-    case 'ArrowDown':
-      return '↓';
-    case 'ArrowLeft':
-      return '←';
-    case 'ArrowRight':
-      return '→';
-    case 'Space':
-      return '空格';
-    case 'Enter':
-      return 'Enter';
-    default:
-      return code.startsWith('Key') ? code.slice(3) : code;
-  }
-}
-
 /**
  * Build the keyboard legend shown in the side panels from the shared
  * Minesweeper key table. Action copy is never duplicated in the view: every
@@ -125,7 +113,7 @@ function keyboardHelpHtml(testId: string): string {
   const rows = groups
     .map((group) => {
       const keys = group
-        .map((control) => `<kbd>${keyGlyphForCode(control.code)}</kbd>`)
+        .map((control) => `<kbd>${keycapLabelForCode(control.code)}</kbd>`)
         .join('');
       const actions = [...new Set(group.map((control) => control.action))].join(' / ');
       return `<div><dt>${keys}</dt><dd>${actions}</dd></div>`;
@@ -325,63 +313,33 @@ interface MinesweeperDebugApi {
   destroy: () => void;
 }
 
-/**
- * The snake, tetris, 2048 and breakout views also use `window.__playground`,
- * so one local cast avoids a conflicting global declaration.
- */
-interface MinesweeperDebugWindow {
-  __playground?: MinesweeperDebugApi;
-}
-
-function debugWindow(): MinesweeperDebugWindow {
-  return window as unknown as MinesweeperDebugWindow;
-}
-
-/** Read one integer debug parameter, or null when the supplied token is invalid. */
-function parseDebugInteger(raw: string | null, fallback: number): number | null {
-  if (raw === null) {
-    return fallback;
-  }
-  const token = raw.trim();
-  if (!/^\d+$/.test(token)) {
-    return null;
-  }
-  const value = Number(token);
-  return Number.isSafeInteger(value) ? value : null;
-}
-
 /** Read the optional safe-first flag (`1`/`true` or `0`/`false`). */
-function parseDebugSafeFirst(raw: string | null): boolean | null {
-  if (raw === null) {
-    return true;
-  }
-  const token = raw.trim().toLowerCase();
-  if (token === '1' || token === 'true') {
-    return true;
-  }
-  if (token === '0' || token === 'false') {
-    return false;
-  }
-  return null;
+function parseDebugSafeFirst(raw: string | null): boolean {
+  const token = raw?.trim().toLowerCase() ?? '';
+  return token !== '0' && token !== 'false';
 }
 
 /**
- * Resolve the board configuration from the debug query string. An invalid
- * value or an invalid combination falls back to the classic beginner board
+ * Resolve the board configuration from the debug query string.
+ *
+ * Each integer token goes through the shared bounded parser: an absent, blank,
+ * non-integer or out-of-range value falls back to that field's default, while
+ * valid fields keep their explicit value. An invalid combination (for example
+ * too many mines for the board) falls back to the classic beginner board
  * instead of throwing while the view mounts.
  */
 function resolveDebugConfig(): Readonly<MinesweeperConfig> {
   const params = debugParams();
-  const rows = parseDebugInteger(params.get('rows'), DEFAULT_MINESWEEPER_CONFIG.rows);
-  const cols = parseDebugInteger(params.get('cols'), DEFAULT_MINESWEEPER_CONFIG.cols);
-  const mines = parseDebugInteger(
-    params.get('mineCount'),
-    DEFAULT_MINESWEEPER_CONFIG.mines,
-  );
+  const rows =
+    resolveDebugInt(params.get('rows'), MIN_ROWS, MAX_ROWS) ??
+    DEFAULT_MINESWEEPER_CONFIG.rows;
+  const cols =
+    resolveDebugInt(params.get('cols'), MIN_COLS, MAX_COLS) ??
+    DEFAULT_MINESWEEPER_CONFIG.cols;
+  const mines =
+    resolveDebugInt(params.get('mineCount'), 1, MAX_ROWS * MAX_COLS - 1) ??
+    DEFAULT_MINESWEEPER_CONFIG.mines;
   const firstClickSafe = parseDebugSafeFirst(params.get('safeFirst'));
-  if (rows === null || cols === null || mines === null || firstClickSafe === null) {
-    return DEFAULT_MINESWEEPER_CONFIG;
-  }
   try {
     return validateConfig({ rows, cols, mines, firstClickSafe });
   } catch {
@@ -411,16 +369,11 @@ function parseDebugMines(
     if (rowText === undefined || colText === undefined || extra !== undefined) {
       return undefined;
     }
-    // `Number('')` is 0, so require a non-empty integer token; otherwise a
-    // malformed layout would silently become a valid row-0 board.
-    const rowToken = rowText.trim();
-    const colToken = colText.trim();
-    if (!/^\d+$/.test(rowToken) || !/^\d+$/.test(colToken)) {
-      return undefined;
-    }
-    const row = Number(rowToken);
-    const col = Number(colToken);
-    if (row >= config.rows || col >= config.cols) {
+    // Reject malformed, blank and out-of-bounds coordinates as a whole layout
+    // so an empty token never silently becomes row 0.
+    const row = resolveDebugInt(rowText, 0, config.rows - 1);
+    const col = resolveDebugInt(colText, 0, config.cols - 1);
+    if (row === undefined || col === undefined) {
       return undefined;
     }
     const index = row * config.cols + col;
@@ -456,27 +409,6 @@ function resolveStartConfig(start: GameStart): Readonly<MinesweeperConfig> {
     case 'hard':
       return getDifficulty('expert');
   }
-}
-
-/** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
-/**
- * Seed that opens one round.
- *
- * A challenge start wins over the debug seam, so the same shared link reopens
- * the same seeded opening; the first click then plants the same mines. Inside
- * the debug seam an explicit `?seed=` value is normalized to uint32 and a
- * missing one keeps the documented seed 1; every other mount draws a fresh
- * random uint32. The same value drives the engine and the settlement link, so
- * "发起挑战" can reproduce this round instead of an unrelated one.
- */
-function openingSeed(start: GameStart | undefined): number {
-  if (start !== undefined) {
-    return start.seed >>> 0;
-  }
-  if (debugEnabled()) {
-    return resolveDebugSeed(debugParams().get('seed')) >>> 0;
-  }
-  return nextSeed();
 }
 
 /**
@@ -735,8 +667,22 @@ export async function mountMinesweeper(
   let friendCard = start?.challenge?.card ?? null;
   /** Challenge start still describing this round; cleared by a board rebuild. */
   let roundStart: GameStart | undefined = start;
-  /** Seed that drove the current round; re-drawn when an ordinary round restarts. */
-  const initialSeed = openingSeed(roundStart);
+  /**
+   * Debug seed pinned for this mount. Inside the debug seam an explicit
+   * `?seed=` value is normalized to uint32 and a missing one keeps the
+   * documented seed 1; every other mount passes `undefined` so the shared
+   * opening-seed helper draws a fresh random seed.
+   */
+  const debugSeed = debugEnabled()
+    ? resolveDebugSeed(debugParams().get('seed'))
+    : undefined;
+  /**
+   * Seed that opens one round. A challenge start wins over the debug seam, so
+   * the same shared link reopens the same seeded opening; the first click then
+   * plants the same mines. The same value drives the engine and the settlement
+   * link, so "发起挑战" can reproduce this round instead of an unrelated one.
+   */
+  const initialSeed = resolveOpeningSeed(roundStart, debugSeed);
   let roundSeed = initialSeed;
   /** Start configuration the current board records in its challenge link. */
   let roundConfig: ChallengeStartConfig = challengeStartConfig(initialConfig);
@@ -1117,7 +1063,7 @@ export async function mountMinesweeper(
       friendCard = null;
     }
     currentConfig = config;
-    roundSeed = seed ?? openingSeed(roundStart);
+    roundSeed = seed ?? resolveOpeningSeed(roundStart, debugSeed);
     roundConfig = challengeStartConfig(config);
     hideDifficultyError();
 
@@ -1437,7 +1383,7 @@ export async function mountMinesweeper(
     // next settlement describes the restarted board; a debug or challenge
     // opening keeps its pinned seed under the existing seam. A local rebuild
     // has already dropped `roundStart`, so its restart draws a fresh seed too.
-    roundSeed = openingSeed(roundStart);
+    roundSeed = resolveOpeningSeed(roundStart, debugSeed);
     engine = createRoundEngine(currentConfig, roundStart, roundSeed);
     stopClock();
     lastStatus = engine.currentStatus;
@@ -1988,6 +1934,7 @@ export async function mountMinesweeper(
     syncGamepadHint(gamepad.connectedIndices().length > 0);
   }
 
+  const debug = debugWindow<MinesweeperDebugApi>();
   const destroy = (): void => {
     if (destroyed) {
       return;
@@ -2012,7 +1959,6 @@ export async function mountMinesweeper(
     // The mount may be detached without its root being removed immediately, so
     // a finished game's settlement actions must not survive `destroy`.
     clearSettlementActions();
-    const debug = debugWindow();
     const api = debug.__playground;
     if (api?.gameId === 'minesweeper' && api.destroy === destroy) {
       delete debug.__playground;
@@ -2020,7 +1966,7 @@ export async function mountMinesweeper(
   };
 
   if (debugEnabled()) {
-    debugWindow().__playground = {
+    debug.__playground = {
       gameId: 'minesweeper',
       getState: () => engine.state,
       setConfig: (config) => applyConfig(config),
