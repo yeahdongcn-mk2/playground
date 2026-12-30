@@ -135,6 +135,8 @@ const VIEW_GAMEPAD_SOURCES: readonly {
   readonly id: GamepadGameId;
   readonly path: string;
   readonly gameIdToken: string;
+  /** The view delegates its subscription to the shared `connectGamepadView`. */
+  readonly sharedSubscription?: boolean;
 }[] = [
   {
     id: 'snake',
@@ -155,6 +157,7 @@ const VIEW_GAMEPAD_SOURCES: readonly {
     id: 'breakout',
     path: 'src/games/breakout/view.ts',
     gameIdToken: "gameId: 'breakout'",
+    sharedSubscription: true,
   },
   {
     id: 'minesweeper',
@@ -536,12 +539,16 @@ function collectWiringProblems(): string[] {
     }
   }
 
-  for (const { id, path, gameIdToken } of VIEW_GAMEPAD_SOURCES) {
+  for (const { id, path, gameIdToken, sharedSubscription } of VIEW_GAMEPAD_SOURCES) {
     const source = readFileSync(join(ROOT, path), 'utf8');
-    if (!source.includes('.subscribe(')) {
+    const sharedWiring =
+      sharedSubscription === true &&
+      source.includes('connectGamepadView(') &&
+      source.includes(`'${id}'`);
+    if (!source.includes('.subscribe(') && !sharedWiring) {
       problems.push(`${path} 不再订阅共享手柄事件`);
     }
-    if (!source.includes(gameIdToken)) {
+    if (!source.includes(gameIdToken) && !sharedWiring) {
       problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
     }
     if (!source.includes('gamepadHintFor(')) {

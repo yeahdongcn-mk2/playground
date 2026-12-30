@@ -4,6 +4,12 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { AudioService, SoundEvent } from '../../core/audio';
+import type {
+  GamepadEvent,
+  GamepadListener,
+  GamepadRuntime,
+  GamepadSubscriptionOptions,
+} from '../../core/gamepad';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
@@ -17,6 +23,7 @@ import {
 } from '../../share/achievements';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
+import { gamepadHintFor, type GamepadAction } from '../../share/gamepad-controls';
 import {
   createDailyRecords,
   DAILY_RECORD_STORAGE_KEY,
@@ -346,11 +353,13 @@ const originalToBlob = HTMLCanvasElement.prototype.toBlob;
 function createServices(
   store: MemoryStore,
   audio: RecordingAudio = new RecordingAudio(),
+  gamepad?: GamepadRuntime,
 ): GameServices {
   return {
     storage: new StorageService(store),
     audio: audio as unknown as AudioService,
     reduceMotion: false,
+    ...(gamepad === undefined ? {} : { gamepad }),
   };
 }
 
@@ -5280,6 +5289,51 @@ describe('breakout keyboard contract', () => {
   });
 });
 
+/** Minimal gamepad runtime double for the shared view subscription wiring. */
+class FakeBreakoutGamepadRuntime implements GamepadRuntime {
+  connected: readonly number[] = [];
+  connectedReads = 0;
+  readonly subscriptions = new Map<
+    GamepadListener,
+    GamepadSubscriptionOptions | undefined
+  >();
+  readonly unsubscribed: GamepadListener[] = [];
+
+  subscribe(
+    listener: GamepadListener,
+    options?: GamepadSubscriptionOptions,
+  ): () => void {
+    this.subscriptions.set(listener, options);
+    return () => {
+      this.unsubscribed.push(listener);
+      this.subscriptions.delete(listener);
+    };
+  }
+
+  isPressed(): boolean {
+    return false;
+  }
+
+  pressedActions(): readonly GamepadAction[] {
+    return [];
+  }
+
+  connectedIndices(): readonly number[] {
+    this.connectedReads += 1;
+    return this.connected;
+  }
+
+  destroy(): void {
+    this.subscriptions.clear();
+  }
+
+  emit(event: GamepadEvent): void {
+    for (const listener of this.subscriptions.keys()) {
+      listener(event);
+    }
+  }
+}
+
 describe('breakout shared view skeleton wiring', () => {
   const viewSource = readFileSync(
     join(process.cwd(), 'src', 'games', 'breakout', 'view.ts'),
@@ -5311,6 +5365,14 @@ describe('breakout shared view skeleton wiring', () => {
       'function openingSeed',
       'interface BreakoutDebugWindow',
       'DIFFICULTY_LABELS',
+      'new AbortController()',
+      'onMountAbort',
+      'controller.abort',
+      'unsubscribeGamepad',
+      'disposeGamepadView',
+      'services.gamepad.subscribe',
+      'debugWindow',
+      '__playground',
       'readRunSave(',
       'writeRunSave(',
       'clearRunSave(',
@@ -5324,11 +5386,18 @@ describe('breakout shared view skeleton wiring', () => {
     }
   });
 
-  it('wires the difficulty selector and debug helpers to the shared modules', () => {
-    expect(viewSource).toMatch(
-      /import \{[^}]*\bdifficultyButtonsHtml\b[^}]*\} from '\.\.\/game-view-shared';/,
-    );
-    for (const name of ['debugWindow', 'resolveDebugInt', 'resolveOpeningSeed']) {
+  it('wires the difficulty, gamepad and lifecycle helpers to the shared modules', () => {
+    for (const name of ['connectGamepadView', 'difficultyButtonsHtml']) {
+      expect(viewSource).toMatch(
+        new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`),
+      );
+    }
+    for (const name of [
+      'createMountSignal',
+      'installDebugApi',
+      'resolveDebugInt',
+      'resolveOpeningSeed',
+    ]) {
       expect(viewSource).toMatch(
         new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./view-runtime';`),
       );
@@ -5339,7 +5408,151 @@ describe('breakout shared view skeleton wiring', () => {
     expect(viewSource).toContain(
       "'button button--ghost breakout-difficulty__button'",
     );
-    expect(viewSource).toContain('debugWindow<BreakoutDebugApi>()');
+    expect(viewSource).toContain(
+      'const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);',
+    );
+    expect(viewSource).toMatch(
+      /connectGamepadView\(\s*createGamepadView\([\s\S]*?services\.gamepad,\s*'breakout',\s*listenerSignal,\s*\);/,
+    );
+    expect(viewSource).toContain('installDebugApi<BreakoutDebugApi>(');
+  });
+
+  it('subscribes through connectGamepadView and tears down on abort and destroy', async () => {
+    expect(gamepadHintFor('breakout')).not.toBeNull();
+    window.location.hash = '#/games/breakout?debug=1';
+    const root = document.createElement('div');
+    document.body.append(root);
+    const runtime = new FakeBreakoutGamepadRuntime();
+    runtime.connected = [0];
+    const controller = new AbortController();
+    const handle = await mountBreakout(
+      root,
+      createServices(new MemoryStore(), new RecordingAudio(), runtime),
+      controller.signal,
+    );
+    try {
+      expect([...runtime.subscriptions.values()]).toEqual([
+        { gameId: 'breakout' },
+      ]);
+      expect(runtime.connectedReads).toBe(1);
+      const hints = () =>
+        root.querySelectorAll<HTMLElement>('[data-testid="gamepad-hint"]');
+      expect(hints()).toHaveLength(1);
+      expect(hints()[0]?.textContent?.trim()).toBe(gamepadHintFor('breakout'));
+      expect(
+        hints()[0]?.previousElementSibling?.classList.contains('breakout-hint'),
+      ).toBe(true);
+
+      // Route abort stops the gamepad subscription and removes its hint even
+      // before the shell calls destroy on the returned handle.
+      controller.abort();
+      expect(runtime.subscriptions.size).toBe(0);
+      expect(runtime.unsubscribed).toHaveLength(1);
+      expect(hints()).toHaveLength(0);
+      runtime.emit({
+        type: 'connection',
+        index: 0,
+        connected: false,
+        connectedIndices: [],
+      });
+      expect(hints()).toHaveLength(0);
+    } finally {
+      handle.destroy();
+      root.remove();
+    }
+    expect(runtime.unsubscribed).toHaveLength(1);
+  });
+
+  it('stops DOM listeners when the mount signal aborts before destroy', async () => {
+    window.location.hash = '#/games/breakout?debug=1';
+    const root = document.createElement('div');
+    document.body.append(root);
+    const controller = new AbortController();
+    const handle = await mountBreakout(
+      root,
+      createServices(new MemoryStore()),
+      controller.signal,
+    );
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected a Breakout Canvas 2D runtime');
+    }
+    try {
+      controller.abort();
+      const pauses = runtime.pause.mock.calls.length;
+      const resumes = runtime.resume.mock.calls.length;
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.pause).toHaveBeenCalledTimes(pauses);
+      expect(runtime.resume).toHaveBeenCalledTimes(resumes);
+    } finally {
+      handle.destroy();
+      root.remove();
+    }
+  });
+
+  it('installs the debug seam through installDebugApi and clears only its own mount', async () => {
+    vi.stubEnv('DEV', false);
+    const seam = () =>
+      (window as unknown as { __playground?: { gameId?: string } }).__playground;
+    const signal = () => new AbortController().signal;
+    const roots: HTMLElement[] = [];
+    const handles: GameHandle[] = [];
+    try {
+      window.location.hash = '#/games/breakout';
+      const plainRoot = document.createElement('div');
+      roots.push(plainRoot);
+      document.body.append(plainRoot);
+      const plainHandle = await mountBreakout(
+        plainRoot,
+        createServices(new MemoryStore()),
+        signal(),
+      );
+      handles.push(plainHandle);
+      expect(seam()).toBeUndefined();
+      plainHandle.destroy();
+      handles.pop();
+      plainRoot.remove();
+
+      window.location.hash = '#/games/breakout?debug=1';
+      const firstRoot = document.createElement('div');
+      const secondRoot = document.createElement('div');
+      roots.push(firstRoot, secondRoot);
+      document.body.append(firstRoot, secondRoot);
+      const firstHandle = await mountBreakout(
+        firstRoot,
+        createServices(new MemoryStore()),
+        signal(),
+      );
+      handles.push(firstHandle);
+      const firstApi = seam();
+      expect(firstApi?.gameId).toBe('breakout');
+      const secondHandle = await mountBreakout(
+        secondRoot,
+        createServices(new MemoryStore()),
+        signal(),
+      );
+      handles.push(secondHandle);
+      const secondApi = seam();
+      expect(secondApi?.gameId).toBe('breakout');
+      expect(secondApi).not.toBe(firstApi);
+
+      firstHandle.destroy();
+      handles.pop();
+      expect(seam()).toBe(secondApi);
+      secondHandle.destroy();
+      handles.pop();
+      expect(seam()).toBeUndefined();
+    } finally {
+      for (const handle of handles) {
+        handle.destroy();
+      }
+      for (const root of roots) {
+        root.remove();
+      }
+      vi.unstubAllEnvs();
+    }
   });
 
   it('keeps debug step bounds and ignores whitespace-only step counts', async () => {

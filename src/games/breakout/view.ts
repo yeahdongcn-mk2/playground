@@ -36,6 +36,7 @@ import {
   type InitialBall,
 } from './engine';
 import {
+  connectGamepadView,
   createBestScoreTracker,
   createGamepadView,
   createResumeController,
@@ -48,9 +49,10 @@ import {
 import {
   abortError,
   blurActiveElement,
+  createMountSignal,
   debugEnabled,
   debugParams,
-  debugWindow,
+  installDebugApi,
   nextSeed,
   queryAll,
   resolveDebugInt,
@@ -607,10 +609,7 @@ export async function mountBreakout(
    */
   let lastRunSaveAt = Number.NEGATIVE_INFINITY;
 
-  const controller = new AbortController();
-  const listenerSignal = controller.signal;
-  const onMountAbort = (): void => controller.abort();
-  mountSignal.addEventListener('abort', onMountAbort, { once: true });
+  const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);
 
   function sync(): void {
     const state = engine.state;
@@ -1050,13 +1049,11 @@ export async function mountBreakout(
       import('./scene'),
     ]);
   } catch (error) {
-    mountSignal.removeEventListener('abort', onMountAbort);
-    controller.abort();
+    disposeListenerSignal();
     throw error;
   }
   if (mountSignal.aborted) {
-    mountSignal.removeEventListener('abort', onMountAbort);
-    controller.abort();
+    disposeListenerSignal();
     throw abortError();
   }
   const [{ createCanvas2D }, { BreakoutScene: BreakoutSceneClass }] = modules;
@@ -1128,8 +1125,7 @@ export async function mountBreakout(
     }
   } catch (error) {
     window.clearTimeout(readyTimer);
-    mountSignal.removeEventListener('abort', onMountAbort);
-    controller.abort();
+    disposeListenerSignal();
     activeScene?.destroy();
     runtime?.destroy();
     throw error;
@@ -1137,8 +1133,7 @@ export async function mountBreakout(
 
   if (!runtime) {
     window.clearTimeout(readyTimer);
-    mountSignal.removeEventListener('abort', onMountAbort);
-    controller.abort();
+    disposeListenerSignal();
     activeScene?.destroy();
     throw new Error('The Breakout 2D runtime failed to initialize.');
   }
@@ -1360,10 +1355,11 @@ export async function mountBreakout(
 
   // Shared gamepad view: the single connection hint after the operation note,
   // press / release routing for held directions and first-connected-controller
-  // filtering. The view keeps its one-line gameId subscription and signal
-  // cleanup; leaving the route aborts listenerSignal, which must stop gamepad
-  // input even before the shell finishes tearing the view down.
-  const [syncGamepadHint, onGamepadEvent, disposeGamepadView] =
+  // filtering. connectGamepadView owns the gameId subscription, the initial
+  // hint sync and the signal cleanup; leaving the route aborts listenerSignal,
+  // which stops gamepad input even before the shell finishes tearing the view
+  // down.
+  connectGamepadView(
     createGamepadView(
       gamepadHintAnchor,
       'breakout-hint',
@@ -1374,45 +1370,37 @@ export async function mountBreakout(
         phases: ['press', 'release'],
         first: firstGamepadIndex,
       },
-    );
-  if (services.gamepad !== undefined) {
-    const unsubscribeGamepad = services.gamepad.subscribe(onGamepadEvent, {
-      gameId: 'breakout',
-    });
-    listenerSignal.addEventListener('abort', unsubscribeGamepad, { once: true });
-    syncGamepadHint(services.gamepad.connectedIndices().length > 0);
-  }
+    ),
+    services.gamepad,
+    'breakout',
+    listenerSignal,
+  );
 
-  const debug = debugWindow<BreakoutDebugApi>();
+  let uninstallDebugApi: (() => void) | undefined;
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
     // window blur/focus, visibility and the gamepad subscription use
-    // listenerSignal; mountSignal is separate.
-    mountSignal.removeEventListener('abort', onMountAbort);
-    disposeGamepadView();
-    controller.abort();
+    // listenerSignal; disposeListenerSignal detaches it from mountSignal too.
+    disposeListenerSignal();
+    uninstallDebugApi?.();
     destroyBestScores();
     window.clearTimeout(readyTimer);
     clearSettlement();
-    const api = debug.__playground;
-    if (api?.gameId === 'breakout' && api.destroy === destroy) {
-      delete debug.__playground;
-    }
     activeScene?.destroy();
     activeRuntime.destroy();
   };
 
   if (debugEnabled()) {
-    debug.__playground = {
+    uninstallDebugApi = installDebugApi<BreakoutDebugApi>({
       gameId: 'breakout',
       // Expose the same live roundSeed the settlement link reads, so the debug
       // snapshot cannot report a different current seed.
       getState: () => ({ ...engine.state, seed: roundSeed }),
       destroy,
-    };
+    });
   }
 
   sync();
