@@ -2235,6 +2235,10 @@ describe('breakout difficulty selector', () => {
       expect(item.tagName).toBe('BUTTON');
       expect(item.type).toBe('button');
       expect(item.disabled).toBe(false);
+      expect(item.classList.contains('button')).toBe(true);
+      expect(item.classList.contains('button--ghost')).toBe(true);
+      expect(item.classList.contains('breakout-difficulty__button')).toBe(true);
+      expect(item.dataset.testid).toBe(`difficulty-${item.dataset.difficulty}`);
     }
     expect(pressedDifficulty(root)).toEqual(['normal']);
 
@@ -5282,6 +5286,33 @@ describe('breakout shared view skeleton wiring', () => {
     'utf8',
   );
 
+  function closeMounted(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  /** Named bindings imported from one module specifier, ignoring `type` and aliases. */
+  function importsFrom(source: string, specifier: string): string[] {
+    const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const names: string[] = [];
+    for (const match of source.matchAll(
+      new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'${escaped}'`, 'g'),
+    )) {
+      for (const entry of match[1]?.split(',') ?? []) {
+        const name = entry
+          .trim()
+          .replace(/^type\\s+/, '')
+          .split(/\\s+as\\s+/)[0]
+          ?.trim();
+        if (name !== undefined && name.length > 0) {
+          names.push(name);
+        }
+      }
+    }
+    return names;
+  }
+
   // Explanatory guard only: runtime behaviour of the shared skeleton is covered
   // by the settlement, best-score, resume, difficulty and gamepad tests in this
   // file and gamepad.test.ts.
@@ -5295,6 +5326,12 @@ describe('breakout shared view skeleton wiring', () => {
       'function syncGamepadHint',
       'function onGamepadEvent',
       'function syncDifficultySelector',
+      'function difficultyButtonsHtml',
+      'function debugWindow',
+      'function readDebugInt',
+      'function openingSeed',
+      'interface BreakoutDebugWindow',
+      'DIFFICULTY_LABELS',
       'readRunSave(',
       'writeRunSave(',
       'clearRunSave(',
@@ -5306,6 +5343,58 @@ describe('breakout shared view skeleton wiring', () => {
     ]) {
       expect(viewSource).not.toContain(removed);
     }
+  });
+
+  it('wires the difficulty selector and debug helpers to the shared modules', () => {
+    expect(importsFrom(viewSource, '../game-view-shared')).toEqual(
+      expect.arrayContaining(['difficultyButtonsHtml']),
+    );
+    expect(importsFrom(viewSource, '../view-runtime')).toEqual(
+      expect.arrayContaining([
+        'debugWindow',
+        'resolveDebugInt',
+        'resolveOpeningSeed',
+      ]),
+    );
+    expect(viewSource).toContain(
+      "'button button--ghost breakout-difficulty__button'",
+    );
+    expect(viewSource).toContain('debugWindow<BreakoutDebugApi>()');
+  });
+
+  it('keeps debug step bounds and ignores whitespace-only step counts', async () => {
+    const zero = await mount('#/games/breakout?debug=1&steps=0');
+    primaryButton(zero).click();
+    expect(sceneState.fixedSteps).toEqual([0]);
+    closeMounted();
+
+    sceneState.fixedSteps.length = 0;
+    const blank = await mount('#/games/breakout?debug=1&steps=%20');
+    primaryButton(blank).click();
+    expect(sceneState.fixedSteps).toEqual([]);
+    closeMounted();
+
+    sceneState.fixedSteps.length = 0;
+    const over = await mount('#/games/breakout?debug=1&steps=100001');
+    primaryButton(over).click();
+    expect(sceneState.fixedSteps).toEqual([]);
+  });
+
+  it('resolves debug seeds through the shared parser including trim fallback', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.spyOn(Math, 'random').mockReturnValue(0.25);
+    const freshSeed = Math.floor(0.25 * 0xffffffff) >>> 0;
+
+    await mount('#/games/breakout?debug=1&seed=%20');
+    expect(debugState().seed).toBe(freshSeed);
+    closeMounted();
+
+    await mount('#/games/breakout?debug=1&seed=%2099%20');
+    expect(debugState().seed).toBe(99);
+    closeMounted();
+
+    await mount('#/games/breakout?debug=1&seed=4294967296');
+    expect(debugState().seed).toBe(freshSeed);
   });
 
   it('keeps the terminal settlement action DOM order save -> challenge -> achievement', async () => {

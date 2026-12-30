@@ -3,7 +3,6 @@ import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
-  DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
   parseDifficulty,
   readDifficulty,
@@ -41,6 +40,7 @@ import {
   createGamepadView,
   createResumeController,
   createSettlementActions,
+  difficultyButtonsHtml,
   syncDifficultySelector,
   syncResumePrompt,
   type GamepadViewPhase,
@@ -50,8 +50,11 @@ import {
   blurActiveElement,
   debugEnabled,
   debugParams,
+  debugWindow,
   nextSeed,
   queryAll,
+  resolveDebugInt,
+  resolveOpeningSeed,
   waitForReady,
 } from '../view-runtime';
 import type { BreakoutScene } from './scene';
@@ -121,15 +124,6 @@ function breakoutControlsHtml(): string {
             <div><dt>${breakoutKeycap('KeyP')} / ${breakoutKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div>
             <div><dt>${breakoutKeycap('KeyR')}</dt><dd>重新开始</dd></div>
             <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
-}
-
-/** Render one selector button per difficulty tier, marking the active one. */
-function difficultyButtonsHtml(active: BreakoutDifficulty): string {
-  return DIFFICULTY_TIERS.map(
-    (tier) => `<button class="button button--ghost breakout-difficulty__button" type="button"
-      data-difficulty="${tier}" data-testid="difficulty-${tier}"
-      aria-pressed="${String(tier === active)}">${DIFFICULTY_LABELS[tier]}</button>`,
-  ).join('');
 }
 
 const VIEW_HTML = `
@@ -237,42 +231,6 @@ interface BreakoutDebugApi {
   destroy: () => void;
 }
 
-/**
- * Test seam. `window.__playground` is shared with other games, so use one local
- * cast instead of merging a conflicting global declaration.
- */
-interface BreakoutDebugWindow {
-  __playground?: BreakoutDebugApi;
-}
-
-function debugWindow(): BreakoutDebugWindow {
-  return window as unknown as BreakoutDebugWindow;
-}
-
-function readDebugInt(raw: string | null, min: number, max: number): number | undefined {
-  if (!raw) {
-    return undefined;
-  }
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < min || value > max) {
-    return undefined;
-  }
-  return value;
-}
-
-/**
- * `?debug=1&steps=<n>`: advance exactly `n` fixed simulation steps after a
- * serve and pause the loop, so the captured state depends only on the seed and
- * the step count. Undefined outside debug mode or for an absent / invalid
- * value, leaving normal play and every other debug scene untouched.
- */
-function debugStepCount(): number | undefined {
-  if (!debugEnabled()) {
-    return undefined;
-  }
-  return readDebugInt(debugParams().get('steps'), 0, 100_000);
-}
-
 /** `row,col;row,col` in the engine's logical brick grid. */
 function parseDebugBricks(raw: string | null): BrickSpec[] | undefined {
   if (!raw) {
@@ -328,32 +286,6 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
   return { x, y, vx, vy };
 }
 
-/** Fresh random seed for one ordinary round. */
-/**
- * Seed that actually opens this round.
- *
- * A challenge `start` wins over the debug `?seed=` value, so the same start
- * opens the same serve direction even when `?debug=1` is present. Inside the
- * debug seam an explicit `?seed=` value is used as-is; otherwise a fresh
- * random seed is drawn once for the mount round. A restart is a new round and
- * draws its own seed instead of reusing this one.
- *
- * The engine receives this seed as its RNG, so the "发起挑战" action can record
- * a value that reopens the same serve instead of an unrelated one.
- */
-function openingSeed(start?: GameStart): number {
-  if (start) {
-    return start.seed;
-  }
-  if (debugEnabled()) {
-    const seed = readDebugInt(debugParams().get('seed'), 0, 0xffffffff);
-    if (seed !== undefined) {
-      return seed;
-    }
-  }
-  return nextSeed();
-}
-
 /**
  * Full engine configuration for one difficulty tier.
  *
@@ -370,8 +302,8 @@ function engineConfig(difficulty: BreakoutDifficulty): BreakoutConfig {
     return { ...base };
   }
   const params = debugParams();
-  const lives = readDebugInt(params.get('lives'), 1, 9);
-  const speed = readDebugInt(
+  const lives = resolveDebugInt(params.get('lives'), 1, 9);
+  const speed = resolveDebugInt(
     params.get('speed'),
     100,
     DEFAULT_BREAKOUT_CONFIG.maxBallSpeed,
@@ -405,7 +337,7 @@ function engineOptions(
   }
   const params = debugParams();
 
-  const level = readDebugInt(params.get('level'), 1, 99);
+  const level = resolveDebugInt(params.get('level'), 1, 99);
   if (level !== undefined) {
     options.initialLevel = level;
   }
@@ -550,7 +482,10 @@ export async function mountBreakout(
     root,
     '[data-testid="difficulty-selector"]',
   );
-  difficultySelector.innerHTML = difficultyButtonsHtml(currentDifficulty);
+  difficultySelector.innerHTML = difficultyButtonsHtml(
+    currentDifficulty,
+    'button button--ghost breakout-difficulty__button',
+  );
   const difficultyButtons = queryAll<HTMLButtonElement>(
     difficultySelector,
     'button[data-difficulty]',
@@ -584,7 +519,12 @@ export async function mountBreakout(
    * settlement link and the debug snapshot both read this live value, so they
    * always describe the round the player is looking at.
    */
-  let roundSeed = openingSeed(start);
+  let roundSeed = resolveOpeningSeed(
+    start,
+    debugEnabled()
+      ? resolveDebugInt(debugParams().get('seed'), 0, 0xffff_ffff)
+      : undefined,
+  );
   /** Set when this mount is destroyed so late callbacks do nothing. */
   let destroyed = false;
   let engine = createEngine(roundSeed, currentDifficulty);
@@ -638,7 +578,13 @@ export async function mountBreakout(
         actionOrder: ['save', 'challenge', 'achievement'],
       },
     );
-  const fixedStepCount = debugStepCount();
+  // `?debug=1&steps=<n>`: advance exactly `n` fixed simulation steps after a
+  // serve and pause the loop, so the captured state depends only on the seed
+  // and the step count. Undefined outside debug mode or for an absent /
+  // invalid value, leaving normal play and every other debug scene untouched.
+  const fixedStepCount = debugEnabled()
+    ? resolveDebugInt(debugParams().get('steps'), 0, 100_000)
+    : undefined;
   let started = pendingResume === null && engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
   /**
@@ -1437,6 +1383,7 @@ export async function mountBreakout(
     syncGamepadHint(services.gamepad.connectedIndices().length > 0);
   }
 
+  const debug = debugWindow<BreakoutDebugApi>();
   const destroy = (): void => {
     if (destroyed) {
       return;
@@ -1450,7 +1397,6 @@ export async function mountBreakout(
     destroyBestScores();
     window.clearTimeout(readyTimer);
     clearSettlement();
-    const debug = debugWindow();
     const api = debug.__playground;
     if (api?.gameId === 'breakout' && api.destroy === destroy) {
       delete debug.__playground;
@@ -1460,7 +1406,7 @@ export async function mountBreakout(
   };
 
   if (debugEnabled()) {
-    debugWindow().__playground = {
+    debug.__playground = {
       gameId: 'breakout',
       // Expose the same live roundSeed the settlement link reads, so the debug
       // snapshot cannot report a different current seed.

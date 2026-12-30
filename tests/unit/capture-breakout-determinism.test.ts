@@ -96,11 +96,13 @@ describe('breakout screenshot determinism guard', () => {
   });
 
   it('implements a debug-only URL seam that requests the fixed steps', () => {
-    expect(VIEW).toContain("readDebugInt(debugParams().get('steps'), 0, 100_000)");
+    expect(VIEW).toContain(
+      "resolveDebugInt(debugParams().get('steps'), 0, 100_000)",
+    );
     // The seam is resolved through the existing debug gate, so a production
     // route without `?debug=1` never pauses or steps the game.
     expect(VIEW).toMatch(
-      /function debugStepCount\(\): number \| undefined \{\s*if \(!debugEnabled\(\)\) \{\s*return undefined;/,
+      /const fixedStepCount = debugEnabled\(\)\s*\?\s*resolveDebugInt\(/,
     );
     expect(VIEW).toContain('gameRoot.dataset.debugSteps = String(steps);');
   });
