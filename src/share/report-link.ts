@@ -24,6 +24,7 @@ import {
   isReportCardKnownGameId,
   type ReportCard,
 } from './report-card';
+import { messageFailure as failure } from './failure';
 
 /** Current payload version. A decoder rejects every other value. */
 export const REPORT_LINK_VERSION = 1;
@@ -90,13 +91,6 @@ function isLinkText(value: unknown): value is string {
     value.trim().length > 0 &&
     value.length <= REPORT_LINK_MAX_TEXT_LENGTH
   );
-}
-
-function failure(
-  code: ReportLinkErrorCode,
-  message: string,
-): ReportLinkError {
-  return { ok: false, code, message };
 }
 
 function encodeJson(payload: ReportLinkPayload): string {

@@ -866,7 +866,7 @@ describe('challenge link source purity', () => {
     const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map(
       (match) => match[1],
     );
-    expect(specifiers).toEqual(['./base64url', './report-card']);
+    expect(specifiers).toEqual(['./base64url', './report-card', './failure']);
   });
 
   it('delegates base64url to the shared codec instead of reimplementing it', () => {

@@ -1,5 +1,44 @@
 /** Minimal storage abstraction with namespacing and safe fallbacks. */
 
+/** Failed operation result with a machine code and non-empty user reason. */
+export interface FailureResult<TCode extends string = string> {
+  readonly ok: false;
+  readonly code: TCode;
+  readonly reason: string;
+}
+
+export interface MessageFailureResult<TCode extends string = string> {
+  readonly ok: false;
+  readonly code: TCode;
+  readonly message: string;
+}
+
+export function failure<
+  TCode extends string,
+  TExtra extends object = Record<never, never>,
+>(
+  code: TCode,
+  reason: string,
+  extra?: TExtra,
+): FailureResult<TCode> & TExtra {
+  if (
+    typeof code !== 'string' ||
+    !code ||
+    typeof reason !== 'string' ||
+    !reason
+  ) {
+    throw new TypeError('Expected a non-empty string.');
+  }
+  return { ok: false, code, reason, ...extra } as FailureResult<TCode> & TExtra;
+}
+
+export function messageFailure<TCode extends string>(
+  code: TCode,
+  message: string,
+): MessageFailureResult<TCode> {
+  return { ok: false, code, message };
+}
+
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

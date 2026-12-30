@@ -22,7 +22,7 @@ import {
   validateReportCard,
   type ReportCard,
 } from './report-card';
-import { isRecord } from '../core/validation';
+import { isRecord, isUsableTime } from '../core/validation';
 
 /** Namespaced key that holds the whole record list. */
 export const REPORT_HISTORY_STORAGE_KEY = 'report.history';
@@ -54,10 +54,6 @@ interface StoredReportHistory {
 
 /** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
 const ABSENT_VALUE = '\u0000absent';
-
-function isUsableTime(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
 
 function sameNumbers(left: readonly number[], right: readonly number[]): boolean {
   return (

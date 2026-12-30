@@ -41,7 +41,8 @@ import {
   type GhostInput,
   type GhostRun,
 } from './ghost-contract';
-import { resolveDocument } from '../core/dom';
+import { requireDocument } from '../core/dom';
+import { messageFailure as failure } from './failure';
 
 /** Schema version written to and accepted from a ghost link. */
 export const GHOST_LINK_VERSION = GHOST_RUN_VERSION;
@@ -165,13 +166,6 @@ interface GhostWirePayload {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function failure(
-  code: GhostLinkErrorCode,
-  message: string,
-): GhostLinkError {
-  return { ok: false, code, message };
 }
 
 function encodeJson(payload: unknown): string {
@@ -417,11 +411,6 @@ export function ghostReplayHref(run: GhostRun): string | null {
   return encoded.ok ? ghostHref(encoded.code) : null;
 }
 
-/** The document the settlement URL helper uses when none is injected. */
-function requireDocument(candidate?: Document): Document {
-  return resolveDocument(candidate, '生成幽灵链接需要在浏览器文档中创建');
-}
-
 /**
  * Build the absolute ghost URL for one finished run.
  *
@@ -449,7 +438,11 @@ export function ghostSettlementUrl(
   }
 
   const base = new URL(
-    options.baseUrl ?? requireDocument(options.document).baseURI,
+    options.baseUrl ??
+      requireDocument(
+        options.document,
+        '生成幽灵链接需要在浏览器文档中创建',
+      ).baseURI,
   );
   base.search = '';
   base.hash = '';

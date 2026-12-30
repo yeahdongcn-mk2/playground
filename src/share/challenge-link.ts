@@ -27,6 +27,7 @@ import {
   isReportCardKnownGameId,
   type ReportCard,
 } from './report-card';
+import { messageFailure as failure } from './failure';
 
 /** Current payload version. A decoder rejects every other value. */
 export const CHALLENGE_LINK_VERSION = 1;
@@ -216,13 +217,6 @@ export function isChallengeGameId(
     typeof value === 'string' &&
     (CHALLENGE_GAME_IDS as readonly string[]).includes(value)
   );
-}
-
-function failure(
-  code: ChallengeLinkErrorCode,
-  message: string,
-): ChallengeLinkError {
-  return { ok: false, code, message };
 }
 
 function encodeJson(payload: unknown): string {

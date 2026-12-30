@@ -16,6 +16,7 @@
  * and callers may replace it with {@link ReportCardCanvasFactory} for tests.
  */
 
+import { formatNumber } from './format';
 import {
   REPORT_CARD_HEIGHT,
   REPORT_CARD_WIDTH,
@@ -66,22 +67,6 @@ const RESULT_LABEL: Readonly<Record<ReportCardResult, string>> = Object.freeze({
 /** Build a Canvas font string from a pixel size and weight. */
 function font(size: number, weight: number): string {
   return `${weight} ${size}px ${FONT_STACK}`;
-}
-
-/**
- * Format one contract number without locale or clock input.
- *
- * Integers print verbatim and fractions keep at most three decimals, so the
- * same card always paints the same string on every machine.
- */
-function formatNumber(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
-  if (Number.isInteger(value)) {
-    return `${value}`;
-  }
-  return `${Math.round(value * 1000) / 1000}`;
 }
 
 /** Shrink the headline font as the formatted number gets longer. */

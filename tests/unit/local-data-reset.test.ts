@@ -638,7 +638,7 @@ describe('local-data-reset module contract', () => {
       (match) => match[1],
     );
 
-    expect(specifiers).toEqual(['./save-file']);
+    expect(specifiers).toEqual(['./save-file', './failure']);
     expect(MODULE_CODE).not.toMatch(/\bimport\s*\(/);
     expect(MODULE_CODE).not.toMatch(/\brequire\s*\(/);
     expect(MODULE_CODE).not.toContain("'playground:v1:'");

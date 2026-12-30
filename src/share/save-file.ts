@@ -19,8 +19,11 @@
  * mode deletes every current `playground:v1:` key and writes the save's keys;
  * other namespaces are never read for deletion and never touched.
  *
- * The module has no runtime imports and no runtime dependencies.
+ * The module shares its failed-result constructor with the other share
+ * contracts; otherwise it has no runtime dependencies.
  */
+
+import { failure } from './failure';
 
 /** Format marker written into and required from every save file. */
 export const SAVE_FILE_FORMAT = 'playground-arcade-save';
@@ -139,10 +142,6 @@ export interface SaveFileApplySuccess {
 
 /** Outcome of {@link applySaveFile}. */
 export type SaveFileApplyResult = SaveFileApplySuccess | SaveFileFailure;
-
-function failure(code: SaveFileErrorCode, reason: string): SaveFileFailure {
-  return { ok: false, code, reason };
-}
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

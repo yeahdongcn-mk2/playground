@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pageShared from './page-shared';
+import { failure as sharedFailure } from '../share/failure';
+import { formatNumber as sharedFormatNumber } from '../share/format';
 import {
   actionsMarkup,
   announceStatus,
@@ -461,9 +463,11 @@ describe('requireDocument', () => {
 
   it('rejects illegal candidates and page labels', () => {
     expect(() => requireDocument(null as unknown as Document)).toThrow(
-      TypeError,
+      '页面需要一个有效的 Document',
     );
-    expect(() => requireDocument({} as Document)).toThrow(TypeError);
+    expect(() => requireDocument({} as Document)).toThrow(
+      '页面需要一个有效的 Document',
+    );
     expect(() => requireDocument('doc' as unknown as Document)).toThrow(
       TypeError,
     );
@@ -1304,6 +1308,7 @@ describe('formatNumber', () => {
     expect(formatNumber(42.5)).toBe('42.5');
     expect(formatNumber(1.2345)).toBe('1.235');
     expect(formatNumber(1.2344)).toBe('1.234');
+    expect(formatNumber).toBe(sharedFormatNumber);
   });
 
   it('handles boundary values', () => {
@@ -1520,6 +1525,7 @@ describe('failure', () => {
     const result = failure('bad-code', '原因');
     expect(result).toEqual({ ok: false, code: 'bad-code', reason: '原因' });
     expect(result.ok).toBe(false);
+    expect(failure).toBe(sharedFailure);
   });
 
   it('accepts boundary-length code and reason strings', () => {
@@ -1680,6 +1686,20 @@ describe('export surface', () => {
         (name) => !imported.has(name) && !PENDING_CONSUMER_EXPORTS.has(name),
       ),
     ).toEqual([]);
+
+    expect(pageShared.failure).toBe(sharedFailure);
+    expect(pageShared.formatNumber).toBe(sharedFormatNumber);
+    const specifiers = [...PAGE_SHARED_SOURCE.matchAll(/\bfrom\s+'([^']+)'/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(specifiers.length).toBeGreaterThan(0);
+    for (const specifier of specifiers) {
+      expect(specifier).toMatch(/^\.\.\/(?:core|share)\//);
+    }
+    expect(PAGE_SHARED_SOURCE).not.toMatch(
+      /\bfunction\s+(?:failure|formatNumber|isFiniteNumber|isUsableTime|isRecord|isDocumentCandidate)\b/,
+    );
+    expect(PAGE_SHARED_SOURCE).not.toContain('globalThis.document');
   });
 
   it('counts only runtime value imports from page-shared', () => {
@@ -1722,6 +1742,14 @@ describe('export surface', () => {
         ).length > 0,
     );
     expect(runtimeImporters).not.toContain('src/app/page-shared.test.ts');
+    expect(
+      runtimeImporters.filter(
+        (file) =>
+          file.startsWith('src/share/') ||
+          file.startsWith('src/games/') ||
+          file.startsWith('src/core/'),
+      ),
+    ).toEqual([]);
   });
 
   it('drops unused template, date and alert helpers', () => {
