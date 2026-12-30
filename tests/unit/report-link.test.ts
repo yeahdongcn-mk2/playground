@@ -350,7 +350,7 @@ describe('report link module purity', () => {
     const imports = [...source.matchAll(/^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(['./base64url', './report-card']);
+    expect(imports).toEqual(['./base64url', './report-card', './failure']);
   });
 
   it('uses the shared base64url codec instead of local helpers', () => {

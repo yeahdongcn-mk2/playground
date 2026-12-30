@@ -498,7 +498,7 @@ describe('report card renderer purity', () => {
     const specifiers = [...source.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map(
       (match) => match[1],
     );
-    expect(specifiers).toEqual(['./report-card']);
+    expect(specifiers).toEqual(['./format', './report-card']);
   });
 
   it('loads no external image, font file or URL', () => {

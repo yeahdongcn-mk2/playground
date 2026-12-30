@@ -15,6 +15,7 @@
  */
 
 import { SAVE_FILE_KEY_PREFIX } from './save-file';
+import { failure } from './failure';
 
 /**
  * The storage surface {@link resetLocalData} needs: the enumerable delete
@@ -52,14 +53,6 @@ export type LocalDataResetResult =
   | LocalDataResetSuccess
   | LocalDataResetFailure;
 
-function failure(
-  code: LocalDataResetErrorCode,
-  reason: string,
-  removed: number,
-): LocalDataResetFailure {
-  return { ok: false, code, reason, removed };
-}
-
 /**
  * Snapshot the current `playground:v1:` keys before any removal.
  *
@@ -91,14 +84,14 @@ export function resetLocalData(
   storage: LocalDataResetStorage | null,
 ): LocalDataResetResult {
   if (storage === null) {
-    return failure('storage-unavailable', 'Browser storage is unavailable.', 0);
+    return failure('storage-unavailable', 'Browser storage is unavailable.', { removed: 0 });
   }
 
   let keys: string[];
   try {
     keys = collectLocalDataKeys(storage);
   } catch {
-    return failure('storage-read-failed', 'Could not read browser storage.', 0);
+    return failure('storage-read-failed', 'Could not read browser storage.', { removed: 0 });
   }
 
   let removed = 0;
@@ -109,10 +102,7 @@ export function resetLocalData(
     }
   } catch {
     return failure(
-      'storage-remove-failed',
-      'Could not clear local data from browser storage.',
-      removed,
-    );
+      'storage-remove-failed', 'Could not clear local data from browser storage.', { removed });
   }
 
   return { ok: true, removed };

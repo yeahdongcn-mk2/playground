@@ -31,3 +31,21 @@ export function isPlainObject(
     return false;
   }
 }
+
+/** True for a finite number, including zero and negative values. */
+export function isUsableTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * Format one card number exactly as the shared renderer paints it.
+ *
+ * Fractions round to at most three decimals; non-finite or non-numeric values
+ * degrade to `'0'` instead of painting `NaN`.
+ */
+export function formatNumber(value: unknown): string {
+  if (!isUsableTime(value)) {
+    return '0';
+  }
+  return `${Number.isInteger(value) ? value : Math.round(value * 1000) / 1000}`;
+}

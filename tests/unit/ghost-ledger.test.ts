@@ -819,7 +819,7 @@ describe('ghost ledger source boundaries', () => {
       .filter((value): value is string => value !== undefined)
       .sort();
 
-    expect(specifiers).toEqual(['../core/storage', './ghost-contract']);
+    expect(specifiers).toEqual(['../core/storage', '../core/validation', './ghost-contract']);
     expect(CODE).not.toMatch(/\bimport\s*\(/);
     expect(CODE).not.toMatch(/\brequire\s*\(/);
   });

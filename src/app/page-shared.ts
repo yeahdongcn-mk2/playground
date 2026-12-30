@@ -12,13 +12,30 @@
  * class names, test ids, copy and data mapping. Every user-facing string and
  * every page-specific class stays at the call site; helpers here take content
  * and copy as arguments and never import a page, shell or game module. Its
- * dependencies are the lightweight `core/dom` helpers and `core/validation`,
- * so importing this module can never pull a lazy page or a game runtime into
- * the eager entry chunk.
+ * runtime dependencies are the lightweight `core/dom` and `core/validation`
+ * helpers plus the `share/failure` and `share/format` re-exports (which resolve
+ * to `core/storage` and `core/validation`), so importing this module can never
+ * pull a lazy page or a game runtime into the eager entry chunk.
  */
 
-import { escapeHtml, resolveDocument } from '../core/dom';
-import { isRecord } from '../core/validation';
+import {
+  escapeHtml,
+  isDocumentCandidate,
+  requireDocument as requireSharedDocument,
+} from '../core/dom';
+import {
+  isUsableTime as isFiniteNumber,
+  isRecord,
+  isUsableTime,
+} from '../core/validation';
+import { failure as sharedFailure } from '../share/failure';
+import { formatNumber as sharedFormatNumber } from '../share/format';
+
+/** Format one card number with the shared deterministic formatter. */
+export const formatNumber = sharedFormatNumber;
+
+/** Construct one failed result with the shared validation contract. */
+export const failure = sharedFailure;
 
 /** Value an HTML attribute can carry. Boolean attributes render bare when true. */
 type HtmlAttributeValue =
@@ -32,10 +49,6 @@ type HtmlAttributeValue =
 type HtmlAttributes = Readonly<Record<string, HtmlAttributeValue>>;
 
 const ATTRIBUTE_NAME = /^[A-Za-z_:][A-Za-z0-9_.:-]*$/;
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
 
 function assertRecord(value: unknown, message: string): void {
   if (!isRecord(value)) {
@@ -137,40 +150,17 @@ function renderAttributes(attributes: HtmlAttributes | undefined): string {
  * Document
  * ------------------------------------------------------------------------ */
 
-function isElementFactory(
-  value: unknown,
-): value is Record<string, unknown> & {
-  createElement: Document['createElement'];
-} {
-  return isRecord(value) && typeof value.createElement === 'function';
-}
-
-function isDocumentCandidate(value: unknown): value is Document {
-  return (
-    isElementFactory(value) && typeof value.querySelector === 'function'
-  );
-}
-
-/**
- * Return the injected document or the ambient browser one.
- *
- * `pageName` is the caller's page label, e.g. `战绩册页面`; it keeps the
- * existing Chinese error message when no document exists. Passing a value that
- * is not a document-like object is a programming error and throws a
- * `TypeError` instead of failing later with an obscure property access.
- */
+/** Resolve the page document with page-specific diagnostic copy. */
 export function requireDocument(
   candidate?: Document,
   pageName = '页面',
 ): Document {
   requireNonEmptyString(pageName, 'Expected a page name.');
-  if (candidate !== undefined) {
-    if (!isDocumentCandidate(candidate)) {
-      throw new TypeError(`${pageName}需要一个有效的 Document`);
-    }
-    return candidate;
-  }
-  return resolveDocument(undefined, `${pageName}需要在浏览器文档中渲染`);
+  return requireSharedDocument(
+    candidate,
+    `${pageName}需要在浏览器文档中渲染`,
+    `${pageName}需要一个有效的 Document`,
+  );
 }
 
 /**
@@ -543,7 +533,7 @@ export function isRenderableEntry<T extends RenderableEntry>(
   if (!isRecord(value)) {
     return false;
   }
-  if (!isFiniteNumber(value.at)) {
+  if (!isUsableTime(value.at)) {
     return false;
   }
   if (validate === undefined) {
@@ -619,22 +609,6 @@ const RESULT_LABELS = Object.freeze({
   lost: '失败',
   ended: '结束',
 } as const);
-
-/**
- * Format one card number exactly as the shared renderer paints it.
- *
- * Fractions round to at most three decimals; non-finite or non-numeric values
- * degrade to `'0'` instead of painting `NaN`.
- */
-export function formatNumber(value: unknown): string {
-  if (!isFiniteNumber(value)) {
-    return '0';
-  }
-  if (Number.isInteger(value)) {
-    return `${value}`;
-  }
-  return `${Math.round(value * 1000) / 1000}`;
-}
 
 /**
  * Format a count defensively as a non-negative integer.
@@ -727,28 +701,6 @@ export function canvasTextAlternative(card: ReportCardTextSource): string {
     `主数字 ${formatNumber(card.primaryNumber)}${secondaryText}`,
     `时间 ${card.timeLabel}`,
   ].join('，');
-}
-
-/** Failed operation result with a machine code and non-empty user reason. */
-interface FailureResult<TCode extends string = string> {
-  readonly ok: false;
-  readonly code: TCode;
-  readonly reason: string;
-}
-
-/**
- * Construct one failed result for save import/export style outcomes.
- *
- * Both `code` and `reason` must be non-empty strings; the returned object keeps
- * the caller's literal code type.
- */
-export function failure<TCode extends string = string>(
-  code: TCode,
-  reason: string,
-): FailureResult<TCode> {
-  requireNonEmptyString(code);
-  requireNonEmptyString(reason);
-  return { ok: false, code, reason };
 }
 
 /* --------------------------------------------------------------------------

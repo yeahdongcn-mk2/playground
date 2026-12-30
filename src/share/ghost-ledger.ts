@@ -34,6 +34,7 @@
  */
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
+import { isUsableTime } from '../core/validation';
 import { validateGhostRun, type GhostRun } from './ghost-contract';
 
 /** Namespaced key that holds the whole ledger list. */
@@ -83,10 +84,6 @@ function isPlainObject(
   value: unknown,
 ): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isUsableTime(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
 }
 
 /**

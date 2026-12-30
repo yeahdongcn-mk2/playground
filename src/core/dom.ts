@@ -1,5 +1,6 @@
 /** Small DOM helpers used by the app shell and game views. */
 
+
 export function query<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
   if (!element) {
@@ -39,4 +40,32 @@ export function resolveDocument(
     throw new Error(message);
   }
   return ambient;
+}
+
+/** True for an object exposing the small Document surface the app relies on. */
+export function isDocumentCandidate(value: unknown): value is Document {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { createElement?: unknown }).createElement === 'function' &&
+    typeof (value as { querySelector?: unknown }).querySelector === 'function'
+  );
+}
+
+/**
+ * Return an explicitly injected document, validating its surface, or the
+ * ambient browser document.
+ */
+export function requireDocument(
+  candidate: Document | undefined,
+  missingMessage: string,
+  invalidMessage = 'Expected a Document.',
+): Document {
+  if (candidate === undefined) {
+    return resolveDocument(undefined, missingMessage);
+  }
+  if (!isDocumentCandidate(candidate)) {
+    throw new TypeError(invalidMessage);
+  }
+  return candidate;
 }

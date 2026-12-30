@@ -2,11 +2,18 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { isPlainObject, isRecord } from '../../src/core/validation';
+import { isDocumentCandidate, requireDocument } from '../../src/core/dom';
+import {
+  isPlainObject,
+  isRecord,
+  isUsableTime,
+} from '../../src/core/validation';
 import {
   createSeededRngWithOptions,
   normalizeSeededRngState,
 } from '../../src/games/seeded-rng';
+import { failure, messageFailure } from '../../src/share/failure';
+import { formatNumber } from '../../src/share/format';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -52,6 +59,27 @@ describe('shared validation helpers', () => {
     expect(isPlainObject(new Sample())).toBe(false);
     expect(isPlainObject([])).toBe(false);
     expect(isPlainObject(null)).toBe(false);
+
+    for (const value of [0, -1.5, 42, Number.MAX_VALUE]) {
+      expect(isUsableTime(value), String(value)).toBe(true);
+    }
+    for (const value of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      '12',
+      null,
+      undefined,
+      {},
+      [],
+      new Number(5),
+    ]) {
+      expect(isUsableTime(value), String(value)).toBe(false);
+      expect(formatNumber(value), String(value)).toBe('0');
+    }
+    expect(formatNumber(42.5)).toBe('42.5');
+    expect(formatNumber(1.2345)).toBe('1.235');
+    expect(formatNumber(-12)).toBe('-12');
   });
 
   it('keeps the game engines on the shared validation module', () => {
@@ -203,15 +231,103 @@ describe('shared app and scene reuse', () => {
     expect(read('src/app/achievements-page.ts')).not.toMatch(
       /\bfunction\s+requireDocument\b/,
     );
+
+    const shareImports: Array<[string, Array<[string, string]>]> = [
+      ['src/share/challenge-link.ts', [['./failure', 'messageFailure']]],
+      ['src/share/report-link.ts', [['./failure', 'messageFailure']]],
+      [
+        'src/share/ghost-link.ts',
+        [
+          ['../core/dom', 'resolveDocument'],
+          ['./failure', 'messageFailure'],
+        ],
+      ],
+      ['src/share/save-file.ts', [['./failure', 'failure']]],
+      ['src/share/local-data-reset.ts', [['./failure', 'failure']]],
+      ['src/share/report-history.ts', [['../core/validation', 'isUsableTime']]],
+      ['src/share/ghost-ledger.ts', [['../core/validation', 'isUsableTime']]],
+      ['src/share/report-card-renderer.ts', [['./format', 'formatNumber']]],
+    ];
+    for (const [path, imports] of shareImports) {
+      const source = read(path);
+      expect(source, path).not.toMatch(
+        /\bfunction\s+(?:failure|messageFailure|requireDocument|formatNumber|isUsableTime)\b/,
+      );
+      expect(source, path).not.toMatch(
+        /from\s+['"](?:\.\.\/app|\.\/page-shared|\.\.\/games|\.\.\/core\/dom\/page)/,
+      );
+      for (const [specifier, helper] of imports) {
+        expect(
+          importsFrom(source, specifier),
+          `${path} should import ${helper} from ${specifier}`,
+        ).toContain(helper);
+      }
+    }
+
+    expect(failure('bad-code', '原因')).toEqual({
+      ok: false,
+      code: 'bad-code',
+      reason: '原因',
+    });
+    expect(failure('storage-remove-failed', '原因', { removed: 2 })).toEqual({
+      ok: false,
+      code: 'storage-remove-failed',
+      reason: '原因',
+      removed: 2,
+    });
+    expect(
+      failure('storage-remove-failed', '原因', {
+        ok: true,
+        code: 'forged',
+        reason: 'forged',
+        removed: 2,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'storage-remove-failed',
+      reason: '原因',
+      removed: 2,
+    });
+    expect(messageFailure('empty', '消息')).toEqual({
+      ok: false,
+      code: 'empty',
+      message: '消息',
+    });
+    for (const invalid of [
+      () => failure('', '原因'),
+      () => failure('code', ''),
+      () => messageFailure('', '消息'),
+      () => messageFailure('code', ''),
+      () => messageFailure(1 as unknown as string, '消息'),
+      () => messageFailure('code', null as unknown as string),
+    ]) {
+      expect(invalid).toThrow(TypeError);
+    }
+    expect(messageFailure).toBeTypeOf('function');
+
+    const formatModule = read('src/share/format.ts');
+    expect(formatModule).not.toMatch(/\bfunction\s+formatNumber\b/);
+    expect(formatNumber(1.2345)).toBe('1.235');
   });
 
   it('delegates document lookup to one DOM helper instead of local copies', () => {
+    const doc = {
+      createElement: () => ({}),
+      querySelector: () => null,
+    } as unknown as Document;
+    expect(isDocumentCandidate(doc)).toBe(true);
+    expect(isDocumentCandidate(null)).toBe(false);
+    expect(isDocumentCandidate([])).toBe(false);
+    expect(requireDocument(doc, '页面')).toBe(doc);
+    expect(() => requireDocument(null as unknown as Document, '页面')).toThrow(
+      TypeError,
+    );
+
     for (const path of [
       'src/games/ghost-link-action.ts',
       'src/games/challenge-settlement.ts',
       'src/games/report-link-action.ts',
       'src/games/report-save-action.ts',
-      'src/share/ghost-link.ts',
     ]) {
       const source = read(path);
       expect(importsFrom(source, '../core/dom'), path).toContain(
@@ -219,8 +335,12 @@ describe('shared app and scene reuse', () => {
       );
       expect(source, path).not.toContain('globalThis.document');
     }
+    const ghostLink = read('src/share/ghost-link.ts');
+    expect(importsFrom(ghostLink, '../core/dom')).toContain('resolveDocument');
+    expect(ghostLink).not.toMatch(/\bfunction\s+requireDocument\b/);
+    expect(ghostLink).not.toContain('globalThis.document');
     const pageShared = read('src/app/page-shared.ts');
-    expect(importsFrom(pageShared, '../core/dom')).toContain('resolveDocument');
+    expect(importsFrom(pageShared, '../core/dom')).toContain('requireDocument');
     expect(pageShared).not.toContain('globalThis.document');
   });
 

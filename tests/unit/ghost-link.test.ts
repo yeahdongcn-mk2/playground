@@ -641,6 +641,15 @@ describe('ghostSettlementUrl', () => {
     expect(settlement.url).toBe(
       `${window.location.origin}/playground/index.html${ghostHref(code)}`,
     );
+
+    const injected = {
+      baseURI: 'https://arcade.test/playground/minimal.html?debug=1#/old',
+    } as Document;
+    expect(ghostSettlementUrl(WON_RUN, { document: injected })).toEqual({
+      ok: true,
+      url: `https://arcade.test/playground/minimal.html${ghostHref(code)}`,
+      code,
+    });
   });
 
   it('is deterministic for the same run', () => {
