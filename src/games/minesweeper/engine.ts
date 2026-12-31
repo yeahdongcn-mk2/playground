@@ -854,7 +854,7 @@ export class MinesweeperEngine {
 
     const needed = mineCount - mines.size;
     if (candidates.length < needed) {
-      rangeError('not enough safe-zone cells');
+      rangeError('Not enough cells outside the first-click safe zone.');
     }
     for (let placed = 0; placed < needed; placed += 1) {
       const offset = Math.min(candidates.length - 1, Math.floor(this.roll() * candidates.length));

@@ -95,18 +95,28 @@ export function onlineCellVisual(
   finalCell: CellVisualCell | null | undefined,
   ended: boolean,
 ): CellVisual {
-  if (!ended || !finalCell) {
+  if (!ended) {
     return cellVisual(cell);
   }
-  return cellVisual(finalCell, { exposeMines: true });
+  if (finalCell) {
+    return cellVisual(finalCell, { exposeMines: true });
+  }
+  return cellVisual(cell);
 }
 
 /** Text shown inside a rendered cell. */
 export function cellContent(visual: CellVisual, adjacentMines: number): string {
-  if (visual === 'revealed') {
-    return adjacentMines > 0 ? String(adjacentMines) : '';
+  switch (visual) {
+    case 'flagged':
+      return '⚑';
+    case 'mine':
+    case 'exploded':
+      return '✹';
+    case 'revealed':
+      return adjacentMines > 0 ? String(adjacentMines) : '';
+    case 'hidden':
+      return '';
   }
-  return visual === 'flagged' ? '⚑' : visual === 'hidden' ? '' : '✹';
 }
 
 /** A zero-based board position. */

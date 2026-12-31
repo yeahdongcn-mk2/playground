@@ -75,14 +75,15 @@ const LONG_PRESS_MS = 500;
 /** Moving further than this while holding cancels the long press (e.g. scroll). */
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 const MOVES: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
   up: [-1, 0],
   down: [1, 0],
   left: [0, -1],
   right: [0, 1],
 };
-/** Resolve one keyboard arrow code or gamepad direction to its move delta. */
-const moveFor = (code: string): readonly [number, number] | undefined =>
-  MOVES[code.startsWith('Arrow') ? code.slice(5).toLowerCase() : code];
 const TIERS = ['easy', 'normal', 'hard'] as const;
 
 const STATUS_LABELS: Readonly<Record<MinesweeperStatus, string>> = {
@@ -270,10 +271,10 @@ function challengeStartConfig(
       };
 }
 
-const formatTime = (elapsedMs: number): string => {
+function formatTime(elapsedMs: number): string {
   const seconds = Math.floor(elapsedMs / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-};
+}
 
 /**
  * State stored behind `minesweeper.run`: the restored engine snapshot plus the
@@ -1012,17 +1013,15 @@ export async function mountMinesweeper(
   // Keyboard keys are owned only while focus is on a board cell. Other
   // controls (custom difficulty inputs, preset/submit/restart buttons) keep
   // every key native because the view never intercepts them.
-  const keyboardCodeFor = (event: KeyboardEvent): string => {
-    const { code, key } = event;
-    return (
-      code ||
-      (key === ' ' || key === 'Spacebar'
+  const keyboardCodeFor = (event: KeyboardEvent): string =>
+    event.code ||
+    (event.key === 'Spacebar'
+      ? 'Space'
+      : event.key === ' '
         ? 'Space'
-        : key.length === 1
-          ? `Key${key.toUpperCase()}`
-          : key)
-    );
-  };
+        : event.key.length === 1
+          ? `Key${event.key.toUpperCase()}`
+          : event.key);
   on<KeyboardEvent>(
     root,
     'keydown',
@@ -1059,7 +1058,7 @@ export async function mountMinesweeper(
       if (event.repeat) {
         return;
       }
-      const move = moveFor(code);
+      const move = MOVES[code];
       if (move) {
         rovingFocus.move(cell.row, cell.col, move[0], move[1]);
       } else if (code === 'KeyF') {
@@ -1329,7 +1328,7 @@ export async function mountMinesweeper(
     if (resumePending) {
       return;
     }
-    const move = moveFor(action);
+    const move = MOVES[action];
     if (move) {
       // Like the keyboard arrows, navigation belongs to the board: a finished
       // round keeps focus on the overlay instead of moving it behind it.

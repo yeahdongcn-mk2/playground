@@ -1133,7 +1133,7 @@ function readSnapshotConfig(value: unknown): BreakoutConfig {
   try {
     validateConfig(config);
   } catch (error) {
-    invalidSnapshot(error instanceof Error ? error.message : 'config invalid');
+    invalidSnapshot(error instanceof Error ? error.message : 'config is invalid.');
   }
   return config;
 }
@@ -1234,7 +1234,7 @@ function readSnapshotInitialBricks(
     validateBrickSpecs(specs, config);
   } catch (error) {
     invalidSnapshot(
-      error instanceof Error ? error.message : 'initialBricks invalid',
+      error instanceof Error ? error.message : 'initialBricks is invalid.',
     );
   }
   return specs;

@@ -1036,6 +1036,182 @@ describe('snapshots and validation', () => {
   });
 });
 
+function thrownMessage(action: () => unknown): string | undefined {
+  try {
+    action();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return undefined;
+}
+
+describe('compact diagnostic messages', () => {
+  it('reports every shortened configuration error verbatim', () => {
+    const cases: Array<[BreakoutEngineOptions, string]> = [
+      [{ width: Number.NaN }, 'width must be finite.'],
+      [{ width: 0 }, 'width must be > 0.'],
+      [{ paddleBottomMargin: -1 }, 'paddleBottomMargin must be >= 0.'],
+      [{ lives: 0 }, 'lives must be an integer >= 1.'],
+      [{ brickRowsPerLevel: -1 }, 'brickRowsPerLevel must be an integer >= 0.'],
+      [{ paddleWidth: WIDTH + 1 }, 'paddleWidth > width'],
+      [{ paddleBottomMargin: HEIGHT }, 'paddle does not fit'],
+      [{ ballRadius: WIDTH / 2 }, 'ballRadius too large'],
+      [
+        { ballSpeed: DEFAULT_BREAKOUT_CONFIG.maxBallSpeed + 1 },
+        'ballSpeed > maxBallSpeed',
+      ],
+      [{ maxBallSpeed: 4000 }, 'maxBallSpeed too high'],
+      [{ brickSideMargin: 1000 }, 'brick width <= 0'],
+      [{ brickTop: 700 }, 'bricks overlap paddle'],
+      [{ initialBricks: [] }, 'initialBricks empty'],
+      [{ initialBricks: [{ row: 99, col: 0 }] }, 'row >= 8'],
+      [{ initialBricks: [{ row: 0, col: 99 }] }, 'col >= 10'],
+      [
+        { initialBricks: [{ row: -1, col: 0 }] },
+        'initialBricks[].row must be an integer >= 0.',
+      ],
+      [
+        { initialBricks: [{ row: 0, col: 0, colorTier: -1 }] },
+        'initialBricks[].colorTier must be an integer >= 0.',
+      ],
+      [
+        { initialBricks: [{ row: 0, col: 0, points: -1 }] },
+        'initialBricks[].points must be >= 0.',
+      ],
+    ];
+    for (const [overrides, message] of cases) {
+      expect(
+        thrownMessage(() => new BreakoutEngine(overrides)),
+        JSON.stringify(overrides),
+      ).toBe(message);
+    }
+  });
+
+  it('reports shortened method errors verbatim', () => {
+    expect(thrownMessage(() => new BreakoutEngine().snapshot())).toBe(
+      'Breakout snapshots require seeded RNG.',
+    );
+    const engine = makeEngine();
+    expect(
+      thrownMessage(() => engine.setConfig({ ...DEFAULT_BREAKOUT_CONFIG, width: WIDTH + 1 })),
+    ).toBe('Breakout court size cannot change.');
+  });
+
+  it('reports every shortened snapshot error with its full wrapper message', () => {
+    const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    const ready = clone(makeEngine().snapshot());
+    const live = makeEngine();
+    live.start();
+    live.update(FIXED_STEP_MS * 2);
+    const base = clone(live.snapshot());
+    const firstBrick = base.bricks[0]!;
+    const prefix = 'Invalid Breakout engine snapshot: ';
+    const cases: Array<[unknown, string]> = [
+      ['snapshot', `${prefix}snapshot object`],
+      [{ ...base, config: 'nope' }, `${prefix}config must be object`],
+      [
+        { ...base, config: { ...base.config, lives: 1.5 } },
+        `${prefix}lives must be an integer >= 1.`,
+      ],
+      [{ ...base, initialLevel: 1.5 }, `${prefix}initialLevel must be an integer >= 1.`],
+      [{ ...base, initialBricks: 'nope' }, `${prefix}initialBricks array|null`],
+      [{ ...base, initialBricks: [] }, `${prefix}initialBricks empty`],
+      [{ ...base, initialBricks: [null] }, `${prefix}initialBricks[0] must be object`],
+      [
+        { ...base, initialBricks: [{ row: 1.5, col: 0 }] },
+        `${prefix}initialBricks[0].row must be an integer >= 0.`,
+      ],
+      [{ ...base, initialBricks: [{ row: 99, col: 0 }] }, `${prefix}row >= 8`],
+      [{ ...base, initialBricks: [{ row: 0, col: 99 }] }, `${prefix}col >= 10`],
+      [
+        { ...base, initialBricks: [{ row: 0, col: 0, colorTier: 1.5 }] },
+        `${prefix}initialBricks[0].colorTier must be an integer >= 0.`,
+      ],
+      [
+        { ...base, initialBricks: [{ row: 0, col: 0, points: -1 }] },
+        `${prefix}initialBricks[].points must be >= 0.`,
+      ],
+      [{ ...base, initialBall: 'nope' }, `${prefix}initialBall object|null`],
+      [{ ...base, paddleX: -1 }, `${prefix}paddleX range`],
+      [{ ...base, paddleDirection: 2 }, `${prefix}paddleDirection range`],
+      [{ ...base, ball: null }, `${prefix}ball object`],
+      [{ ...base, ball: { ...base.ball, attached: 'no' } }, `${prefix}ball.attached boolean`],
+      [{ ...base, bricks: 'nope' }, `${prefix}bricks array`],
+      [{ ...base, bricks: [null] }, `${prefix}bricks[0] must be object`],
+      [{ ...base, bricks: [{ ...firstBrick, row: 999 }] }, `${prefix}bricks[0].row range`],
+      [{ ...base, bricks: [{ ...firstBrick, col: 999 }] }, `${prefix}bricks[0].col range`],
+      [
+        { ...base, bricks: [{ ...firstBrick, width: firstBrick.width + 1 }] },
+        `${prefix}bricks[0] dims`,
+      ],
+      [
+        { ...base, bricks: [{ ...firstBrick, x: firstBrick.x + 1 }] },
+        `${prefix}bricks[0] coords`,
+      ],
+      [
+        { ...base, bricks: [{ ...firstBrick, colorTier: 99 }] },
+        `${prefix}bricks[0].colorTier range`,
+      ],
+      [{ ...base, bricks: [{ ...firstBrick, points: -1 }] }, `${prefix}bricks[0].points < 0`],
+      [{ ...base, bricks: [firstBrick, { ...firstBrick }] }, `${prefix}duplicate brick id`],
+      [{ ...base, score: -1 }, `${prefix}score < 0`],
+      [{ ...base, lives: 99 }, `${prefix}lives > config.lives`],
+      [{ ...base, initialLevel: 2, level: 1 }, `${prefix}level < initialLevel`],
+      [{ ...base, ballSpeed: 1 }, `${prefix}ballSpeed mismatch`],
+      [{ ...base, status: 'paused' }, `${prefix}bad status`],
+      [{ ...base, accumulatorMs: -1 }, `${prefix}accumulator range`],
+      [{ ...base, rngState: -1 }, `${prefix}rngState uint32`],
+      [{ ...ready, status: 'running' }, `${prefix}ball.attached mismatch`],
+      [{ ...ready, ball: { ...ready.ball, vx: 5 } }, `${prefix}attached velocity`],
+      [
+        { ...ready, ball: { ...ready.ball, x: ready.ball.x + 1 } },
+        `${prefix}attached position`,
+      ],
+      [{ ...ready, status: 'gameover', lives: 1 }, `${prefix}gameover lives`],
+      [{ ...ready, lives: 0 }, `${prefix}zero lives`],
+      [{ ...base, status: 'levelclear' }, `${prefix}levelclear bricks`],
+      [
+        {
+          ...base,
+          status: 'levelclear',
+          bricks: [],
+          ball: { ...base.ball, vx: 1, vy: 0 },
+        },
+        `${prefix}levelclear moving`,
+      ],
+      [{ ...base, bricks: [] }, `${prefix}no bricks`],
+    ];
+    for (const [corrupt, message] of cases) {
+      expect(thrownMessage(() => BreakoutEngine.fromSnapshot(corrupt))).toBe(message);
+    }
+
+    const configCases: Array<[Partial<BreakoutConfig>, string]> = [
+      [{ width: Number.NaN }, `${prefix}config.width must be a finite number.`],
+      [{ width: 0 }, `${prefix}width must be > 0.`],
+      [{ paddleBottomMargin: -1 }, `${prefix}paddleBottomMargin must be >= 0.`],
+      [{ lives: 0 }, `${prefix}lives must be an integer >= 1.`],
+      [{ brickRowsPerLevel: -1 }, `${prefix}brickRowsPerLevel must be an integer >= 0.`],
+      [{ paddleWidth: WIDTH + 1 }, `${prefix}paddleWidth > width`],
+      [{ paddleBottomMargin: HEIGHT }, `${prefix}paddle does not fit`],
+      [{ ballRadius: WIDTH / 2 }, `${prefix}ballRadius too large`],
+      [
+        { ballSpeed: DEFAULT_BREAKOUT_CONFIG.maxBallSpeed + 1 },
+        `${prefix}ballSpeed > maxBallSpeed`,
+      ],
+      [{ maxBallSpeed: 4000 }, `${prefix}maxBallSpeed too high`],
+      [{ brickSideMargin: 1000 }, `${prefix}brick width <= 0`],
+      [{ brickTop: 700 }, `${prefix}bricks overlap paddle`],
+    ];
+    for (const [overrides, message] of configCases) {
+      const corrupt = { ...base, config: { ...base.config, ...overrides } };
+      expect(
+        thrownMessage(() => BreakoutEngine.fromSnapshot(corrupt)),
+        JSON.stringify(overrides),
+      ).toBe(message);
+    }
+  });
+});
+
 describe('configuration field coverage', () => {
   const overrides = {
     width: 500,
