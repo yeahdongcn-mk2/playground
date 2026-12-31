@@ -20,17 +20,22 @@ import {
 } from '../../share/keyboard-controls';
 import {
   DEFAULT_DIFFICULTY,
-  DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
   parseDifficulty,
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
 import {
+  announcerHtml,
   createBestScoreTracker,
   createGamepadView,
   createResumeController,
   createSettlementActions,
+  difficultyButtonsHtml,
+  gameHeadingHtml,
+  gameOverlayHtml,
+  gamePageShellHtml,
+  panelCardHtml,
   syncDifficultySelector,
   syncResumePrompt,
 } from '../game-view-shared';
@@ -138,103 +143,63 @@ function keyboardPanelHtml(): string {
   return rows.join('\n            ');
 }
 
-const DIFFICULTY_SELECTOR_HTML = `
-        <div class="panel-card game-2048-difficulty" data-testid="difficulty-selector"
-          role="group" aria-labelledby="game-2048-difficulty-title">
-          <p class="panel-kicker">DIFFICULTY</p>
-          <h2 id="game-2048-difficulty-title">难度</h2>
-          <div class="game-2048-difficulty-buttons">
-            ${DIFFICULTY_TIERS.map(
-              (tier) => `<button class="button button--ghost game-2048-difficulty-button"
-              type="button" data-difficulty="${tier}" aria-pressed="false">${DIFFICULTY_LABELS[tier]}</button>`,
-            ).join('\n            ')}
-          </div>
-        </div>
-`;
-
-const VIEW_HTML = `
-  <section class="game-2048" data-testid="2048-game" data-status="loading">
-    <div class="game-heading">
-      <a class="back-link" href="#/">
-        <span aria-hidden="true">←</span> 返回大厅
-      </a>
-      <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 益智 · Canvas 2D</p>
-        <h1>2048 <span>Twenty Forty-Eight</span></h1>
-      </div>
-      <dl class="game-2048-hud" aria-label="游戏数据">
-        <div class="game-2048-stat">
-          <dt>得分</dt>
-          <dd data-testid="score">0</dd>
-        </div>
-        <div class="game-2048-stat">
-          <dt>最高分</dt>
-          <dd data-testid="best">0</dd>
-        </div>
-        <div class="game-2048-stat">
-          <dt>状态</dt>
-          <dd data-testid="status">准备开始</dd>
-        </div>
-      </dl>
-    </div>
-
-    <div class="game-2048-layout">
-      <div class="game-2048-main">
-        <div class="game-2048-stage" data-testid="2048-stage">
-          <div class="game-2048-board" data-testid="2048-board"></div>
-          <div class="game-2048-overlay" data-testid="overlay" role="group" aria-labelledby="game-2048-overlay-title">
-            <div class="game-2048-overlay-card">
-              <p class="panel-kicker" data-testid="overlay-kicker">LOADING</p>
-              <h2 id="game-2048-overlay-title" data-testid="overlay-title">正在准备棋盘</h2>
-              <p class="game-2048-overlay-body" data-testid="overlay-body">
-                引擎加载中，马上开始。
-              </p>
-              <p class="game-2048-overlay-score" data-testid="overlay-score" hidden></p>
-              <div class="game-2048-overlay-actions" data-testid="overlay-actions">
-                <button class="button button--primary" type="button" data-action="primary" disabled>
-                  开始游戏
-                </button>
-                <button class="button button--ghost" type="button" data-action="run-discard"
-                  data-testid="run-discard" hidden>重新开始</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <p class="game-2048-swipe-hint" data-testid="swipe-hint">
-          在棋盘上向任意方向滑动，相同数字相撞会合并。
-        </p>
-      </div>
-
-      <aside class="game-2048-panel" aria-label="操作与状态">
-        <div class="panel-card">
-          <p class="panel-kicker">CONTROLS</p>
-          <h2>操作</h2>
-          <dl class="control-list">
-            ${keyboardPanelHtml()}
-          </dl>
-        </div>
-
-        <div class="panel-card">
-          <p class="panel-kicker">STATUS</p>
-          <h2>本局</h2>
-          <p class="game-2048-row"><span>最大方块</span><strong data-testid="max-tile">0</strong></p>
-          <div class="panel-actions">
-            <button class="button button--ghost" type="button" data-action="restart"
-              data-testid="restart-button" disabled>重开</button>
-          </div>
-        </div>
-
-        ${DIFFICULTY_SELECTOR_HTML}
-
-        <p class="game-2048-hint">
-          每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。
-        </p>
-        <p class="sr-only" data-testid="announcer" aria-live="polite"></p>
-      </aside>
-    </div>
-  </section>
-`;
+/**
+ * Compose the 2048 page from the shared page-template helpers.
+ *
+ * Only 2048's own copy, HUD stats, keycap panel and stage markup live here;
+ * the page shell, heading, panel cards, overlay skeleton, announcer and
+ * difficulty buttons come from `game-view-shared.ts`.
+ */
+function game2048ViewHtml(): string {
+  return gamePageShellHtml({
+    className: 'game-2048',
+    testId: '2048-game',
+    status: 'loading',
+    headingHtml: gameHeadingHtml({
+      prefix: 'game-2048',
+      eyebrow: '2D · 益智 · Canvas 2D',
+      title: '2048',
+      englishTitle: 'Twenty Forty-Eight',
+      stats: [
+        { label: '得分', value: '0', testId: 'score' },
+        { label: '最高分', value: '0', testId: 'best' },
+        { label: '状态', value: '准备开始', testId: 'status' },
+      ],
+    }),
+    contentHtml: `<div class="game-2048-layout"><div class="game-2048-main"><div class="game-2048-stage" data-testid="2048-stage"><div class="game-2048-board" data-testid="2048-board"></div>${gameOverlayHtml(
+      {
+        prefix: 'game-2048',
+        kicker: 'LOADING',
+        title: '正在准备棋盘',
+        body: '引擎加载中，马上开始。',
+        actionsHtml:
+          '<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button><button class="button button--ghost" type="button" data-action="run-discard" data-testid="run-discard" hidden>重新开始</button>',
+      },
+    )}</div><p class="game-2048-swipe-hint" data-testid="swipe-hint">在棋盘上向任意方向滑动，相同数字相撞会合并。</p></div><aside class="game-2048-panel" aria-label="操作与状态">${panelCardHtml(
+      {
+        kicker: 'CONTROLS',
+        title: '操作',
+        body: `<dl class="control-list">${keyboardPanelHtml()}</dl>`,
+      },
+    )}${panelCardHtml({
+      kicker: 'STATUS',
+      title: '本局',
+      body: '<p class="game-2048-row"><span>最大方块</span><strong data-testid="max-tile">0</strong></p><div class="panel-actions"><button class="button button--ghost" type="button" data-action="restart" data-testid="restart-button" disabled>重开</button></div>',
+    })}${panelCardHtml({
+      kicker: 'DIFFICULTY',
+      title: '难度',
+      className: 'game-2048-difficulty',
+      titleId: 'game-2048-difficulty-title',
+      testId: 'difficulty-selector',
+      role: 'group',
+      body: `<div class="game-2048-difficulty-buttons">${difficultyButtonsHtml(
+        null,
+        'button button--ghost game-2048-difficulty-button',
+        { testIds: false },
+      )}</div>`,
+    })}<p class="game-2048-hint">每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。</p>${announcerHtml()}</aside></div>`,
+  });
+}
 
 /** Engine snapshot plus the seed that drove this opening through the debug seam. */
 interface Game2048DebugState extends Game2048Snapshot {
@@ -507,7 +472,7 @@ export async function mount2048(
   if (mountSignal.aborted) {
     throw abortError();
   }
-  root.innerHTML = VIEW_HTML;
+  root.innerHTML = game2048ViewHtml();
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="2048-game"]');
   const boardElement = query<HTMLElement>(root, '[data-testid="2048-board"]');

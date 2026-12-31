@@ -10,8 +10,6 @@ import type { ChallengeDifficulty } from '../../share/challenge-link';
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
-  DIFFICULTY_LABELS,
-  DIFFICULTY_TIERS,
   parseDifficulty,
   readDifficulty,
   writeDifficulty,
@@ -75,6 +73,14 @@ import {
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import {
+  announcerHtml,
+  difficultyButtonsHtml,
+  gameHeadingHtml,
+  gameOverlayHtml,
+  gamePageShellHtml,
+  panelCardHtml,
+} from '../game-view-shared';
+import {
   announcerMessageFor,
   keyboardKeycapFor,
   type AnnouncerEvent,
@@ -111,32 +117,31 @@ function snakeKeycapsHtml(codes: readonly string[]): string {
     .join('');
 }
 
-const VIEW_HTML = `
-  <section class="snake-game" data-testid="snake-game" data-status="ready">
-    <div class="game-heading">
-      <a class="back-link" href="#/">
-        <span aria-hidden="true">←</span> 返回大厅
-      </a>
-      <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
-        <h1>贪食蛇 <span>Snake</span></h1>
-      </div>
-      <dl class="snake-hud" aria-label="游戏数据">
-        <div class="snake-stat">
-          <dt>得分</dt>
-          <dd data-testid="score">0</dd>
-        </div>
-        <div class="snake-stat">
-          <dt>最高分</dt>
-          <dd data-testid="best">0</dd>
-        </div>
-        <div class="snake-stat">
-          <dt>长度</dt>
-          <dd data-testid="length">3</dd>
-        </div>
-      </dl>
-    </div>
-
+/**
+ * Compose the Snake page from the shared page-template helpers.
+ *
+ * The duel HUD and duel result overlay keep their own markup: their class
+ * names, test ids, `aria-labelledby` and title/actions nesting differ from the
+ * single-player heading and shared overlay skeleton, so routing them through
+ * the helpers would change the DOM contract.
+ */
+function snakeViewHtml(): string {
+  return gamePageShellHtml({
+    className: 'snake-game',
+    testId: 'snake-game',
+    status: 'ready',
+    headingHtml: gameHeadingHtml({
+      prefix: 'snake',
+      eyebrow: '2D · 街机 · Canvas 2D',
+      title: '贪食蛇',
+      englishTitle: 'Snake',
+      stats: [
+        { label: '得分', value: '0', testId: 'score' },
+        { label: '最高分', value: '0', testId: 'best' },
+        { label: '长度', value: '3', testId: 'length' },
+      ],
+    }),
+    contentHtml: `
     <div class="snake-layout">
       <div class="snake-main">
         <div class="${DUEL_CLASS_NAMES.hud}" data-testid="${DUEL_TEST_IDS.hud}" hidden>
@@ -153,24 +158,15 @@ const VIEW_HTML = `
         </div>
         <div class="snake-stage">
           <div class="snake-board" data-testid="snake-board"></div>
-          <div class="snake-overlay" data-testid="overlay" role="group" aria-labelledby="snake-overlay-title">
-            <div class="snake-overlay-card">
-              <p class="panel-kicker" data-testid="overlay-kicker">LOADING</p>
-              <h2 id="snake-overlay-title" data-testid="overlay-title">正在准备棋盘</h2>
-              <p class="snake-overlay-body" data-testid="overlay-body">
-                引擎加载中，马上开始。
-              </p>
-              <p class="snake-overlay-score" data-testid="overlay-score" hidden></p>
-              <div class="snake-overlay-actions" data-testid="overlay-actions">
-                <button class="button button--primary" type="button" data-action="primary" disabled>
-                  开始游戏
-                </button>
-              </div>
-              <div class="${DUEL_CLASS_NAMES.entry}">
-                <button class="${DUEL_CLASS_NAMES.start}" type="button" data-testid="${DUEL_TEST_IDS.start}">${DUEL_ENTRY_LABEL}</button>
-              </div>
-            </div>
-          </div>
+          ${gameOverlayHtml({
+            prefix: 'snake',
+            kicker: 'LOADING',
+            title: '正在准备棋盘',
+            body: '引擎加载中，马上开始。',
+            actionsHtml:
+              '<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button>',
+            afterActionsHtml: `<div class="${DUEL_CLASS_NAMES.entry}"><button class="${DUEL_CLASS_NAMES.start}" type="button" data-testid="${DUEL_TEST_IDS.start}">${DUEL_ENTRY_LABEL}</button></div>`,
+          })}
           <div class="${DUEL_CLASS_NAMES.overlay}" data-testid="${DUEL_TEST_IDS.overlay}" role="group" aria-labelledby="duel-result-title" hidden>
             <div class="${DUEL_CLASS_NAMES.result}" data-testid="${DUEL_TEST_IDS.result}">
               <p class="panel-kicker">DUEL</p>
@@ -200,10 +196,10 @@ const VIEW_HTML = `
       </div>
 
       <aside class="snake-panel" aria-label="操作与状态">
-        <div class="panel-card">
-          <p class="panel-kicker">CONTROLS</p>
-          <h2>操作</h2>
-          <dl class="control-list" data-testid="snake-controls">
+        ${panelCardHtml({
+          kicker: 'CONTROLS',
+          title: '操作',
+          body: `<dl class="control-list" data-testid="snake-controls">
             <div>
               <dt>${snakeKeycapsHtml(['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])}<span class="key-divider">/</span>${snakeKeycapsHtml(['KeyW', 'KeyA', 'KeyS', 'KeyD'])}</dt>
               <dd>转向</dd>
@@ -212,33 +208,32 @@ const VIEW_HTML = `
             <div><dt>${snakeKeycapsHtml(['KeyP'])} / ${snakeKeycapsHtml(['Escape'])}</dt><dd>暂停 / 继续</dd></div>
             <div><dt>${snakeKeycapsHtml(['KeyR'])}</dt><dd>重新开始</dd></div>
             <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>滑动或方向键</dd></div>
-          </dl>
-        </div>
-
-        <div class="panel-card snake-difficulty" aria-labelledby="snake-difficulty-title">
-          <p class="panel-kicker">DIFFICULTY</p>
-          <h2 id="snake-difficulty-title">难度</h2>
-          <div class="snake-difficulty-selector" data-testid="difficulty-selector"
-            role="group" aria-label="难度"></div>
-        </div>
-
-        <div class="panel-card">
-          <p class="panel-kicker">STATUS</p>
-          <h2>本局</h2>
-          <p class="snake-row"><span>速度</span><strong data-testid="speed">1.00×</strong></p>
+          </dl>`,
+        })}
+        ${panelCardHtml({
+          kicker: 'DIFFICULTY',
+          title: '难度',
+          className: 'snake-difficulty',
+          titleId: 'snake-difficulty-title',
+          body: '<div class="snake-difficulty-selector" data-testid="difficulty-selector" role="group" aria-label="难度"></div>',
+        })}
+        ${panelCardHtml({
+          kicker: 'STATUS',
+          title: '本局',
+          body: `<p class="snake-row"><span>速度</span><strong data-testid="speed">1.00×</strong></p>
           <p class="snake-row"><span>模式</span><strong>经典 · 无尽</strong></p>
           <div class="panel-actions">
             <button class="button button--ghost" type="button" data-action="pause" disabled>暂停</button>
             <button class="button button--ghost" type="button" data-action="restart" disabled>重开</button>
-          </div>
-        </div>
+          </div>`,
+        })}
 
         <p class="snake-hint">每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。</p>
-        <p class="sr-only" data-testid="announcer" aria-live="polite"></p>
+        ${announcerHtml()}
       </aside>
-    </div>
-  </section>
-`;
+    </div>`,
+  });
+}
 
 /** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
 /** Resolve the four direction actions to a Snake turn, or null for buttons. */
@@ -249,15 +244,6 @@ function gamepadDirectionFor(action: GamepadAction): Direction | null {
     action === 'right'
     ? action
     : null;
-}
-
-/** Render one selector button per difficulty tier, marking the active one. */
-function difficultyButtonsHtml(active: ChallengeDifficulty): string {
-  return DIFFICULTY_TIERS.map(
-    (tier) => `<button class="button button--ghost snake-difficulty__button" type="button"
-      data-difficulty="${tier}" data-testid="difficulty-${tier}"
-      aria-pressed="${String(tier === active)}">${DIFFICULTY_LABELS[tier]}</button>`,
-  ).join('');
 }
 
 /**
@@ -335,14 +321,17 @@ export async function mountSnake(
           'difficulty' in start.config ? start.config.difficulty : undefined,
         )
       : readDifficulty(services.storage, 'snake');
-  root.innerHTML = VIEW_HTML;
+  root.innerHTML = snakeViewHtml();
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="snake-game"]');
   const difficultySelector = query<HTMLElement>(
     root,
     '[data-testid="difficulty-selector"]',
   );
-  difficultySelector.innerHTML = difficultyButtonsHtml(currentDifficulty);
+  difficultySelector.innerHTML = difficultyButtonsHtml(
+    currentDifficulty,
+    'button button--ghost snake-difficulty__button',
+  );
   const difficultyButtons = queryAll<HTMLButtonElement>(
     difficultySelector,
     'button[data-difficulty]',
