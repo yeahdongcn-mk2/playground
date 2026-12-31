@@ -31,6 +31,7 @@ import {
   installDebugApi,
   queryAll,
   resolveDebugInt,
+  resolveDebugSeedOrDefault,
   resolveOpeningSeed,
 } from '../view-runtime';
 import {
@@ -40,11 +41,10 @@ import {
   createClickSuppressor,
   createRovingFocus,
 } from './board-shared';
-import { resolveDebugSeed } from './debug';
+import { MINESWEEPER_DEBUG_SEED } from './debug';
 import {
   DIFFICULTY_PRESETS,
   findDifficultyForConfig,
-  getDifficulty,
   parseCustomDifficulty,
 } from './difficulty';
 import {
@@ -64,7 +64,7 @@ import {
   type MinesweeperSnapshot,
   type MinesweeperStatus,
 } from './engine';
-import { bucketForConfig, createMinesweeperScores } from './scores';
+import { bucketForConfig, MinesweeperScores } from './scores';
 import './minesweeper.css';
 
 const CLOCK_INTERVAL_MS = 250;
@@ -92,28 +92,6 @@ const STATUS_LABELS: Readonly<Record<MinesweeperStatus, string>> = {
   won: '胜利',
   lost: '踩雷结束',
 };
-
-/**
- * Render the three preset buttons with the active one pressed. The labels and
- * boards come from the difficulty module so the selector cannot drift from the
- * presets the parser and the engine validate against.
- */
-function difficultyPresetButtonsHtml(config: Readonly<MinesweeperConfig>): string {
-  const active = findDifficultyForConfig(config);
-  return DIFFICULTY_PRESETS.map(
-    (preset) => `<button class="button button--ghost minesweeper-preset" type=button data-difficulty=${preset.id} data-testid=difficulty-${preset.id} aria-pressed=${preset.id === active}>${preset.label}</button>`,
-  ).join('');
-}
-
-/**
- * Render the three preset score rows from the same list the selector and the
- * score store use, so ids, labels and order cannot drift.
- */
-function scorePresetRowsHtml(): string {
-  return DIFFICULTY_PRESETS.map(
-    (preset) => `<div class=minesweeper-score data-score-bucket=${preset.id}><dt>${preset.label}<dd data-testid=score-${preset.id}-time>—</div>`,
-  ).join('');
-}
 
 /**
  * Build the keyboard legend shown in the side panels from the shared
@@ -148,8 +126,13 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
         `<div class=minesweeper-field><label for=minesweeper-custom-${id}>${label}</label><input id=minesweeper-custom-${id} type=number inputmode=numeric min=${min}${max === undefined ? '' : ` max=${max}`} step=1 name=${id} value=${config[id as 'rows' | 'cols' | 'mines']} data-testid=custom-${id}></div>`,
     )
     .join('');
-  const difficultyBody = `<div class=minesweeper-presets role=group aria-label=预设难度 data-testid=difficulty-presets>${difficultyPresetButtonsHtml(config)}</div><form class=minesweeper-custom data-testid=custom-difficulty-form aria-describedby=minesweeper-difficulty-error novalidate><div class=minesweeper-custom-fields>${customFields}</div><button class="button button--primary minesweeper-custom-submit" type=submit data-testid=custom-difficulty-submit>开始自定义</button><p class=minesweeper-error id=minesweeper-difficulty-error role=alert data-testid=difficulty-error hidden></form>${keyboardHelpHtml('keyboard-help-difficulty')}`;
-  const scoresBody = `<p class=minesweeper-scores-empty data-testid=scores-empty>还没有记录<dl class=minesweeper-scores-list data-testid=scores-presets hidden>${scorePresetRowsHtml()}</dl><div class=minesweeper-scores-custom data-testid=scores-custom hidden><dl class=minesweeper-scores-list data-testid=scores-custom-list></dl></div><div class="panel-actions minesweeper-scores-actions"><button class="button button--ghost" type=button data-action=clear-scores data-testid=clear-scores-button aria-label=清空记录>清空记录</button></div>${keyboardHelpHtml('keyboard-help-scores')}`;
+  const activeDifficulty = findDifficultyForConfig(config);
+  const difficultyBody = `<div class=minesweeper-presets role=group aria-label=预设难度 data-testid=difficulty-presets>${DIFFICULTY_PRESETS.map(
+    (preset) => `<button class="button button--ghost minesweeper-preset" type=button data-difficulty=${preset.id} data-testid=difficulty-${preset.id} aria-pressed=${preset.id === activeDifficulty}>${preset.label}</button>`,
+  ).join('')}</div><form class=minesweeper-custom data-testid=custom-difficulty-form aria-describedby=minesweeper-difficulty-error novalidate><div class=minesweeper-custom-fields>${customFields}</div><button class="button button--primary minesweeper-custom-submit" type=submit data-testid=custom-difficulty-submit>开始自定义</button><p class=minesweeper-error id=minesweeper-difficulty-error role=alert data-testid=difficulty-error hidden></form>${keyboardHelpHtml('keyboard-help-difficulty')}`;
+  const scoresBody = `<p class=minesweeper-scores-empty data-testid=scores-empty>还没有记录<dl class=minesweeper-scores-list data-testid=scores-presets hidden>${DIFFICULTY_PRESETS.map(
+    (preset) => `<div class=minesweeper-score data-score-bucket=${preset.id}><dt>${preset.label}<dd data-testid=score-${preset.id}-time>—</div>`,
+  ).join('')}</dl><div class=minesweeper-scores-custom data-testid=scores-custom hidden><dl class=minesweeper-scores-list data-testid=scores-custom-list></dl></div><div class="panel-actions minesweeper-scores-actions"><button class="button button--ghost" type=button data-action=clear-scores data-testid=clear-scores-button aria-label=清空记录>清空记录</button></div>${keyboardHelpHtml('keyboard-help-scores')}`;
   const contentHtml = `<div class=minesweeper-layout><div class=minesweeper-main><div class=minesweeper-stage data-testid=minesweeper-stage><div class=minesweeper-board data-testid=minesweeper-board role=group aria-label="${config.rows} × ${config.cols} 扫雷棋盘"></div>${gameOverlayHtml({
             prefix: 'minesweeper',
             kicker: 'RESULT',
@@ -235,35 +218,6 @@ interface MinesweeperDebugApi {
 }
 
 /**
- * Resolve the board configuration from the debug query string.
- *
- * Each integer token goes through the shared bounded parser: an absent, blank,
- * non-integer or out-of-range value falls back to that field's default, while
- * valid fields keep their explicit value. An invalid combination (for example
- * too many mines for the board) falls back to the classic beginner board
- * instead of throwing while the view mounts.
- */
-function resolveDebugConfig(): Readonly<MinesweeperConfig> {
-  const params = debugParams();
-  const defaults = DEFAULT_MINESWEEPER_CONFIG;
-  const safeFirst = (params.get('safeFirst') ?? '').trim().toLowerCase();
-  try {
-    return validateConfig({
-      rows:
-        resolveDebugInt(params.get('rows'), MIN_ROWS, MAX_ROWS) ?? defaults.rows,
-      cols:
-        resolveDebugInt(params.get('cols'), MIN_COLS, MAX_COLS) ?? defaults.cols,
-      mines:
-        resolveDebugInt(params.get('mineCount'), 1, MAX_ROWS * MAX_COLS - 1) ??
-        defaults.mines,
-      firstClickSafe: safeFirst !== '0' && safeFirst !== 'false',
-    });
-  } catch {
-    return defaults;
-  }
-}
-
-/**
  * Parse a fixed mine layout, e.g. `mines=0,0;0,1;...`, against the current
  * board. Invalid or incomplete layouts are ignored instead of surfacing a
  * debug-only crash to the player.
@@ -293,34 +247,6 @@ function parseDebugMines(
     cells.push({ row, col });
   }
   return cells.length === config.mines ? cells : undefined;
-}
-
-/**
- * Resolve the board a challenge start asks for, or `null` when the mount did
- * not come from a challenge link.
- *
- * An exact board goes through the engine's own `validateConfig`, the same
- * boundary the difficulty form and the debug query use, so the view never
- * grows a second set of bounds or mine-count rules. A difficulty tier maps
- * onto the existing preset instead of defining a parallel board. The challenge
- * link codec has already validated both forms, so a rejection here is a
- * programming error rather than a bad link.
- */
-
-/** Build the engine for one round from the already-resolved seed. */
-function createRoundEngine(
-  config: Readonly<MinesweeperConfig>,
-  start: GameStart | undefined,
-  seed: number,
-): MinesweeperEngine {
-  return new MinesweeperEngine({
-    config,
-    rng: createSeededRng(seed),
-    initialMines:
-      start === undefined && debugEnabled()
-        ? parseDebugMines(debugParams().get('mines'), config)
-        : undefined,
-  });
 }
 
 /**
@@ -360,25 +286,6 @@ interface MinesweeperRunState {
   readonly engine: MinesweeperSavedState;
 }
 
-/**
- * Validate an untrusted `minesweeper.run` state. Only an unfinished (playing)
- * round is resumable; a finished or pre-reveal state self-heals like corrupt
- * data instead of reopening a stale prompt.
- */
-function parseMinesweeperRunState(value: unknown): MinesweeperRunState | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-  const { seed, engine } = value;
-  if (typeof seed !== 'number' || (seed >>> 0) !== seed) {
-    return null;
-  }
-  const saved = parseMinesweeperSavedState(engine);
-  return saved !== null && saved.status === 'playing'
-    ? { seed, engine: saved }
-    : null;
-}
-
 export async function mountMinesweeper(
   root: HTMLElement,
   services: GameServices,
@@ -403,7 +310,19 @@ export async function mountMinesweeper(
     services.storage,
     'minesweeper',
     start,
-    parseMinesweeperRunState,
+    (value) => {
+      if (!isRecord(value)) {
+        return null;
+      }
+      const { seed, engine } = value;
+      if (typeof seed !== 'number' || (seed >>> 0) !== seed) {
+        return null;
+      }
+      const saved = parseMinesweeperSavedState(engine);
+      return saved !== null && saved.status === 'playing'
+        ? { seed, engine: saved }
+        : null;
+    },
   );
   // A challenge start outranks the debug query and the default board, so a
   // shared link always opens the round it names.
@@ -412,11 +331,33 @@ export async function mountMinesweeper(
       ? null
       : 'board' in start.config
         ? validateConfig(start.config.board)
-        : getDifficulty(
-            DIFFICULTY_PRESETS[TIERS.indexOf(start.config.difficulty)]!.id,
-          );
-  const initialConfig =
-    startConfig ?? (debugEnabled() ? resolveDebugConfig() : DEFAULT_MINESWEEPER_CONFIG);
+        : DIFFICULTY_PRESETS[TIERS.indexOf(start.config.difficulty)]!;
+  let initialConfig: Readonly<MinesweeperConfig>;
+  if (startConfig) {
+    initialConfig = startConfig;
+  } else if (!debugEnabled()) {
+    initialConfig = DEFAULT_MINESWEEPER_CONFIG;
+  } else {
+    const params = debugParams();
+    const defaults = DEFAULT_MINESWEEPER_CONFIG;
+    const safeFirst = (params.get('safeFirst') ?? '').trim().toLowerCase();
+    try {
+      initialConfig = validateConfig({
+        rows:
+          resolveDebugInt(params.get('rows'), MIN_ROWS, MAX_ROWS) ??
+          defaults.rows,
+        cols:
+          resolveDebugInt(params.get('cols'), MIN_COLS, MAX_COLS) ??
+          defaults.cols,
+        mines:
+          resolveDebugInt(params.get('mineCount'), 1, MAX_ROWS * MAX_COLS - 1) ??
+          defaults.mines,
+        firstClickSafe: safeFirst !== '0' && safeFirst !== 'false',
+      });
+    } catch {
+      initialConfig = defaults;
+    }
+  }
   root.innerHTML = viewHtml(initialConfig);
   const byId = <T extends Element = HTMLElement>(
     id: string,
@@ -442,6 +383,13 @@ export async function mountMinesweeper(
   const statusElement = byId<HTMLElement>('status');
   const boardSummary = byId<HTMLElement>('board-summary');
   const announcer = byId<HTMLElement>('announcer');
+  const customForm = byId<HTMLFormElement>('custom-difficulty-form');
+  const customSubmit = byId<HTMLButtonElement>('custom-difficulty-submit');
+  const difficultyError = byId<HTMLElement>('difficulty-error');
+  const scoresEmpty = byId<HTMLElement>('scores-empty');
+  const scoresPresets = byId<HTMLElement>('scores-presets');
+  const scoresCustom = byId<HTMLElement>('scores-custom');
+  const scoresCustomList = byId<HTMLElement>('scores-custom-list');
   const controlsCard = query<HTMLElement>(root, '.minesweeper-panel .panel-card');
   const presetButtons = queryAll<HTMLButtonElement>(
     root,
@@ -450,22 +398,23 @@ export async function mountMinesweeper(
   const rowsInput = byId<HTMLInputElement>('custom-rows');
   const colsInput = byId<HTMLInputElement>('custom-cols');
   const minesInput = byId<HTMLInputElement>('custom-mines');
-  const customForm = byId<HTMLFormElement>('custom-difficulty-form');
-  const customSubmit = byId<HTMLButtonElement>('custom-difficulty-submit');
-  const difficultyError = byId<HTMLElement>('difficulty-error');
-  const scoresEmpty = byId<HTMLElement>('scores-empty');
-  const scoresPresets = byId<HTMLElement>('scores-presets');
-  const scoresCustom = byId<HTMLElement>('scores-custom');
-  const scoresCustomList = byId<HTMLElement>('scores-custom-list');
   const clearScoresButton = byId<HTMLButtonElement>('clear-scores-button');
   const presetScoreElements = DIFFICULTY_PRESETS.map((preset) => ({
     preset,
     element: byId(`score-${preset.id}-time`),
   }));
-  const scores = createMinesweeperScores(services.storage);
+  const scores = new MinesweeperScores(services.storage);
 
   const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);
   const listenerOptions = { signal: listenerSignal };
+  const on = <E extends Event>(
+    target: EventTarget,
+    type: string,
+    listener: (event: E) => void,
+    options: AddEventListenerOptions = listenerOptions,
+  ): void => {
+    target.addEventListener(type, listener as EventListener, options);
+  };
 
   let clock: number | null = null;
   let lastTickAt = 0;
@@ -485,7 +434,7 @@ export async function mountMinesweeper(
    * opening-seed helper draws a fresh random seed.
    */
   const debugSeed = debugEnabled()
-    ? resolveDebugSeed(debugParams().get('seed'))
+    ? resolveDebugSeedOrDefault(debugParams().get('seed'), MINESWEEPER_DEBUG_SEED)
     : undefined;
   /**
    * Seed that opens one round. A challenge start wins over the debug seam, so
@@ -659,7 +608,6 @@ export async function mountMinesweeper(
     const restored = MinesweeperEngine.restore(saved.engine);
     closeResumePrompt();
     if (restored === null) {
-      clearResume();
       restart();
       return;
     }
@@ -677,25 +625,7 @@ export async function mountMinesweeper(
       return;
     }
     closeResumePrompt();
-    clearResume();
     restart();
-  }
-
-
-  /**
-   * Mark the preset matching `currentConfig` as pressed (or none for a custom
-   * board) and keep the custom fields showing the active rows, columns and
-   * mines. A custom board equal to a preset therefore lights that preset up.
-   */
-  function syncDifficultyControls(): void {
-    syncDifficultySelector(
-      root,
-      findDifficultyForConfig(currentConfig),
-      '[data-testid="difficulty-presets"]',
-    );
-    rowsInput.value = String(currentConfig.rows);
-    colsInput.value = String(currentConfig.cols);
-    minesInput.value = String(currentConfig.mines);
   }
 
   /**
@@ -826,12 +756,27 @@ export async function mountMinesweeper(
     // settlement link records. A resumed round brings its already-restored
     // engine instead of building an empty one.
     engine =
-      options.engine ?? createRoundEngine(config, roundStart, roundSeed);
+      options.engine ??
+      new MinesweeperEngine({
+        config,
+        rng: createSeededRng(roundSeed),
+        initialMines:
+          roundStart === undefined && debugEnabled()
+            ? parseDebugMines(debugParams().get('mines'), config)
+            : undefined,
+      });
 
     setText(announcer, '');
     lastStatus = engine.currentStatus;
 
-    syncDifficultyControls();
+    syncDifficultySelector(
+      root,
+      findDifficultyForConfig(currentConfig),
+      '[data-testid="difficulty-presets"]',
+    );
+    rowsInput.value = String(currentConfig.rows);
+    colsInput.value = String(currentConfig.cols);
+    minesInput.value = String(currentConfig.mines);
     renderScores();
     sync();
 
@@ -1033,48 +978,28 @@ export async function mountMinesweeper(
     if (resumePending) {
       return;
     }
-    clearResume();
-    // A restart from another finger must not let a held cell's timer flag the
-    // fresh board a moment later. Restart keeps the board layout, but it
-    // cancels the gesture while the finger is down, so detach the token: a
-    // press from another finger before this one lifts must not drop it.
-    endTouchGesture(true, true);
     services.audio.unlock();
-    clearSettlementActions();
-    // Restart starts a new round. An ordinary round draws a fresh seed so the
-    // next settlement describes the restarted board; a debug or challenge
-    // opening keeps its pinned seed under the existing seam. A local rebuild
-    // has already dropped `roundStart`, so its restart draws a fresh seed too.
-    roundSeed = resolveOpeningSeed(roundStart, debugSeed);
-    engine = createRoundEngine(currentConfig, roundStart, roundSeed);
-    lastStatus = engine.currentStatus;
-    // Every new round keeps the same deterministic roving landing point,
-    // even though the rebuilt engine reuses the existing cell buttons.
-    rovingFocus.reset();
-    sync();
-    // A rejected custom board can leave a stale alert and field values while
-    // the active game still uses the previous config. Restarting is a fresh
-    // game action, so clear that transient error and show the active config.
-    setText(difficultyError, '');
-    difficultyError.hidden = true;
-    syncDifficultyControls();
-    renderScores();
+    // A restart is another attempt at the same board and challenge context; a
+    // new round draws a fresh seed for a local round and keeps a pinned debug
+    // or challenge seed. Rebuilding through `applyConfig` keeps the shared
+    // reset path in one place, and its detached touch token preserves gesture
+    // suppression across the rebuild.
+    applyConfig(currentConfig, undefined, true);
     announce(msg('restart'));
-    // The overlay hides with focus still inside it, so move focus back to a
-    // visible restart control once the new board is ready. On touch layouts the
-    // compact button next to the board is preferred even when the restart came
-    // from the sidebar button, which can sit below the phone fold; desktop
-    // hides the touch actions and keeps the sidebar button.
-    // Let focus scroll the target into view: a sidebar restart on a phone can
-    // leave the compact button above the fold, and a focused off-screen button
-    // would only look like the focus was lost.
+    // The overlay hides with focus still inside it (or the rebuilt board drops
+    // the focused cell), so move focus back to a visible restart control once
+    // the new board is ready. On touch layouts the compact button next to the
+    // board is preferred even when the restart came from the sidebar button,
+    // which can sit below the phone fold; desktop hides the touch actions and
+    // keeps the sidebar button. Let focus scroll the target into view.
     (mobileRestartButton.offsetParent !== null
       ? mobileRestartButton
       : restartButton
     ).focus();
   }
 
-  boardElement.addEventListener(
+  on<FocusEvent>(
+    boardElement,
     'focusin',
     (event) => {
       const cell = currentCell(event.target);
@@ -1083,7 +1008,6 @@ export async function mountMinesweeper(
       }
       rovingFocus.setCurrent(cell.row, cell.col);
     },
-    listenerOptions,
   );
 
   // Keyboard keys are owned only while focus is on a board cell. Other
@@ -1098,7 +1022,8 @@ export async function mountMinesweeper(
         : event.key.length === 1
           ? `Key${event.key.toUpperCase()}`
           : event.key);
-  root.addEventListener(
+  on<KeyboardEvent>(
+    root,
     'keydown',
     (event) => {
       if (
@@ -1140,10 +1065,10 @@ export async function mountMinesweeper(
         toggleFlag(cell.row, cell.col);
       }
     },
-    listenerOptions,
   );
 
-  boardElement.addEventListener(
+  on<PointerEvent>(
+    boardElement,
     'pointerdown',
     (event) => {
       if (resumePending) {
@@ -1200,10 +1125,10 @@ export async function mountMinesweeper(
       }, LONG_PRESS_MS);
       touchGesture = gesture;
     },
-    listenerOptions,
   );
 
-  boardElement.addEventListener(
+  on<PointerEvent>(
+    boardElement,
     'pointermove',
     (event) => {
       if (!touchGesture || touchGesture.pointerId !== event.pointerId) {
@@ -1218,10 +1143,10 @@ export async function mountMinesweeper(
         endTouchGesture(true);
       }
     },
-    listenerOptions,
   );
 
-  boardElement.addEventListener(
+  on<PointerEvent>(
+    boardElement,
     'pointerup',
     (event) => {
       if (touchGesture?.pointerId === event.pointerId) {
@@ -1229,10 +1154,10 @@ export async function mountMinesweeper(
         endTouchGesture(false);
       }
     },
-    listenerOptions,
   );
 
-  boardElement.addEventListener(
+  on<PointerEvent>(
+    boardElement,
     'pointercancel',
     (event) => {
       if (touchGesture?.pointerId === event.pointerId) {
@@ -1244,34 +1169,28 @@ export async function mountMinesweeper(
       // while another finger's pending release click keeps its suppression.
       clickSuppressor.clearPointer(event.pointerId);
     },
-    listenerOptions,
   );
   // A rebuild can remove the element that holds implicit touch capture, so the
   // terminal pointer event may never reach the board. Clear liveness at the
   // window level as a backstop; otherwise a detached token would stay pending
   // and its release click would no longer be swallowed.
   for (const type of ['pointerup', 'pointercancel'] as const) {
-    window.addEventListener(
-      type,
-      (event) => clickSuppressor.endPointer(event.pointerId),
-      listenerOptions,
+    on<PointerEvent>(window, type, (event) =>
+      clickSuppressor.endPointer(event.pointerId),
     );
   }
-  boardElement.addEventListener(
-    'pointerleave',
-    () => endTouchGesture(true),
-    listenerOptions,
-  );
+  on(boardElement, 'pointerleave', () => endTouchGesture(true));
 
   // Scrolling must cancel a pending flag even when the browser does not send
   // pointercancel (for example a programmatic scroll or a nested scroller).
-  window.addEventListener('scroll', () => endTouchGesture(true), {
+  on(window, 'scroll', () => endTouchGesture(true), {
     capture: true,
     passive: true,
     ...listenerOptions,
   });
 
-  boardElement.addEventListener(
+  on<MouseEvent>(
+    boardElement,
     'click',
     (event) => {
       // The shared suppressor matches a pending touch release click by its
@@ -1286,10 +1205,10 @@ export async function mountMinesweeper(
         reveal(cell.row, cell.col);
       }
     },
-    listenerOptions,
   );
 
-  boardElement.addEventListener(
+  on<PointerEvent>(
+    boardElement,
     'contextmenu',
     (event) => {
       const cell = currentCell(event.target);
@@ -1323,10 +1242,10 @@ export async function mountMinesweeper(
       }
       toggleFlag(cell.row, cell.col);
     },
-    listenerOptions,
   );
 
-  root.addEventListener(
+  on<MouseEvent>(
+    root,
     'click',
     (event) => {
       if (!(event.target instanceof Element)) {
@@ -1366,7 +1285,6 @@ export async function mountMinesweeper(
         announce('最高用时记录已清空');
       }
     },
-    listenerOptions,
   );
 
   customForm.addEventListener(
@@ -1394,23 +1312,15 @@ export async function mountMinesweeper(
     listenerOptions,
   );
 
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (document.hidden) {
-        persistRun(true);
-        stopClock();
-      } else if (!resumePending && engine.currentStatus === 'playing') {
-        startClock();
-      }
-    },
-    listenerOptions,
-  );
-  window.addEventListener(
-    'pagehide',
-    () => persistRun(true),
-    listenerOptions,
-  );
+  on(document, 'visibilitychange', () => {
+    if (document.hidden) {
+      persistRun(true);
+      stopClock();
+    } else if (!resumePending && engine.currentStatus === 'playing') {
+      startClock();
+    }
+  });
+  on(window, 'pagehide', () => persistRun(true));
 
   let destroyed = false;
 
