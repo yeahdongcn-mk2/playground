@@ -50,5 +50,10 @@ export class BudgetDocsWriterError extends Error {
  * Missing, duplicated or unparseable budget lines, a malformed baseline, or a
  * report without exactly one zhen-sha view chunk throw `BudgetDocsWriterError`
  * with `.path` naming the affected document.
+ *
+ * `input` is optional only so a missing call argument raises a path-named
+ * `BudgetDocsWriterError` instead of a `TypeError`; all four fields are still
+ * required for a usable plan.
  */
+export function planBudgetDocsWrites(): never;
 export function planBudgetDocsWrites(input: BudgetDocsWriteInput): BudgetDocsWritePlan;

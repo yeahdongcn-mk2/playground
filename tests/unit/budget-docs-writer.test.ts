@@ -481,6 +481,14 @@ describe('planBudgetDocsWrites malformed inputs', () => {
         }),
       FRAMEWORK_PATH,
     );
+    expectWriterError(
+      () =>
+        planBudgetDocsWrites({
+          ...valid,
+          framework: 42 as unknown as string,
+        }),
+      FRAMEWORK_PATH,
+    );
   });
 
   it('rejects a missing, duplicated or malformed framework current filename', () => {
@@ -510,6 +518,17 @@ describe('planBudgetDocsWrites malformed inputs', () => {
           framework: FRAMEWORK.replace(
             /当前文件名 `[^`]+`/,
             '当前文件名 `not-a-chunk.js`',
+          ),
+        }),
+      FRAMEWORK_PATH,
+    );
+    expectWriterError(
+      () =>
+        planBudgetDocsWrites({
+          ...valid,
+          framework: FRAMEWORK.replace(
+            /当前文件名 `[^`]+`/,
+            '当前文件名 `zhen-sha-view-a b.js`',
           ),
         }),
       FRAMEWORK_PATH,
@@ -589,7 +608,139 @@ describe('planBudgetDocsWrites malformed inputs', () => {
     );
   });
 
+  it('rejects chunk filenames the documents cannot round-trip', () => {
+    for (const file of [
+      'zhen-sha-view-a b.js',
+      'zhen-sha-view-a\tb.js',
+      'zhen-sha-view-a\nb.js',
+      'zhen-sha-view-a`b.js',
+    ]) {
+      const report: BudgetReport = {
+        ...CHANGED_REPORT,
+        zhenSha: {
+          chunks: [{ file, bytes: 51_000, gzipBytes: 17_000 }],
+          gzipBytes: 17_000,
+        },
+      };
+      const error = expectWriterError(
+        () => planBudgetDocsWrites({ ...valid, report }),
+        README_PATH,
+      );
+      expect(error.message).toContain('空白或反引号');
+    }
+  });
+
+  it('rejects malformed report structures with a path-named writer error', () => {
+    const withReport = (report: unknown) =>
+      planBudgetDocsWrites({ ...valid, report: report as BudgetReport });
+
+    expectWriterError(() => withReport(null), README_PATH);
+    expectWriterError(() => withReport(undefined), README_PATH);
+    expectWriterError(() => withReport([]), README_PATH);
+    expectWriterError(() => withReport('report'), README_PATH);
+    expectWriterError(
+      () => withReport({ ...CHANGED_REPORT, entry: null }),
+      README_PATH,
+    );
+    expectWriterError(
+      () => withReport({ ...CHANGED_REPORT, allJs: null }),
+      README_PATH,
+    );
+    expectWriterError(
+      () => withReport({ ...CHANGED_REPORT, zhenSha: null }),
+      README_PATH,
+    );
+    expectWriterError(
+      () =>
+        withReport({
+          ...CHANGED_REPORT,
+          zhenSha: { ...CHANGED_REPORT.zhenSha, chunks: null },
+        }),
+      README_PATH,
+    );
+    expectWriterError(
+      () =>
+        withReport({
+          ...CHANGED_REPORT,
+          zhenSha: { ...CHANGED_REPORT.zhenSha, chunks: 'zhen-sha-view-a.js' },
+        }),
+      README_PATH,
+    );
+    expectWriterError(
+      () =>
+        withReport({
+          ...CHANGED_REPORT,
+          zhenSha: { ...CHANGED_REPORT.zhenSha, chunks: [null] },
+        }),
+      README_PATH,
+    );
+    expectWriterError(
+      () =>
+        withReport({
+          ...CHANGED_REPORT,
+          zhenSha: {
+            ...CHANGED_REPORT.zhenSha,
+            chunks: [{ file: 123, bytes: 1, gzipBytes: 1 }],
+          },
+        }),
+      README_PATH,
+    );
+  });
+
+  it('rejects missing or non-number report fields with a path-named writer error', () => {
+    const cases: Array<{ label: string; report: unknown }> = [
+      {
+        label: 'entry.bytes',
+        report: {
+          ...CHANGED_REPORT,
+          entry: { ...CHANGED_REPORT.entry, bytes: undefined },
+        },
+      },
+      {
+        label: 'entry.gzipBytes',
+        report: {
+          ...CHANGED_REPORT,
+          entry: { ...CHANGED_REPORT.entry, gzipBytes: '30000' },
+        },
+      },
+      {
+        label: 'allJs.gzipBytes',
+        report: {
+          ...CHANGED_REPORT,
+          allJs: { ...CHANGED_REPORT.allJs, gzipBytes: null },
+        },
+      },
+      {
+        label: 'cssGzipBytes',
+        report: { ...CHANGED_REPORT, cssGzipBytes: undefined },
+      },
+      {
+        label: 'zhenSha.gzipBytes',
+        report: {
+          ...CHANGED_REPORT,
+          zhenSha: { ...CHANGED_REPORT.zhenSha, gzipBytes: -1 },
+        },
+      },
+      {
+        label: 'entry.bytes',
+        report: {
+          ...CHANGED_REPORT,
+          entry: { ...CHANGED_REPORT.entry, bytes: 1.5 },
+        },
+      },
+    ];
+
+    for (const { label, report } of cases) {
+      const error = expectWriterError(
+        () => planBudgetDocsWrites({ ...valid, report: report as BudgetReport }),
+        README_PATH,
+      );
+      expect(error.message).toContain(label);
+    }
+  });
+
   it('rejects non-object inputs and invalid report numbers', () => {
+    expectWriterError(() => planBudgetDocsWrites(), README_PATH);
     expectWriterError(
       () => planBudgetDocsWrites(null as unknown as Parameters<typeof planBudgetDocsWrites>[0]),
       README_PATH,

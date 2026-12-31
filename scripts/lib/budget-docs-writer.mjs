@@ -48,6 +48,22 @@ const FRAMEWORK_ZHEN_SHA =
   /zhen-sha-view-\*\.js\S* 要求合计 ≤([0-9]+(?:\.[0-9]+)? KB) gzip（当前约 ([0-9]+(?:\.[0-9]+)? KB) gzip）/d;
 const FRAMEWORK_CURRENT_FILE = /当前文件名 `([^`]+)`/d;
 
+/**
+ * Characters the two documents cannot round-trip in a chunk file name: README
+ * captures the name with `\S+`, and docs/framework.md writes it inside
+ * backticks. `ZHEN_SHA_VIEW_CHUNK` only carries the prefix/suffix contract, so
+ * reject whitespace and backticks on top of it before writing either document.
+ */
+const CHUNK_FILE_UNSAFE = /[\s`]/;
+
+function isDocumentSafeChunkFile(value) {
+  return (
+    typeof value === 'string' &&
+    ZHEN_SHA_VIEW_CHUNK.test(value) &&
+    !CHUNK_FILE_UNSAFE.test(value)
+  );
+}
+
 function describeValue(value) {
   if (value === undefined) return 'undefined';
   try {
@@ -216,9 +232,9 @@ function normalizeReport(report) {
     );
   }
   const chunk = requireObject(chunks[0], 'zhenSha.chunks[0]');
-  if (typeof chunk.file !== 'string' || !ZHEN_SHA_VIEW_CHUNK.test(chunk.file)) {
+  if (!isDocumentSafeChunkFile(chunk.file)) {
     throw new BudgetDocsWriterError(
-      `${README_PATH}: 预算报告 zhenSha.chunks[0].file 必须是 zhen-sha-view-*.js（实际：${describeValue(chunk.file)}）`,
+      `${README_PATH}: 预算报告 zhenSha.chunks[0].file 必须是 zhen-sha-view-*.js 且不含空白或反引号（实际：${describeValue(chunk.file)}）`,
       README_PATH,
     );
   }
@@ -303,12 +319,6 @@ function rewriteReadme(readme, report) {
     README_PATH,
     README_SECTION_LABEL,
   );
-  if (/Zhen Sha view JS:\s*$/.test(lines[zhenShaIndex].trim())) {
-    throw new BudgetDocsWriterError(
-      `${README_PATH}: ${README_SECTION_LABEL}的 Zhen Sha view JS 只支持单个 chunk 的一行输出，无法写回多 chunk 块`,
-      README_PATH,
-    );
-  }
   lines[zhenShaIndex] = replaceGroups(
     lines[zhenShaIndex],
     README_ZHEN_SHA,
@@ -393,9 +403,9 @@ function rewriteFramework(framework, report) {
     );
   }
   const documentedFile = fileMatch[1];
-  if (typeof documentedFile !== 'string' || !ZHEN_SHA_VIEW_CHUNK.test(documentedFile)) {
+  if (!isDocumentSafeChunkFile(documentedFile)) {
     throw new BudgetDocsWriterError(
-      `${FRAMEWORK_PATH}: 第 14 节当前文件名不是 zhen-sha-view-*.js（实际：${String(documentedFile)}）`,
+      `${FRAMEWORK_PATH}: 第 14 节当前文件名不是 zhen-sha-view-*.js 且不含空白或反引号（实际：${String(documentedFile)}）`,
       FRAMEWORK_PATH,
     );
   }
@@ -502,8 +512,18 @@ function rewriteBaseline(baselineText, baseline, report) {
  * unparseable budget lines, a malformed baseline, or a report that does not
  * carry exactly one zhen-sha view chunk.
  *
+ * `input` is optional only so a missing call argument raises a path-named
+ * `BudgetDocsWriterError` instead of a `TypeError`; all four fields are still
+ * required for a usable plan.
+ *
  * @param {{ readme: string, framework: string, baselineText: string, report: import('./budget.mjs').BudgetReport }} [input]
- * @returns {{ files: Array<{ path: string, after: string, changed: boolean }>, changedPaths: string[] }}
+ * @returns {{
+ *   readme: { path: string, after: string, changed: boolean },
+ *   framework: { path: string, after: string, changed: boolean },
+ *   baseline: { path: string, after: string, changed: boolean },
+ *   files: Array<{ path: string, after: string, changed: boolean }>,
+ *   changedPaths: string[],
+ * }}
  */
 export function planBudgetDocsWrites(input = {}) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
