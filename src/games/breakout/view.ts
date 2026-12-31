@@ -901,8 +901,6 @@ export async function mountBreakout(
     paused = false;
     services.audio.unlock();
     setText(announcer, announcerMessageFor('breakout', 'resume'));
-    services.audio.unlock();
-    services.audio.play('start');
     resumeAfterResumeChoice();
     sync();
   }

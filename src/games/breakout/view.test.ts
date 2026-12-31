@@ -5079,6 +5079,7 @@ describe('breakout keyboard contract', () => {
     const runtime = runtimeState.runtimes.at(-1);
     const config = runtimeState.configs.at(-1);
     sceneState.calls.length = 0;
+    clearPlayedEvents();
 
     sceneState.callbacks?.onPauseToggle?.();
     expect(gameRoot(root).dataset.status).toBe('paused');
@@ -5103,6 +5104,8 @@ describe('breakout keyboard contract', () => {
     expect(runtime?.resume.mock.calls.length).toBe(resumesBefore + 1);
     expect(sceneState.calls).toContain('setPaused:false');
     expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'resume'));
+    // Resuming only unlocks audio and announces; it must not replay start.
+    expect(playedEvents()).toEqual([]);
     expect(
       root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
     ).toBe(true);
