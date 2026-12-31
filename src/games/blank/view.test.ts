@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { Canvas2DConfig, Canvas2DImage } from '../../engine/canvas2d';
@@ -91,8 +91,8 @@ const sharedTemplateCalls = vi.hoisted(() => ({
   announcer: 0,
 }));
 
-vi.mock('../game-view-shared', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../game-view-shared')>();
+vi.mock('../game-view-templates', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-templates')>();
   return {
     ...actual,
     announcerHtml: () => {
@@ -550,7 +550,7 @@ describe('blank shared page template wiring', () => {
     ]) {
       expect(viewSource).toMatch(
         new RegExp(
-          `import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`,
+          `import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-templates';`,
         ),
       );
     }
@@ -565,6 +565,59 @@ describe('blank shared page template wiring', () => {
       '<p class="sr-only" data-testid="announcer"',
     ]) {
       expect(viewSource).not.toContain(removed);
+    }
+  });
+
+  it('keeps the settlement and report modules out of the blank static closure', () => {
+    const root = process.cwd();
+    const runtimeImport =
+      /\b(?:import|export)\s+(?!type\b)(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+    const stripComments = (source: string): string =>
+      source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    const entry = join(root, 'src', 'games', 'blank', 'view.ts');
+    const pending = [entry];
+    const visited = new Set<string>();
+    while (pending.length > 0) {
+      const file = pending.pop();
+      if (file === undefined || visited.has(file)) {
+        continue;
+      }
+      visited.add(file);
+      const source = stripComments(readFileSync(file, 'utf8'));
+      for (const match of source.matchAll(runtimeImport)) {
+        const specifier = match[1];
+        if (specifier === undefined || !specifier.startsWith('.')) {
+          continue;
+        }
+        const resolved = join(dirname(file), `${specifier}.ts`);
+        if (existsSync(resolved)) {
+          pending.push(resolved);
+        }
+      }
+    }
+    const reached = [...visited]
+      .map((file) => relative(root, file).split(sep).join('/'))
+      .sort();
+    expect(reached).toEqual(
+      expect.arrayContaining([
+        'src/games/blank/view.ts',
+        'src/games/game-view-templates.ts',
+        'src/games/view-runtime.ts',
+      ]),
+    );
+    expect(reached).not.toContain('src/games/game-view-shared.ts');
+    for (const forbidden of [
+      'src/games/achievement-settlement.ts',
+      'src/games/challenge-settlement.ts',
+      'src/games/report-record.ts',
+      'src/games/report-save-action.ts',
+      'src/games/report-summary.ts',
+      'src/share/achievements.ts',
+      'src/share/best-scores.ts',
+      'src/share/report-card.ts',
+      'src/share/run-save.ts',
+    ]) {
+      expect(reached, forbidden).not.toContain(forbidden);
     }
   });
 });
