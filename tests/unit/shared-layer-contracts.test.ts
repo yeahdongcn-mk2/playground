@@ -541,7 +541,7 @@ describe('shared helper reuse in the page and storage layers', () => {
     > = [
       [
         'src/app/achievements-page.ts',
-        ['GAME_TITLES', 'elementFromMarkup'],
+        ['GAME_TITLES', 'pageElement'],
         ['GAME_GROUP_TITLES'],
       ],
       ['src/app/daily-page.ts', ['GAME_TITLES'], ['GAME_TITLE_FALLBACK']],
@@ -550,7 +550,7 @@ describe('shared helper reuse in the page and storage layers', () => {
         ['GAME_TITLES', 'isCount'],
         ['BEST_SCORE_GAME_TITLES'],
       ],
-      ['src/app/report-page.ts', ['elementFromMarkup'], []],
+      ['src/app/report-page.ts', ['elementFromMarkup', 'pageElement'], []],
     ];
     for (const [path, imports, forbidden] of expectations) {
       const source = read(path);

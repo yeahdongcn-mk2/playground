@@ -9,6 +9,11 @@
  */
 import { query } from '../core/dom';
 import type { PwaUpdateController } from './pwa-update';
+import {
+  actionsMarkup,
+  buttonMarkup,
+  liveRegionMarkup,
+} from './page-shared';
 
 /** Runtime build / browser facts that gate the prompt. */
 export interface PwaUpdatePromptEnvironment {
@@ -58,11 +63,29 @@ export function createPwaUpdatePrompt(
   element.setAttribute('aria-label', '应用更新');
   element.hidden = true;
   element.innerHTML = `
-    <p class="pwa-update__text" data-testid="pwa-update-message" role="status" aria-live="polite"></p>
-    <div class="pwa-update__actions">
-      <button class="button button--primary pwa-update__apply" type="button" data-testid="pwa-update-apply">刷新升级</button>
-      <button class="button button--ghost pwa-update__dismiss" type="button" data-testid="pwa-update-dismiss">稍后</button>
-    </div>
+    ${liveRegionMarkup({
+      role: 'status',
+      className: 'pwa-update__text',
+      testId: 'pwa-update-message',
+      live: 'polite',
+    })}
+    ${actionsMarkup({
+      className: 'pwa-update__actions',
+      items: [
+        buttonMarkup({
+          content: '刷新升级',
+          variant: 'primary',
+          className: 'pwa-update__apply',
+          testId: 'pwa-update-apply',
+        }),
+        buttonMarkup({
+          content: '稍后',
+          variant: 'ghost',
+          className: 'pwa-update__dismiss',
+          testId: 'pwa-update-dismiss',
+        }),
+      ],
+    })}
   `;
   const message = query<HTMLElement>(element, '[data-testid="pwa-update-message"]');
   const applyButton = query<HTMLButtonElement>(element, '[data-testid="pwa-update-apply"]');

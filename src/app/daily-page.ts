@@ -46,7 +46,9 @@ import {
   actionsMarkup,
   buttonMarkup,
   canvasTextAlternative,
-  formatNumber,
+  homeButtonMarkup,
+  pageElement,
+  reportNumberParts,
   requireDocument,
   resultLabel,
 } from './page-shared';
@@ -54,6 +56,14 @@ import './daily-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link DAILY_PAGE_TITLE}. */
 export const DAILY_PAGE_TITLE = '每日一局';
+
+/** Header copy shared by all three render states. */
+const DAILY_HEADER = {
+  kicker: 'DAILY · 每日一局',
+  title: DAILY_PAGE_TITLE,
+  intro:
+    '每天一款游戏，打一局就算打卡。今天的轮换由日期决定，成绩只保存在本机。',
+};
 
 /** Options for {@link renderDailyPage}; every dependency can be injected. */
 interface DailyPageOptions {
@@ -144,15 +154,13 @@ function streakText(streak: number): string {
 
 /** Visible result and numbers for the saved card, escaped for a template. */
 function scoreMarkup(card: ReportCard): string {
-  const secondary = Array.isArray(card.secondaryNumbers)
-    ? card.secondaryNumbers
-    : [];
+  const numbers = reportNumberParts(card);
   const secondaryMarkup =
-    secondary.length === 0
+    numbers.secondary.length === 0
       ? ''
       : `<div class="daily-page__number">
           <dt>附加数字</dt>
-          <dd>${secondary.map((value) => escapeHtml(formatNumber(value))).join('、')}</dd>
+          <dd>${numbers.secondary.map(escapeHtml).join('、')}</dd>
         </div>`;
 
   return `
@@ -162,7 +170,7 @@ function scoreMarkup(card: ReportCard): string {
     <dl class="daily-page__numbers" data-testid="daily-numbers">
       <div class="daily-page__number">
         <dt>主数字</dt>
-        <dd>${escapeHtml(formatNumber(card.primaryNumber))}</dd>
+        <dd>${escapeHtml(numbers.primary)}</dd>
       </div>
       ${secondaryMarkup}
       <div class="daily-page__number">
@@ -196,16 +204,6 @@ function buildChallengeHref(
   } catch {
     return null;
   }
-}
-
-function headerMarkup(): string {
-  return `
-    <header class="daily-page__header">
-      <p class="panel-kicker">DAILY · 每日一局</p>
-      <h1 id="daily-title">${escapeHtml(DAILY_PAGE_TITLE)}</h1>
-      <p class="daily-page__intro">每天一款游戏，打一局就算打卡。今天的轮换由日期决定，成绩只保存在本机。</p>
-    </header>
-  `;
 }
 
 function todayMarkup(
@@ -249,17 +247,12 @@ function unplayedMarkup(state: DailyUnplayedState): string {
               href: state.startHref,
               testId: 'daily-start',
             }),
-            buttonMarkup({
-              content: '返回大厅',
-              variant: 'ghost',
-              href: '#/',
-              testId: 'daily-home',
-            }),
+            homeButtonMarkup({ testId: 'daily-home' }),
           ],
         })}
       </div>
   `;
-  return `${headerMarkup()}${todayMarkup(state, status)}`;
+  return todayMarkup(state, status);
 }
 
 function playedMarkup(state: DailyPlayedState): string {
@@ -289,45 +282,25 @@ function playedMarkup(state: DailyPlayedState): string {
           className: 'daily-page__actions',
           items: [
             challenge,
-            buttonMarkup({
-              content: '返回大厅',
-              variant: 'ghost',
-              href: '#/',
-              testId: 'daily-home',
-            }),
+            homeButtonMarkup({ testId: 'daily-home' }),
           ],
         })}
       </div>
   `;
-  return `${headerMarkup()}${todayMarkup(state, status)}`;
+  return todayMarkup(state, status);
 }
 
 function invalidMarkup(state: DailyInvalidState): string {
   // The shared emptyMarkup always wraps its actions in another container,
   // which would change this state's existing DOM. Keep the existing empty
-  // shell and build only its hand-written home control with buttonMarkup.
+  // shell and build only its hand-written home control with the shared helper.
   return `
-    ${headerMarkup()}
     <div class="daily-page__empty" data-testid="daily-invalid" role="status">
       <p class="daily-page__empty-title">今天的日期不可用</p>
       <p class="daily-page__empty-text">${escapeHtml(state.message)}</p>
-      ${buttonMarkup({
-        content: '返回大厅',
-        variant: 'ghost',
-        href: '#/',
-        testId: 'daily-home',
-      })}
+      ${homeButtonMarkup({ testId: 'daily-home' })}
     </div>
   `;
-}
-
-function buildElement(doc: Document, markup: string): HTMLElement {
-  const section = doc.createElement('section');
-  section.className = 'daily-page';
-  section.setAttribute('aria-labelledby', 'daily-title');
-  section.setAttribute('data-testid', 'daily-page');
-  section.innerHTML = markup;
-  return section;
 }
 
 /**
@@ -400,7 +373,14 @@ export function renderDailyPage(
       message: plan.message,
     };
     return {
-      element: buildElement(doc, invalidMarkup(state)),
+      element: pageElement(
+        doc,
+        'daily-page',
+        'daily-title',
+        DAILY_HEADER,
+        invalidMarkup(state),
+        'daily-page',
+      ),
       title: DAILY_PAGE_TITLE,
       state,
       canvas: null,
@@ -421,7 +401,14 @@ export function renderDailyPage(
       startHref: dailyStartHref(plan.gameId, plan.date),
     };
     return {
-      element: buildElement(doc, unplayedMarkup(state)),
+      element: pageElement(
+        doc,
+        'daily-page',
+        'daily-title',
+        DAILY_HEADER,
+        unplayedMarkup(state),
+        'daily-page',
+      ),
       title: DAILY_PAGE_TITLE,
       state,
       canvas: null,
@@ -437,7 +424,14 @@ export function renderDailyPage(
     streak,
     challengeHref: buildChallengeHref(plan, entry.card),
   };
-  const element = buildElement(doc, playedMarkup(state));
+  const element = pageElement(
+    doc,
+    'daily-page',
+    'daily-title',
+    DAILY_HEADER,
+    playedMarkup(state),
+    'daily-page',
+  );
   return {
     element,
     title: DAILY_PAGE_TITLE,

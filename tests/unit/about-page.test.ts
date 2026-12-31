@@ -212,8 +212,8 @@ describe('about page', () => {
     for (const helper of [
       'requireDocument',
       'cardMarkup',
-      'buttonMarkup',
-      'elementFromMarkup',
+      'homeButtonMarkup',
+      'pageElement',
     ]) {
       expect(
         PAGE_SOURCE,

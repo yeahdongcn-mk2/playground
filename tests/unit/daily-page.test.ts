@@ -585,7 +585,9 @@ describe('daily page source constraints', () => {
     const imports = sharedPageImports(source);
     for (const helper of [
       'requireDocument',
-      'formatNumber',
+      'reportNumberParts',
+      'pageElement',
+      'homeButtonMarkup',
       'resultLabel',
       'canvasTextAlternative',
       'actionsMarkup',
@@ -612,6 +614,9 @@ describe('daily page source constraints', () => {
     expect(source).not.toMatch(/<a\s/);
     expect(
       (source.match(/\bbuttonMarkup\s*\(/g) ?? []).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      (source.match(/\bhomeButtonMarkup\s*\(/g) ?? []).length,
     ).toBeGreaterThanOrEqual(3);
   });
 

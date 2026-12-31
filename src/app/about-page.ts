@@ -21,16 +21,25 @@
 
 import { escapeHtml } from '../core/dom';
 import {
-  buttonMarkup,
   cardMarkup,
-  elementFromMarkup,
   FRAMEWORK_DOC_URL,
+  homeButtonMarkup,
+  pageElement,
   requireDocument,
 } from './page-shared';
 import './about-page.css';
 
 /** Page heading; the shell appends its own `· Playground Arcade` suffix. */
 export const ABOUT_PAGE_TITLE = '这个街机厅是怎么造的';
+
+/** Page header copy. */
+const ABOUT_HEADER = {
+  kicker: 'ABOUT · 关于',
+  title: ABOUT_PAGE_TITLE,
+  introClassName: 'about-page__lede',
+  intro:
+    '六款游戏共用同一套路由、加载态、存储与音效外壳，引擎只在进入对应游戏时按需加载；这里说明外壳替游戏做了什么，以及怎样把下一款游戏接进来。',
+};
 
 /**
  * The six things the shared framework provides.
@@ -143,23 +152,12 @@ function nextGamePlaceholderMarkup(): string {
  */
 export function renderAboutPage(): RenderedAboutPage {
   const doc = requireDocument(undefined, '关于页');
-  const section = elementFromMarkup(
+  const section = pageElement(
     doc,
-    cardMarkup({
-      tag: 'section',
-      className: 'about-page',
-      testId: 'about-page',
-      ariaLabelledBy: 'about-title',
-      content: `
-    <header class="about-page__header">
-      <p class="panel-kicker">ABOUT · 关于</p>
-      <h1 id="about-title">${escapeHtml(ABOUT_PAGE_TITLE)}</h1>
-      <p class="about-page__lede">
-        六款游戏共用同一套路由、加载态、存储与音效外壳，引擎只在进入对应游戏时按需加载；
-        这里说明外壳替游戏做了什么，以及怎样把下一款游戏接进来。
-      </p>
-    </header>
-
+    'about-page',
+    'about-title',
+    ABOUT_HEADER,
+    `
     <section class="section" id="about-features" data-testid="about-features"
       aria-labelledby="about-features-title">
       <div class="section-heading">
@@ -215,16 +213,13 @@ npm run build</code></pre>
     </section>
 
     <footer class="about-page__footer">
-      ${buttonMarkup({
-        content: '返回大厅',
-        className: 'about-page__home',
-        href: '#/',
+      ${homeButtonMarkup({
         testId: 'about-home',
+        className: 'about-page__home',
       })}
     </footer>
   `,
-    }),
-    '关于页页面模板为空',
+    'about-page',
   );
 
   return { element: section, title: ABOUT_PAGE_TITLE };
