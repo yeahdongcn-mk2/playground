@@ -698,7 +698,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 ### CI 检查顺序
 
-`verify` job 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium、WebKit 与系统依赖，不再在运行时安装浏览器），按以下顺序执行，任一步失败立即中止，`timeout-minutes` 为 45。工作流在 push 到 `main` 与 `pull_request` 时触发；`pull_request` 显式监听 `opened`、`synchronize`、`reopened`、`edited`，其中 `edited` 让只更新 PR 描述（不推送提交）也能重新执行 `verify`。PR 证据门禁 `pr-evidence-links` 是独立的 `pull_request` 专用 job，不在 `verify` 的编号列表内，也不与 `verify` 互相设置 `needs` 依赖：它失败不会短路 `verify` 的 typecheck、lint、单测、构建与后续门禁，但整个 workflow 仍会因该 job 失败而失败（不设 `continue-on-error`）：
+`verify` job 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium、WebKit 与系统依赖，不再在运行时安装浏览器），按以下顺序执行，`timeout-minutes` 为 45；`Unit tests` 失败不会短路其后的独立门禁：后续门禁仍继续执行并各自汇报结果，整个 workflow 仍因 `Unit tests` 失败而失败。工作流在 push 到 `main` 与 `pull_request` 时触发；`pull_request` 显式监听 `opened`、`synchronize`、`reopened`、`edited`，其中 `edited` 让只更新 PR 描述（不推送提交）也能重新执行 `verify`。PR 证据门禁 `pr-evidence-links` 是独立的 `pull_request` 专用 job，不在 `verify` 的编号列表内，也不与 `verify` 互相设置 `needs` 依赖：它失败不会短路 `verify` 的 typecheck、lint、单测、构建与后续门禁，但整个 workflow 仍会因该 job 失败而失败（不设 `continue-on-error`）：
 
 1. `Run pre-commit checks`
 2. `Typecheck`

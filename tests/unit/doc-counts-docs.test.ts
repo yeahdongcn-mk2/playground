@@ -124,6 +124,18 @@ describe('doc test count documentation', () => {
     expect(ciSection).not.toContain('CI 不会提交或更新基线');
   });
 
+  it('documents that a Unit tests failure does not short-circuit the later verify gates', () => {
+    const ciSection = readmeCiSection();
+
+    // Issue #2279: Unit tests failure must not hide the results of the later
+    // independent gates; each still runs and reports, while the workflow as a
+    // whole still fails because Unit tests failed.
+    expect(ciSection).not.toContain('任一步失败立即中止');
+    expect(ciSection).toContain('`Unit tests` 失败不会短路其后的独立门禁');
+    expect(ciSection).toContain('后续门禁仍继续执行并各自汇报结果');
+    expect(ciSection).toContain('整个 workflow 仍因 `Unit tests` 失败而失败');
+  });
+
   it('keeps the README verification paragraph narrow about who skips the commit', () => {
     const verification = section(README, '## 验证', '\n## ');
 
