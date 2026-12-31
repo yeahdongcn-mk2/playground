@@ -25,10 +25,10 @@ export const waitForReady = (
   signal: AbortSignal,
 ): Promise<void> =>
   new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      return reject(abortError());
-    }
     const onAbort = (): void => reject(abortError());
+    if (signal.aborted) {
+      return onAbort();
+    }
     signal.addEventListener('abort', onAbort, { once: true });
     ready
       .finally(() => signal.removeEventListener('abort', onAbort))
@@ -124,8 +124,10 @@ export const nextSeed = (): number =>
  * window: assigning `api.__playground` exposes it to tests, and deleting the
  * property removes only this seam.
  */
-export const debugWindow = <TApi>(): { __playground?: TApi } =>
-  window as unknown as { __playground?: TApi };
+type DebugWindow<TApi> = { __playground?: TApi };
+
+export const debugWindow = <TApi>(): DebugWindow<TApi> =>
+  window as unknown as DebugWindow<TApi>;
 
 /**
  * Install one view's debug API on the shared `window.__playground` seam and
@@ -138,7 +140,7 @@ export const debugWindow = <TApi>(): { __playground?: TApi } =>
  * lifecycle.
  */
 export const installDebugApi = <TApi>(api: TApi): (() => void) => {
-  const seam = debugWindow<TApi>();
+  const seam = window as unknown as DebugWindow<TApi>;
   seam.__playground = api;
   let installed = true;
   return () => {
