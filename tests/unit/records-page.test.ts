@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { importsFrom } from './import-helpers';
 import {
   RECORDS_PAGE_TITLE,
   renderRecordsPage,
@@ -2425,17 +2426,13 @@ describe('records page lazy styles', () => {
 });
 
 describe('records page and save modules reuse page-shared helpers', () => {
-  /** The named bindings one source imports from its sibling shared module. */
-  function sharedImports(source: string, file: string): string {
-    const match =
-      /^import\s*\{([^}]*)\}\s*from '\.\/page-shared';/m.exec(source);
-    expect(match, `${file} must import from ./page-shared`).not.toBeNull();
-    return match?.[1] ?? '';
-  }
-
   it('renders the records page through the shared helpers without local copies', () => {
     const source = repositoryFile('src/app/records-page.ts');
-    const shared = sharedImports(source, 'records-page.ts');
+    const shared = importsFrom(source, './page-shared');
+    expect(
+      shared,
+      'records-page.ts must import from ./page-shared',
+    ).not.toHaveLength(0);
 
     for (const helper of [
       'actionsMarkup',
@@ -2454,9 +2451,7 @@ describe('records page and save modules reuse page-shared helpers', () => {
       'resultLabel',
       'sortedEntries',
     ]) {
-      expect(shared, `records-page.ts must import ${helper}`).toMatch(
-        new RegExp(`\\b${helper}\\b`),
-      );
+      expect(shared, `records-page.ts must import ${helper}`).toContain(helper);
       expect(
         source,
         `records-page.ts must call the shared ${helper}`,
@@ -2503,10 +2498,15 @@ describe('records page and save modules reuse page-shared helpers', () => {
   it('builds import and export failures with the shared constructor', () => {
     for (const file of ['src/app/save-import.ts', 'src/app/save-export.ts']) {
       const source = repositoryFile(file);
+      const shared = importsFrom(source, './page-shared');
       expect(
-        sharedImports(source, file),
+        shared,
+        `${file} must import from ./page-shared`,
+      ).not.toHaveLength(0);
+      expect(
+        shared,
         `${file} must reuse page-shared failure`,
-      ).toMatch(/\bfailure\b/);
+      ).toContain('failure');
       expect(source, `${file} must call the shared failure`).toMatch(
         /\bfailure\(/,
       );
