@@ -14,8 +14,8 @@
 
 | 阶段 | 提交 | 说明 |
 | --- | --- | --- |
-| Before | `e19ec7b47f88469db7aab93b812c864f5dc37e85` | 基线 `main`：应用不识别 `settings.textScale`，也不写 `html[data-text-scale]`，根字号保持 16px |
-| After | `525bf224e9fd32c3114a3c3f83a4cfb94effe3c3` | PR #2404 产品提交（产品树与 PR 当前 head 逐字节一致）：`data-text-scale="large"`，根字号 20px |
+| Before | `b17b972f05752a4572bf11b39e24e2a86b4a0b57` | 基线 `main`：应用不识别 `settings.textScale`，也不写 `html[data-text-scale]`，根字号保持 16px |
+| After | `45624272f47ddd4b59027a1e939e5d47c2d5f0a1` | PR #2404 分支 `agent/plan-2396-t0` 头：`data-text-scale="large"`，根字号 20px |
 
 ## 采集环境与场景
 

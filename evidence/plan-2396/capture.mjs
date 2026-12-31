@@ -3,17 +3,17 @@
  * Before / After evidence for PR #2404 (Issue #2396 t1): shared
  * `settings.textScale` contract with `html[data-text-scale]` root font sizes.
  *
- *   before: main e19ec7b4 — the app ignores `playground:v1:settings.textScale`
+ *   before: main b17b972f — the app ignores `playground:v1:settings.textScale`
  *           and never sets `html[data-text-scale]`, so the root stays 16px.
- *   after:  PR #2404 head 525bf224 — startup mirrors the effective tier onto
+ *   after:  PR #2404 head 45624272 — startup mirrors the effective tier onto
  *           `html[data-text-scale]` and `src/styles/app.css` maps `large` to a
  *           20px root font size; all rem-based text scales uniformly.
  *
  * Both fixed trees are prepared on the host from `git archive`:
  *
  *   mkdir -p .plan/plan-2396-before .plan/plan-2396-after
- *   git archive e19ec7b4 | tar -x -C .plan/plan-2396-before
- *   git archive 525bf224 | tar -x -C .plan/plan-2396-after
+ *   git archive b17b972f | tar -x -C .plan/plan-2396-before
+ *   git archive 45624272 | tar -x -C .plan/plan-2396-after
  *
  * Then run through the container entry:
  *
@@ -45,8 +45,8 @@ const SCRIPT_NAME = 'evidence/plan-2396/capture.mjs';
 const WORKDIR = resolve(SCRIPT_DIR, '..', '..');
 const BEFORE_ROOT = join(WORKDIR, '.plan', 'plan-2396-before');
 const AFTER_ROOT = join(WORKDIR, '.plan', 'plan-2396-after');
-const BEFORE_COMMIT = 'e19ec7b47f88469db7aab93b812c864f5dc37e85';
-const AFTER_COMMIT = '525bf224e9fd32c3114a3c3f83a4cfb94effe3c3';
+const BEFORE_COMMIT = 'b17b972f05752a4572bf11b39e24e2a86b4a0b57';
+const AFTER_COMMIT = '45624272f47ddd4b59027a1e939e5d47c2d5f0a1';
 const TEXT_SCALE_KEY = 'playground:v1:settings.textScale';
 const TEXT_SCALE_VALUE = 'large';
 const VIEWPORT = { width: 1440, height: 1000 };
@@ -256,7 +256,7 @@ async function main() {
       reducedMotion: 'reduce',
       before: {
         commit: BEFORE_COMMIT,
-        title: 'main e19ec7b4: no html[data-text-scale], 16px root',
+        title: 'main b17b972f: no html[data-text-scale], 16px root',
       },
       after: {
         commit: AFTER_COMMIT,

@@ -11,11 +11,11 @@
   "dpr": 1,
   "reducedMotion": "reduce",
   "before": {
-    "commit": "e19ec7b47f88469db7aab93b812c864f5dc37e85",
-    "title": "main e19ec7b4: no html[data-text-scale], 16px root"
+    "commit": "b17b972f05752a4572bf11b39e24e2a86b4a0b57",
+    "title": "main b17b972f: no html[data-text-scale], 16px root"
   },
   "after": {
-    "commit": "525bf224e9fd32c3114a3c3f83a4cfb94effe3c3",
+    "commit": "45624272f47ddd4b59027a1e939e5d47c2d5f0a1",
     "branch": "agent/plan-2396-t0 (PR #2404 product commit)",
     "title": "PR #2404: html[data-text-scale=\"large\"], 20px root"
   },
