@@ -84,28 +84,10 @@ const STATUS_LABELS: Readonly<Record<BreakoutStatus, string>> = {
   gameover: '已结束',
 };
 
-/**
- * Codes whose keycaps the control panel displays, in the established visual
- * order. Labels still come from the shared Breakout keyboard contract so the
- * panel cannot drift from `src/share/keyboard-controls.ts`. The shared table's
- * reserved up/down codes are intentionally not shown.
- */
-const BREAKOUT_PANEL_CODES = [
-  'ArrowLeft',
-  'ArrowRight',
-  'KeyA',
-  'KeyD',
-  'Space',
-  'Enter',
-  'KeyP',
-  'Escape',
-  'KeyR',
-] as const;
-
 /** Render one panel `<kbd>` from the shared Breakout keycap contract. */
 function breakoutKeycap(code: string): string {
-  const shared = keyboardKeycapsFor('breakout');
   const keycap = keyboardKeycapFor('breakout', code);
+  const shared = keyboardKeycapsFor('breakout');
   if (
     keycap === null ||
     !shared.some((entry) => entry.code === code && entry.keycap === keycap)
@@ -117,31 +99,12 @@ function breakoutKeycap(code: string): string {
 
 /** Build the operation panel from the shared Breakout keycap contract. */
 function breakoutControlsHtml(): string {
-  const shared = keyboardKeycapsFor('breakout');
-  for (const code of BREAKOUT_PANEL_CODES) {
-    if (!shared.some((entry) => entry.code === code)) {
-      throw new Error(`Missing shared Breakout keyboard control for "${code}".`);
-    }
-  }
-  return `<div>
-              <dt>
-                ${breakoutKeycap('ArrowLeft')}${breakoutKeycap('ArrowRight')}<span class="key-divider">/</span>${breakoutKeycap('KeyA')}${breakoutKeycap('KeyD')}
-              </dt>
-              <dd>移动挡板</dd>
-            </div>
-            <div><dt>${breakoutKeycap('Space')} / ${breakoutKeycap('Enter')}</dt><dd>发球 / 继续</dd></div>
-            <div><dt>${breakoutKeycap('KeyP')} / ${breakoutKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div>
-            <div><dt>${breakoutKeycap('KeyR')}</dt><dd>重新开始</dd></div>
-            <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
+  return `<div><dt>${breakoutKeycap('ArrowLeft')}${breakoutKeycap('ArrowRight')}<span class="key-divider">/</span>${breakoutKeycap('KeyA')}${breakoutKeycap('KeyD')}</dt><dd>移动挡板</dd></div><div><dt>${breakoutKeycap('Space')} / ${breakoutKeycap('Enter')}</dt><dd>发球 / 继续</dd></div><div><dt>${breakoutKeycap('KeyP')} / ${breakoutKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div><div><dt>${breakoutKeycap('KeyR')}</dt><dd>重新开始</dd></div><div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
 }
 
 /** Action buttons filling the shared overlay's action slot. */
 function breakoutOverlayActionsHtml(): string {
-  return `<button class="button button--primary" type="button" data-action="primary" disabled>
-                  开始游戏
-                </button>
-                <button class="button button--ghost" type="button" data-action="run-discard"
-                  data-testid="run-discard" hidden>重新开始</button>`;
+  return `<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button><button class="button button--ghost" type="button" data-action="run-discard" data-testid="run-discard" hidden>重新开始</button>`;
 }
 
 /**
@@ -168,60 +131,27 @@ function breakoutViewHtml(): string {
         { label: '最高分', value: '0', testId: 'best' },
       ],
     }),
-    contentHtml: `<div class="breakout-layout">
-      <div class="breakout-main">
-        <div class="breakout-stage" data-testid="breakout-stage">
-          <div class="breakout-board" data-testid="breakout-board"></div>
-          ${gameOverlayHtml({
+    contentHtml: `<div class="breakout-layout"><div class="breakout-main"><div class="breakout-stage" data-testid="breakout-stage"><div class="breakout-board" data-testid="breakout-board"></div>${gameOverlayHtml({
             prefix: 'breakout',
             kicker: 'LOADING',
             title: '正在准备球场',
             body: '引擎加载中，马上开始。',
             actionsHtml: breakoutOverlayActionsHtml(),
-          })}
-        </div>
-
-        <p class="breakout-touch-hint" data-testid="touch-hint">
-          在球场上拖动或按住左右两侧，挡板会跟着移动。
-        </p>
-      </div>
-
-      <aside class="breakout-panel" aria-label="操作与状态">
-        ${panelCardHtml({
+          })}</div><p class="breakout-touch-hint" data-testid="touch-hint">在球场上拖动或按住左右两侧，挡板会跟着移动。</p></div><aside class="breakout-panel" aria-label="操作与状态">${panelCardHtml({
           kicker: 'CONTROLS',
           title: '操作',
-          body: `<dl class="control-list">
-            ${breakoutControlsHtml()}
-          </dl>`,
-        })}
-
-        ${panelCardHtml({
+          body: `<dl class="control-list">${breakoutControlsHtml()}</dl>`,
+        })}${panelCardHtml({
           kicker: 'DIFFICULTY',
           title: '难度',
           className: 'breakout-difficulty',
           titleId: 'breakout-difficulty-title',
-          body: `<div class="breakout-difficulty-selector" data-testid="difficulty-selector"
-            role="group" aria-label="难度"></div>`,
-        })}
-
-        ${panelCardHtml({
+          body: `<div class="breakout-difficulty-selector" data-testid="difficulty-selector" role="group" aria-label="难度"></div>`,
+        })}${panelCardHtml({
           kicker: 'STATUS',
           title: '本局',
-          body: `<p class="breakout-row"><span>状态</span><strong data-testid="status">待开始</strong></p>
-          <p class="breakout-row"><span>球速</span><strong data-testid="speed">320</strong></p>
-          <p class="breakout-row"><span>剩余砖块</span><strong data-testid="bricks-left">0</strong></p>
-          <div class="panel-actions">
-            <button class="button button--ghost" type="button" data-action="restart"
-              data-testid="restart-button" disabled>重开</button>
-          </div>`,
-        })}
-
-        <p class="breakout-hint">
-          挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。
-        </p>
-        ${announcerHtml()}
-      </aside>
-    </div>`,
+          body: `<p class="breakout-row"><span>状态</span><strong data-testid="status">待开始</strong></p><p class="breakout-row"><span>球速</span><strong data-testid="speed">320</strong></p><p class="breakout-row"><span>剩余砖块</span><strong data-testid="bricks-left">0</strong></p><div class="panel-actions"><button class="button button--ghost" type="button" data-action="restart" data-testid="restart-button" disabled>重开</button></div>`,
+        })}<p class="breakout-hint">挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。</p>${announcerHtml()}</aside></div>`,
   });
 }
 
@@ -311,38 +241,11 @@ function engineConfig(
   );
   return {
     ...base,
-    ...(lives !== undefined ? { lives } : {}),
-    ...(speed !== undefined ? { ballSpeed: Math.min(speed, base.maxBallSpeed) } : {}),
-  };
-}
-
-/**
- * Engine options for one opening.
- *
- * The RNG comes from the already-resolved seed and the tuning comes from the
- * current difficulty tier; the debug seam's level, bricks and ball still
- * override the opening state.
- */
-function engineOptions(
-  seed: number,
-  difficulty: BreakoutDifficulty,
-  debug: URLSearchParams | null,
-): BreakoutEngineOptions {
-  const options: BreakoutEngineOptions = {
-    ...engineConfig(difficulty, debug),
-    rng: createSeededRng(seed),
-  };
-  if (!debug) {
-    return options;
-  }
-  const level = resolveDebugInt(debug.get('level'), 1, 99);
-  const bricks = parseDebugBricks(debug.get('bricks'));
-  const ball = parseDebugBall(debug.get('ball'));
-  return {
-    ...options,
-    ...(level === undefined ? {} : { initialLevel: level }),
-    ...(bricks ? { initialBricks: bricks } : {}),
-    ...(ball ? { initialBall: ball } : {}),
+    lives: lives ?? base.lives,
+    ballSpeed:
+      speed === undefined
+        ? base.ballSpeed
+        : Math.min(speed, base.maxBallSpeed),
   };
 }
 
@@ -351,15 +254,24 @@ function createEngine(
   difficulty: BreakoutDifficulty,
   debug: URLSearchParams | null,
 ): BreakoutEngine {
+  const base: BreakoutEngineOptions = {
+    ...engineConfig(difficulty, debug),
+    rng: createSeededRng(seed),
+  };
+  if (!debug) {
+    return new BreakoutEngine(base);
+  }
   try {
-    return new BreakoutEngine(engineOptions(seed, difficulty, debug));
+    return new BreakoutEngine({
+      ...base,
+      initialLevel: resolveDebugInt(debug.get('level'), 1, 99),
+      initialBricks: parseDebugBricks(debug.get('bricks')),
+      initialBall: parseDebugBall(debug.get('ball')),
+    });
   } catch {
     // Invalid debug-only state must never break the normal route, and the
     // recorded seed must still reproduce the opening at the current tier.
-    return new BreakoutEngine({
-      ...engineConfig(difficulty, debug),
-      rng: createSeededRng(seed),
-    });
+    return new BreakoutEngine(base);
   }
 }
 
@@ -461,11 +373,10 @@ export async function mountBreakout(
   }
   root.innerHTML = breakoutViewHtml();
 
-  const gameRoot = query<HTMLElement>(root, '[data-testid="breakout-game"]');
-  const difficultySelector = query<HTMLElement>(
-    root,
-    '[data-testid="difficulty-selector"]',
-  );
+  const byTestId = <T extends HTMLElement = HTMLElement>(testId: string): T =>
+    query<T>(root, `[data-testid="${testId}"]`);
+  const gameRoot = byTestId('breakout-game');
+  const difficultySelector = byTestId('difficulty-selector');
   difficultySelector.innerHTML = difficultyButtonsHtml(
     currentDifficulty,
     'button button--ghost breakout-difficulty__button',
@@ -474,27 +385,27 @@ export async function mountBreakout(
     difficultySelector,
     'button[data-difficulty]',
   );
-  const boardElement = query<HTMLElement>(root, '[data-testid="breakout-board"]');
-  const overlay = query<HTMLElement>(root, '[data-testid="overlay"]');
-  const overlayKicker = query<HTMLElement>(root, '[data-testid="overlay-kicker"]');
-  const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
-  const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
-  const overlayScore = query<HTMLElement>(root, '[data-testid="overlay-score"]');
-  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
+  const boardElement = byTestId('breakout-board');
+  const overlay = byTestId('overlay');
+  const overlayKicker = byTestId('overlay-kicker');
+  const overlayTitle = byTestId('overlay-title');
+  const overlayBody = byTestId('overlay-body');
+  const overlayScore = byTestId('overlay-score');
+  const overlayActions = byTestId('overlay-actions');
   const primaryButton = query<HTMLButtonElement>(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
   );
-  const discardButton = query<HTMLButtonElement>(root, '[data-testid="run-discard"]');
-  const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
-  const scoreElement = query<HTMLElement>(root, '[data-testid="score"]');
-  const livesElement = query<HTMLElement>(root, '[data-testid="lives"]');
-  const levelElement = query<HTMLElement>(root, '[data-testid="level"]');
-  const bestElement = query<HTMLElement>(root, '[data-testid="best"]');
-  const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
-  const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
-  const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
-  const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const discardButton = byTestId<HTMLButtonElement>('run-discard');
+  const restartButton = byTestId<HTMLButtonElement>('restart-button');
+  const scoreElement = byTestId('score');
+  const livesElement = byTestId('lives');
+  const levelElement = byTestId('level');
+  const bestElement = byTestId('best');
+  const statusElement = byTestId('status');
+  const speedElement = byTestId('speed');
+  const bricksLeftElement = byTestId('bricks-left');
+  const announcer = byTestId('announcer');
   const gamepadHintAnchor = query<HTMLElement>(root, '.breakout-hint');
 
   /**
@@ -1364,7 +1275,7 @@ export async function mountBreakout(
     activeRuntime.destroy();
   };
 
-  if (debugEnabled()) {
+  if (debug) {
     uninstallDebugApi = installDebugApi<BreakoutDebugApi>({
       gameId: 'breakout',
       // Expose the same live roundSeed the settlement link reads, so the debug

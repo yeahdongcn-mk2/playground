@@ -683,10 +683,8 @@ export class BreakoutEngine {
       ...parsed.config,
       rng,
       initialLevel: parsed.initialLevel,
-      ...(parsed.initialBricks === null
-        ? {}
-        : { initialBricks: parsed.initialBricks }),
-      ...(parsed.initialBall === null ? {} : { initialBall: parsed.initialBall }),
+      initialBricks: parsed.initialBricks ?? undefined,
+      initialBall: parsed.initialBall ?? undefined,
     });
     engine.bricks = parsed.bricks.map((brick) => ({ ...brick }));
     engine.ball = { ...parsed.ball };
@@ -1239,6 +1237,18 @@ function readSnapshotInitialBricks(
   return specs;
 }
 
+function readBallNumbers(
+  value: Readonly<Record<string, unknown>>,
+  label: string,
+): InitialBall {
+  return {
+    x: snapshotFinite(value.x, `${label}.x`),
+    y: snapshotFinite(value.y, `${label}.y`),
+    vx: snapshotFinite(value.vx, `${label}.vx`),
+    vy: snapshotFinite(value.vy, `${label}.vy`),
+  };
+}
+
 function readSnapshotInitialBall(value: unknown): InitialBall | null {
   if (value === null) {
     return null;
@@ -1246,12 +1256,7 @@ function readSnapshotInitialBall(value: unknown): InitialBall | null {
   if (!isRecord(value)) {
     throw invalidSnapshot('initialBall must be an object or null.');
   }
-  return {
-    x: snapshotFinite(value.x, 'initialBall.x'),
-    y: snapshotFinite(value.y, 'initialBall.y'),
-    vx: snapshotFinite(value.vx, 'initialBall.vx'),
-    vy: snapshotFinite(value.vy, 'initialBall.vy'),
-  };
+  return readBallNumbers(value, 'initialBall');
 }
 
 function readSnapshotBall(value: unknown): BreakoutBallState {
@@ -1261,13 +1266,7 @@ function readSnapshotBall(value: unknown): BreakoutBallState {
   if (typeof value.attached !== 'boolean') {
     throw invalidSnapshot('ball.attached must be a boolean.');
   }
-  return {
-    x: snapshotFinite(value.x, 'ball.x'),
-    y: snapshotFinite(value.y, 'ball.y'),
-    vx: snapshotFinite(value.vx, 'ball.vx'),
-    vy: snapshotFinite(value.vy, 'ball.vy'),
-    attached: value.attached,
-  };
+  return { ...readBallNumbers(value, 'ball'), attached: value.attached };
 }
 
 function parseBreakoutSnapshot(value: unknown): BreakoutEngineSnapshot {
@@ -1306,8 +1305,10 @@ function parseBreakoutSnapshot(value: unknown): BreakoutEngineSnapshot {
   if (ballSpeed !== ballSpeedForLevel(level, config)) {
     throw invalidSnapshot('ballSpeed does not match the level and config.');
   }
-  const status = value.status;
-  if (status !== 'ready' && status !== 'running' && status !== 'levelclear' && status !== 'gameover') {
+  const status = value.status as BreakoutStatus;
+  if (
+    !['ready', 'running', 'levelclear', 'gameover'].includes(status)
+  ) {
     throw invalidSnapshot('status is not a valid Breakout status.');
   }
   const accumulatorMs = snapshotFinite(value.accumulatorMs, 'accumulatorMs');
@@ -1315,9 +1316,7 @@ function parseBreakoutSnapshot(value: unknown): BreakoutEngineSnapshot {
     throw invalidSnapshot('accumulatorMs is outside the fixed-step range.');
   }
   if (
-    typeof value.rngState !== 'number' ||
-    !Number.isInteger(value.rngState) ||
-    value.rngState < 0 ||
+    !isIntegerAtLeast(value.rngState, 0) ||
     value.rngState > 0xffff_ffff
   ) {
     throw invalidSnapshot('rngState must be a uint32.');

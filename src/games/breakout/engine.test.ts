@@ -1337,6 +1337,27 @@ describe('BreakoutEngine snapshot and restore', () => {
     );
   });
 
+  it('restores a snapshot whose initialBricks and initialBall are both null', () => {
+    const original = makeEngine({ rng: createSeededRng(41) });
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.initialBricks).toBeNull();
+    expect(saved.initialBall).toBeNull();
+
+    const restored = BreakoutEngine.fromSnapshot(saved);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.snapshot().initialBricks).toBeNull();
+    expect(restored.snapshot().initialBall).toBeNull();
+
+    original.start();
+    restored.start();
+    expect(restored.update(25)).toEqual(original.update(25));
+    expect(restored.state).toEqual(original.state);
+    original.restart(13);
+    restored.restart(13);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+  });
+
   it('preserves levelclear and gameover snapshots', () => {
     const target = brickAt(createLevelBricks(1));
     const clearing = makeEngine({

@@ -7,6 +7,7 @@ import {
 import type {
   Canvas2DPoint,
   Canvas2DRuntime,
+  Canvas2DShapeStyle,
   Canvas2DSize,
 } from '../../engine/canvas2d';
 import type {
@@ -391,6 +392,20 @@ export class BreakoutScene {
     const width = this.size.width;
     const height = this.size.height;
     const radius = Math.min(20, view.width * 0.04);
+    const roundRect = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      r: number,
+      style: Canvas2DShapeStyle,
+    ): void => runtime.drawRoundedRect({ x, y, width: w, height: h }, r, style);
+    const circle = (
+      x: number,
+      y: number,
+      r: number,
+      style: Canvas2DShapeStyle,
+    ): void => runtime.drawCircle({ x, y, radius: r }, style);
 
     let shakeX = 0;
     let shakeY = 0;
@@ -404,18 +419,14 @@ export class BreakoutScene {
     const offsetY = view.offsetY + shakeY;
 
     runtime.clear(cssColor(COLORS.canvas, 1));
-    runtime.drawRoundedRect(
-      { x: offsetX, y: offsetY, width: view.width, height: view.height },
-      radius,
-      { fill: cssColor(COLORS.court, 1) },
-    );
+    roundRect(offsetX, offsetY, view.width, view.height, radius, {
+      fill: cssColor(COLORS.court, 1),
+    });
 
     // A soft top band makes the brick field read as the far wall of the court.
-    runtime.drawRoundedRect(
-      { x: offsetX, y: offsetY, width: view.width, height: view.height * 0.18 },
-      radius,
-      { fill: cssColor(COLORS.courtHighlight, 0.04) },
-    );
+    roundRect(offsetX, offsetY, view.width, view.height * 0.18, radius, {
+      fill: cssColor(COLORS.courtHighlight, 0.04),
+    });
 
     const scale = view.scale;
     for (const brick of state.bricks) {
@@ -426,23 +437,18 @@ export class BreakoutScene {
       const brickRadius = Math.min(6, brickHeight * 0.24);
       const color = BRICK_COLORS[brick.colorTier] ?? BRICK_COLORS[0];
 
-      runtime.drawRoundedRect(
-        { x, y, width: brickWidth, height: brickHeight },
-        brickRadius,
-        { fill: cssColor(color, 1) },
-      );
-      runtime.drawRoundedRect(
-        { x, y, width: brickWidth, height: brickHeight },
-        brickRadius,
-        { stroke: cssColor(COLORS.brickHighlight, 0.22), lineWidth: 1 },
-      );
-      runtime.drawRoundedRect(
-        {
-          x: x + brickWidth * 0.12,
-          y: y + brickHeight * 0.16,
-          width: brickWidth * 0.76,
-          height: Math.max(1, brickHeight * 0.1),
-        },
+      roundRect(x, y, brickWidth, brickHeight, brickRadius, {
+        fill: cssColor(color, 1),
+      });
+      roundRect(x, y, brickWidth, brickHeight, brickRadius, {
+        stroke: cssColor(COLORS.brickHighlight, 0.22),
+        lineWidth: 1,
+      });
+      roundRect(
+        x + brickWidth * 0.12,
+        y + brickHeight * 0.16,
+        brickWidth * 0.76,
+        Math.max(1, brickHeight * 0.1),
         brickRadius * 0.4,
         { fill: cssColor(COLORS.brickHighlight, 0.24) },
       );
@@ -455,33 +461,26 @@ export class BreakoutScene {
     const paddleHeight = paddle.height * scale;
     const paddleRadius = paddleHeight / 2;
 
-    runtime.drawRoundedRect(
-      {
-        x: paddleX - paddleHeight * 0.35,
-        y: paddleY - paddleHeight * 0.35,
-        width: paddleWidth + paddleHeight * 0.7,
-        height: paddleHeight * 1.7,
-      },
+    roundRect(
+      paddleX - paddleHeight * 0.35,
+      paddleY - paddleHeight * 0.35,
+      paddleWidth + paddleHeight * 0.7,
+      paddleHeight * 1.7,
       paddleRadius,
       { fill: cssColor(COLORS.paddle, 0.16) },
     );
-    runtime.drawRoundedRect(
-      { x: paddleX, y: paddleY, width: paddleWidth, height: paddleHeight },
-      paddleRadius,
-      { fill: cssColor(COLORS.paddle, 1) },
-    );
-    runtime.drawRoundedRect(
-      { x: paddleX, y: paddleY, width: paddleWidth, height: paddleHeight },
-      paddleRadius,
-      { stroke: cssColor(COLORS.paddleEdge, 0.9), lineWidth: 1 },
-    );
-    runtime.drawRoundedRect(
-      {
-        x: paddleX + paddleWidth * 0.08,
-        y: paddleY + paddleHeight * 0.14,
-        width: paddleWidth * 0.84,
-        height: Math.max(1, paddleHeight * 0.22),
-      },
+    roundRect(paddleX, paddleY, paddleWidth, paddleHeight, paddleRadius, {
+      fill: cssColor(COLORS.paddle, 1),
+    });
+    roundRect(paddleX, paddleY, paddleWidth, paddleHeight, paddleRadius, {
+      stroke: cssColor(COLORS.paddleEdge, 0.9),
+      lineWidth: 1,
+    });
+    roundRect(
+      paddleX + paddleWidth * 0.08,
+      paddleY + paddleHeight * 0.14,
+      paddleWidth * 0.84,
+      Math.max(1, paddleHeight * 0.22),
       paddleRadius * 0.5,
       { fill: cssColor(COLORS.paddleHighlight, 0.55) },
     );
@@ -491,28 +490,18 @@ export class BreakoutScene {
     const ballY = offsetY + ball.y * scale;
     const ballRadius = ball.radius * scale;
 
-    runtime.drawCircle(
-      { x: ballX, y: ballY, radius: ballRadius * 2.1 },
-      { fill: cssColor(COLORS.ballGlow, 0.18) },
-    );
-    runtime.drawCircle(
-      { x: ballX, y: ballY, radius: ballRadius },
-      { fill: cssColor(COLORS.ball, 1) },
-    );
-    runtime.drawCircle(
-      {
-        x: ballX + ballRadius * 0.2,
-        y: ballY + ballRadius * 0.2,
-        radius: ballRadius * 0.45,
-      },
-      { fill: cssColor(COLORS.ballGlow, 0.65) },
-    );
+    circle(ballX, ballY, ballRadius * 2.1, {
+      fill: cssColor(COLORS.ballGlow, 0.18),
+    });
+    circle(ballX, ballY, ballRadius, { fill: cssColor(COLORS.ball, 1) });
+    circle(ballX + ballRadius * 0.2, ballY + ballRadius * 0.2, ballRadius * 0.45, {
+      fill: cssColor(COLORS.ballGlow, 0.65),
+    });
 
-    runtime.drawRoundedRect(
-      { x: offsetX, y: offsetY, width: view.width, height: view.height },
-      radius,
-      { stroke: cssColor(COLORS.courtEdge, 0.9), lineWidth: 2 },
-    );
+    roundRect(offsetX, offsetY, view.width, view.height, radius, {
+      stroke: cssColor(COLORS.courtEdge, 0.9),
+      lineWidth: 2,
+    });
 
     if (!this.reduceMotion && this.now < this.flashUntil) {
       const alpha = Math.max(0, (this.flashUntil - this.now) / FEEDBACK_MS) * 0.35;

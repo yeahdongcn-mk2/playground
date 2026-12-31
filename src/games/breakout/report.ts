@@ -44,42 +44,6 @@ const REPORT_RESULTS: Readonly<
   gameover: 'lost',
 };
 
-/** The validated numbers the summary is built from. */
-interface SnapshotNumbers {
-  readonly score: number;
-  readonly level: number;
-  readonly lives: number;
-  readonly result: 'won' | 'lost' | 'ended';
-}
-
-/**
- * Validate the snapshot at runtime.
- *
- * Returns null when one of the numbers the summary needs is missing or
- * unusable. The fields not shown on the card (paddle, ball, bricks, speed) are
- * not required, so the adapter stays focused on the outcome it renders.
- */
-function readSnapshot(snapshot: unknown): SnapshotNumbers | null {
-  if (!isRecord(snapshot)) {
-    return null;
-  }
-
-  const { score, lives, level, status } = snapshot;
-  if (!isCount(score) || !isCount(lives) || !isCount(level, 1)) {
-    return null;
-  }
-  if (typeof status !== 'string' || !Object.hasOwn(REPORT_RESULTS, status)) {
-    return null;
-  }
-
-  return {
-    score,
-    level,
-    lives,
-    result: REPORT_RESULTS[status as BreakoutStatus],
-  };
-}
-
 /**
  * Project one Breakout final snapshot onto the shared report summary.
  *
@@ -93,17 +57,27 @@ export const toReportSummary: ReportSummaryAdapter<BreakoutSnapshot> = (
   timeLabel,
 ) => {
   try {
-    const numbers = readSnapshot(finalState);
-    if (numbers === null || !isTimeLabel(timeLabel)) {
+    if (!isRecord(finalState)) {
+      return reportSummaryPlaceholder();
+    }
+    const { score, lives, level, status } = finalState;
+    if (
+      !isCount(score) ||
+      !isCount(lives) ||
+      !isCount(level, 1) ||
+      typeof status !== 'string' ||
+      !Object.hasOwn(REPORT_RESULTS, status) ||
+      !isTimeLabel(timeLabel)
+    ) {
       return reportSummaryPlaceholder();
     }
 
     return {
       gameId: 'breakout',
       gameTitle: BREAKOUT_REPORT_TITLE,
-      result: numbers.result,
-      primaryNumber: numbers.score,
-      secondaryNumbers: [numbers.level, numbers.lives],
+      result: REPORT_RESULTS[status as BreakoutStatus],
+      primaryNumber: score,
+      secondaryNumbers: [level, lives],
       timeLabel: timeLabel.trim(),
       accent: BREAKOUT_REPORT_ACCENT,
     };
