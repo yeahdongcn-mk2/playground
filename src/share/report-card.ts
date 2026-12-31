@@ -5,9 +5,11 @@
  * the outcome, the headline number, up to three supporting numbers, a
  * caller-formatted time label and an accent colour. This module also owns the
  * shared summary game ids / placeholder and accent / time-label predicates so
- * every page and adapter reads one pure copy. It loads no other module and
- * never reaches for a clock, randomness, storage or the network, so the same
- * input always normalises to the same card.
+ * every page and adapter reads one pure copy. It also owns the shared decimal
+ * padding helpers used by the report-time label and daily date key, so both
+ * read one import-free copy. It loads no other module and never reaches for a
+ * clock, randomness, storage or the network, so the same input always
+ * normalises to the same card.
  *
  * Drawing and PNG encoding live in later modules; they consume this contract
  * and the option types below, including the injectable canvas factory that lets
@@ -210,6 +212,31 @@ export function isReportSummaryGameId(
     typeof value === 'string' &&
     (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(value)
   );
+}
+
+/** Zero-pad one non-negative integer to at least `width` decimal digits. */
+export function padDecimal(value: number, width: number): string {
+  return String(value).padStart(width, '0');
+}
+
+/**
+ * Join local calendar components as `YYYY-MM-DD` without validating them.
+ *
+ * Callers that must reject impossible dates validate the result with the
+ * strict date-key parser; this helper only owns the shared zero-padding and
+ * separator layout.
+ */
+export function formatDateKeyParts(
+  year: number,
+  month: number,
+  day: number,
+): string {
+  return `${padDecimal(year, 4)}-${padDecimal(month, 2)}-${padDecimal(day, 2)}`;
+}
+
+/** Join local clock components as `HH:mm` with shared zero-padding. */
+export function formatClockParts(hours: number, minutes: number): string {
+  return `${padDecimal(hours, 2)}:${padDecimal(minutes, 2)}`;
 }
 
 interface Assessment {

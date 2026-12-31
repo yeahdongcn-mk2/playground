@@ -20,7 +20,8 @@
  */
 
 import type { ChallengeStartConfig } from './challenge-link';
-import { formatDateKeyParts, parseDateKey } from './date-key';
+import { parseDateKey } from './date-key';
+import { formatDateKeyParts } from './report-card';
 import {
   REPORT_SUMMARY_GAME_IDS,
   isReportSummaryGameId,

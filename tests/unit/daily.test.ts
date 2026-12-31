@@ -568,7 +568,7 @@ describe('daily module purity', () => {
     expect(code).not.toMatch(/\bMath\s*\.\s*random\b/);
   });
 
-  it('imports only the challenge start type, shared date-key and report-summary order', () => {
+  it('imports only the challenge start type, shared date-key, report-card and report-summary order', () => {
     const imports = [
       ...source.matchAll(
         /^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm,
@@ -578,6 +578,7 @@ describe('daily module purity', () => {
     expect(imports).toEqual([
       './challenge-link',
       './date-key',
+      './report-card',
       './report-summary',
     ]);
   });
@@ -585,7 +586,7 @@ describe('daily module purity', () => {
   it('reuses the shared date-key parser without duplicating its logic', () => {
     expect(code).toContain(DAILY_EPOCH_DATE_KEY);
     expect(code).toMatch(
-      /import\s*\{[\s\S]*?\bparseDateKey\b[\s\S]*?\}\s*from\s*'\.\/date-key';/,
+      /import\s*\{\s*parseDateKey\s*\}\s*from\s*'\.\/date-key';/,
     );
     expect(code).not.toMatch(/\b(?:function|const)\s+parseDateKey\b/);
     for (const token of [

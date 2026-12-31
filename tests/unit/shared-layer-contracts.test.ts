@@ -10,15 +10,13 @@ import {
 } from '../../src/core/validation';
 import { findGame } from '../../src/games/registry';
 import {
-  isNonNegativeFinite as reportCardIsNonNegativeFinite,
-  isReportSummaryGameId,
-} from '../../src/share/report-card';
-import { isDailyGameId } from '../../src/share/daily';
-import {
   formatClockParts,
   formatDateKeyParts,
+  isNonNegativeFinite as reportCardIsNonNegativeFinite,
+  isReportSummaryGameId,
   padDecimal,
-} from '../../src/share/date-key';
+} from '../../src/share/report-card';
+import { isDailyGameId } from '../../src/share/daily';
 import { bytesToBase64Url } from '../../src/share/base64url';
 import { GAME_TITLES } from '../../src/share/game-titles';
 import {
@@ -653,10 +651,15 @@ describe('shared helper reuse in the page and storage layers', () => {
         ['formatDateKeyParts', 'formatClockParts'],
       ],
     ] as const) {
-      expect(source, `${path} should import from date-key`).toContain(
-        "from './date-key'",
-      );
       for (const helper of helpers) {
+        expect(
+          source,
+          `${path} should import ${helper} from report-card`,
+        ).toMatch(
+          new RegExp(
+            `import\\s*\\{[^}]*\\b${helper}\\b[^}]*\\}\\s*from\\s*'\\./report-card';`,
+          ),
+        );
         expect(source, `${path} should use ${helper}`).toContain(helper);
       }
       expect(source, `${path} should not pad date parts locally`).not.toContain(

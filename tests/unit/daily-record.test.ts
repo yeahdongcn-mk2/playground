@@ -252,9 +252,9 @@ describe('daily record storage contract', () => {
 
   it('accepts every game id a report card can carry', () => {
     const { records } = createRecords();
-    // Every real id must be accepted. The reverse direction (the module's copy
-    // may not carry an id the contract dropped) is pinned by the source-guard
-    // check below.
+    // Every real id must be accepted. The module reads the shared report-card
+    // predicates (pinned by the source-guard check below) instead of keeping a
+    // local id copy that could drift.
     const cardGameIds: readonly ReportCard['gameId'][] = [
       ...REPORT_CARD_KNOWN_GAME_IDS,
       REPORT_CARD_UNKNOWN_GAME_ID,

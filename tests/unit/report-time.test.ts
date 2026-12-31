@@ -55,12 +55,12 @@ describe('report time module purity', () => {
   /** Source with comments removed, so prose cannot satisfy a check either. */
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('imports only the shared date-key helpers and report-card contract', () => {
+  it('imports only the shared report-card contract', () => {
     const imports = [
       ...source.matchAll(/^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
     ].map((match) => match[1]);
 
-    expect(imports).toEqual(['./date-key', './report-card']);
+    expect(imports).toEqual(['./report-card']);
   });
 
   it('never reads a clock, storage, browser globals or the network', () => {

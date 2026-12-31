@@ -8,13 +8,16 @@
  *
  * Keeping this rule in its own module lets games that only need the label avoid
  * importing the PNG renderer or the save action. This module never reads a
- * clock, storage, browser globals or the network. Its only imports are the
- * pure shared date-key padding helpers and the read-only report-card contract
- * that owns the fallback label.
+ * clock, storage, browser globals or the network. Its only import is the
+ * read-only report-card contract, which also owns the shared padding helpers
+ * and the fallback label.
  */
 
-import { formatClockParts, formatDateKeyParts } from './date-key';
-import { REPORT_CARD_PLACEHOLDER } from './report-card';
+import {
+  REPORT_CARD_PLACEHOLDER,
+  formatClockParts,
+  formatDateKeyParts,
+} from './report-card';
 
 /**
  * Format one instant as a `YYYY-MM-DD HH:mm` local-time label.
