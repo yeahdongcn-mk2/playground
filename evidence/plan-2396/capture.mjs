@@ -260,7 +260,7 @@ async function main() {
       },
       after: {
         commit: AFTER_COMMIT,
-        branch: 'agent/plan-2396-t0 (PR #2404 head)',
+        branch: 'agent/plan-2396-t0 (PR #2404 product commit)',
         title: 'PR #2404: html[data-text-scale="large"], 20px root',
       },
       scenarios: SCENES.map((scene) => ({

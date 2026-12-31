@@ -16,7 +16,7 @@
   },
   "after": {
     "commit": "525bf224e9fd32c3114a3c3f83a4cfb94effe3c3",
-    "branch": "agent/plan-2396-t0 (PR #2404 head)",
+    "branch": "agent/plan-2396-t0 (PR #2404 product commit)",
     "title": "PR #2404: html[data-text-scale=\"large\"], 20px root"
   },
   "scenarios": [
