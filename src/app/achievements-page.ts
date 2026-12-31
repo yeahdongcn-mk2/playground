@@ -40,12 +40,13 @@ import {
   unlockedAchievementCount,
   type AchievementDefinition,
   type AchievementEvaluation,
-  type AchievementGameId,
   type AchievementProgress,
 } from '../share/achievements';
+import { GAME_TITLES } from '../share/game-titles';
 import {
   buttonMarkup,
   cardMarkup,
+  elementFromMarkup,
   listMarkup,
   requireDocument,
 } from './page-shared';
@@ -56,22 +57,6 @@ export const ACHIEVEMENTS_PAGE_TITLE = '成就墙';
 
 /** Short introduction shown under the summary on the wall. */
 const INTRO_TEXT = '每完成一局就离下一枚徽章更近，进度只保存在本机。';
-
-/**
- * Chinese group title for each tracked game.
- *
- * Kept local to the page: the group headings are a presentation choice, so the
- * shared achievement contract (`src/share/achievements.ts`) does not need to
- * grow another display field or change for this page.
- */
-const GAME_GROUP_TITLES: Readonly<Record<AchievementGameId, string>> = {
-  snake: '贪食蛇',
-  tetris: '俄罗斯方块',
-  '2048': '2048',
-  breakout: '打砖块',
-  minesweeper: '扫雷',
-  'zhen-sha': '镇煞',
-};
 
 /** Group title for the six aggregate badges. */
 const GLOBAL_GROUP_TITLE = '全局';
@@ -156,7 +141,7 @@ function badgeViews(progress: AchievementProgress): BadgeView[] {
 function badgeGroups(views: readonly BadgeView[]): BadgeGroup[] {
   const groups: BadgeGroup[] = ACHIEVEMENT_GAME_IDS.map((gameId) => ({
     key: gameId,
-    title: GAME_GROUP_TITLES[gameId],
+    title: GAME_TITLES[gameId],
     badges: views.filter((view) => view.definition.gameId === gameId),
   }));
   groups.push({
@@ -268,17 +253,6 @@ function groupMarkup(group: BadgeGroup, index: number): string {
   });
 }
 
-/** Parse one shared helper's markup into an element owned by `doc`. */
-function elementFromMarkup(doc: Document, markup: string): HTMLElement {
-  const wrapper = doc.createElement('div');
-  wrapper.innerHTML = markup;
-  const element = wrapper.firstElementChild;
-  if (element === null) {
-    throw new Error('成就墙页面模板为空');
-  }
-  return element as HTMLElement;
-}
-
 /**
  * Render the achievements wall into a detached element.
  *
@@ -326,6 +300,7 @@ export function renderAchievementsPage(
     </footer>
   `,
     }),
+    '成就墙页面模板为空',
   );
 
   return { element: section, title: ACHIEVEMENTS_PAGE_TITLE };

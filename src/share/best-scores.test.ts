@@ -4,10 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import * as bestScoresModule from '../../src/share/best-scores';
+import { recordBestScore } from '../../src/share/best-score-lock';
 import {
   BEST_SCORE_GAME_IDS,
   LEGACY_BEST_SCORE_KEYS,
   bestScoreStorageKey,
+  isBestScoreDifficulty,
+  isBestScoreGameId,
+  parseStoredScore,
   readBestScore,
   readBestScores,
   type BestScoreDifficulty,
@@ -65,6 +69,12 @@ class MemoryStore implements KeyValueStore {
     this.gets.length = 0;
     this.sets.length = 0;
     this.removes.length = 0;
+  }
+}
+
+class SilentDropStore extends MemoryStore {
+  override setItem(): void {
+    // Accepts the call but keeps the old stored value, like a lost write.
   }
 }
 
@@ -500,11 +510,14 @@ describe('read-only best-score contract', () => {
     expect(moduleExports.recordBestScore).toBeUndefined();
   });
 
-  it('exports only key helpers and read functions at runtime', () => {
+  it('exports key helpers, shared validation/parsing helpers and read functions at runtime', () => {
     expect(Object.keys(bestScoresModule).sort()).toEqual([
       'BEST_SCORE_GAME_IDS',
       'LEGACY_BEST_SCORE_KEYS',
       'bestScoreStorageKey',
+      'isBestScoreDifficulty',
+      'isBestScoreGameId',
+      'parseStoredScore',
       'readBestScore',
       'readBestScores',
     ]);
@@ -512,7 +525,7 @@ describe('read-only best-score contract', () => {
 });
 
 describe('best scores module purity', () => {
-  it('imports only the storage type and the shared difficulty tier constants and keeps canonical scores', () => {
+  it('imports only the storage type, shared validation guard and difficulty tier constants and keeps canonical scores', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
 
     expect(source).not.toMatch(/\b(?:window|document)\b/);
@@ -523,13 +536,18 @@ describe('best scores module purity', () => {
     const imports = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(['../core/storage', './difficulty']);
+    expect(imports).toEqual([
+      '../core/storage',
+      '../core/validation',
+      './difficulty',
+    ]);
     const importClauses = [
       ...source.matchAll(/import\s+([\s\S]*?)\s+from\s+['"]/g),
     ].map((match) => match[1] ?? '');
-    expect(importClauses).toHaveLength(2);
+    expect(importClauses).toHaveLength(3);
     expect((importClauses[0] ?? '').trim().startsWith('type ')).toBe(true);
-    expect(importClauses[1] ?? '').toContain('DIFFICULTY_TIERS');
+    expect(importClauses[1] ?? '').toContain('isCount');
+    expect(importClauses[2] ?? '').toContain('DIFFICULTY_TIERS');
 
     const literal = source.match(/const NON_NEGATIVE_INTEGER = \/(.+)\/;/);
     expect(literal).not.toBeNull();
@@ -541,6 +559,69 @@ describe('best scores module purity', () => {
     // readBestScore cannot distinguish it from null without checking the pattern.
     for (const invalid of ['00', '01', '007', '000', '']) {
       expect(canonical.test(invalid)).toBe(false);
+    }
+  });
+});
+
+describe('canonical best-score read-back in the lock writer', () => {
+  it('rejects a non-canonical stored score even when the write is dropped', async () => {
+    const store = new SilentDropStore();
+    store.seed([[namespacedKey('snake.best.easy'), '007']]);
+    const storage = new StorageService(store);
+
+    await expect(
+      recordBestScore(storage, 'snake', 'easy', 7, { locks: null }),
+    ).resolves.toBe(false);
+    expect(storage.getString('snake.best.easy', '')).toBe('007');
+
+    const canonical = newStorage();
+    canonical.store.seed([[namespacedKey('snake.best.easy'), '0']]);
+    await expect(
+      recordBestScore(canonical.storage, 'snake', 'easy', 10, {
+        locks: null,
+      }),
+    ).resolves.toBe(true);
+    expect(canonical.store.values.get(namespacedKey('snake.best.easy'))).toBe(
+      '10',
+    );
+  });
+});
+
+describe('shared best-score guards and canonical parser', () => {
+  it('accepts only the best-score game ids and difficulty tiers', () => {
+    for (const game of GAMES) {
+      expect(isBestScoreGameId(game), game).toBe(true);
+    }
+    for (const invalid of ['blank', 'chess', '', null, undefined, 1]) {
+      expect(isBestScoreGameId(invalid), String(invalid)).toBe(false);
+    }
+
+    for (const tier of TIERS) {
+      expect(isBestScoreDifficulty(tier), tier).toBe(true);
+    }
+    for (const invalid of ['easier', '', null, undefined, 0]) {
+      expect(isBestScoreDifficulty(invalid), String(invalid)).toBe(false);
+    }
+  });
+
+  it('parses only canonical non-negative safe integers', () => {
+    expect(parseStoredScore('0')).toBe(0);
+    expect(parseStoredScore('42')).toBe(42);
+    expect(parseStoredScore(String(Number.MAX_SAFE_INTEGER))).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+    for (const invalid of [
+      '',
+      '007',
+      '01',
+      '00',
+      '-1',
+      '1.5',
+      '9007199254740992',
+      ' 1',
+      '1 ',
+    ]) {
+      expect(parseStoredScore(invalid), invalid).toBeNull();
     }
   });
 });

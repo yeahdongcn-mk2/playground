@@ -7,12 +7,15 @@
  * result. The ghost is checked before it is drawn or replayed, so a truncated
  * link cannot schedule an input on a tick the engine cannot reach.
  *
- * The module is deliberately pure: it imports nothing, never reads a clock,
- * randomness, storage, the browser or the network, and validation returns a
- * stable error value instead of throwing. `validateGhostRun` also rebuilds the
- * run from its known fields, so unknown/extra properties never leak into a
- * replayed run and the accepted value is the one the caller can safely reuse.
+ * The module is deliberately pure: it imports only the pure shared validation
+ * helpers, never reads a clock, randomness, storage, the browser or the
+ * network, and validation returns a stable error value instead of throwing.
+ * `validateGhostRun` also rebuilds the run from its known fields, so
+ * unknown/extra properties never leak into a replayed run and the accepted
+ * value is the one the caller can safely reuse.
  */
+
+import { isCount, isRecord } from '../core/validation';
 
 /** Schema version written to and accepted from a ghost record. */
 export const GHOST_RUN_VERSION = 1;
@@ -134,17 +137,6 @@ function reject(
   return Object.freeze({ ok: false, code, message });
 }
 
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** A safe integer at or above zero; the shape every tick/count field needs. */
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
 /** True when `value` is one of the ghost's logical actions. */
 export function isGhostAction(value: unknown): value is GhostAction {
   return (
@@ -185,7 +177,7 @@ export function isStandardGhostOpening(value: unknown): value is number {
  * the same bad payload always produces the same code and message.
  */
 export function validateGhostRun(value: unknown): GhostValidation {
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return reject('not-object', '幽灵记录必须是对象');
   }
   if (value.version !== GHOST_RUN_VERSION) {
@@ -232,7 +224,7 @@ export function validateGhostRun(value: unknown): GhostValidation {
       return reject('inputs', '幽灵记录的 inputs 不能有空洞');
     }
     const rawInput: unknown = rawInputs[index];
-    if (!isPlainObject(rawInput)) {
+    if (!isRecord(rawInput)) {
       return reject('input', `幽灵记录 inputs[${index}] 必须是对象`);
     }
     const action = rawInput.action;
@@ -260,7 +252,7 @@ export function validateGhostRun(value: unknown): GhostValidation {
   }
 
   const rawResult = value.result;
-  if (!isPlainObject(rawResult)) {
+  if (!isRecord(rawResult)) {
     return reject('result', '幽灵记录的 result 必须是对象');
   }
   const status = rawResult.status;

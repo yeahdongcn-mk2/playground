@@ -183,7 +183,7 @@ const BEST_CONTRACT_FACTS = [
   '最高分的读取与写入归属该档',
   '不覆盖本地难度偏好',
   '玩家在对局中显式切档仍按共享难度契约写入偏好并切换到该档最高分',
-  '只导入 `StorageService` 类型与 `DIFFICULTY_TIERS`',
+  '只导入 `StorageService` 类型、`DIFFICULTY_TIERS` 与 `isCount`',
   '不读时钟、随机数、DOM、引擎或网络',
   '`src/share/best-scores.test.ts`',
   '写入语义由 `src/share/best-score-lock.test.ts` 覆盖',

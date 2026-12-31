@@ -231,7 +231,20 @@ describe('achievement catalogue', () => {
       [...SOURCE.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
         (match) => match[1],
       ),
-    ).toEqual(['../core/storage']);
+    ).toEqual(['../core/storage', '../core/validation', './game-titles']);
+  });
+
+  it('reuses the shared game title table and validation helpers', () => {
+    expect(SOURCE).toMatch(
+      /import\s*\{\s*GAME_TITLES\s*\}\s*from\s*'\.\/game-titles';/,
+    );
+    expect(SOURCE).toMatch(
+      /import\s*\{\s*isIntegerAtLeast\s*,\s*isRecord\s*\}\s*from\s*'\.\.\/core\/validation';/,
+    );
+    expect(SOURCE).not.toMatch(/const GAME_TITLES\b/);
+    expect(SOURCE).not.toMatch(
+      /\bfunction\s+(?:isCount|isIntegerAtLeast|isPlainObject)\b/,
+    );
   });
 });
 
@@ -326,6 +339,19 @@ describe('readAchievementProgress', () => {
     const progress = readAchievementProgress(serviceFor(store));
 
     expect(progress).toEqual(progressWith());
+    expect(store.values.has(KEY)).toBe(true);
+    expect(store.removals).toEqual([]);
+  });
+
+  it('keeps accepting whole counts above the safe-integer range', () => {
+    const store = createStore();
+    const huge = 9007199254740992; // 2 ** 53, a whole but unsafe integer
+    seed(store, { version: 1, plays: { snake: huge }, dailyDays: huge });
+
+    const progress = readAchievementProgress(serviceFor(store));
+
+    expect(progress.plays.snake).toBe(huge);
+    expect(progress.dailyDays).toBe(huge);
     expect(store.values.has(KEY)).toBe(true);
     expect(store.removals).toEqual([]);
   });

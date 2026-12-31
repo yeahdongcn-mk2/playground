@@ -67,15 +67,16 @@
 
 import { escapeHtml } from '../core/dom';
 import { createBrowserStorage, type StorageService } from '../core/storage';
+import { isCount } from '../core/validation';
 import {
   BEST_SCORE_GAME_IDS,
   readBestScores,
-  type BestScoreGameId,
 } from '../share/best-scores';
 import {
   DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
 } from '../share/difficulty';
+import { GAME_TITLES } from '../share/game-titles';
 import type { ReportCard } from '../share/report-card';
 import {
   createReportHistory,
@@ -123,19 +124,6 @@ export const RECORDS_PAGE_TITLE = '战绩册';
 
 /** Games that can render a report deep link (the blank example has no result). */
 const REPORTABLE_GAMES: ReadonlySet<string> = new Set(REPORT_SUMMARY_GAME_IDS);
-
-/**
- * Chinese display title for each game in the best-scores section.
- *
- * Kept local to the page like the achievements wall: this is a presentation
- * choice, so the shared best-score contract does not grow a display field.
- */
-const BEST_SCORE_GAME_TITLES: Readonly<Record<BestScoreGameId, string>> = {
-  snake: '贪食蛇',
-  tetris: '俄罗斯方块',
-  '2048': '2048',
-  breakout: '打砖块',
-};
 
 /**
  * Data seam the page needs; a real {@link ReportHistory} satisfies it.
@@ -505,9 +493,7 @@ function achievementsEntryMarkup(): string {
 
 /** Format one best score defensively as a non-negative integer. */
 function bestScoreText(value: unknown): string {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? `${value}`
-    : '0';
+  return isCount(value) ? `${value}` : '0';
 }
 
 /**
@@ -536,7 +522,7 @@ function bestScoresMarkup(storage: StorageService): string {
         });
       }).join('');
       return `<li class="records-page__best-game" data-testid="records-best-game-${gameId}">
-      <h3 class="records-page__best-game-title">${escapeHtml(BEST_SCORE_GAME_TITLES[gameId])}</h3>
+      <h3 class="records-page__best-game-title">${escapeHtml(GAME_TITLES[gameId])}</h3>
       <dl class="records-page__best-scores">${tiers}</dl>
     </li>`;
     },

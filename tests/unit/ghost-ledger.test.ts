@@ -813,15 +813,31 @@ describe('ghost ledger source boundaries', () => {
     '$1',
   );
 
-  it('imports only the shared storage service and the ghost contract', () => {
+  it('imports only the shared storage, validation, contract, envelope and UTF-8 helpers', () => {
     const specifiers = [...CODE.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)]
       .map((match) => match[1])
       .filter((value): value is string => value !== undefined)
       .sort();
 
-    expect(specifiers).toEqual(['../core/storage', '../core/validation', './ghost-contract']);
+    expect(specifiers).toEqual([
+      '../core/storage',
+      '../core/validation',
+      './ghost-contract',
+      './stored-entries',
+      './utf8',
+    ]);
     expect(CODE).not.toMatch(/\bimport\s*\(/);
     expect(CODE).not.toMatch(/\brequire\s*\(/);
+  });
+
+  it('reuses the shared envelope, dedup and UTF-8 helpers', () => {
+    expect(CODE).toContain('decodeStoredEnvelope(raw, GHOST_LEDGER_VERSION)');
+    expect(CODE).toContain('uniqueBy(');
+    expect(CODE).toContain('utf8ByteLength(');
+    expect(CODE).not.toMatch(
+      /\bfunction\s+(?:isPlainObject|sortNewestFirst|utf8ByteLength)\b/,
+    );
+    expect(CODE).not.toContain('new TextEncoder()');
   });
 
   it('does not touch the DOM, browser storage directly, a clock or the network', () => {

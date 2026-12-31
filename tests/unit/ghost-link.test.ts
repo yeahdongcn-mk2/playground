@@ -833,24 +833,24 @@ describe('ghostReplayHref', () => {
   });
 });
 
-describe('shared base64url source contract', () => {
-  /** The `./base64url` import clause, or `null` when the module is absent. */
+describe('shared link codec source contract', () => {
+  /** The `./link-codec` import clause, or `null` when the module is absent. */
   function sharedImportClause(): string | null {
-    const match = /import\s*\{([^}]*)\}\s*from\s*'\.\/base64url';/.exec(
+    const match = /import\s*\{([^}]*)\}\s*from\s*'\.\/link-codec';/.exec(
       GHOST_LINK_SOURCE,
     );
     return match?.[1] ?? null;
   }
 
-  it("imports only the two helpers from './base64url'", () => {
+  it("imports only the two helpers from './link-codec'", () => {
     const clause = sharedImportClause();
-    expect(clause, 'ghost-link.ts must import from ./base64url').not.toBeNull();
+    expect(clause, 'ghost-link.ts must import from ./link-codec').not.toBeNull();
     const names = (clause ?? '')
       .split(',')
       .map((name) => name.trim())
       .filter((name) => name.length > 0)
       .sort();
-    expect(names).toEqual(['base64UrlToBytes', 'bytesToBase64Url']);
+    expect(names).toEqual(['decodeLinkPayload', 'encodeLinkPayload']);
   });
 
   it('no longer defines a local base64url alphabet or value lookup', () => {
@@ -876,6 +876,6 @@ describe('shared base64url source contract', () => {
   });
 
   it('documents that the codec reuses the shared helper module', () => {
-    expect(GHOST_LINK_SOURCE).toContain('src/share/base64url.ts');
+    expect(GHOST_LINK_SOURCE).toContain('src/share/link-codec.ts');
   });
 });

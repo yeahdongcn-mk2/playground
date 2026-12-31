@@ -34,12 +34,16 @@
  *
  * Storage failures are silent: a throwing or unavailable store makes a read
  * return `null`, a write return `false` and a clear a no-op. The module never
- * reads a clock, DOM, network or randomness, and its only runtime import is
- * the shared strict date-key validator from `./date-key`: `savedAt` is
- * caller-injected and browser storage is always passed in.
+ * reads a clock, DOM, network or randomness, and its runtime imports are only
+ * the shared pure helpers (strict date key, plain-object guard, stored-value
+ * sentinel and UTF-8 byte length): `savedAt` is caller-injected and browser
+ * storage is always passed in.
  */
 
+import { isPlainObject } from '../core/validation';
 import { isCalendarDateKey } from './date-key';
+import { ABSENT_STORED_VALUE } from './stored-entries';
+import { utf8ByteLength } from './utf8';
 
 /** Schema version written to and accepted from every run save. */
 export const RUN_SAVE_VERSION = 1;
@@ -148,26 +152,8 @@ export type RunSaveStateValidator<TState = unknown> = (
   state: unknown,
 ) => TState | boolean | null;
 
-/** Non-JSON sentinel so a stored empty string is corrupt, not absent. */
-const ABSENT_VALUE = '\u0000absent';
-
 /** Namespace prefix applied when a raw localStorage-like object is passed. */
 const RAW_STORAGE_PREFIX = 'playground:v1:';
-
-/** True only for plain objects with an `Object.prototype` or `null` prototype. */
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return false;
-  }
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
 
 /** True when `value` is one of the six resumable game ids. */
 function isRunSaveGameId(value: unknown): value is RunSaveGameId {
@@ -324,10 +310,7 @@ function validRunSaveState(
     return null;
   }
   const text = jsonStringify(state);
-  if (
-    text === null ||
-    new TextEncoder().encode(text).length > RUN_SAVE_MAX_BYTES
-  ) {
+  if (text === null || utf8ByteLength(text) > RUN_SAVE_MAX_BYTES) {
     return null;
   }
   return state;
@@ -441,11 +424,11 @@ export function readRunSave<TState = unknown>(
 
   let raw: string;
   try {
-    raw = readStoredValue(storage, key, ABSENT_VALUE);
+    raw = readStoredValue(storage, key, ABSENT_STORED_VALUE);
   } catch {
     return null;
   }
-  if (raw === ABSENT_VALUE) {
+  if (raw === ABSENT_STORED_VALUE) {
     return null;
   }
 
