@@ -394,6 +394,25 @@ describe('createClickSuppressor', () => {
     expect(suppressor.hasPending()).toBe(false);
   });
 
+  it('spends a lifted detached token before an earlier stale cell token', () => {
+    const suppressor = createClickSuppressor();
+    suppressor.suppressNextClick(1, position(1, 1));
+    suppressor.suppressNextClick(2, null);
+
+    // The background click must spend the detached token (pointer 2), not the
+    // earlier non-null token (pointer 1); otherwise the leftover detached token
+    // swallows the next real cell click.
+    expect(suppressor.consumeClick(null, 1)).toBe(true);
+    expect(suppressor.hasPending()).toBe(true);
+    expect(suppressor.consumeClick(position(0, 0), 1)).toBe(false);
+    expect(suppressor.hasPending()).toBe(true);
+
+    // The earlier cell token is still pending for its own cell, and a later
+    // background click can finally drop it.
+    expect(suppressor.consumeClick(position(1, 1), 1)).toBe(true);
+    expect(suppressor.hasPending()).toBe(false);
+  });
+
   it('swallows a still-held finger click without spending its token', () => {
     const suppressor = createClickSuppressor();
     suppressor.beginPointer(1);

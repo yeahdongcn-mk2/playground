@@ -418,22 +418,10 @@ export function createClickSuppressor(): ClickSuppressor {
       if (detail <= 0 || tokens.size === 0) {
         return false;
       }
-      if (target === null) {
-        // The click missed every cell. Consume a token whose finger has
-        // already lifted so it cannot swallow a later real click, but keep a
-        // still-held token: its release click is still coming.
-        for (const pointerId of tokens.keys()) {
-          if (!activePointers.has(pointerId)) {
-            tokens.delete(pointerId);
-            break;
-          }
-        }
-        return true;
-      }
       let matched: number | undefined;
       let detached: number | undefined;
       for (const [pointerId, suppressed] of tokens) {
-        if (suppressed !== null && sameCell(suppressed, target)) {
+        if (target !== null && suppressed !== null && sameCell(suppressed, target)) {
           matched = pointerId;
           break;
         }
@@ -446,16 +434,28 @@ export function createClickSuppressor(): ClickSuppressor {
         }
       }
       const consumed = matched ?? detached;
-      if (consumed === undefined) {
-        return false;
+      if (consumed !== undefined) {
+        // Only a lifted finger's token is spent here. Another pointer's click
+        // can land on a still-held finger's cell; the click is swallowed, but
+        // the token stays for its owner's own release click.
+        if (!activePointers.has(consumed)) {
+          tokens.delete(consumed);
+        }
+        return true;
       }
-      // Only a lifted finger's token is spent here. Another pointer's click
-      // can land on a still-held finger's cell; the click is swallowed, but
-      // the token stays for its owner's own release click.
-      if (!activePointers.has(consumed)) {
-        tokens.delete(consumed);
+      if (target === null) {
+        // The click missed every cell. Consume a token whose finger has
+        // already lifted so it cannot swallow a later real click, but keep a
+        // still-held token: its release click is still coming.
+        for (const pointerId of tokens.keys()) {
+          if (!activePointers.has(pointerId)) {
+            tokens.delete(pointerId);
+            break;
+          }
+        }
+        return true;
       }
-      return true;
+      return false;
     },
     clear(): void {
       tokens.clear();

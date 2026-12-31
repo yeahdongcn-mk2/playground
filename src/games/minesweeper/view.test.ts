@@ -1437,6 +1437,98 @@ describe('minesweeper shared page template', () => {
     expect(announcer?.getAttribute('data-testid')).toBe('announcer');
     expect(announcer?.getAttribute('aria-live')).toBe('polite');
   });
+
+  it('exposes the custom difficulty and board markup contract', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+
+    const fields = [
+      ['rows', '行数'],
+      ['cols', '列数'],
+      ['mines', '雷数'],
+    ] as const;
+    expect(
+      fields.map(([id, label]) => {
+        const input = root.querySelector<HTMLInputElement>(
+          `[data-testid="custom-${id}"]`,
+        );
+        if (!input) {
+          throw new Error(`Expected custom-${id} input`);
+        }
+        return [
+          input.id,
+          input.type,
+          input.inputMode,
+          input.min,
+          input.max,
+          input.step,
+          input.name,
+          input.value,
+          root.querySelector(`label[for="minesweeper-custom-${id}"]`)?.textContent,
+          label,
+        ];
+      }),
+    ).toEqual([
+      [
+        'minesweeper-custom-rows',
+        'number',
+        'numeric',
+        '5',
+        '30',
+        '1',
+        'rows',
+        '5',
+        '行数',
+        '行数',
+      ],
+      [
+        'minesweeper-custom-cols',
+        'number',
+        'numeric',
+        '5',
+        '30',
+        '1',
+        'cols',
+        '5',
+        '列数',
+        '列数',
+      ],
+      [
+        'minesweeper-custom-mines',
+        'number',
+        'numeric',
+        '1',
+        '',
+        '1',
+        'mines',
+        '1',
+        '雷数',
+        '雷数',
+      ],
+    ]);
+
+    const cells = [...root.querySelectorAll<HTMLButtonElement>('[data-cell]')];
+    expect(cells).toHaveLength(ROWS * COLS);
+    expect(
+      cells.map((button) => [
+        button.dataset.row,
+        button.dataset.col,
+        button.dataset.testid,
+        button.getAttribute('type'),
+        button.getAttribute('tabindex'),
+      ]),
+    ).toEqual(
+      Array.from({ length: ROWS }, (_, row) =>
+        Array.from({ length: COLS }, (_, col) => [
+          String(row),
+          String(col),
+          `cell-${row}-${col}`,
+          'button',
+          row === 0 && col === 0 ? '0' : '-1',
+        ]),
+      ).flat(),
+    );
+  });
 });
 
 describe('minesweeper mount lifecycle helpers', () => {

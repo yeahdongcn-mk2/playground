@@ -1558,6 +1558,40 @@ describe('engine state snapshot and restore', () => {
     }
   });
 
+  it('rejects non-plain saved config objects while accepting a plain copy', () => {
+    const engine = new MinesweeperEngine({
+      config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },
+      rng: createSeededRng(2),
+      initialMines: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+        { row: 0, col: 2 },
+      ],
+    });
+    const saved = JSON.parse(JSON.stringify(engine.exportState())) as Record<
+      string,
+      unknown
+    >;
+    expect(parseMinesweeperSavedState(saved)).not.toBeNull();
+
+    const arrayConfig = Object.assign([], {
+      rows: 5,
+      cols: 5,
+      mines: 3,
+      firstClickSafe: false,
+    });
+    const dateConfig = Object.assign(new Date(0), {
+      rows: 5,
+      cols: 5,
+      mines: 3,
+      firstClickSafe: false,
+    });
+    for (const config of [arrayConfig, dateConfig]) {
+      const candidate = { ...saved, config };
+      expect(parseMinesweeperSavedState(candidate)).toBeNull();
+    }
+  });
+
   it('enforces integer and range boundaries on saved state fields', () => {
     const engine = makeEngine({
       config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },

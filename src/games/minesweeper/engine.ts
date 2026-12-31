@@ -297,8 +297,11 @@ export interface MinesweeperSavedState {
 }
 
 function parseSavedConfig(value: unknown): MinesweeperConfig | null {
+  if (!isPlainObject(value)) {
+    return null;
+  }
   try {
-    return { ...validateConfig(value as MinesweeperConfig) };
+    return { ...validateConfig(value as unknown as MinesweeperConfig) };
   } catch {
     return null;
   }
