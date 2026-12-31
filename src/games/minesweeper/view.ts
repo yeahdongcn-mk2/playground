@@ -1,13 +1,14 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
+import { isRecord } from '../../core/validation';
 import { gamepadHintFor, type GamepadAction } from '../../share/gamepad-controls';
 import {
   announcerMessageFor,
   keyboardControlFor,
   keyboardControlsFor,
   keycapLabelForCode,
-  type KeyboardControl,
+  type AnnouncerEvent,
 } from '../../share/keyboard-controls';
 import type { ReportCard } from '../../share/report-card';
 import {
@@ -31,6 +32,13 @@ import {
   resolveDebugInt,
   resolveOpeningSeed,
 } from '../view-runtime';
+import {
+  cellContent,
+  cellLabel,
+  cellVisual,
+  createClickSuppressor,
+  createRovingFocus,
+} from './board-shared';
 import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
@@ -51,7 +59,6 @@ import {
   type Cell,
   type MinesweeperCell,
   type MinesweeperConfig,
-  type MinesweeperOptions,
   type MinesweeperSavedState,
   type MinesweeperSnapshot,
   type MinesweeperStatus,
@@ -66,6 +73,17 @@ const TOUCH_TARGET_GUARANTEED_COLS = 9;
 const LONG_PRESS_MS = 500;
 /** Moving further than this while holding cancels the long press (e.g. scroll). */
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+const MOVES: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+  up: [-1, 0],
+  down: [1, 0],
+  left: [0, -1],
+  right: [0, 1],
+};
+const TIERS = ['easy', 'normal', 'hard'] as const;
 
 const STATUS_LABELS: Readonly<Record<MinesweeperStatus, string>> = {
   ready: '待开始',
@@ -82,9 +100,7 @@ const STATUS_LABELS: Readonly<Record<MinesweeperStatus, string>> = {
 function difficultyPresetButtonsHtml(config: Readonly<MinesweeperConfig>): string {
   const active = findDifficultyForConfig(config);
   return DIFFICULTY_PRESETS.map(
-    (preset) => `<button class="button button--ghost minesweeper-preset" type="button"
-      data-difficulty="${preset.id}" data-testid="difficulty-${preset.id}"
-      aria-pressed="${String(preset.id === active)}">${preset.label}</button>`,
+    (preset) => `<button class="button button--ghost minesweeper-preset" type=button data-difficulty="${preset.id}" data-testid="difficulty-${preset.id}" aria-pressed="${String(preset.id === active)}">${preset.label}</button>`,
   ).join('');
 }
 
@@ -94,10 +110,7 @@ function difficultyPresetButtonsHtml(config: Readonly<MinesweeperConfig>): strin
  */
 function scorePresetRowsHtml(): string {
   return DIFFICULTY_PRESETS.map(
-    (preset) => `<div class="minesweeper-score" data-score-bucket="${preset.id}">
-              <dt>${preset.label}</dt>
-              <dd data-testid="score-${preset.id}-time">—</dd>
-            </div>`,
+    (preset) => `<div class=minesweeper-score data-score-bucket="${preset.id}"><dt>${preset.label}<dd data-testid="score-${preset.id}-time">—</div>`,
   ).join('');
 }
 
@@ -109,97 +122,34 @@ function scorePresetRowsHtml(): string {
  */
 function keyboardHelpHtml(testId: string): string {
   const controls = keyboardControlsFor('minesweeper');
-  const arrows = controls.filter((control) => control.code.startsWith('Arrow'));
-  const reveal = controls.filter(
-    (control) => control.code === 'Enter' || control.code === 'Space',
-  );
-  const flag = controls.filter((control) => control.code === 'KeyF');
-  const covered = new Set<KeyboardControl>([...arrows, ...reveal, ...flag]);
-  const rest = controls.filter((control) => !covered.has(control));
-  const groups = [arrows, reveal, flag, rest].filter((group) => group.length > 0);
-  const rows = groups
-    .map((group) => {
+  const rows = [controls.slice(0, 4), controls.slice(4, 6), controls.slice(6)].map(
+    (group) => {
       const keys = group
         .map((control) => `<kbd>${keycapLabelForCode(control.code)}</kbd>`)
         .join('');
       const actions = [...new Set(group.map((control) => control.action))].join(' / ');
-      return `<div><dt>${keys}</dt><dd>${actions}</dd></div>`;
-    })
-    .join('');
-  return `<div class="minesweeper-keyboard-help" data-testid="${testId}">
-            <dl class="control-list">${rows}</dl>
-          </div>`;
+      return `<div><dt>${keys}<dd>${actions}</div>`;
+  }).join('');
+  return `<div class=minesweeper-keyboard-help data-testid="${testId}"><dl class=control-list>${rows}</dl></div>`;
 }
 
 /** Render the shell for one board configuration; the board itself is rebuilt later. */
 function viewHtml(config: Readonly<MinesweeperConfig>): string {
-  const controlsBody = `<dl class="control-list">
-            <div>
-              <dt><span class="pointer-glyph" aria-hidden="true"></span> 左键</dt>
-              <dd>翻开格子</dd>
-            </div>
-            <div><dt>右键</dt><dd>插旗 / 取消旗</dd></div>
-            <div><dt>触屏</dt><dd>轻点翻开 / 长按插旗</dd></div>
-            <div><dt>按钮</dt><dd>重开 / 返回大厅</dd></div>
-          </dl>
-          ${keyboardHelpHtml('keyboard-help-controls')}`;
-  const statusBody = `<p class="minesweeper-summary"><span>已插旗</span><strong data-testid="flag-count">0</strong></p>
-          <p class="minesweeper-summary"><span>棋盘</span><strong data-testid="board-summary">${config.rows} × ${config.cols} · ${config.mines} 雷</strong></p>
-          <div class="panel-actions">
-            <button class="button button--ghost" type="button" data-action="restart"
-              data-testid="restart-button">重开</button>
-          </div>`;
-  const difficultyBody = `<div class="minesweeper-presets" role="group" aria-label="预设难度"
-            data-testid="difficulty-presets">
-            ${difficultyPresetButtonsHtml(config)}
-          </div>
-          <form class="minesweeper-custom" data-testid="custom-difficulty-form"
-            aria-describedby="minesweeper-difficulty-error" novalidate>
-            <div class="minesweeper-custom-fields">
-              <div class="minesweeper-field">
-                <label for="minesweeper-custom-rows">行数</label>
-                <input id="minesweeper-custom-rows" type="number" inputmode="numeric"
-                  min="${MIN_ROWS}" max="${MAX_ROWS}" step="1" name="rows"
-                  value="${config.rows}" data-testid="custom-rows">
-              </div>
-              <div class="minesweeper-field">
-                <label for="minesweeper-custom-cols">列数</label>
-                <input id="minesweeper-custom-cols" type="number" inputmode="numeric"
-                  min="${MIN_COLS}" max="${MAX_COLS}" step="1" name="cols"
-                  value="${config.cols}" data-testid="custom-cols">
-              </div>
-              <div class="minesweeper-field">
-                <label for="minesweeper-custom-mines">雷数</label>
-                <input id="minesweeper-custom-mines" type="number" inputmode="numeric"
-                  min="1" step="1" name="mines"
-                  value="${config.mines}" data-testid="custom-mines">
-              </div>
-            </div>
-            <button class="button button--primary minesweeper-custom-submit" type="submit"
-              data-testid="custom-difficulty-submit">开始自定义</button>
-            <p class="minesweeper-error" id="minesweeper-difficulty-error" role="alert"
-              data-testid="difficulty-error" hidden></p>
-          </form>
-          ${keyboardHelpHtml('keyboard-help-difficulty')}`;
-  const scoresBody = `<p class="minesweeper-scores-empty" data-testid="scores-empty">还没有记录</p>
-          <dl class="minesweeper-scores-list" data-testid="scores-presets" hidden>
-            ${scorePresetRowsHtml()}
-          </dl>
-          <div class="minesweeper-scores-custom" data-testid="scores-custom" hidden>
-            <dl class="minesweeper-scores-list" data-testid="scores-custom-list"></dl>
-          </div>
-          <div class="panel-actions minesweeper-scores-actions">
-            <button class="button button--ghost" type="button"
-              data-action="clear-scores" data-testid="clear-scores-button"
-              aria-label="清空记录">清空记录</button>
-          </div>
-          ${keyboardHelpHtml('keyboard-help-scores')}`;
-  const contentHtml = `<div class="minesweeper-layout">
-      <div class="minesweeper-main">
-        <div class="minesweeper-stage" data-testid="minesweeper-stage">
-          <div class="minesweeper-board" data-testid="minesweeper-board" role="group"
-            aria-label="${config.rows} × ${config.cols} 扫雷棋盘"></div>
-          ${gameOverlayHtml({
+  const controlsBody = `<dl class=control-list><div><dt><span class=pointer-glyph aria-hidden=true></span> 左键<dd>翻开格子</div><div><dt>右键<dd>插旗 / 取消旗</div><div><dt>触屏<dd>轻点翻开 / 长按插旗</div><div><dt>按钮<dd>重开 / 返回大厅</div></dl>${keyboardHelpHtml('keyboard-help-controls')}`;
+  const statusBody = `<p class=minesweeper-summary><span>已插旗</span><strong data-testid=flag-count>0</strong><p class=minesweeper-summary><span>棋盘</span><strong data-testid=board-summary>${config.rows} × ${config.cols} · ${config.mines} 雷</strong><div class=panel-actions><button class="button button--ghost" type=button data-action=restart data-testid=restart-button>重开</button></div>`;
+  const customFields = [
+    ['rows', '行数', MIN_ROWS, MAX_ROWS],
+    ['cols', '列数', MIN_COLS, MAX_COLS],
+    ['mines', '雷数', 1, undefined],
+  ]
+    .map(
+      ([id, label, min, max]) =>
+        `<div class=minesweeper-field><label for="minesweeper-custom-${id}">${label}</label><input id="minesweeper-custom-${id}" type=number inputmode=numeric min="${min}"${max === undefined ? '' : ` max="${max}"`} step=1 name="${id}" value="${config[id as 'rows' | 'cols' | 'mines']}" data-testid="custom-${id}"></div>`,
+    )
+    .join('');
+  const difficultyBody = `<div class=minesweeper-presets role=group aria-label=预设难度 data-testid=difficulty-presets>${difficultyPresetButtonsHtml(config)}</div><form class=minesweeper-custom data-testid=custom-difficulty-form aria-describedby=minesweeper-difficulty-error novalidate><div class=minesweeper-custom-fields>${customFields}</div><button class="button button--primary minesweeper-custom-submit" type=submit data-testid=custom-difficulty-submit>开始自定义</button><p class=minesweeper-error id=minesweeper-difficulty-error role=alert data-testid=difficulty-error hidden></form>${keyboardHelpHtml('keyboard-help-difficulty')}`;
+  const scoresBody = `<p class=minesweeper-scores-empty data-testid=scores-empty>还没有记录<dl class=minesweeper-scores-list data-testid=scores-presets hidden>${scorePresetRowsHtml()}</dl><div class=minesweeper-scores-custom data-testid=scores-custom hidden><dl class=minesweeper-scores-list data-testid=scores-custom-list></dl></div><div class="panel-actions minesweeper-scores-actions"><button class="button button--ghost" type=button data-action=clear-scores data-testid=clear-scores-button aria-label=清空记录>清空记录</button></div>${keyboardHelpHtml('keyboard-help-scores')}`;
+  const contentHtml = `<div class=minesweeper-layout><div class=minesweeper-main><div class=minesweeper-stage data-testid=minesweeper-stage><div class=minesweeper-board data-testid=minesweeper-board role=group aria-label="${config.rows} × ${config.cols} 扫雷棋盘"></div>${gameOverlayHtml({
             prefix: 'minesweeper',
             kicker: 'RESULT',
             title: '棋局结束',
@@ -208,58 +158,28 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
                   data-testid="overlay-primary">再来一局</button>`,
             hidden: true,
             showScore: false,
-          })}
-        </div>
-        <p class="minesweeper-board-size-warning" data-testid="board-size-warning"
-          role="status">
-          大棋盘在窄屏下按比例缩小，≥36px 的触控目标只对 9×9 保证；建议横屏或改用更小的棋盘。
-        </p>
-        <p class="minesweeper-hint minesweeper-pointer-hint">
-          左键翻开格子，右键插旗标记地雷。第一次翻开总是安全的，雷区在第一次翻开后生成。
-        </p>
-        <p class="minesweeper-touch-hint" data-testid="touch-hint">
-          轻点翻开格子，长按约 0.5 秒插旗 / 取消旗。长按期间移动或滚动会取消，不会误触。
-        </p>
-        <div class="minesweeper-touch-actions">
-          <button class="button button--ghost" type="button" data-action="restart"
-            data-testid="mobile-restart-button">重开</button>
-        </div>
-      </div>
-
-      <aside class="minesweeper-panel" aria-label="操作与状态">
-        ${panelCardHtml({
+          })}</div><p class=minesweeper-board-size-warning data-testid=board-size-warning role=status>大棋盘在窄屏下按比例缩小，≥36px 的触控目标只对 9×9 保证；建议横屏或改用更小的棋盘。<p class="minesweeper-hint minesweeper-pointer-hint">左键翻开格子，右键插旗标记地雷。第一次翻开总是安全的，雷区在第一次翻开后生成。<p class=minesweeper-touch-hint data-testid=touch-hint>轻点翻开格子，长按约 0.5 秒插旗 / 取消旗。长按期间移动或滚动会取消，不会误触。<div class=minesweeper-touch-actions><button class="button button--ghost" type=button data-action=restart data-testid=mobile-restart-button>重开</button></div></div><aside class=minesweeper-panel aria-label=操作与状态>${panelCardHtml({
           kicker: 'CONTROLS',
           title: '操作',
           body: controlsBody,
-        })}
-
-        ${panelCardHtml({
+        })}  ${panelCardHtml({
           kicker: 'STATUS',
           title: '本局',
           body: statusBody,
-        })}
-
-        ${panelCardHtml({
+        })}  ${panelCardHtml({
           kicker: 'DIFFICULTY',
           title: '难度',
           body: difficultyBody,
           className: 'minesweeper-difficulty',
           titleId: 'minesweeper-difficulty-title',
-        })}
-
-        ${panelCardHtml({
+        })}  ${panelCardHtml({
           kicker: 'BEST TIMES',
           title: '最高用时',
           body: scoresBody,
           className: 'minesweeper-scores',
           titleId: 'minesweeper-scores-title',
           testId: 'scores-panel',
-        })}
-
-        <p class="minesweeper-hint">全部安全格翻开即获胜；插旗数量可以超过雷数，剩余雷数会随之变为负数。</p>
-        ${announcerHtml()}
-      </aside>
-    </div>`;
+        })} <p class=minesweeper-hint>全部安全格翻开即获胜；插旗数量可以超过雷数，剩余雷数会随之变为负数。${announcerHtml()}</aside></div>`;
   return gamePageShellHtml({
     className: 'minesweeper-game',
     testId: 'minesweeper-game',
@@ -282,13 +202,12 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
 /** Build the row-major button grid for one board configuration. */
 function boardHtml(config: Readonly<MinesweeperConfig>): string {
   return Array.from({ length: config.rows }, (_, row) => {
-    const cells = Array.from({ length: config.cols }, (_, col) => {
-      const testId = `cell-${row}-${col}`;
-      return `<button class="minesweeper-cell" type="button" tabindex="-1"
-        data-cell data-row="${row}" data-col="${col}" data-state="hidden"
-        data-testid="${testId}" aria-label="第 ${row + 1} 行第 ${col + 1} 列，未翻开"></button>`;
-    }).join('');
-    return `<div class="minesweeper-row">${cells}</div>`;
+    const cells = Array.from(
+      { length: config.cols },
+      (_, col) =>
+        `<button class=minesweeper-cell type=button tabindex=-1 data-cell data-row="${row}" data-col="${col}" data-testid="cell-${row}-${col}"></button>`,
+    ).join('');
+    return `<div class=minesweeper-row>${cells}</div>`;
   }).join('');
 }
 
@@ -297,10 +216,11 @@ function cellButtonsFor(
   board: HTMLElement,
   config: Readonly<MinesweeperConfig>,
 ): HTMLButtonElement[][] {
+  const cells = Array.from(
+    board.querySelectorAll<HTMLButtonElement>('[data-cell]'),
+  );
   return Array.from({ length: config.rows }, (_, row) =>
-    Array.from({ length: config.cols }, (_, col) =>
-      query<HTMLButtonElement>(board, `[data-testid="cell-${row}-${col}"]`),
-    ),
+    cells.slice(row * config.cols, (row + 1) * config.cols),
   );
 }
 
@@ -315,12 +235,6 @@ interface MinesweeperDebugApi {
   destroy: () => void;
 }
 
-/** Read the optional safe-first flag (`1`/`true` or `0`/`false`). */
-function parseDebugSafeFirst(raw: string | null): boolean {
-  const token = raw?.trim().toLowerCase() ?? '';
-  return token !== '0' && token !== 'false';
-}
-
 /**
  * Resolve the board configuration from the debug query string.
  *
@@ -332,20 +246,21 @@ function parseDebugSafeFirst(raw: string | null): boolean {
  */
 function resolveDebugConfig(): Readonly<MinesweeperConfig> {
   const params = debugParams();
-  const rows =
-    resolveDebugInt(params.get('rows'), MIN_ROWS, MAX_ROWS) ??
-    DEFAULT_MINESWEEPER_CONFIG.rows;
-  const cols =
-    resolveDebugInt(params.get('cols'), MIN_COLS, MAX_COLS) ??
-    DEFAULT_MINESWEEPER_CONFIG.cols;
-  const mines =
-    resolveDebugInt(params.get('mineCount'), 1, MAX_ROWS * MAX_COLS - 1) ??
-    DEFAULT_MINESWEEPER_CONFIG.mines;
-  const firstClickSafe = parseDebugSafeFirst(params.get('safeFirst'));
+  const defaults = DEFAULT_MINESWEEPER_CONFIG;
+  const safeFirst = (params.get('safeFirst') ?? '').trim().toLowerCase();
   try {
-    return validateConfig({ rows, cols, mines, firstClickSafe });
+    return validateConfig({
+      rows:
+        resolveDebugInt(params.get('rows'), MIN_ROWS, MAX_ROWS) ?? defaults.rows,
+      cols:
+        resolveDebugInt(params.get('cols'), MIN_COLS, MAX_COLS) ?? defaults.cols,
+      mines:
+        resolveDebugInt(params.get('mineCount'), 1, MAX_ROWS * MAX_COLS - 1) ??
+        defaults.mines,
+      firstClickSafe: safeFirst !== '0' && safeFirst !== 'false',
+    });
   } catch {
-    return DEFAULT_MINESWEEPER_CONFIG;
+    return defaults;
   }
 }
 
@@ -359,30 +274,23 @@ function parseDebugMines(
   config: Readonly<MinesweeperConfig>,
 ): readonly Cell[] | undefined {
   if (!raw) {
-    return undefined;
+    return;
   }
   const cells: Cell[] = [];
-  const seen = new Set<number>();
-  for (const part of raw.split(';')) {
-    if (part === '') {
-      continue;
+  for (const part of raw.split(';').filter(Boolean)) {
+    const coords = part.split(',');
+    if (coords.length !== 2) {
+      return;
     }
-    const [rowText, colText, extra] = part.split(',');
-    if (rowText === undefined || colText === undefined || extra !== undefined) {
-      return undefined;
+    const row = resolveDebugInt(coords[0]!, 0, config.rows - 1);
+    const col = resolveDebugInt(coords[1]!, 0, config.cols - 1);
+    if (
+      row === undefined ||
+      col === undefined ||
+      cells.some((cell) => cell.row === row && cell.col === col)
+    ) {
+      return;
     }
-    // Reject malformed, blank and out-of-bounds coordinates as a whole layout
-    // so an empty token never silently becomes row 0.
-    const row = resolveDebugInt(rowText, 0, config.rows - 1);
-    const col = resolveDebugInt(colText, 0, config.cols - 1);
-    if (row === undefined || col === undefined) {
-      return undefined;
-    }
-    const index = row * config.cols + col;
-    if (seen.has(index)) {
-      return undefined;
-    }
-    seen.add(index);
     cells.push({ row, col });
   }
   return cells.length === config.mines ? cells : undefined;
@@ -399,38 +307,6 @@ function parseDebugMines(
  * link codec has already validated both forms, so a rejection here is a
  * programming error rather than a bad link.
  */
-function resolveStartConfig(start: GameStart): Readonly<MinesweeperConfig> {
-  if ('board' in start.config) {
-    return validateConfig(start.config.board);
-  }
-  switch (start.config.difficulty) {
-    case 'easy':
-      return getDifficulty('beginner');
-    case 'normal':
-      return getDifficulty('intermediate');
-    case 'hard':
-      return getDifficulty('expert');
-  }
-}
-
-/**
- * Engine options for one opening. The engine always receives `seed`, which is
- * what the settlement records. Debug mounts additionally keep their fixed mine
- * layout; a challenge start deliberately ignores that query seam.
- */
-function engineSeamOptions(
-  config: Readonly<MinesweeperConfig>,
-  start: GameStart | undefined,
-  seed: number,
-): Pick<MinesweeperOptions, 'initialMines' | 'rng'> {
-  if (start !== undefined || !debugEnabled()) {
-    return { rng: createSeededRng(seed) };
-  }
-  return {
-    rng: createSeededRng(seed),
-    initialMines: parseDebugMines(debugParams().get('mines'), config),
-  };
-}
 
 /** Build the engine for one round from the already-resolved seed. */
 function createRoundEngine(
@@ -440,7 +316,11 @@ function createRoundEngine(
 ): MinesweeperEngine {
   return new MinesweeperEngine({
     config,
-    ...engineSeamOptions(config, start, seed),
+    rng: createSeededRng(seed),
+    initialMines:
+      start === undefined && debugEnabled()
+        ? parseDebugMines(debugParams().get('mines'), config)
+        : undefined,
   });
 }
 
@@ -456,79 +336,19 @@ function challengeStartConfig(
   config: Readonly<MinesweeperConfig>,
 ): ChallengeStartConfig {
   const difficulty = findDifficultyForConfig(config);
-  switch (difficulty) {
-    case 'beginner':
-      return { difficulty: 'easy' };
-    case 'intermediate':
-      return { difficulty: 'normal' };
-    case 'expert':
-      return { difficulty: 'hard' };
-    default:
-      return {
-        board: {
-          rows: config.rows,
-          cols: config.cols,
-          mines: config.mines,
-          firstClickSafe: config.firstClickSafe,
-        },
+  return difficulty === null
+    ? { board: config }
+    : {
+        difficulty:
+          TIERS[
+            DIFFICULTY_PRESETS.findIndex((preset) => preset.id === difficulty)
+          ]!,
       };
-  }
 }
 
 function formatTime(elapsedMs: number): string {
-  const totalSeconds = Math.floor(elapsedMs / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
-type CellVisual = 'hidden' | 'flagged' | 'revealed' | 'mine' | 'exploded';
-
-function cellVisual(cell: MinesweeperCell, status: MinesweeperStatus): CellVisual {
-  if (status === 'lost' && cell.mine) {
-    if (cell.revealed) {
-      return 'exploded';
-    }
-    // Keep a correct flag visible after the loss; only unflagged mines are
-    // exposed so the board still agrees with the HUD flag count.
-    return cell.flagged ? 'flagged' : 'mine';
-  }
-  if (cell.revealed) {
-    return 'revealed';
-  }
-  return cell.flagged ? 'flagged' : 'hidden';
-}
-
-function cellLabel(cell: MinesweeperCell, status: MinesweeperStatus): string {
-  const position = `第 ${cell.row + 1} 行第 ${cell.col + 1} 列`;
-  const visual = cellVisual(cell, status);
-  switch (visual) {
-    case 'flagged':
-      return `${position}，已插旗`;
-    case 'revealed':
-      return cell.adjacentMines === 0
-        ? `${position}，已翻开，周围没有地雷`
-        : `${position}，已翻开，周围 ${cell.adjacentMines} 颗雷`;
-    case 'mine':
-    case 'exploded':
-      return `${position}，地雷`;
-    case 'hidden':
-      return `${position}，未翻开`;
-  }
-}
-
-function cellContent(cell: MinesweeperCell, visual: CellVisual): string {
-  switch (visual) {
-    case 'flagged':
-      return '⚑';
-    case 'mine':
-    case 'exploded':
-      return '✹';
-    case 'revealed':
-      return cell.adjacentMines === 0 ? '' : String(cell.adjacentMines);
-    case 'hidden':
-      return '';
-  }
+  const seconds = Math.floor(elapsedMs / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 /**
@@ -547,24 +367,17 @@ interface MinesweeperRunState {
  * data instead of reopening a stale prompt.
  */
 function parseMinesweeperRunState(value: unknown): MinesweeperRunState | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return null;
   }
-  const record = value as Record<string, unknown>;
-  const seed = record.seed;
-  if (
-    typeof seed !== 'number' ||
-    !Number.isInteger(seed) ||
-    seed < 0 ||
-    seed > 0xffffffff
-  ) {
+  const { seed, engine } = value;
+  if (typeof seed !== 'number' || (seed >>> 0) !== seed) {
     return null;
   }
-  const engine = parseMinesweeperSavedState(record.engine);
-  if (engine === null || engine.status !== 'playing') {
-    return null;
-  }
-  return { seed, engine };
+  const saved = parseMinesweeperSavedState(engine);
+  return saved !== null && saved.status === 'playing'
+    ? { seed, engine: saved }
+    : null;
 }
 
 export async function mountMinesweeper(
@@ -595,59 +408,63 @@ export async function mountMinesweeper(
   );
   // A challenge start outranks the debug query and the default board, so a
   // shared link always opens the round it names.
-  const startConfig = start === undefined ? null : resolveStartConfig(start);
+  const startConfig =
+    start === undefined
+      ? null
+      : 'board' in start.config
+        ? validateConfig(start.config.board)
+        : getDifficulty(
+            DIFFICULTY_PRESETS[TIERS.indexOf(start.config.difficulty)]!.id,
+          );
   const initialConfig =
     startConfig ?? (debugEnabled() ? resolveDebugConfig() : DEFAULT_MINESWEEPER_CONFIG);
   root.innerHTML = viewHtml(initialConfig);
+  const byId = <T extends Element = HTMLElement>(
+    id: string,
+    scope: ParentNode = root,
+  ): T => query<T>(scope, `[data-testid="${id}"]`);
+  const msg = (event: AnnouncerEvent): string =>
+    announcerMessageFor('minesweeper', event);
 
-  const gameRoot = query<HTMLElement>(root, '[data-testid="minesweeper-game"]');
-  const stageElement = query<HTMLElement>(root, '[data-testid="minesweeper-stage"]');
-  const boardElement = query<HTMLElement>(root, '[data-testid="minesweeper-board"]');
-  const overlay = query<HTMLElement>(root, '[data-testid="overlay"]');
-  const overlayKicker = query<HTMLElement>(root, '[data-testid="overlay-kicker"]');
-  const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
-  const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
-  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
-  const primaryButton = query<HTMLButtonElement>(root, '[data-testid="overlay-primary"]');
-  const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
-  const mobileRestartButton = query<HTMLButtonElement>(
-    root,
-    '[data-testid="mobile-restart-button"]',
-  );
-  const remainingElement = query<HTMLElement>(root, '[data-testid="remaining-mines"]');
-  const flagCountElement = query<HTMLElement>(root, '[data-testid="flag-count"]');
-  const timerElement = query<HTMLElement>(root, '[data-testid="timer"]');
-  const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
-  const boardSummary = query<HTMLElement>(root, '[data-testid="board-summary"]');
-  const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const gameRoot = byId<HTMLElement>('minesweeper-game');
+  const stageElement = byId<HTMLElement>('minesweeper-stage');
+  const boardElement = byId<HTMLElement>('minesweeper-board');
+  const overlay = byId<HTMLElement>('overlay');
+  const overlayKicker = byId<HTMLElement>('overlay-kicker');
+  const overlayTitle = byId<HTMLElement>('overlay-title');
+  const overlayBody = byId<HTMLElement>('overlay-body');
+  const overlayActions = byId<HTMLElement>('overlay-actions');
+  const primaryButton = byId<HTMLButtonElement>('overlay-primary');
+  const restartButton = byId<HTMLButtonElement>('restart-button');
+  const mobileRestartButton = byId<HTMLButtonElement>('mobile-restart-button');
+  const remainingElement = byId<HTMLElement>('remaining-mines');
+  const flagCountElement = byId<HTMLElement>('flag-count');
+  const timerElement = byId<HTMLElement>('timer');
+  const statusElement = byId<HTMLElement>('status');
+  const boardSummary = byId<HTMLElement>('board-summary');
+  const announcer = byId<HTMLElement>('announcer');
   const controlsCard = query<HTMLElement>(root, '.minesweeper-panel .panel-card');
   const presetButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
   );
-  const customForm = query<HTMLFormElement>(root, '[data-testid="custom-difficulty-form"]');
-  const rowsInput = query<HTMLInputElement>(root, '[data-testid="custom-rows"]');
-  const colsInput = query<HTMLInputElement>(root, '[data-testid="custom-cols"]');
-  const minesInput = query<HTMLInputElement>(root, '[data-testid="custom-mines"]');
-  const customSubmit = query<HTMLButtonElement>(
-    root,
-    '[data-testid="custom-difficulty-submit"]',
-  );
-  const difficultyError = query<HTMLElement>(root, '[data-testid="difficulty-error"]');
-  const scoresEmpty = query<HTMLElement>(root, '[data-testid="scores-empty"]');
-  const scoresPresets = query<HTMLElement>(root, '[data-testid="scores-presets"]');
-  const scoresCustom = query<HTMLElement>(root, '[data-testid="scores-custom"]');
-  const scoresCustomList = query<HTMLElement>(root, '[data-testid="scores-custom-list"]');
-  const clearScoresButton = query<HTMLButtonElement>(
-    root,
-    '[data-testid="clear-scores-button"]',
-  );
+  const rowsInput = byId<HTMLInputElement>('custom-rows');
+  const colsInput = byId<HTMLInputElement>('custom-cols');
+  const minesInput = byId<HTMLInputElement>('custom-mines');
+  const customSubmit = byId<HTMLButtonElement>('custom-difficulty-submit');
+  const difficultyError = byId<HTMLElement>('difficulty-error');
+  const scoresEmpty = byId<HTMLElement>('scores-empty');
+  const scoresPresets = byId<HTMLElement>('scores-presets');
+  const scoresCustom = byId<HTMLElement>('scores-custom');
+  const scoresCustomList = byId<HTMLElement>('scores-custom-list');
+  const clearScoresButton = byId<HTMLButtonElement>('clear-scores-button');
   const presetScoreElements = DIFFICULTY_PRESETS.map((preset) => ({
     preset,
-    element: query<HTMLElement>(root, `[data-testid="score-${preset.id}-time"]`),
+    element: byId(`score-${preset.id}-time`),
   }));
   const scores = createMinesweeperScores(services.storage);
 
   const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);
+  const listenerOptions = { signal: listenerSignal };
 
   let clock: number | null = null;
   let lastTickAt = 0;
@@ -681,9 +498,8 @@ export async function mountMinesweeper(
   let roundConfig: ChallengeStartConfig = challengeStartConfig(initialConfig);
   let engine: MinesweeperEngine;
   let cellButtons: HTMLButtonElement[][] = [];
-  /** The single roving tab stop and keyboard focus position on the board. */
-  let focusRow = 0;
-  let focusCol = 0;
+  /** The shared roving tab stop and keyboard focus position on the board. */
+  const rovingFocus = createRovingFocus(() => cellButtons);
   /** Whether the opening resume prompt is blocking every game action. */
   let resumePending = initialPendingResume !== null;
   /** Validated snapshot waiting behind the resume prompt. */
@@ -727,57 +543,26 @@ export async function mountMinesweeper(
   }
 
   let touchGesture: TouchGesture | null = null;
-  // Release clicks that must not also reveal a cell: the long press already
-  // toggled a flag, or the finger moved / the page scrolled. This is
-  // gesture-level state, not a timer: the release click arrives when the finger
-  // lifts, which may be long after the 500 ms long-press timer (for example a
-  // second hold that clears a flag). A real touch release click cannot be
-  // matched back by pointer id: WebKit reports the pointerdown as pointerType
-  // "touch" / pointerId 2, then the click as a mouse-mediated PointerEvent with
-  // pointerType "mouse" / pointerId 1. Remember the gesture's target cell
-  // instead and swallow the first detail > 0 click on that cell. The pointer id
-  // is bookkeeping only: it lets a cancelled pointer drop its own token and
-  // lets a second finger start its own gesture without clearing the first
-  // finger's suppression. Restart / rebuild cancel the gesture while its
-  // finger is still down, and another finger may press before it lifts, so
-  // those paths store `null` ("detached"): the token no longer names a cell
-  // and swallows the next detail > 0 click wherever it lands once its finger
-  // has lifted. A rebuild can also change the rows / columns, so its release
-  // click may land on a different cell. Tokens survive restart / rebuild, any
-  // pointerdown drops the tokens whose finger has already lifted (a still-held
-  // token stays unless the press lands on its own cell), and destroy clears
-  // them. Keyboard activation (detail 0) never consumes one.
-  const suppressedClicks = new Map<number, { row: number; col: number } | null>();
-  // Touch pointers that are still physically down on the board. A detached
-  // token outlives cancelTouchGesture(), so `touchGesture === null` no longer
-  // means no finger is down: while the detached pointer is still down, a click
-  // belongs to another finger and must reveal normally instead of consuming the
-  // token. The token is consumed by the released finger's own click.
-  const activeTouchPointers = new Set<number>();
-
-  function clearGestureTimer(gesture: TouchGesture): void {
-    if (gesture.timer !== null) {
-      window.clearTimeout(gesture.timer);
-      gesture.timer = null;
-    }
-  }
-
-  function suppressNextClick(pointerId: number, row: number, col: number): void {
-    suppressedClicks.set(pointerId, { row, col });
-  }
+  // Gesture-level click suppression delegated to the shared controller:
+  // tokens are keyed by pointer id and keep a detached target (`null`) across
+  // restart / rebuild until that finger's release click is swallowed.
+  const clickSuppressor = createClickSuppressor();
 
   function endTouchGesture(suppressClick: boolean, detachTarget = false): void {
     if (!touchGesture) {
       return;
     }
-    clearGestureTimer(touchGesture);
+    if (touchGesture.timer !== null) {
+      window.clearTimeout(touchGesture.timer);
+      touchGesture.timer = null;
+    }
     if (suppressClick) {
       // Keep this finger's release click from revealing the cell, even if a
       // second finger starts its own gesture in the meantime. Restart /
       // rebuild cancel the gesture while the finger is still down, so they
       // detach the token: an intervening press must not drop it, and a rebuild
       // can change the cell under the finger.
-      suppressedClicks.set(
+      clickSuppressor.suppressNextClick(
         touchGesture.pointerId,
         detachTarget ? null : { row: touchGesture.row, col: touchGesture.col },
       );
@@ -785,8 +570,14 @@ export async function mountMinesweeper(
     touchGesture = null;
   }
 
-  function cancelTouchGesture(detachTarget = false): void {
-    endTouchGesture(true, detachTarget);
+  function flagFromLongPress(gesture: TouchGesture): void {
+    // The release must not reveal the cell on the synthetic click.
+    gesture.longPressed = true;
+    clickSuppressor.suppressNextClick(gesture.pointerId, {
+      row: gesture.row,
+      col: gesture.col,
+    });
+    toggleFlag(gesture.row, gesture.col);
   }
 
   function stopClock(): void {
@@ -820,73 +611,36 @@ export async function mountMinesweeper(
    * page hide and destroy.
    */
   function persistRun(force = false): void {
-    if (runMode === null || resumePending) {
+    if (
+      runMode === null ||
+      resumePending ||
+      engine.currentStatus !== 'playing' ||
+      (runMode === 'daily' && dailyDate === null)
+    ) {
       return;
     }
-    if (engine.currentStatus !== 'playing') {
-      return;
-    }
-    if (runMode === 'daily' && dailyDate === null) {
-      return;
-    }
-    const state: MinesweeperRunState = {
-      seed: roundSeed >>> 0,
-      engine: engine.exportState(),
-    };
-    writeResume(state, force);
+    writeResume(
+      { seed: roundSeed >>> 0, engine: engine.exportState() },
+      force,
+    );
   }
 
-  /**
-   * Keep `<gameId>.run` in step with the game status: an active round is
-   * written on every observed change and a settled round is cleared so it can
-   * never reopen the resume prompt. Ready (pre-first-reveal) stays untouched.
-   */
-  function syncResumableRun(status: MinesweeperStatus): void {
-    if (status === 'playing') {
-      persistRun();
-    } else if (status === 'won' || status === 'lost') {
-      clearResume();
-    }
-  }
 
-  function removeResumePrompt(): void {
-    resumePromptElement?.remove();
-    resumePromptElement = null;
-  }
 
   /**
    * Show the opening resume prompt over the untouched ready board. Nothing is
    * timed, planted or written until the player chooses one of its buttons.
    */
   function showResumePrompt(saved: MinesweeperRunState): void {
-    const state = saved.engine;
-    const prompt = document.createElement('div');
-    prompt.className = 'minesweeper-overlay minesweeper-resume';
-    prompt.dataset.testid = 'run-resume-prompt';
-    prompt.setAttribute('role', 'dialog');
-    prompt.setAttribute('aria-modal', 'true');
-    prompt.setAttribute('aria-labelledby', 'minesweeper-resume-title');
-    prompt.innerHTML = `
-      <div class="minesweeper-overlay-card minesweeper-resume-card">
-        <p class="panel-kicker">RESUME</p>
-        <h2 id="minesweeper-resume-title">继续上一局？</h2>
-        <p class="minesweeper-overlay-body">上一局 ${
-          state.config.rows
-        } × ${state.config.cols} · ${state.config.mines} 雷，已用时 ${formatTime(
-          state.elapsedMs,
-        )}。</p>
-        <div class="minesweeper-overlay-actions minesweeper-resume-actions">
-          <button class="button button--primary" type="button"
-            data-testid="run-resume">继续上一局</button>
-          <button class="button button--ghost" type="button"
-            data-testid="run-discard">重新开始</button>
-        </div>
-      </div>`;
-    resumePromptElement = prompt;
-    stageElement.append(prompt);
-    prompt
-      .querySelector<HTMLButtonElement>('[data-testid="run-resume"]')
-      ?.focus({ preventScroll: true });
+    const { config, elapsedMs } = saved.engine;
+    stageElement.insertAdjacentHTML(
+      'beforeend',
+      `<div class="minesweeper-overlay minesweeper-resume" data-testid=run-resume-prompt role=dialog aria-modal=true aria-labelledby=minesweeper-resume-title><div class="minesweeper-overlay-card minesweeper-resume-card"><p class=panel-kicker>RESUME<h2 id=minesweeper-resume-title>继续上一局？</h2><p class=minesweeper-overlay-body>上一局 ${config.rows} × ${config.cols} · ${config.mines} 雷，已用时 ${formatTime(elapsedMs)}。<div class="minesweeper-overlay-actions minesweeper-resume-actions"><button class="button button--primary" type=button data-testid=run-resume>继续上一局</button><button class="button button--ghost" type=button data-testid=run-discard>重新开始</button></div></div></div>`,
+    );
+    resumePromptElement = byId('run-resume-prompt', stageElement);
+    byId<HTMLButtonElement>('run-resume', stageElement).focus({
+      preventScroll: true,
+    });
   }
 
   function resumeRound(): void {
@@ -897,7 +651,8 @@ export async function mountMinesweeper(
     const restored = MinesweeperEngine.restore(saved.engine);
     resumePending = false;
     pendingResumeState = null;
-    removeResumePrompt();
+    resumePromptElement?.remove();
+    resumePromptElement = null;
     if (restored === null) {
       clearResume();
       restart();
@@ -909,7 +664,7 @@ export async function mountMinesweeper(
       engine: restored,
       clearResumable: false,
     });
-    announce(announcerMessageFor('minesweeper', 'resume'));
+    announce(msg('resume'));
   }
 
   function discardResume(): void {
@@ -918,22 +673,12 @@ export async function mountMinesweeper(
     }
     resumePending = false;
     pendingResumeState = null;
-    removeResumePrompt();
+    resumePromptElement?.remove();
+    resumePromptElement = null;
     clearResume();
     restart();
   }
 
-  function showDifficultyError(message: string): void {
-    // Unhide the live region before filling it so assistive technology sees the
-    // alert appear with its text, rather than a text update on a hidden node.
-    difficultyError.hidden = false;
-    setText(difficultyError, message);
-  }
-
-  function hideDifficultyError(): void {
-    setText(difficultyError, '');
-    difficultyError.hidden = true;
-  }
 
   /**
    * Mark the preset matching `currentConfig` as pressed (or none for a custom
@@ -962,9 +707,6 @@ export async function mountMinesweeper(
    */
   function renderScores(): void {
     const entries = scores.list();
-    const presetIds: ReadonlySet<string> = new Set(
-      DIFFICULTY_PRESETS.map((preset) => preset.id),
-    );
     const bestByBucket = new Map(
       entries.map((entry) => [entry.bucket.id, entry.elapsedMs] as const),
     );
@@ -977,43 +719,22 @@ export async function mountMinesweeper(
     }
 
     const customEntries = entries.filter(
-      (entry) => !presetIds.has(entry.bucket.id),
+      (entry) =>
+        !presetScoreElements.some(({ preset }) => preset.id === entry.bucket.id),
     );
     scoresCustom.hidden = customEntries.length === 0;
-    scoresCustomList.replaceChildren(
-      ...customEntries.map((entry) => {
-        const row = document.createElement('div');
-        row.className = 'minesweeper-score';
-        row.dataset.scoreBucket = entry.bucket.id;
-        const label = document.createElement('dt');
-        label.textContent = entry.bucket.label;
-        const time = document.createElement('dd');
-        time.textContent = formatTime(entry.elapsedMs);
-        row.append(label, time);
-        return row;
-      }),
-    );
+    scoresCustomList.innerHTML = customEntries
+      .map(
+        (entry) =>
+          `<div class=minesweeper-score data-score-bucket="${entry.bucket.id}"><dt>${entry.bucket.label}<dd>${formatTime(entry.elapsedMs)}</div>`,
+      )
+      .join('');
     // The button stays in the DOM on an empty table so the card does not shift
     // when the last record appears or disappears.
     clearScoresButton.disabled = entries.length === 0;
   }
 
-  /** Clear the local best-time table and show the empty state immediately. */
-  function clearScores(): void {
-    scores.clear();
-    renderScores();
-    announce('最高用时记录已清空');
-  }
 
-  /**
-   * Persist the finishing time once per game. `scores.record` ignores invalid
-   * values and non-improving times, so a repeated sync or a stale transition
-   * cannot write twice.
-   */
-  function recordWin(elapsedMs: number): void {
-    scores.record(bucketForConfig(currentConfig), elapsedMs);
-    renderScores();
-  }
 
   /**
    * Rebuild the whole game for `rawConfig`: stop the old clock, cancel the
@@ -1032,8 +753,9 @@ export async function mountMinesweeper(
       readonly clearResumable?: boolean;
     } = {},
   ): void {
+    const clearResumable = options.clearResumable !== false;
     // The opening prompt freezes every rebuild except its own resume call.
-    if (resumePending && options.clearResumable !== false) {
+    if (resumePending && clearResumable) {
       return;
     }
     let config: Readonly<MinesweeperConfig>;
@@ -1043,11 +765,12 @@ export async function mountMinesweeper(
       // Debug-only callers may pass anything; never leave a half-built board.
       config = DEFAULT_MINESWEEPER_CONFIG;
     }
-    if (options.clearResumable !== false) {
+    if (clearResumable) {
       clearResume();
     }
-    const focusWasInOverlay = overlay.contains(document.activeElement);
-    const focusWasInBoard = boardElement.contains(document.activeElement);
+    const activeElement = document.activeElement;
+    const focusWasInOverlay = overlay.contains(activeElement);
+    const focusWasInBoard = boardElement.contains(activeElement);
     // A rebuild is a new local round. Only the initial mount still belongs to
     // the challenge link (and may show the friend's card); switching a preset
     // or board must not keep that unrelated context.
@@ -1058,7 +781,8 @@ export async function mountMinesweeper(
     currentConfig = config;
     roundSeed = seed ?? resolveOpeningSeed(roundStart, debugSeed);
     roundConfig = challengeStartConfig(config);
-    hideDifficultyError();
+    setText(difficultyError, '');
+    difficultyError.hidden = true;
 
     stopClock();
     // A rebuilt board is a fresh game: drop the finished game's settlement
@@ -1074,10 +798,9 @@ export async function mountMinesweeper(
     // adds: the finger is still down and its release click will target the
     // rebuilt board. Rows / columns may change, so the token is detached from
     // the old cell and swallows that click wherever it lands.
-    cancelTouchGesture(true);
+    endTouchGesture(true, true);
 
-    stageElement.style.setProperty('--rows', String(config.rows));
-    stageElement.style.setProperty('--cols', String(config.cols));
+    stageElement.style.cssText = `--rows:${config.rows};--cols:${config.cols}`;
     // Only 9×9 keeps the 36px touch-target guarantee; the narrow-screen warning
     // is keyed off this state instead of duplicating the column check in CSS.
     gameRoot.dataset.largeBoard = String(config.cols > TOUCH_TARGET_GUARANTEED_COLS);
@@ -1085,19 +808,15 @@ export async function mountMinesweeper(
     // this keeps WebKit's aspect-ratio handling from stretching the padded
     // stage (see minesweeper.css).
     gameRoot.dataset.squareBoard = String(config.rows === config.cols);
-    boardElement.setAttribute(
-      'aria-label',
-      `${config.rows} × ${config.cols} 扫雷棋盘`,
-    );
-    setText(boardSummary, `${config.rows} × ${config.cols} · ${config.mines} 雷`);
+    const size = `${config.rows} × ${config.cols}`;
+    boardElement.setAttribute('aria-label', `${size} 扫雷棋盘`);
+    setText(boardSummary, `${size} · ${config.mines} 雷`);
 
     boardElement.innerHTML = boardHtml(config);
     cellButtons = cellButtonsFor(boardElement, config);
     // A new board starts its roving tab stop and keyboard focus at the
     // top-left cell, independent of the previous board's focus position.
-    focusRow = 0;
-    focusCol = 0;
-    applyRovingTabindex();
+    rovingFocus.reset();
     // A challenge start replaces the debug seam: its seed drives the mine
     // placement, so the same start and first click replay the same seeded
     // opening instead of depending on the query string or Math.random. Every
@@ -1107,17 +826,7 @@ export async function mountMinesweeper(
     engine =
       options.engine ?? createRoundEngine(config, roundStart, roundSeed);
 
-    // Reset every piece of per-game HUD and overlay state before syncing.
-    setText(remainingElement, String(config.mines));
-    setText(flagCountElement, '0');
-    setText(timerElement, formatTime(0));
-    setText(statusElement, STATUS_LABELS.ready);
     setText(announcer, '');
-    setText(overlayKicker, 'RESULT');
-    setText(overlayTitle, '棋局结束');
-    setText(overlayBody, '点击「再来一局」重新开始。');
-    overlay.hidden = true;
-    gameRoot.dataset.status = 'ready';
     lastStatus = engine.currentStatus;
 
     syncDifficultyControls();
@@ -1135,7 +844,7 @@ export async function mountMinesweeper(
     } else if (focusWasInBoard) {
       // A rebuild that removed the focused cell keeps keyboard focus inside
       // the new board instead of dropping it on <body>.
-      focusCell(0, 0);
+      rovingFocus.focusCell(0, 0);
     }
   }
 
@@ -1148,101 +857,56 @@ export async function mountMinesweeper(
     setText(announcer, message);
   }
 
-  function applyRovingTabindex(): void {
-    for (let row = 0; row < cellButtons.length; row += 1) {
-      const buttons = cellButtons[row];
-      if (!buttons) {
-        continue;
-      }
-      for (let col = 0; col < buttons.length; col += 1) {
-        const button = buttons[col];
-        if (button) {
-          button.tabIndex = row === focusRow && col === focusCol ? 0 : -1;
-        }
-      }
-    }
-  }
-
-  function focusCell(row: number, col: number): void {
-    const button = cellButtons[row]?.[col];
-    if (!button) {
-      return;
-    }
-    focusRow = row;
-    focusCol = col;
-    applyRovingTabindex();
-    button.focus();
-  }
-
-  /** Move the roving focus one step and clamp at the board edges. */
-  function moveBoardFocus(
-    row: number,
-    col: number,
-    rowDelta: number,
-    colDelta: number,
-  ): void {
-    const nextRow = Math.min(Math.max(row + rowDelta, 0), currentConfig.rows - 1);
-    const nextCol = Math.min(Math.max(col + colDelta, 0), currentConfig.cols - 1);
-    focusCell(nextRow, nextCol);
-  }
-
   function renderCell(cell: MinesweeperCell, status: MinesweeperStatus): void {
     const button = cellButtons[cell.row]?.[cell.col];
     if (!button) {
       return;
     }
-    const visual = cellVisual(cell, status);
-    button.dataset.state = visual;
-    if (cell.revealed) {
-      button.dataset.revealed = 'true';
-    } else {
-      delete button.dataset.revealed;
-    }
-    if (visual === 'revealed' && cell.adjacentMines > 0) {
-      button.dataset.number = String(cell.adjacentMines);
-    } else {
-      delete button.dataset.number;
-    }
-    if (cell.mine && (visual === 'mine' || visual === 'exploded')) {
-      button.dataset.mine = 'true';
-    } else {
-      delete button.dataset.mine;
-    }
-    button.textContent = cellContent(cell, visual);
-    button.setAttribute('aria-label', cellLabel(cell, status));
+    const visual = cellVisual(cell, { exposeMines: status === 'lost' });
+    const data = button.dataset;
+    data.state = visual;
+    if (cell.revealed) data.revealed = 'true';
+    else delete data.revealed;
+    if (visual === 'revealed' && cell.adjacentMines > 0)
+      data.number = String(cell.adjacentMines);
+    else delete data.number;
+    if (visual === 'mine' || visual === 'exploded') data.mine = 'true';
+    else delete data.mine;
+    button.textContent = cellContent(visual, cell.adjacentMines);
+    button.ariaLabel = cellLabel(
+      cell.row,
+      cell.col,
+      visual,
+      cell.adjacentMines,
+    );
   }
 
   function sync(): void {
     const state = engine.state;
+    const finished = state.status === 'won' || state.status === 'lost';
+    const time = formatTime(state.elapsedMs);
     gameRoot.dataset.status = state.status;
-    for (const row of state.board) {
-      for (const cell of row) {
-        renderCell(cell, state.status);
-      }
+    for (const cell of state.board.flat()) {
+      renderCell(cell, state.status);
     }
     setText(remainingElement, String(state.remainingMines));
     setText(flagCountElement, String(state.flaggedCount));
-    setText(timerElement, formatTime(state.elapsedMs));
+    setText(timerElement, time);
     setText(statusElement, STATUS_LABELS[state.status]);
-
-    const finished = state.status === 'won' || state.status === 'lost';
     overlay.hidden = !finished;
     if (finished) {
-      if (state.status === 'won') {
-        setText(overlayKicker, 'CLEARED');
-        setText(overlayTitle, '扫雷成功');
-        setText(overlayBody, `全部安全格已翻开，用时 ${formatTime(state.elapsedMs)}。`);
-      } else {
-        setText(overlayKicker, 'BOOM');
-        setText(overlayTitle, '踩到地雷');
-        setText(overlayBody, `本局用时 ${formatTime(state.elapsedMs)}，点击「再来一局」重新开始。`);
-      }
-    }
-
-    // The finished overlay (won or lost) carries exactly one shared save
-    // action and one challenge action; ready / playing overlays never keep
-    // either from a previous game.
-    if (finished) {
+      const won = state.status === 'won';
+      setText(overlayKicker, won ? 'CLEARED' : 'BOOM');
+      setText(overlayTitle, won ? '扫雷成功' : '踩到地雷');
+      setText(
+        overlayBody,
+        won
+          ? `全部安全格已翻开，用时 ${time}。`
+          : `本局用时 ${time}，点击「再来一局」重新开始。`,
+      );
+      // The finished overlay carries exactly one shared save action and one
+      // challenge action; ready / playing overlays never keep either from a
+      // previous game.
       ensureSettlementActions(state, roundSeed, roundConfig);
     } else {
       clearSettlementActions();
@@ -1250,10 +914,13 @@ export async function mountMinesweeper(
 
     if (state.status === 'playing') {
       startClock();
+      persistRun();
     } else {
       stopClock();
+      if (state.status !== 'ready') {
+        clearResume();
+      }
     }
-    syncResumableRun(state.status);
 
     if (state.status !== lastStatus) {
       // The win chime belongs to entering the won state. A first reveal can
@@ -1262,17 +929,20 @@ export async function mountMinesweeper(
       // sync, a restart or a board rebuild cannot play it again. The same
       // one-shot transition is what records the best time, so a lost game and
       // a restart never touch the table.
-      if (state.status === 'won' && lastStatus !== 'won') {
-        recordWin(state.elapsedMs);
+      if (state.status === 'won') {
+        scores.record(bucketForConfig(currentConfig), state.elapsedMs);
+        renderScores();
         services.audio.play('win');
       }
-      if (state.status === 'playing') {
-        announce(announcerMessageFor('minesweeper', 'start'));
-      } else if (state.status === 'won') {
-        announce(announcerMessageFor('minesweeper', 'win'));
-      } else if (state.status === 'lost') {
-        announce(announcerMessageFor('minesweeper', 'mine'));
-      }
+      announce(
+        msg(
+          state.status === 'playing'
+            ? 'start'
+            : state.status === 'won'
+              ? 'win'
+              : 'mine',
+        ),
+      );
       lastStatus = state.status;
       if (finished) {
         primaryButton.focus({ preventScroll: true });
@@ -1288,16 +958,10 @@ export async function mountMinesweeper(
     if (!button || !boardElement.contains(button)) {
       return null;
     }
-    const row = Number(button.dataset.row);
-    const col = Number(button.dataset.col);
-    return Number.isInteger(row) &&
-      Number.isInteger(col) &&
-      row >= 0 &&
-      row < currentConfig.rows &&
-      col >= 0 &&
-      col < currentConfig.cols
-      ? { row, col }
-      : null;
+    return {
+      row: Number(button.dataset.row),
+      col: Number(button.dataset.col),
+    };
   }
 
   function reveal(row: number, col: number): void {
@@ -1329,10 +993,15 @@ export async function mountMinesweeper(
       const state = engine.state;
       const cell = state.board[row]?.[col];
       if (cell) {
-        const label = cellLabel(cell, state.status);
+        const label = cellLabel(
+          cell.row,
+          cell.col,
+          cellVisual(cell),
+          cell.adjacentMines,
+        );
         announce(
           statusBefore === 'ready'
-            ? `${announcerMessageFor('minesweeper', 'start')}，${label}`
+            ? `${msg('start')}，${label}`
             : label,
         );
       }
@@ -1354,9 +1023,7 @@ export async function mountMinesweeper(
     }
     sync();
     if (result.changed) {
-      announce(
-        announcerMessageFor('minesweeper', result.flagged ? 'flag' : 'unflag'),
-      );
+      announce(msg(result.flagged ? 'flag' : 'unflag'));
     }
   }
 
@@ -1369,7 +1036,7 @@ export async function mountMinesweeper(
     // fresh board a moment later. Restart keeps the board layout, but it
     // cancels the gesture while the finger is down, so detach the token: a
     // press from another finger before this one lifts must not drop it.
-    cancelTouchGesture(true);
+    endTouchGesture(true, true);
     services.audio.unlock();
     clearSettlementActions();
     // Restart starts a new round. An ordinary round draws a fresh seed so the
@@ -1378,32 +1045,31 @@ export async function mountMinesweeper(
     // has already dropped `roundStart`, so its restart draws a fresh seed too.
     roundSeed = resolveOpeningSeed(roundStart, debugSeed);
     engine = createRoundEngine(currentConfig, roundStart, roundSeed);
-    stopClock();
     lastStatus = engine.currentStatus;
     // Every new round keeps the same deterministic roving landing point,
     // even though the rebuilt engine reuses the existing cell buttons.
-    focusRow = 0;
-    focusCol = 0;
-    applyRovingTabindex();
+    rovingFocus.reset();
     sync();
     // A rejected custom board can leave a stale alert and field values while
     // the active game still uses the previous config. Restarting is a fresh
     // game action, so clear that transient error and show the active config.
-    hideDifficultyError();
+    setText(difficultyError, '');
+    difficultyError.hidden = true;
     syncDifficultyControls();
     renderScores();
-    announce(announcerMessageFor('minesweeper', 'restart'));
+    announce(msg('restart'));
     // The overlay hides with focus still inside it, so move focus back to a
     // visible restart control once the new board is ready. On touch layouts the
     // compact button next to the board is preferred even when the restart came
     // from the sidebar button, which can sit below the phone fold; desktop
     // hides the touch actions and keeps the sidebar button.
-    const focusTarget =
-      mobileRestartButton.offsetParent !== null ? mobileRestartButton : restartButton;
     // Let focus scroll the target into view: a sidebar restart on a phone can
     // leave the compact button above the fold, and a focused off-screen button
     // would only look like the focus was lost.
-    focusTarget.focus();
+    (mobileRestartButton.offsetParent !== null
+      ? mobileRestartButton
+      : restartButton
+    ).focus();
   }
 
   boardElement.addEventListener(
@@ -1413,37 +1079,23 @@ export async function mountMinesweeper(
       if (!cell) {
         return;
       }
-      focusRow = cell.row;
-      focusCol = cell.col;
-      applyRovingTabindex();
+      rovingFocus.setCurrent(cell.row, cell.col);
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   // Keyboard keys are owned only while focus is on a board cell. Other
   // controls (custom difficulty inputs, preset/submit/restart buttons) keep
   // every key native because the view never intercepts them.
-  const keyboardCodeFor = (event: KeyboardEvent): string => {
-    if (event.code !== '') {
-      return event.code;
-    }
-    switch (event.key) {
-      case 'ArrowUp':
-      case 'ArrowDown':
-      case 'ArrowLeft':
-      case 'ArrowRight':
-      case 'Enter':
-        return event.key;
-      case ' ':
-      case 'Spacebar':
-        return 'Space';
-      case 'f':
-      case 'F':
-        return 'KeyF';
-      default:
-        return '';
-    }
-  };
+  const keyboardCodeFor = (event: KeyboardEvent): string =>
+    event.code ||
+    (event.key === 'Spacebar'
+      ? 'Space'
+      : event.key === ' '
+        ? 'Space'
+        : event.key.length === 1
+          ? `Key${event.key.toUpperCase()}`
+          : event.key);
   root.addEventListener(
     'keydown',
     (event) => {
@@ -1457,20 +1109,13 @@ export async function mountMinesweeper(
         return;
       }
       const code = keyboardCodeFor(event);
-      if (code === '') {
-        return;
-      }
       const cell = currentCell(event.target);
       // Only board cells own keyboard shortcuts; every other control keeps its
       // native keys instead of being swallowed by board shortcuts.
-      if (!cell) {
+      if (!cell || !keyboardControlFor('minesweeper', code)) {
         return;
       }
-      const control = keyboardControlFor('minesweeper', code);
-      if (!control) {
-        return;
-      }
-      if (control.code === 'Enter' || control.code === 'Space') {
+      if (code === 'Enter' || code === 'Space') {
         // A focused cell is a native <button>: the initial Enter / Space must
         // reach its native activation (click with detail 0), which the common
         // cell click handler turns into a reveal. Only auto-repeat is
@@ -1486,27 +1131,14 @@ export async function mountMinesweeper(
       if (event.repeat) {
         return;
       }
-      focusRow = cell.row;
-      focusCol = cell.col;
-      switch (control.code) {
-        case 'ArrowUp':
-          moveBoardFocus(cell.row, cell.col, -1, 0);
-          return;
-        case 'ArrowDown':
-          moveBoardFocus(cell.row, cell.col, 1, 0);
-          return;
-        case 'ArrowLeft':
-          moveBoardFocus(cell.row, cell.col, 0, -1);
-          return;
-        case 'ArrowRight':
-          moveBoardFocus(cell.row, cell.col, 0, 1);
-          return;
-        case 'KeyF':
-          toggleFlag(cell.row, cell.col);
-          return;
+      const move = MOVES[code];
+      if (move) {
+        rovingFocus.move(cell.row, cell.col, move[0], move[1]);
+      } else if (code === 'KeyF') {
+        toggleFlag(cell.row, cell.col);
       }
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   boardElement.addEventListener(
@@ -1517,7 +1149,7 @@ export async function mountMinesweeper(
       }
       // Any new press supersedes a pending touch hold: a second finger, a
       // mouse click after a cancelled hold, or a pen tap.
-      cancelTouchGesture();
+      endTouchGesture(true);
       // A pending token whose finger has lifted has no release click we can
       // attribute, so drop it rather than let it swallow this new press's
       // click. A gesture cancelled by movement or scroll still has its finger
@@ -1526,28 +1158,12 @@ export async function mountMinesweeper(
       // still-held token unless this press lands on the token's own cell: a tap
       // on the same cell is ambiguous, so the new press wins. A detached token
       // is kept the same way.
-      const pressedCell = currentCell(event.target);
-      for (const [pointerId, suppressed] of suppressedClicks) {
-        if (activeTouchPointers.has(pointerId)) {
-          const sameCell =
-            suppressed !== null &&
-            pressedCell !== null &&
-            suppressed.row === pressedCell.row &&
-            suppressed.col === pressedCell.col;
-          if (!sameCell) {
-            continue;
-          }
-        }
-        suppressedClicks.delete(pointerId);
-      }
-      // Only this pointer's stale token is cleared; another finger's pending
-      // release click keeps its own entry.
-      suppressedClicks.delete(event.pointerId);
+      const cell = currentCell(event.target);
+      clickSuppressor.preparePointerDown(event.pointerId, cell);
       if (event.pointerType !== 'touch') {
         return;
       }
-      activeTouchPointers.add(event.pointerId);
-      const cell = currentCell(event.target);
+      clickSuppressor.beginPointer(event.pointerId);
       if (!cell) {
         return;
       }
@@ -1575,17 +1191,14 @@ export async function mountMinesweeper(
           window.scrollX !== gesture.startScrollX ||
           window.scrollY !== gesture.startScrollY
         ) {
-          cancelTouchGesture();
+          endTouchGesture(true);
           return;
         }
-        gesture.longPressed = true;
-        // The release must not reveal the cell on the synthetic click.
-        suppressNextClick(gesture.pointerId, gesture.row, gesture.col);
-        toggleFlag(gesture.row, gesture.col);
+        flagFromLongPress(gesture);
       }, LONG_PRESS_MS);
       touchGesture = gesture;
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   boardElement.addEventListener(
@@ -1600,34 +1213,27 @@ export async function mountMinesweeper(
       );
       // A drag is a scroll / accidental movement, not a long press or a tap.
       if (distance > LONG_PRESS_MOVE_TOLERANCE_PX) {
-        cancelTouchGesture();
+        endTouchGesture(true);
       }
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   boardElement.addEventListener(
     'pointerup',
     (event) => {
-      if (event.pointerType === 'touch') {
-        activeTouchPointers.delete(event.pointerId);
+      clickSuppressor.endPointer(event.pointerId);
+      if (touchGesture?.pointerId === event.pointerId) {
+        // A quick tap reaches the click handler below and reveals exactly once.
+        endTouchGesture(false);
       }
-      if (!touchGesture || touchGesture.pointerId !== event.pointerId) {
-        return;
-      }
-      clearGestureTimer(touchGesture);
-      touchGesture = null;
-      // A quick tap reaches the click handler below and reveals exactly once.
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   boardElement.addEventListener(
     'pointercancel',
     (event) => {
-      if (event.pointerType === 'touch') {
-        activeTouchPointers.delete(event.pointerId);
-      }
       if (touchGesture?.pointerId === event.pointerId) {
         // A cancelled pointer never produces a click, so cancel without adding
         // a suppression token.
@@ -1635,104 +1241,51 @@ export async function mountMinesweeper(
       }
       // Drop only this pointer's token: its click cannot arrive any more,
       // while another finger's pending release click keeps its suppression.
-      suppressedClicks.delete(event.pointerId);
+      clickSuppressor.clearPointer(event.pointerId);
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
   // A rebuild can remove the element that holds implicit touch capture, so the
   // terminal pointer event may never reach the board. Clear liveness at the
   // window level as a backstop; otherwise a detached token would stay pending
   // and its release click would no longer be swallowed.
-  const clearTouchPointer = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch') {
-      activeTouchPointers.delete(event.pointerId);
-    }
-  };
-  window.addEventListener('pointerup', clearTouchPointer, {
-    signal: listenerSignal,
-  });
-  window.addEventListener('pointercancel', clearTouchPointer, {
-    signal: listenerSignal,
-  });
-  boardElement.addEventListener('pointerleave', () => cancelTouchGesture(), {
-    signal: listenerSignal,
-  });
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    window.addEventListener(
+      type,
+      (event) => clickSuppressor.endPointer(event.pointerId),
+      listenerOptions,
+    );
+  }
+  boardElement.addEventListener(
+    'pointerleave',
+    () => endTouchGesture(true),
+    listenerOptions,
+  );
 
   // Scrolling must cancel a pending flag even when the browser does not send
   // pointercancel (for example a programmatic scroll or a nested scroller).
-  window.addEventListener('scroll', () => cancelTouchGesture(), {
+  window.addEventListener('scroll', () => endTouchGesture(true), {
     capture: true,
     passive: true,
-    signal: listenerSignal,
+    ...listenerOptions,
   });
 
   boardElement.addEventListener(
     'click',
     (event) => {
-      // A touch release click cannot be identified by pointer id: WebKit sends
-      // pointerdown as pointerType "touch" / pointerId 2 but the click as a
-      // mouse-mediated PointerEvent with pointerType "mouse" / pointerId 1.
-      // Match the pending gesture by its target cell instead and swallow that
-      // first detail > 0 click. A click on another cell belongs to a different
-      // finger or a later tap, so it must neither reveal the suppressed cell
-      // nor clear that finger's suppression. A detached token (restart /
-      // rebuild) names no cell: it swallows the click wherever it lands once
-      // its own finger has lifted, while a still-held finger's click belongs
-      // to another finger and must reveal. Keyboard activation (detail 0)
-      // always passes.
-      if (event.detail > 0 && suppressedClicks.size > 0) {
-        const target = currentCell(event.target);
-        let matched: number | undefined;
-        let detached: number | undefined;
-        for (const [pointerId, suppressed] of suppressedClicks) {
-          if (
-            target !== null &&
-            suppressed !== null &&
-            suppressed.row === target.row &&
-            suppressed.col === target.col
-          ) {
-            matched = pointerId;
-            break;
-          }
-          if (
-            suppressed === null &&
-            detached === undefined &&
-            !activeTouchPointers.has(pointerId)
-          ) {
-            detached = pointerId;
-          }
-        }
-        const consumed = matched ?? detached;
-        if (consumed !== undefined) {
-          // Only a lifted finger's token is spent here. Another pointer's
-          // click can land on a still-suppressed cell while its owner is
-          // down; the click is swallowed, but the token stays for the owner's
-          // own release click.
-          if (!activeTouchPointers.has(consumed)) {
-            suppressedClicks.delete(consumed);
-          }
-          return;
-        }
-        if (!target) {
-          // The click missed every cell. Consume a token whose finger has
-          // already lifted so it cannot swallow a later real click, but keep a
-          // still-held token: its release click is still coming, and another
-          // pointer's background click must not clear it.
-          for (const [pointerId] of suppressedClicks) {
-            if (!activeTouchPointers.has(pointerId)) {
-              suppressedClicks.delete(pointerId);
-              break;
-            }
-          }
-          return;
-        }
-      }
+      // The shared suppressor matches a pending touch release click by its
+      // target cell (WebKit reports a different pointer id for the click),
+      // swallows detached tokens once their finger has lifted, and never
+      // consumes keyboard activation (`detail === 0`).
       const cell = currentCell(event.target);
+      if (clickSuppressor.consumeClick(cell, event.detail)) {
+        return;
+      }
       if (cell) {
         reveal(cell.row, cell.col);
       }
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   boardElement.addEventListener(
@@ -1751,23 +1304,25 @@ export async function mountMinesweeper(
       // Touch long presses are owned by the 500 ms timer; a contextmenu that
       // arrives while the finger is down must not toggle the flag a second
       // time. Mouse right-click keeps its existing behavior.
-      const touchContextMenu =
-        event instanceof PointerEvent && event.pointerType === 'touch';
-      if (touchContextMenu || touchGesture !== null) {
+      if (
+        (event as PointerEvent).pointerType === 'touch' ||
+        touchGesture !== null
+      ) {
         // Some touch browsers fire the native contextmenu at the same moment
         // as our timer. Whichever runs first owns the flag; if the menu wins,
         // disarm the timer so one hold still toggles exactly once.
         if (touchGesture && !touchGesture.longPressed) {
-          clearGestureTimer(touchGesture);
-          touchGesture.longPressed = true;
-          suppressNextClick(touchGesture.pointerId, touchGesture.row, touchGesture.col);
-          toggleFlag(touchGesture.row, touchGesture.col);
+          if (touchGesture.timer !== null) {
+            window.clearTimeout(touchGesture.timer);
+            touchGesture.timer = null;
+          }
+          flagFromLongPress(touchGesture);
         }
         return;
       }
       toggleFlag(cell.row, cell.col);
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
   root.addEventListener(
@@ -1776,56 +1331,44 @@ export async function mountMinesweeper(
       if (!(event.target instanceof Element)) {
         return;
       }
-      const resumeTarget = event.target.closest<HTMLButtonElement>(
-        '[data-testid="run-resume"]',
-      );
-      if (resumeTarget && root.contains(resumeTarget)) {
+      const button = event.target.closest<HTMLButtonElement>('button');
+      if (!button || !root.contains(button)) {
+        return;
+      }
+      const { testid, difficulty, action } = button.dataset;
+      if (testid === 'run-resume') {
         resumeRound();
         return;
       }
-      const discardTarget = event.target.closest<HTMLButtonElement>(
-        '[data-testid="run-discard"]',
-      );
-      if (discardTarget && root.contains(discardTarget)) {
+      if (testid === 'run-discard') {
         discardResume();
         return;
       }
-      const presetButton = event.target.closest<HTMLButtonElement>(
-        'button[data-difficulty]',
-      );
-      if (presetButton && root.contains(presetButton)) {
-        if (resumePending) {
-          return;
-        }
-        const preset = DIFFICULTY_PRESETS.find(
-          (candidate) => candidate.id === presetButton.dataset.difficulty,
-        );
-        if (preset) {
-          applyConfig(preset);
+      if (difficulty !== undefined) {
+        if (!resumePending) {
+          const preset = DIFFICULTY_PRESETS.find(
+            (candidate) => candidate.id === difficulty,
+          );
+          if (preset) {
+            applyConfig(preset);
+          }
         }
         return;
       }
-      const restartTarget = event.target.closest<HTMLButtonElement>(
-        'button[data-action="restart"]',
-      );
-      if (restartTarget && root.contains(restartTarget)) {
-        if (resumePending) {
-          return;
+      if (action === 'restart') {
+        if (!resumePending) {
+          restart();
         }
-        restart();
-        return;
-      }
-      const clearTarget = event.target.closest<HTMLButtonElement>(
-        'button[data-action="clear-scores"]',
-      );
-      if (clearTarget && root.contains(clearTarget)) {
-        clearScores();
+      } else if (action === 'clear-scores') {
+        scores.clear();
+        renderScores();
+        announce('最高用时记录已清空');
       }
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
-  customForm.addEventListener(
+  root.addEventListener(
     'submit',
     (event) => {
       // Always own the submission so a rejected custom board never reloads the
@@ -1841,27 +1384,32 @@ export async function mountMinesweeper(
         minesInput.value,
       );
       if (!result.ok) {
-        showDifficultyError(result.message);
+        difficultyError.hidden = false;
+        setText(difficultyError, result.message);
         return;
       }
       applyConfig(result.config);
     },
-    { signal: listenerSignal },
+    listenerOptions,
   );
 
-  const onVisibilityChange = (): void => {
-    if (document.hidden) {
-      persistRun(true);
-      stopClock();
-    } else if (!resumePending && engine.currentStatus === 'playing') {
-      startClock();
-    }
-  };
-  const onPageHide = (): void => {
-    persistRun(true);
-  };
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  window.addEventListener('pagehide', onPageHide);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) {
+        persistRun(true);
+        stopClock();
+      } else if (!resumePending && engine.currentStatus === 'playing') {
+        startClock();
+      }
+    },
+    listenerOptions,
+  );
+  window.addEventListener(
+    'pagehide',
+    () => persistRun(true),
+    listenerOptions,
+  );
 
   let destroyed = false;
 
@@ -1869,34 +1417,23 @@ export async function mountMinesweeper(
     if (resumePending) {
       return;
     }
-    if (
-      action === 'up' ||
-      action === 'down' ||
-      action === 'left' ||
-      action === 'right'
-    ) {
+    const move = MOVES[action];
+    if (move) {
       // Like the keyboard arrows, navigation belongs to the board: a finished
       // round keeps focus on the overlay instead of moving it behind it.
-      if (engine.currentStatus !== 'ready' && engine.currentStatus !== 'playing') {
+      if (
+        engine.currentStatus !== 'ready' &&
+        engine.currentStatus !== 'playing'
+      ) {
         return;
       }
-      const rowDelta = action === 'up' ? -1 : action === 'down' ? 1 : 0;
-      const colDelta = action === 'left' ? -1 : action === 'right' ? 1 : 0;
-      moveBoardFocus(focusRow, focusCol, rowDelta, colDelta);
-      return;
-    }
-    switch (action) {
-      case 'primary':
-        reveal(focusRow, focusCol);
-        return;
-      case 'flag':
-        toggleFlag(focusRow, focusCol);
-        return;
-      case 'restart':
-        restart();
-        return;
-      default:
-        return;
+      rovingFocus.move(rovingFocus.row, rovingFocus.col, move[0], move[1]);
+    } else if (action === 'primary') {
+      reveal(rovingFocus.row, rovingFocus.col);
+    } else if (action === 'flag') {
+      toggleFlag(rovingFocus.row, rovingFocus.col);
+    } else if (action === 'restart') {
+      restart();
     }
   }
 
@@ -1929,15 +1466,10 @@ export async function mountMinesweeper(
     // Leaving the route flushes the latest elapsed state; settled, ready and
     // prompt-blocked rounds are no-ops inside persistRun.
     persistRun(true);
-    // The board and restart listeners are signal-bound; these document/window
-    // listeners are still bound manually, so release them explicitly here.
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    window.removeEventListener('pagehide', onPageHide);
-    cancelTouchGesture();
+    endTouchGesture(true);
     // No further click can reach this mount; drop any pending suppression
     // tokens and the pointer liveness they consult.
-    suppressedClicks.clear();
-    activeTouchPointers.clear();
+    clickSuppressor.clear();
     stopClock();
     // The mount may be detached without its root being removed immediately, so
     // a finished game's settlement actions must not survive `destroy`.
