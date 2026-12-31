@@ -258,7 +258,11 @@ describe('evidence/plan-2196-t2 Before / After groups', () => {
     ]);
     expect(changed.status).toBe(0);
     const changedPaths = new Set(changed.stdout.split('\n').filter(Boolean));
-    for (const path of new Set([...BEFORE_PATHS, ...AFTER_PATHS])) {
+    for (const path of new Set([
+      ...BEFORE_PATHS,
+      ...AFTER_PATHS,
+      ...BUDGET_DOC_PATHS,
+    ])) {
       expect(changedPaths.has(path), `${path} must change`).toBe(true);
     }
   });
