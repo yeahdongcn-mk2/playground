@@ -15,7 +15,7 @@
 这里没有任何图片、`capture.mjs` 或 mockup。
 
 - **Before 基线**：`09dcecdd97fd35ea8b9e37155796369c0edc4a49`（本子任务分支起点时的 `main`）。
-- **After 改动 revision**：`f69ce6d9f3030571cb4c584a220616d1980f150a`（行为等价瘦身、评审阻塞项
+- **After 改动 revision**：`0d3618160c087b2585bd3b56dbce7dc400188867`（行为等价瘦身、评审阻塞项
   修复与预算文档同步提交）。本证据与 PR 描述中的声明在后续提交入库；Before / After 链接
   固定到完整 commit SHA，不使用会被清理的分支链接。
 
@@ -48,14 +48,14 @@ Non-visual change: src/games/minesweeper/view.ts — 仅等价压缩 HTML 属性
 
 ## After
 
-改动 revision `f69ce6d9f3030571cb4c584a220616d1980f150a` 完成行为等价瘦身与阻塞项修复（应用界面仍无可见变化）：
+改动 revision `0d3618160c087b2585bd3b56dbce7dc400188867` 完成行为等价瘦身与阻塞项修复（应用界面仍无可见变化）：
 
-- [`src/games/minesweeper/engine.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/engine.ts) — 复用 `validateConfig` 与紧凑校验，保留 `isPlainObject` 存档输入契约与全部状态一致性检查。
-- [`src/games/minesweeper/difficulty.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/difficulty.ts) — `translateConfigError` 按同一配置边界直接生成中文错误原因，保持提示文案与校验顺序。
-- [`src/games/minesweeper/report.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/report.ts) — 合并局部格式化与状态判断包装，保持结算时间与结果映射。
-- [`src/games/minesweeper/scores.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/scores.ts) — 删除 `validateConfig` 已覆盖的重复整数检查。
-- [`src/games/minesweeper/view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/view.ts) — 复用 `queryAll`、抽取续玩提示清理与回合活动判断辅助，保持 DOM 结构、属性值、文案与交互契约。
-- [`src/games/minesweeper/board-shared.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/board-shared.test.ts)、[`engine.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/engine.test.ts)、[`difficulty.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/difficulty.test.ts)、[`scores.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/scores.test.ts)、[`view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/f69ce6d9f3030571cb4c584a220616d1980f150a/src/games/minesweeper/view.test.ts) — 补齐边界与等价契约断言，并覆盖点击抑制优先级、非 plain-object 存档配置拒绝与自定义表单 / 棋盘标记输出。
+- [`src/games/minesweeper/engine.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/engine.ts) — 复用 `validateConfig` 与紧凑校验，保留 `isPlainObject` 存档输入契约与全部状态一致性检查。
+- [`src/games/minesweeper/difficulty.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/difficulty.ts) — `translateConfigError` 按同一配置边界直接生成中文错误原因，保持提示文案与校验顺序。
+- [`src/games/minesweeper/report.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/report.ts) — 合并局部格式化与状态判断包装，保持结算时间与结果映射。
+- [`src/games/minesweeper/scores.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/scores.ts) — 删除 `validateConfig` 已覆盖的重复整数检查。
+- [`src/games/minesweeper/view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/view.ts) — 复用 `queryAll`、抽取续玩提示清理与回合活动判断辅助，保持 DOM 结构、属性值、文案与交互契约。
+- [`src/games/minesweeper/board-shared.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/board-shared.test.ts)、[`engine.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/engine.test.ts)、[`difficulty.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/difficulty.test.ts)、[`scores.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/scores.test.ts)、[`view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0d3618160c087b2585bd3b56dbce7dc400188867/src/games/minesweeper/view.test.ts) — 补齐边界与等价契约断言，并覆盖点击抑制优先级、非 plain-object 存档配置拒绝与自定义表单 / 棋盘标记输出。
 
 ## 验证
 

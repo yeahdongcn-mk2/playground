@@ -31,7 +31,7 @@ const README_RELATIVE = `${EVIDENCE_RELATIVE}/README.md`;
 const TEST_RELATIVE = 'tests/unit/evidence-plan-2196-t2.test.ts';
 
 const BEFORE_COMMIT = '09dcecdd97fd35ea8b9e37155796369c0edc4a49';
-const AFTER_COMMIT = 'f69ce6d9f3030571cb4c584a220616d1980f150a';
+const AFTER_COMMIT = '0d3618160c087b2585bd3b56dbce7dc400188867';
 const VIEW_SOURCE = 'src/games/minesweeper/view.ts';
 const VIEW_TEST = 'src/games/minesweeper/view.test.ts';
 const BEFORE_PATHS = [
