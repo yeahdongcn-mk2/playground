@@ -1473,6 +1473,32 @@ describe('engine state snapshot and restore', () => {
     expect(restored?.state).toEqual(engine.state);
   });
 
+  it('restores a fully operational engine instance with every saved field', () => {
+    const engine = new MinesweeperEngine({
+      config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },
+      rng: createSeededRng(17),
+      initialMines: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+        { row: 0, col: 2 },
+      ],
+    });
+    engine.reveal(1, 1);
+    const saved = engine.exportState();
+    const restored = MinesweeperEngine.restore(saved);
+
+    expect(restored).toBeInstanceOf(MinesweeperEngine);
+    expect(restored?.remainingMines).toBe(engine.remainingMines);
+    expect(restored?.currentStatus).toBe(engine.currentStatus);
+    expect(restored?.state).toEqual(engine.state);
+
+    restored?.tick(500);
+    engine.tick(500);
+    restored?.toggleFlag(0, 0);
+    engine.toggleFlag(0, 0);
+    expect(restored?.exportState()).toEqual(engine.exportState());
+  });
+
   it('rejects malformed or contradictory snapshots without throwing', () => {
     const engine = makeEngine({ initialMines: RING_MINES });
     engine.reveal(0, 0);

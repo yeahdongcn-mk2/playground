@@ -56,22 +56,8 @@ const CUSTOM_BUCKET_PATTERN = /^custom:(\d+)x(\d+)x(\d+):(safe|unsafe)$/;
 /** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
 const ABSENT_VALUE = '\u0000absent';
 
-const PRESET_ORDER: ReadonlyMap<string, number> = new Map(
-  DIFFICULTY_PRESETS.map((preset, index) => [preset.id, index]),
-);
-
 function isValidElapsed(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
-function customLabel(
-  rows: number,
-  cols: number,
-  mines: number,
-  firstClickSafe: boolean,
-): string {
-  const safety = firstClickSafe ? '' : '（首点不安全）';
-  return `自定义 ${rows}×${cols} / ${mines} 雷${safety}`;
 }
 
 function frozenConfig(
@@ -104,7 +90,9 @@ export function bucketForConfig(config: MinesweeperConfig): ScoreBucket {
     id: `custom:${config.rows}x${config.cols}x${config.mines}:${
       firstClickSafe ? 'safe' : 'unsafe'
     }`,
-    label: customLabel(config.rows, config.cols, config.mines, firstClickSafe),
+    label: `自定义 ${config.rows}×${config.cols} / ${config.mines} 雷${
+      firstClickSafe ? '' : '（首点不安全）'
+    }`,
     config: frozenConfig(config.rows, config.cols, config.mines, firstClickSafe),
   });
 }
@@ -171,13 +159,17 @@ function decodeScores(raw: string): Map<string, number> | null {
 
 /** Keep preset buckets in difficulty order, then custom boards by board size. */
 function compareEntries(left: ScoreEntry, right: ScoreEntry): number {
-  const leftPreset = PRESET_ORDER.get(left.bucket.id);
-  const rightPreset = PRESET_ORDER.get(right.bucket.id);
-  if (leftPreset !== undefined || rightPreset !== undefined) {
-    if (leftPreset === undefined) {
+  const leftPreset = DIFFICULTY_PRESETS.findIndex(
+    (preset) => preset.id === left.bucket.id,
+  );
+  const rightPreset = DIFFICULTY_PRESETS.findIndex(
+    (preset) => preset.id === right.bucket.id,
+  );
+  if (leftPreset >= 0 || rightPreset >= 0) {
+    if (leftPreset < 0) {
       return 1;
     }
-    if (rightPreset === undefined) {
+    if (rightPreset < 0) {
       return -1;
     }
     return leftPreset - rightPreset;
@@ -203,7 +195,7 @@ function compareEntries(left: ScoreEntry, right: ScoreEntry): number {
  * worst case is an empty table and a silently skipped write.
  */
 export class MinesweeperScores {
-  private readonly storage: StorageService;
+  private declare readonly storage: StorageService;
 
   constructor(storage: StorageService) {
     this.storage = storage;
@@ -220,27 +212,29 @@ export class MinesweeperScores {
     if (!isValidElapsed(elapsedMs)) {
       return;
     }
-    const canonical = bucketForId(bucket.id);
-    if (canonical === null) {
+    if (bucketForId(bucket.id) === null) {
       return;
     }
 
     const records = this.readRecords();
-    const current = records.get(canonical.id);
+    const current = records.get(bucket.id);
     if (current !== undefined && current <= elapsedMs) {
       return;
     }
-    records.set(canonical.id, elapsedMs);
-    this.writeRecords(records);
+    records.set(bucket.id, elapsedMs);
+    const payload: StoredScores = {
+      version: SCORES_VERSION,
+      records: Object.fromEntries(records),
+    };
+    this.storage.set(SCORES_STORAGE_KEY, JSON.stringify(payload));
   }
 
   /** Best time for `bucket`, or null when the bucket has no record. */
   best(bucket: ScoreBucket): number | null {
-    const canonical = bucketForId(bucket.id);
-    if (canonical === null) {
+    if (bucketForId(bucket.id) === null) {
       return null;
     }
-    return this.readRecords().get(canonical.id) ?? null;
+    return this.readRecords().get(bucket.id) ?? null;
   }
 
   /**
@@ -277,14 +271,6 @@ export class MinesweeperScores {
       return new Map();
     }
     return records;
-  }
-
-  private writeRecords(records: ReadonlyMap<string, number>): void {
-    const payload: StoredScores = {
-      version: SCORES_VERSION,
-      records: Object.fromEntries(records),
-    };
-    this.storage.set(SCORES_STORAGE_KEY, JSON.stringify(payload));
   }
 }
 

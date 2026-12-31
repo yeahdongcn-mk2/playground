@@ -145,6 +145,23 @@ const NEIGHBOUR_OFFSETS: readonly (readonly [number, number])[] = [
   [-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1],
 ];
 
+function neighbourIndexes(
+  rows: number,
+  cols: number,
+  row: number,
+  col: number,
+): number[] {
+  const indexes: number[] = [];
+  for (const [dr, dc] of NEIGHBOUR_OFFSETS) {
+    const neighbourRow = row + dr;
+    const neighbourCol = col + dc;
+    if (isInside(rows, cols, neighbourRow, neighbourCol)) {
+      indexes.push(neighbourRow * cols + neighbourCol);
+    }
+  }
+  return indexes;
+}
+
 function isInside(rows: number, cols: number, row: number, col: number): boolean {
   return (
     Number.isInteger(row) &&
@@ -307,22 +324,6 @@ function parseSavedConfig(value: unknown): MinesweeperConfig | null {
   }
 }
 
-function parseSavedCell(value: unknown): MinesweeperSavedCell | null {
-  if (!isPlainObject(value)) {
-    return null;
-  }
-  const { mine, revealed, flagged, adjacent } = value;
-  if (
-    typeof mine !== 'boolean' ||
-    typeof revealed !== 'boolean' ||
-    typeof flagged !== 'boolean' ||
-    !isIntegerInRange(adjacent, 0, 8)
-  ) {
-    return null;
-  }
-  return { mine, revealed, flagged, adjacent };
-}
-
 /**
  * Returns `null` when the optional saved mine list is absent, `undefined` when
  * it is present but invalid, or the validated mine indexes.
@@ -384,11 +385,20 @@ export function parseMinesweeperSavedState(
     if (!Object.hasOwn(rawCells, index)) {
       return null;
     }
-    const cell = parseSavedCell(rawCells[index]);
-    if (cell === null) {
+    const raw = rawCells[index];
+    if (!isPlainObject(raw)) {
       return null;
     }
-    cells.push(cell);
+    const { mine, revealed, flagged: cellFlagged, adjacent } = raw;
+    if (
+      typeof mine !== 'boolean' ||
+      typeof revealed !== 'boolean' ||
+      typeof cellFlagged !== 'boolean' ||
+      !isIntegerInRange(adjacent, 0, 8)
+    ) {
+      return null;
+    }
+    cells.push({ mine, revealed, flagged: cellFlagged, adjacent });
   }
 
   const status = value.status;
@@ -429,63 +439,60 @@ export function parseMinesweeperSavedState(
     return null;
   }
   const minesMigrated = value.minesMigrated;
-  if (typeof minesMigrated !== 'boolean') {
-    return null;
-  }
   if (
-    minesMigrated &&
-    (!placed || initialMineIndexes === null || !config.firstClickSafe)
+    typeof minesMigrated !== 'boolean' ||
+    (minesMigrated &&
+      (!placed || initialMineIndexes === null || !config.firstClickSafe))
   ) {
     return null;
   }
 
   let exploded: Cell | null = null;
   if (value.exploded !== null) {
-    if (!isPlainObject(value.exploded)) {
+    const candidate = value.exploded;
+    if (
+      !isPlainObject(candidate) ||
+      !isInside(
+        config.rows,
+        config.cols,
+        candidate.row as number,
+        candidate.col as number,
+      )
+    ) {
       return null;
     }
-    const { row, col } = value.exploded;
-    if (!isInside(config.rows, config.cols, row as number, col as number)) {
-      return null;
-    }
-    exploded = { row: row as number, col: col as number };
+    exploded = { row: candidate.row as number, col: candidate.col as number };
   }
 
   let flaggedCells = 0;
   let mineCells = 0;
-  for (let row = 0; row < config.rows; row += 1) {
-    for (let col = 0; col < config.cols; col += 1) {
-      const cell = cells[row * config.cols + col]!;
-      if (cell.flagged) {
-        flaggedCells += 1;
-      }
-      if (cell.mine) {
-        mineCells += 1;
-      }
-      if (cell.revealed && cell.flagged) {
+  for (let index = 0; index < cellCount; index += 1) {
+    const cell = cells[index]!;
+    const row = Math.floor(index / config.cols);
+    const col = index % config.cols;
+    if (cell.flagged) {
+      flaggedCells += 1;
+    }
+    if (cell.mine) {
+      mineCells += 1;
+    }
+    if (cell.revealed && cell.flagged) {
+      return null;
+    }
+    if (cell.mine) {
+      if (cell.adjacent !== 0 || (cell.revealed && status !== 'lost')) {
         return null;
       }
-      if (cell.mine) {
-        if (cell.adjacent !== 0 || cell.revealed && status !== 'lost') {
-          return null;
-        }
-        continue;
+      continue;
+    }
+    let adjacent = 0;
+    for (const neighbour of neighbourIndexes(config.rows, config.cols, row, col)) {
+      if (cells[neighbour]?.mine) {
+        adjacent += 1;
       }
-      let adjacent = 0;
-      for (const [dr, dc] of NEIGHBOUR_OFFSETS) {
-        const neighbourRow = row + dr;
-        const neighbourCol = col + dc;
-        if (!isInside(config.rows, config.cols, neighbourRow, neighbourCol)) {
-          continue;
-        }
-        const neighbour = cells[neighbourRow * config.cols + neighbourCol];
-        if (neighbour?.mine) {
-          adjacent += 1;
-        }
-      }
-      if (cell.adjacent !== adjacent) {
-        return null;
-      }
+    }
+    if (cell.adjacent !== adjacent) {
+      return null;
     }
   }
   if (flaggedCells !== flagged) {
@@ -562,35 +569,12 @@ export function parseMinesweeperSavedState(
   };
 }
 
-function rngStateOf(rng: () => number): number | null {
-  const candidate = rng as Partial<SeededMinesweeperRng>;
-  if (typeof candidate.getState !== 'function') {
-    return null;
-  }
-  try {
-    const state = candidate.getState();
-    return isIntegerInRange(state, 0, 0xffffffff) ? state : null;
-  } catch {
-    return null;
-  }
-}
-
-function toSavedCell(cell: MinesweeperSavedCell): MinesweeperSavedCell {
-  return {
-    mine: cell.mine,
-    revealed: cell.revealed,
-    flagged: cell.flagged,
-    adjacent: cell.adjacent,
-  };
-}
-
 export class MinesweeperEngine {
-  private readonly config: Readonly<MinesweeperConfig>;
-  private readonly rng: () => number;
-  private readonly initialMineIndexes: readonly number[] | null;
-
-  // Assigned by restart() from the constructor; `declare` avoids emitting
-  // duplicate field initializers in the minified bundle.
+  // Assigned by the constructor / restore() and restart(); `declare` avoids
+  // emitting duplicate field initializers in the minified bundle.
+  private declare config: Readonly<MinesweeperConfig>;
+  private declare rng: () => number;
+  private declare initialMineIndexes: readonly number[] | null;
   private declare cells: CellState[];
   private declare gameStatus: MinesweeperStatus;
   private declare elapsed: number;
@@ -617,16 +601,24 @@ export class MinesweeperEngine {
    * {@link parseMinesweeperSavedState} or {@link MinesweeperEngine.restore}.
    */
   exportState(): MinesweeperSavedState {
+    const candidate = this.rng as Partial<SeededMinesweeperRng>;
+    let rngState: number | null = null;
+    if (typeof candidate.getState === 'function') {
+      try {
+        const state = candidate.getState();
+        rngState = isIntegerInRange(state, 0, 0xffffffff) ? state : null;
+      } catch {}
+    }
     return {
       version: MINESWEEPER_STATE_VERSION,
       config: { ...this.config },
-      cells: this.cells.map(toSavedCell),
+      cells: this.cells.map((cell) => ({ ...cell })),
       status: this.gameStatus,
       elapsedMs: this.elapsed,
       flagged: this.flagged,
       placed: this.placed,
       exploded: this.exploded ? { ...this.exploded } : null,
-      rngState: rngStateOf(this.rng),
+      rngState,
       initialMineIndexes:
         this.initialMineIndexes === null ? null : [...this.initialMineIndexes],
       minesMigrated: this.minesMigrated,
@@ -653,19 +645,13 @@ export class MinesweeperEngine {
       seeded.setState(parsed.rngState);
       rng = seeded;
     }
-    const initialMines =
-      parsed.initialMineIndexes === null
-        ? undefined
-        : parsed.initialMineIndexes.map((index) => ({
-            row: Math.floor(index / parsed.config.cols),
-            col: index % parsed.config.cols,
-          }));
-    const engine = new MinesweeperEngine({
-      config: parsed.config,
-      rng,
-      initialMines,
-    });
-    engine.cells = parsed.cells.map(toSavedCell);
+    const engine = Object.create(
+      MinesweeperEngine.prototype,
+    ) as MinesweeperEngine;
+    engine.config = parsed.config;
+    engine.rng = rng;
+    engine.initialMineIndexes = parsed.initialMineIndexes;
+    engine.cells = parsed.cells as unknown as CellState[];
     engine.gameStatus = parsed.status;
     engine.elapsed = parsed.elapsedMs;
     engine.flagged = parsed.flagged;
@@ -726,10 +712,12 @@ export class MinesweeperEngine {
     const cell = this.cellAt(row, col);
     const target: Cell = { row, col };
 
-    if (this.gameStatus === 'won' || this.gameStatus === 'lost') {
-      return { cell: target, revealed: [], hitMine: false, status: this.gameStatus };
-    }
-    if (cell.revealed || cell.flagged) {
+    if (
+      this.gameStatus === 'won' ||
+      this.gameStatus === 'lost' ||
+      cell.revealed ||
+      cell.flagged
+    ) {
       return { cell: target, revealed: [], hitMine: false, status: this.gameStatus };
     }
 
@@ -760,21 +748,15 @@ export class MinesweeperEngine {
     const cell = this.cellAt(row, col);
     const target: Cell = { row, col };
 
-    if (cell.revealed || this.gameStatus === 'won' || this.gameStatus === 'lost') {
-      return {
-        cell: target,
-        changed: false,
-        flagged: cell.flagged,
-        remainingMines: this.remainingMines,
-        status: this.gameStatus,
-      };
+    const changed =
+      !cell.revealed && this.gameStatus !== 'won' && this.gameStatus !== 'lost';
+    if (changed) {
+      cell.flagged = !cell.flagged;
+      this.flagged += cell.flagged ? 1 : -1;
     }
-
-    cell.flagged = !cell.flagged;
-    this.flagged += cell.flagged ? 1 : -1;
     return {
       cell: target,
-      changed: true,
+      changed,
       flagged: cell.flagged,
       remainingMines: this.remainingMines,
       status: this.gameStatus,
@@ -838,15 +820,7 @@ export class MinesweeperEngine {
   /** Indexes covered by the first-click safe zone, clipped to the board. */
   private safeZoneIndexes(row: number, col: number): Set<number> {
     const { rows, cols } = this.config;
-    const safe = new Set<number>([row * cols + col]);
-    for (const [dr, dc] of NEIGHBOUR_OFFSETS) {
-      const neighbourRow = row + dr;
-      const neighbourCol = col + dc;
-      if (isInside(rows, cols, neighbourRow, neighbourCol)) {
-        safe.add(neighbourRow * cols + neighbourCol);
-      }
-    }
-    return safe;
+    return new Set([row * cols + col, ...neighbourIndexes(rows, cols, row, col)]);
   }
 
   /**
@@ -912,12 +886,8 @@ export class MinesweeperEngine {
           continue;
         }
         let count = 0;
-        for (const [dr, dc] of NEIGHBOUR_OFFSETS) {
-          const neighbourRow = row + dr;
-          const neighbourCol = col + dc;
-          if (isInside(rows, cols, neighbourRow, neighbourCol)) {
-            count += Number(this.cells[neighbourRow * cols + neighbourCol]!.mine);
-          }
+        for (const neighbour of neighbourIndexes(rows, cols, row, col)) {
+          count += Number(this.cells[neighbour]!.mine);
         }
         cell.adjacent = count;
       }
@@ -928,26 +898,24 @@ export class MinesweeperEngine {
   private floodReveal(row: number, col: number): Cell[] {
     const { rows, cols } = this.config;
     const revealed: Cell[] = [];
-    const stack: Cell[] = [{ row, col }];
+    const stack = [row * cols + col];
 
     while (stack.length > 0) {
-      const current = stack.pop()!;
-      const cell = this.cells[current.row * cols + current.col]!;
+      const index = stack.pop()!;
+      const cell = this.cells[index]!;
       if (cell.mine || cell.revealed || cell.flagged) {
         continue;
       }
 
+      const cellRow = Math.floor(index / cols);
+      const cellCol = index % cols;
       cell.revealed = true;
-      revealed.push({ row: current.row, col: current.col });
+      revealed.push({ row: cellRow, col: cellCol });
       if (cell.adjacent !== 0) {
         continue;
       }
-      for (const [dr, dc] of NEIGHBOUR_OFFSETS) {
-        const neighbourRow = current.row + dr;
-        const neighbourCol = current.col + dc;
-        if (isInside(rows, cols, neighbourRow, neighbourCol)) {
-          stack.push({ row: neighbourRow, col: neighbourCol });
-        }
+      for (const neighbour of neighbourIndexes(rows, cols, cellRow, cellCol)) {
+        stack.push(neighbour);
       }
     }
     return revealed;
