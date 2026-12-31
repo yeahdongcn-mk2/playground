@@ -928,6 +928,34 @@ describe('minesweeper keyboard controls', () => {
     expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
   });
 
+  it('rebuilds the board nodes on restart, restores restart focus and keeps the debug seed', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    const originalCell = cell(root, 2, 2);
+    originalCell.focus();
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!restart) {
+      throw new Error('Expected restart button');
+    }
+
+    clickRestart(root);
+
+    // Restart goes through the shared config path, so every cell node is
+    // rebuilt even though the board size stays the same.
+    expect(originalCell.isConnected).toBe(false);
+    expect(cell(root, 2, 2)).not.toBe(originalCell);
+    // The old focused cell is gone, so focus returns to the visible restart
+    // control while the roving tab stop restarts at the top-left cell.
+    expect(document.activeElement).toBe(restart);
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+
+    clickCell(root, 2, 2);
+    expect(statusOf(root)).toBe('won');
+    expect(decodeSettlementAction(root).seed).toBe(1);
+  });
+
   it('removes its keyboard listeners on destroy', async () => {
     const { services, play } = createServices();
     const root = await mount(services);

@@ -41,6 +41,7 @@ import {
   createClickSuppressor,
   createRovingFocus,
 } from './board-shared';
+import { MINESWEEPER_DEBUG_SEED } from './debug';
 import {
   DIFFICULTY_PRESETS,
   findDifficultyForConfig,
@@ -365,82 +366,30 @@ export async function mountMinesweeper(
   const msg = (event: AnnouncerEvent): string =>
     announcerMessageFor('minesweeper', event);
 
-  const [
-    gameRoot,
-    stageElement,
-    boardElement,
-    overlay,
-    overlayKicker,
-    overlayTitle,
-    overlayBody,
-    overlayActions,
-    primaryButton,
-    restartButton,
-    mobileRestartButton,
-    remainingElement,
-    flagCountElement,
-    timerElement,
-    statusElement,
-    boardSummary,
-    announcer,
-    customForm,
-    customSubmit,
-    difficultyError,
-    scoresEmpty,
-    scoresPresets,
-    scoresCustom,
-    scoresCustomList,
-  ] = [
-    'minesweeper-game',
-    'minesweeper-stage',
-    'minesweeper-board',
-    'overlay',
-    'overlay-kicker',
-    'overlay-title',
-    'overlay-body',
-    'overlay-actions',
-    'overlay-primary',
-    'restart-button',
-    'mobile-restart-button',
-    'remaining-mines',
-    'flag-count',
-    'timer',
-    'status',
-    'board-summary',
-    'announcer',
-    'custom-difficulty-form',
-    'custom-difficulty-submit',
-    'difficulty-error',
-    'scores-empty',
-    'scores-presets',
-    'scores-custom',
-    'scores-custom-list',
-  ].map((id) => byId<HTMLElement>(id)) as unknown as [
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-  ];
+  const gameRoot = byId<HTMLElement>('minesweeper-game');
+  const stageElement = byId<HTMLElement>('minesweeper-stage');
+  const boardElement = byId<HTMLElement>('minesweeper-board');
+  const overlay = byId<HTMLElement>('overlay');
+  const overlayKicker = byId<HTMLElement>('overlay-kicker');
+  const overlayTitle = byId<HTMLElement>('overlay-title');
+  const overlayBody = byId<HTMLElement>('overlay-body');
+  const overlayActions = byId<HTMLElement>('overlay-actions');
+  const primaryButton = byId<HTMLButtonElement>('overlay-primary');
+  const restartButton = byId<HTMLButtonElement>('restart-button');
+  const mobileRestartButton = byId<HTMLButtonElement>('mobile-restart-button');
+  const remainingElement = byId<HTMLElement>('remaining-mines');
+  const flagCountElement = byId<HTMLElement>('flag-count');
+  const timerElement = byId<HTMLElement>('timer');
+  const statusElement = byId<HTMLElement>('status');
+  const boardSummary = byId<HTMLElement>('board-summary');
+  const announcer = byId<HTMLElement>('announcer');
+  const customForm = byId<HTMLFormElement>('custom-difficulty-form');
+  const customSubmit = byId<HTMLButtonElement>('custom-difficulty-submit');
+  const difficultyError = byId<HTMLElement>('difficulty-error');
+  const scoresEmpty = byId<HTMLElement>('scores-empty');
+  const scoresPresets = byId<HTMLElement>('scores-presets');
+  const scoresCustom = byId<HTMLElement>('scores-custom');
+  const scoresCustomList = byId<HTMLElement>('scores-custom-list');
   const controlsCard = query<HTMLElement>(root, '.minesweeper-panel .panel-card');
   const presetButtons = queryAll<HTMLButtonElement>(
     root,
@@ -485,7 +434,7 @@ export async function mountMinesweeper(
    * opening-seed helper draws a fresh random seed.
    */
   const debugSeed = debugEnabled()
-    ? resolveDebugSeedOrDefault(debugParams().get('seed'), 1)
+    ? resolveDebugSeedOrDefault(debugParams().get('seed'), MINESWEEPER_DEBUG_SEED)
     : undefined;
   /**
    * Seed that opens one round. A challenge start wins over the debug seam, so
