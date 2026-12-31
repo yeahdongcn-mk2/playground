@@ -664,16 +664,15 @@ describe('daily-record source guard', () => {
   const code = source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
-  const importLines = source
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('import '));
-  const valueImports = importLines
-    .filter((line) => !line.startsWith('import type '))
-    .map((line) => /from\s+'([^']+)'/.exec(line)?.[1]);
-  const typeImports = importLines
-    .filter((line) => line.startsWith('import type '))
-    .map((line) => /from\s+'([^']+)'/.exec(line)?.[1]);
+  const importMatches = [
+    ...source.matchAll(/^\s*import\s+(type\s+)?[\s\S]*?from\s+'([^']+)';/gm),
+  ];
+  const valueImports = importMatches
+    .filter((match) => match[1] === undefined)
+    .map((match) => match[2]);
+  const typeImports = importMatches
+    .filter((match) => match[1] !== undefined)
+    .map((match) => match[2]);
 
   it('never reads a clock, the page, storage or the network itself', () => {
     for (const token of [
@@ -690,13 +689,27 @@ describe('daily-record source guard', () => {
     }
   });
 
-  it('keeps core/storage and ./date-key as its only runtime imports', () => {
-    // The #833 source guard is a runtime-import guard: core/storage and the
-    // shared ./date-key parser are the only runtime dependencies, while
-    // share/daily.ts and share/report-card.ts are imported with `import type`
-    // and erased from the build.
-    expect(valueImports).toEqual(['../core/storage', './date-key']);
+  it('keeps only shared storage, validation, date-key and envelope helpers as runtime imports', () => {
+    // core/storage, core/validation, ./date-key and ./stored-entries are the
+    // only runtime dependencies, while share/daily.ts and share/report-card.ts
+    // are imported with `import type` and erased from the build.
+    expect(valueImports).toEqual([
+      '../core/storage',
+      '../core/validation',
+      './date-key',
+      './stored-entries',
+    ]);
     expect(typeImports).toEqual(['./daily', './report-card']);
+  });
+
+  it('reuses the shared stored-envelope decode, sort and dedup helpers', () => {
+    expect(code).toMatch(/import\s*\{[\s\S]*?decodeStoredEnvelope[\s\S]*?\}\s*from\s*'\.\/stored-entries';/);
+    expect(code).toContain('decodeStoredEnvelope(raw, DAILY_RECORD_VERSION)');
+    expect(code).toContain('uniqueBy(');
+    expect(code).toContain('encodeStoredEnvelope(DAILY_RECORD_VERSION, entries)');
+    expect(code).not.toMatch(
+      /\bfunction\s+(?:isPlainObject|isFiniteNonNegative|hasDenseNumbers|sortNewestFirst)\b/,
+    );
   });
 
   it('reuses the shared date-key parser instead of duplicating it', () => {

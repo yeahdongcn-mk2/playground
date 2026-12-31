@@ -23,11 +23,7 @@ import {
   isDocumentCandidate,
   requireDocument as requireSharedDocument,
 } from '../core/dom';
-import {
-  isUsableTime as isFiniteNumber,
-  isRecord,
-  isUsableTime,
-} from '../core/validation';
+import { isRecord, isUsableTime } from '../core/validation';
 import { failure as sharedFailure } from '../share/failure';
 import { formatNumber as sharedFormatNumber } from '../share/format';
 
@@ -208,13 +204,10 @@ interface ButtonMarkupOptions {
   /** When present, render an anchor instead of a button. */
   readonly href?: string;
   readonly testId?: string;
-  /** Button `type`; defaults to `button`. */
-  readonly type?: 'button' | 'submit' | 'reset';
   /** Only valid for a button; throws when combined with `href`. */
   readonly disabled?: boolean;
   readonly describedBy?: string;
   readonly expanded?: boolean;
-  readonly ariaLabel?: string;
   readonly attributes?: HtmlAttributes;
 }
 
@@ -229,7 +222,6 @@ export function buttonMarkup(options: ButtonMarkupOptions): string {
   const extraClass = optionalString(options.className);
   const testId = optionalString(options.testId, true);
   const describedBy = optionalString(options.describedBy, true);
-  const ariaLabel = optionalString(options.ariaLabel);
   const href = options.href;
   if (href !== undefined) {
     requireNonEmptyString(href);
@@ -239,19 +231,15 @@ export function buttonMarkup(options: ButtonMarkupOptions): string {
     throw new TypeError('buttonMarkup cannot combine href with disabled.');
   }
   const expanded = optionalBoolean(options.expanded);
-  const type =
-    options.type == null
-      ? 'button'
-      : oneOf(options.type, ['button', 'submit', 'reset'] as const);
   const className = extraClass
     ? `button button--${variant} ${extraClass}`
     : `button button--${variant}`;
-  const trailing = `${attr('aria-describedby', describedBy)}${attr('aria-expanded', expanded)}${attr('aria-label', ariaLabel)}${renderAttributes(options.attributes)}`;
+  const trailing = `${attr('aria-describedby', describedBy)}${attr('aria-expanded', expanded)}${renderAttributes(options.attributes)}`;
   const testIdAttr = attr('data-testid', testId);
   if (href !== undefined) {
     return `<a class="${escapeHtml(className)}" href="${escapeHtml(href)}"${testIdAttr}${trailing}>${content}</a>`;
   }
-  return `<button class="${escapeHtml(className)}" type="${type}"${testIdAttr}${disabled === true ? ' disabled' : ''}${trailing}>${content}</button>`;
+  return `<button class="${escapeHtml(className)}" type="button"${testIdAttr}${disabled === true ? ' disabled' : ''}${trailing}>${content}</button>`;
 }
 
 /** Tags a {@link cardMarkup} skeleton may use. */
@@ -295,23 +283,11 @@ export function cardMarkup(options: CardMarkupOptions): string {
   return `<${tag} class="${escapeHtml(className)}"${attr('href', href)}${attr('data-testid', testId)}${attr('aria-labelledby', ariaLabelledBy)}${renderAttributes(options.attributes)}>${content}</${tag}>`;
 }
 
-/** Roles accepted by {@link actionsMarkup}. */
-type ActionsRole =
-  | 'group'
-  | 'toolbar'
-  | 'menu'
-  | 'none'
-  | 'presentation';
-
 /** Options for {@link actionsMarkup}. */
 interface ActionsMarkupOptions {
   readonly className: string;
   /** Pre-built actions; false / null / undefined entries are omitted. */
   readonly items: readonly (string | false | null | undefined)[];
-  readonly testId?: string;
-  readonly role?: ActionsRole;
-  readonly ariaLabel?: string;
-  readonly attributes?: HtmlAttributes;
 }
 
 /** Build one action-group container from already-built button/link markup. */
@@ -321,18 +297,6 @@ export function actionsMarkup(options: ActionsMarkupOptions): string {
   if (!Array.isArray(options.items)) {
     throw new TypeError('Expected an action list.');
   }
-  const role =
-    options.role === undefined
-      ? undefined
-      : oneOf(options.role, [
-          'group',
-          'toolbar',
-          'menu',
-          'none',
-          'presentation',
-        ] as const);
-  const testId = optionalString(options.testId, true);
-  const ariaLabel = optionalString(options.ariaLabel, true);
   const items: string[] = [];
   for (const item of options.items as readonly unknown[]) {
     if (item === false || item === null || item === undefined) {
@@ -343,7 +307,7 @@ export function actionsMarkup(options: ActionsMarkupOptions): string {
     }
     items.push(item);
   }
-  return `<div class="${escapeHtml(className)}"${attr('data-testid', testId)}${role === undefined ? '' : ` role="${role}"`}${attr('aria-label', ariaLabel)}${renderAttributes(options.attributes)}>${items.join('')}</div>`;
+  return `<div class="${escapeHtml(className)}">${items.join('')}</div>`;
 }
 
 /** Options for {@link listMarkup}. */
@@ -353,8 +317,6 @@ interface ListMarkupOptions<T> {
   /** Render one list item, including its `<li>` wrapper. */
   readonly item: (item: T, index: number) => string;
   readonly testId?: string;
-  readonly ariaLabel?: string;
-  readonly attributes?: HtmlAttributes;
 }
 
 /** Build one `<ul>` list from caller-rendered item markup. */
@@ -368,7 +330,6 @@ export function listMarkup<T>(options: ListMarkupOptions<T>): string {
     throw new TypeError('Expected an item renderer.');
   }
   const testId = optionalString(options.testId, true);
-  const ariaLabel = optionalString(options.ariaLabel, true);
   const rendered = options.items
     .map((item, index) => {
       const markup = options.item(item, index);
@@ -378,7 +339,7 @@ export function listMarkup<T>(options: ListMarkupOptions<T>): string {
       return markup;
     })
     .join('');
-  return `<ul class="${escapeHtml(className)}"${attr('data-testid', testId)}${attr('aria-label', ariaLabel)}${renderAttributes(options.attributes)}>${rendered}</ul>`;
+  return `<ul class="${escapeHtml(className)}"${attr('data-testid', testId)}>${rendered}</ul>`;
 }
 
 /** Options for {@link emptyMarkup}. */
@@ -390,14 +351,6 @@ interface EmptyStateOptions {
   readonly actions?: string;
   readonly testId?: string;
   readonly tabIndex?: number;
-  readonly role?: string;
-  /** Override the default `<className>-title` class. */
-  readonly titleClassName?: string;
-  /** Override the default `<className>-text` class. */
-  readonly textClassName?: string;
-  /** Override the default `<className>-actions` class. */
-  readonly actionsClassName?: string;
-  readonly attributes?: HtmlAttributes;
 }
 
 /** Build one empty state: escaped title/text plus optional action controls. */
@@ -415,23 +368,16 @@ export function emptyMarkup(options: EmptyStateOptions): string {
   ) {
     throw new TypeError('Expected an integer tab index.');
   }
-  const role = optionalString(options.role, true);
-  const titleClassName =
-    optionalString(options.titleClassName, true) ?? `${className}-title`;
-  const textClassName =
-    optionalString(options.textClassName, true) ?? `${className}-text`;
-  const actionsClassName =
-    optionalString(options.actionsClassName, true) ?? `${className}-actions`;
-  const titleMarkup = `<p class="${escapeHtml(titleClassName)}">${escapeHtml(title)}</p>`;
+  const titleMarkup = `<p class="${escapeHtml(`${className}-title`)}">${escapeHtml(title)}</p>`;
   const textMarkup =
     text === undefined
       ? ''
-      : `<p class="${escapeHtml(textClassName)}">${escapeHtml(text)}</p>`;
+      : `<p class="${escapeHtml(`${className}-text`)}">${escapeHtml(text)}</p>`;
   const actionsMarkup =
     actions === undefined
       ? ''
-      : `<div class="${escapeHtml(actionsClassName)}">${actions}</div>`;
-  return `<div class="${escapeHtml(className)}"${attr('data-testid', testId)}${tabIndex === undefined ? '' : ` tabindex="${tabIndex}"`}${attr('role', role)}${renderAttributes(options.attributes)}>${titleMarkup}${textMarkup}${actionsMarkup}</div>`;
+      : `<div class="${escapeHtml(`${className}-actions`)}">${actions}</div>`;
+  return `<div class="${escapeHtml(className)}"${attr('data-testid', testId)}${tabIndex === undefined ? '' : ` tabindex="${tabIndex}"`}>${titleMarkup}${textMarkup}${actionsMarkup}</div>`;
 }
 
 /** Options for {@link entryMarkup}. */
@@ -451,7 +397,6 @@ interface EntryMarkupOptions {
   /** Trailing markup on an unavailable row, e.g. the fallback message. */
   readonly unavailableContent?: string;
   readonly attributes?: HtmlAttributes;
-  readonly itemAttributes?: HtmlAttributes;
 }
 
 /**
@@ -474,7 +419,7 @@ export function entryMarkup(options: EntryMarkupOptions): string {
   if (href !== undefined && href !== null) {
     requireNonEmptyString(href);
   }
-  const itemMarkup = `<li class="${escapeHtml(itemClassName)}"${attr('data-testid', itemTestId)}${renderAttributes(options.itemAttributes)}>`;
+  const itemMarkup = `<li class="${escapeHtml(itemClassName)}"${attr('data-testid', itemTestId)}>`;
   const testIdAttr = attr('data-testid', testId);
   const attributes = renderAttributes(options.attributes);
   if (href !== undefined && href !== null) {
@@ -507,8 +452,6 @@ interface SortedEntriesOptions<
   T extends RenderableEntry = RenderableEntry,
 > {
   readonly validate?: EntryGuard<T>;
-  /** Defaults to true (newest first). */
-  readonly newestFirst?: boolean;
 }
 
 /**
@@ -560,10 +503,6 @@ export function sortedEntries<T extends RenderableEntry = RenderableEntry>(
   options: SortedEntriesOptions<T> = {},
 ): T[] {
   assertRecord(options, 'Expected options.');
-  const newestFirst = options.newestFirst ?? true;
-  if (typeof newestFirst !== 'boolean') {
-    throw new TypeError('Expected a boolean.');
-  }
   const validate = options.validate;
   if (validate !== undefined) {
     assertValidator(validate);
@@ -594,9 +533,7 @@ export function sortedEntries<T extends RenderableEntry = RenderableEntry>(
       accepted.push(candidate as T);
     }
   }
-  accepted.sort((left, right) =>
-    newestFirst ? right.at - left.at : left.at - right.at,
-  );
+  accepted.sort((left, right) => right.at - left.at);
   return accepted;
 }
 
@@ -617,7 +554,7 @@ const RESULT_LABELS = Object.freeze({
  * floored non-negative integer, with invalid input becoming `'0'`.
  */
 export function formatCount(value: unknown): string {
-  if (!isFiniteNumber(value) || value < 0) {
+  if (!isUsableTime(value) || value < 0) {
     return '0';
   }
   return String(Math.floor(value));
@@ -647,7 +584,7 @@ export function resultLabel(value: unknown): string {
  * seconds.
  */
 export function formatDuration(elapsedMs: unknown): string {
-  if (!isFiniteNumber(elapsedMs) || elapsedMs < 0) {
+  if (!isUsableTime(elapsedMs) || elapsedMs < 0) {
     return '用时未知';
   }
   const seconds = Math.round(elapsedMs / 10) / 100;
@@ -717,20 +654,12 @@ interface LiveRegionMarkupOptions {
   readonly id?: string;
   readonly testId?: string;
   readonly live?: 'polite' | 'assertive' | 'off';
-  readonly atomic?: boolean;
-  /** Element tag; defaults to `p`. */
-  readonly tag?: 'p' | 'div' | 'span';
-  readonly attributes?: HtmlAttributes;
 }
 
 /** Build one empty `role="status"` or `role="alert"` live region. */
 export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
   assertOptions(options);
   const role = oneOf(options.role, ['status', 'alert'] as const);
-  const tag =
-    options.tag == null
-      ? 'p'
-      : oneOf(options.tag, ['p', 'div', 'span'] as const);
   const className = optionalString(options.className, true);
   const id = optionalString(options.id, true);
   const testId = optionalString(options.testId, true);
@@ -738,8 +667,7 @@ export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
     options.live === undefined
       ? undefined
       : oneOf(options.live, ['polite', 'assertive', 'off'] as const);
-  const atomic = optionalBoolean(options.atomic);
-  return `<${tag}${attr('class', className)}${attr('id', id)}${attr('data-testid', testId)} role="${role}"${attr('aria-live', live)}${attr('aria-atomic', atomic)}${renderAttributes(options.attributes)}></${tag}>`;
+  return `<p${attr('class', className)}${attr('id', id)}${attr('data-testid', testId)} role="${role}"${attr('aria-live', live)}></p>`;
 }
 
 function requireRegion(region: unknown): Element | null {

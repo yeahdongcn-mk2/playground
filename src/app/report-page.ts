@@ -31,6 +31,7 @@ import {
   buttonMarkup,
   canvasTextAlternative,
   cardMarkup,
+  elementFromMarkup,
   requireDocument,
   resultLabel,
 } from './page-shared';
@@ -150,15 +151,8 @@ export function resolveReportPageState(hash: string): ReportPageState {
   return { kind: 'ready', card: { ...card, gameId: card.gameId } };
 }
 
-function elementFromMarkup(doc: Document, markup: string): HTMLElement {
-  const wrapper = doc.createElement('div');
-  wrapper.innerHTML = markup;
-  const element = wrapper.firstElementChild;
-  if (element === null) {
-    throw new Error('战报页面模板为空');
-  }
-  return element as HTMLElement;
-}
+/** Diagnostic copy when a shared helper returns an empty template element. */
+const EMPTY_TEMPLATE_MESSAGE = '战报页面模板为空';
 
 function buildErrorElement(doc: Document, message: string): HTMLElement {
   const actions = actionsMarkup({
@@ -187,6 +181,7 @@ function buildErrorElement(doc: Document, message: string): HTMLElement {
       className: 'report-page report-page--error',
       ariaLabelledBy: 'report-title',
     }),
+    EMPTY_TEMPLATE_MESSAGE,
   );
 }
 
@@ -228,6 +223,7 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
       className: 'report-page',
       ariaLabelledBy: 'report-title',
     }),
+    EMPTY_TEMPLATE_MESSAGE,
   );
 }
 
@@ -250,6 +246,7 @@ function buildCardFallback(doc: Document, card: ReportPageCard): HTMLElement {
       className: 'report-page__fallback',
       testId: 'report-text-summary',
     }),
+    EMPTY_TEMPLATE_MESSAGE,
   );
 }
 

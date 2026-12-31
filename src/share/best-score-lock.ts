@@ -33,14 +33,16 @@
  */
 
 import type { StorageService } from '../core/storage';
+import { isCount } from '../core/validation';
 import {
-  BEST_SCORE_GAME_IDS,
   bestScoreStorageKey,
+  isBestScoreDifficulty,
+  isBestScoreGameId,
+  parseStoredScore,
   readBestScore,
   type BestScoreDifficulty,
   type BestScoreGameId,
 } from './best-scores';
-import { DIFFICULTY_TIERS } from './difficulty';
 
 /**
  * Fixed Web Locks name shared by every game and tier.
@@ -113,27 +115,6 @@ function initialLockStatus(): BestScoreLockStatus {
 
 let lockStatus = initialLockStatus();
 const lockListeners = new Set<BestScoreLockListener>();
-
-function isBestScoreGameId(value: unknown): value is BestScoreGameId {
-  return (BEST_SCORE_GAME_IDS as readonly unknown[]).includes(value);
-}
-
-function isBestScoreDifficulty(value: unknown): value is BestScoreDifficulty {
-  return (DIFFICULTY_TIERS as readonly unknown[]).includes(value);
-}
-
-function isValidScore(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-/** Parse one stored raw score with the read contract's canonical rules. */
-function parseStoredScore(raw: unknown): number | null {
-  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
-    return null;
-  }
-  const score = Number(raw);
-  return Number.isSafeInteger(score) ? score : null;
-}
 
 function isLockManager(value: unknown): value is BestScoreLockManager {
   if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
@@ -298,7 +279,7 @@ export async function recordBestScore(
   if (
     !isBestScoreGameId(gameId) ||
     !isBestScoreDifficulty(difficulty) ||
-    !isValidScore(score)
+    !isCount(score)
   ) {
     return false;
   }

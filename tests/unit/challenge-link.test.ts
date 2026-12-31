@@ -862,11 +862,28 @@ describe('challenge link source purity', () => {
     }
   });
 
-  it('imports only the shared report-card contract and base64url codec', () => {
+  it('imports only the shared contract, failure, link codec and card-wire helpers', () => {
     const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map(
       (match) => match[1],
     );
-    expect(specifiers).toEqual(['./base64url', './report-card', './failure']);
+    expect(specifiers).toEqual([
+      '../core/validation',
+      './report-card',
+      './failure',
+      './link-codec',
+      './report-card-wire',
+    ]);
+  });
+
+  it('delegates transport and card-field validation to the shared helpers', () => {
+    expect(source).toContain('decodeLinkPayload(');
+    expect(source).toContain('encodeLinkPayload(');
+    expect(source).toContain('validateReportCardWire(');
+    expect(source).not.toMatch(
+      /\bfunction\s+(?:isRecord|isNonNegativeFiniteNumber|isChallengeText|bytesToBase64Url|base64UrlToBytes)\b/,
+    );
+    expect(source).not.toContain('new TextEncoder()');
+    expect(source).not.toContain('new TextDecoder(');
   });
 
   it('delegates base64url to the shared codec instead of reimplementing it', () => {

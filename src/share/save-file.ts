@@ -19,11 +19,14 @@
  * mode deletes every current `playground:v1:` key and writes the save's keys;
  * other namespaces are never read for deletion and never touched.
  *
- * The module shares its failed-result constructor with the other share
- * contracts; otherwise it has no runtime dependencies.
+ * The module shares its failed-result constructor, record guard and UTF-8 byte
+ * length with the other share contracts; otherwise it has no runtime
+ * dependencies.
  */
 
+import { isRecord } from '../core/validation';
 import { failure } from './failure';
+import { utf8ByteLength } from './utf8';
 
 /** Format marker written into and required from every save file. */
 export const SAVE_FILE_FORMAT = 'playground-arcade-save';
@@ -142,15 +145,6 @@ export interface SaveFileApplySuccess {
 
 /** Outcome of {@link applySaveFile}. */
 export type SaveFileApplyResult = SaveFileApplySuccess | SaveFileFailure;
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** UTF-8 byte length of a string, matching the bytes a download would write. */
-function utf8ByteLength(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
 
 /**
  * True when a save text is over the byte ceiling.

@@ -267,8 +267,8 @@ describe('report link decoding errors', () => {
   it('rejects non-canonical base64url with non-zero unused pad bits', () => {
     // "AB" carries the same data byte as the canonical two-character "AA", but
     // sets the low four unused bits of the final character; "AAB" does the
-    // same for a three-character final quantum. Without the pad-bit masks both
-    // would decode successfully and only fail later on their payload.
+    // same for a three-character final quantum. Without the canonical unused-bit check
+    // both would decode successfully and only fail later on their payload.
     expect(decodeReportLink('AB')).toMatchObject({
       ok: false,
       code: 'invalid-base64url',
@@ -318,6 +318,54 @@ describe('report link decoding errors', () => {
     });
   });
 
+  it('reports the historical field order when several fields are invalid', () => {
+    const payload = payloadFor(FIXTURE);
+    expect(
+      decodeReportLink(
+        codeFor({ ...payload, gameTitle: '', result: 'win' }),
+      ),
+    ).toEqual({
+      ok: false,
+      code: 'invalid-field',
+      message: 'result 必须是 won、lost 或 ended',
+    });
+    expect(
+      decodeReportLink(
+        codeFor({ ...payload, result: 'win', primaryNumber: -1 }),
+      ),
+    ).toEqual({
+      ok: false,
+      code: 'invalid-field',
+      message: 'result 必须是 won、lost 或 ended',
+    });
+    expect(
+      decodeReportLink(
+        codeFor({ ...payload, secondaryNumbers: 'none', gameTitle: '  ' }),
+      ),
+    ).toEqual({
+      ok: false,
+      code: 'invalid-field',
+      message: 'secondaryNumbers 必须是数组',
+    });
+  });
+
+  it('encodes a multi-field invalid card with the same historical messages', () => {
+    expect(() =>
+      encodeReportLink({
+        ...FIXTURE,
+        gameTitle: '',
+        result: 'win' as ReportCard['result'],
+      }),
+    ).toThrow('无法编码战报链接：result 必须是 won、lost 或 ended');
+    expect(() =>
+      encodeReportLink({
+        ...FIXTURE,
+        result: 'win' as ReportCard['result'],
+        accent: 'red',
+      }),
+    ).toThrow('无法编码战报链接：result 必须是 won、lost 或 ended');
+  });
+
   it('rejects out-of-range fields', () => {
     const payload = payloadFor(FIXTURE);
     const invalidPayloads: readonly Record<string, unknown>[] = [
@@ -346,19 +394,25 @@ describe('report link decoding errors', () => {
 describe('report link module purity', () => {
   const source = readFileSync(REPORT_LINK_SOURCE, 'utf8');
 
-  it('imports only the shared report-card contract and base64url codec', () => {
+  it('imports only the shared validation, contract, failure, link codec and card-wire helpers', () => {
     const imports = [...source.matchAll(/^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(['./base64url', './report-card', './failure']);
+    expect(imports).toEqual([
+      '../core/validation',
+      './report-card',
+      './failure',
+      './link-codec',
+      './report-card-wire',
+    ]);
   });
 
-  it('uses the shared base64url codec instead of local helpers', () => {
-    expect(source).toContain(
-      "import { bytesToBase64Url, base64UrlToBytes } from './base64url';",
-    );
+  it('uses the shared link codec instead of local transport helpers', () => {
+    expect(source).toContain('decodeLinkPayload(');
+    expect(source).toContain('encodeLinkPayload(');
+    expect(source).toContain('validateReportCardWire(');
     expect(source).not.toMatch(
-      /\bfunction\s+(?:bytesToBase64Url|base64UrlToBytes|base64UrlValue)\b/,
+      /\bfunction\s+(?:bytesToBase64Url|base64UrlToBytes|base64UrlValue|isRecord|isNonNegativeFiniteNumber|isLinkText)\b/,
     );
     for (const local of [
       'BASE64URL_ALPHABET',
@@ -369,9 +423,9 @@ describe('report link module purity', () => {
     }
   });
 
-  it('uses TextEncoder and TextDecoder instead of platform base64 helpers', () => {
-    expect(source).toContain('new TextEncoder()');
-    expect(source).toContain("new TextDecoder('utf-8'");
+  it('does not use platform base64 helpers or a private text codec', () => {
+    expect(source).not.toMatch(/new\s+TextEncoder\b/);
+    expect(source).not.toMatch(/new\s+TextDecoder\b/);
     expect(source).not.toMatch(/\bbtoa\s*\(/);
     expect(source).not.toMatch(/\batob\s*\(/);
   });

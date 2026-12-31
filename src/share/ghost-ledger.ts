@@ -34,8 +34,16 @@
  */
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
-import { isUsableTime } from '../core/validation';
+import { isRecord, isUsableTime } from '../core/validation';
 import { validateGhostRun, type GhostRun } from './ghost-contract';
+import {
+  ABSENT_STORED_VALUE,
+  decodeStoredEnvelope,
+  encodeStoredEnvelope,
+  sortNewestFirst,
+  uniqueBy,
+} from './stored-entries';
+import { utf8ByteLength } from './utf8';
 
 /** Namespaced key that holds the whole ledger list. */
 export const GHOST_LEDGER_STORAGE_KEY = 'ghost.history';
@@ -72,20 +80,6 @@ export interface GhostLedgerEntry {
   readonly run: GhostRun;
 }
 
-interface StoredGhostLedger {
-  readonly version: typeof GHOST_LEDGER_VERSION;
-  readonly entries: readonly GhostLedgerEntry[];
-}
-
-/** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
-const ABSENT_VALUE = '\u0000absent';
-
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * Canonical fingerprint of one validated run.
  *
@@ -116,7 +110,7 @@ export function ghostRunFingerprint(run: GhostRun): string {
  * clean run validation rebuilt, so stray keys never reach a consumer.
  */
 function decodeEntry(value: unknown): GhostLedgerEntry | null {
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return null;
   }
   if (value.game !== GHOST_LEDGER_GAME_ID) {
@@ -148,64 +142,25 @@ function decodeEntry(value: unknown): GhostLedgerEntry | null {
  * and the caller still receives every readable run.
  */
 function decodeEntries(raw: string): GhostLedgerEntry[] | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
+  const rawEntries = decodeStoredEnvelope(raw, GHOST_LEDGER_VERSION);
+  if (rawEntries === null) {
     return null;
   }
 
-  if (!isPlainObject(parsed) || parsed.version !== GHOST_LEDGER_VERSION) {
-    return null;
-  }
-  const rawEntries = parsed.entries;
-  if (!Array.isArray(rawEntries)) {
-    return null;
-  }
-
-  const seen = new Set<string>();
   const entries: GhostLedgerEntry[] = [];
-  for (const rawEntry of rawEntries as readonly unknown[]) {
+  for (const rawEntry of rawEntries) {
     const entry = decodeEntry(rawEntry);
     if (entry === null) {
       continue;
     }
-    const fingerprint = ghostRunFingerprint(entry.run);
-    if (seen.has(fingerprint)) {
-      continue;
-    }
-    seen.add(fingerprint);
     entries.push(entry);
   }
-  return entries;
-}
-
-/**
- * Newest injected time first; equal times keep their array order.
- *
- * The sort is stable, so {@link GhostLedger.append} prepends a new record
- * before sorting: a later save at the same instant therefore stays above the
- * older save and survives the 20-record cap instead of being sliced off as
- * the last equal-time entry.
- */
-function sortNewestFirst(
-  entries: readonly GhostLedgerEntry[],
-): GhostLedgerEntry[] {
-  return [...entries].sort((left, right) => right.at - left.at);
+  return uniqueBy(entries, (entry) => ghostRunFingerprint(entry.run));
 }
 
 /** Serialize a ledger exactly as it is written to storage. */
 function serializeLedger(entries: readonly GhostLedgerEntry[]): string {
-  const payload: StoredGhostLedger = {
-    version: GHOST_LEDGER_VERSION,
-    entries,
-  };
-  return JSON.stringify(payload);
-}
-
-/** UTF-8 byte length of a string, matching the bytes storage and export see. */
-function utf8ByteLength(text: string): number {
-  return new TextEncoder().encode(text).length;
+  return encodeStoredEnvelope(GHOST_LEDGER_VERSION, entries);
 }
 
 /**
@@ -285,10 +240,10 @@ export class GhostLedger {
       at,
       run: validation.run,
     };
-    const limited = sortNewestFirst([newest, ...entries]).slice(
-      0,
-      GHOST_LEDGER_LIMIT,
-    );
+    const limited = sortNewestFirst(
+      [newest, ...entries],
+      (entry) => entry.at,
+    ).slice(0, GHOST_LEDGER_LIMIT);
     const retained = trimToByteBudget(limited);
     if (!retained.includes(newest)) {
       return false;
@@ -324,11 +279,14 @@ export class GhostLedger {
   private read(): GhostLedgerEntry[] {
     let raw: string;
     try {
-      raw = this.storage.getString(GHOST_LEDGER_STORAGE_KEY, ABSENT_VALUE);
+      raw = this.storage.getString(
+        GHOST_LEDGER_STORAGE_KEY,
+        ABSENT_STORED_VALUE,
+      );
     } catch {
       return [];
     }
-    if (raw === ABSENT_VALUE) {
+    if (raw === ABSENT_STORED_VALUE) {
       return [];
     }
 
@@ -337,7 +295,10 @@ export class GhostLedger {
       this.clear();
       return [];
     }
-    const limited = sortNewestFirst(decoded).slice(0, GHOST_LEDGER_LIMIT);
+    const limited = sortNewestFirst(
+      decoded,
+      (entry) => entry.at,
+    ).slice(0, GHOST_LEDGER_LIMIT);
     const retained = trimToByteBudget(limited);
     // An oversized ledger written by an older/hand-edited client must not stay
     // oversized: persist the trimmed payload so the next save export fits.

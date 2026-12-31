@@ -25,18 +25,22 @@ function readShareSource(fileName: string): string {
   return readFileSync(join(SHARE_DIR, fileName), 'utf8');
 }
 
-/** The single import that brings both helpers in from the shared module. */
+/** The import that brings both link helpers in from the shared codec. */
+const LINK_CODEC_IMPORT =
+  /import\s*\{([^}]*)\}\s*from\s*['"]\.\/link-codec['"]/;
+/** The import that brings both base64url helpers into the shared codec. */
 const SHARED_HELPER_IMPORT =
   /import\s*\{([^}]*)\}\s*from\s*['"]\.\/base64url['"]/;
 
 /**
- * Markers of a hand-written base64url codec. `src/share/base64url.ts` owns
- * all of them, so any other share module carrying one has kept a private
- * copy instead of importing the shared helper.
+ * Markers of a hand-written or legacy base64url codec. `src/share/base64url.ts`
+ * owns the shared helper, so any other share module carrying one has kept a
+ * private copy (or reintroduced the old pad-mask implementation) instead of
+ * importing the shared helper.
  */
 const PRIVATE_CODEC_MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['the BASE64URL_ALPHABET table', /\bBASE64URL_ALPHABET\b/],
-  ['a *PAD_MASK constant', /\b[A-Z0-9_]*PAD_MASK\b/],
+  ['a legacy *PAD_MASK constant', /\b[A-Z0-9_]*PAD_MASK\b/],
   ['the base64UrlValue lookup', /\bbase64UrlValue\b/],
   [
     'a local bytesToBase64Url definition',
@@ -148,7 +152,7 @@ describe('base64UrlToBytes', () => {
     expect(base64UrlToBytes('Zh')).toBeNull();
     expect(decodedBytes('AA')).toEqual([0]);
     expect(base64UrlToBytes('AB')).toBeNull();
-    // The same mask applies to a final quantum after a full one.
+    // The same canonical unused-bit rule applies after a full quantum.
     expect(decodedBytes('Zm9vAA')).toEqual([0x66, 0x6f, 0x6f, 0]);
     expect(base64UrlToBytes('Zm9vZh')).toBeNull();
   });
@@ -158,7 +162,7 @@ describe('base64UrlToBytes', () => {
     expect(base64UrlToBytes('Zm9')).toBeNull();
     expect(decodedBytes('AAA')).toEqual([0, 0]);
     expect(base64UrlToBytes('AAB')).toBeNull();
-    // The same mask applies to a final quantum after a full one.
+    // The same canonical unused-bit rule applies after a full quantum.
     expect(decodedBytes('Zm9vAAA')).toEqual([0x66, 0x6f, 0x6f, 0, 0]);
     expect(base64UrlToBytes('Zm9vZm9')).toBeNull();
   });
@@ -247,22 +251,34 @@ describe('shared helper source contract', () => {
 
 describe('shared base64url across the share codecs', () => {
   it.each(CODEC_FILES)(
-    '%s imports both helpers from ./base64url',
+    '%s routes transport through ./link-codec',
     (fileName) => {
       const source = readShareSource(fileName);
-      const match = SHARED_HELPER_IMPORT.exec(source);
+      const match = LINK_CODEC_IMPORT.exec(source);
       expect(
         match,
-        `${fileName} must import from './base64url'`,
+        `${fileName} must import from './link-codec'`,
       ).not.toBeNull();
 
       const names = importedNames(match?.[1] ?? '');
       expect(names, `${fileName} helper imports`).toContain(
-        'bytesToBase64Url',
+        'encodeLinkPayload',
       );
-      expect(names, `${fileName} helper imports`).toContain('base64UrlToBytes');
+      expect(names, `${fileName} helper imports`).toContain(
+        'decodeLinkPayload',
+      );
     },
   );
+
+  it("imports both base64url helpers into './link-codec'", () => {
+    const source = readShareSource('link-codec.ts');
+    const match = SHARED_HELPER_IMPORT.exec(source);
+    expect(match, 'link-codec.ts must import from ./base64url').not.toBeNull();
+
+    const names = importedNames(match?.[1] ?? '');
+    expect(names, 'link-codec helper imports').toContain('bytesToBase64Url');
+    expect(names, 'link-codec helper imports').toContain('base64UrlToBytes');
+  });
 
   it.each(CODEC_FILES)('%s carries no private codec copy', (fileName) => {
     const source = readShareSource(fileName);

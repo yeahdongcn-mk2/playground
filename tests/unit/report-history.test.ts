@@ -513,4 +513,17 @@ describe('ReportHistory module source', () => {
     expect(code).toMatch(/from\s+['"]\.\.\/core\/storage['"]/);
     expect(code).toContain('createBrowserStorage');
   });
+
+  it('reuses the shared validation and stored-envelope helpers', () => {
+    const code = stripComments(SOURCE);
+
+    expect(code).toMatch(/from\s+['"]\.\.\/core\/validation['"]/);
+    expect(code).toMatch(/from\s+['"]\.\/stored-entries['"]/);
+    expect(code).toContain('decodeStoredEnvelope(');
+    expect(code).toContain('encodeStoredEnvelope(');
+    expect(code).toContain('sortNewestFirst(');
+    expect(code).not.toMatch(
+      /\bfunction\s+(?:isRecord|isUsableTime|hasDenseNumbers|sortNewestFirst)\b/,
+    );
+  });
 });
