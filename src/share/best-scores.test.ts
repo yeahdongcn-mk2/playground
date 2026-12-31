@@ -500,11 +500,14 @@ describe('read-only best-score contract', () => {
     expect(moduleExports.recordBestScore).toBeUndefined();
   });
 
-  it('exports only key helpers and read functions at runtime', () => {
+  it('exports key helpers, shared validation/parsing helpers and read functions at runtime', () => {
     expect(Object.keys(bestScoresModule).sort()).toEqual([
       'BEST_SCORE_GAME_IDS',
       'LEGACY_BEST_SCORE_KEYS',
       'bestScoreStorageKey',
+      'isBestScoreDifficulty',
+      'isBestScoreGameId',
+      'parseStoredScore',
       'readBestScore',
       'readBestScores',
     ]);
@@ -512,7 +515,7 @@ describe('read-only best-score contract', () => {
 });
 
 describe('best scores module purity', () => {
-  it('imports only the storage type and the shared difficulty tier constants and keeps canonical scores', () => {
+  it('imports only the storage type, shared validation guard and difficulty tier constants and keeps canonical scores', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
 
     expect(source).not.toMatch(/\b(?:window|document)\b/);
@@ -523,13 +526,18 @@ describe('best scores module purity', () => {
     const imports = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(['../core/storage', './difficulty']);
+    expect(imports).toEqual([
+      '../core/storage',
+      '../core/validation',
+      './difficulty',
+    ]);
     const importClauses = [
       ...source.matchAll(/import\s+([\s\S]*?)\s+from\s+['"]/g),
     ].map((match) => match[1] ?? '');
-    expect(importClauses).toHaveLength(2);
+    expect(importClauses).toHaveLength(3);
     expect((importClauses[0] ?? '').trim().startsWith('type ')).toBe(true);
-    expect(importClauses[1] ?? '').toContain('DIFFICULTY_TIERS');
+    expect(importClauses[1] ?? '').toContain('isCount');
+    expect(importClauses[2] ?? '').toContain('DIFFICULTY_TIERS');
 
     const literal = source.match(/const NON_NEGATIVE_INTEGER = \/(.+)\/;/);
     expect(literal).not.toBeNull();

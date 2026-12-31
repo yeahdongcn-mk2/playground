@@ -346,19 +346,25 @@ describe('report link decoding errors', () => {
 describe('report link module purity', () => {
   const source = readFileSync(REPORT_LINK_SOURCE, 'utf8');
 
-  it('imports only the shared report-card contract and base64url codec', () => {
+  it('imports only the shared validation, contract, failure, link codec and card-wire helpers', () => {
     const imports = [...source.matchAll(/^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(['./base64url', './report-card', './failure']);
+    expect(imports).toEqual([
+      '../core/validation',
+      './report-card',
+      './failure',
+      './link-codec',
+      './report-card-wire',
+    ]);
   });
 
-  it('uses the shared base64url codec instead of local helpers', () => {
-    expect(source).toContain(
-      "import { bytesToBase64Url, base64UrlToBytes } from './base64url';",
-    );
+  it('uses the shared link codec instead of local transport helpers', () => {
+    expect(source).toContain('decodeLinkPayload(');
+    expect(source).toContain('encodeLinkPayload(');
+    expect(source).toContain('validateReportCardWire(');
     expect(source).not.toMatch(
-      /\bfunction\s+(?:bytesToBase64Url|base64UrlToBytes|base64UrlValue)\b/,
+      /\bfunction\s+(?:bytesToBase64Url|base64UrlToBytes|base64UrlValue|isRecord|isNonNegativeFiniteNumber|isLinkText)\b/,
     );
     for (const local of [
       'BASE64URL_ALPHABET',
@@ -369,9 +375,9 @@ describe('report link module purity', () => {
     }
   });
 
-  it('uses TextEncoder and TextDecoder instead of platform base64 helpers', () => {
-    expect(source).toContain('new TextEncoder()');
-    expect(source).toContain("new TextDecoder('utf-8'");
+  it('does not use platform base64 helpers or a private text codec', () => {
+    expect(source).not.toMatch(/new\s+TextEncoder\b/);
+    expect(source).not.toMatch(/new\s+TextDecoder\b/);
     expect(source).not.toMatch(/\bbtoa\s*\(/);
     expect(source).not.toMatch(/\batob\s*\(/);
   });

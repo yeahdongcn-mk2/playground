@@ -12,19 +12,17 @@
  * {@link TextDecoder}, so the bytes are UTF-8 rather than the Latin-1 bytes a
  * platform base64 helper would produce from the JSON text.
  *
- * This module is pure: it imports only the report-card contract and the shared
- * unpadded base64url codec, and never reads a clock, storage, the DOM or the
- * network. Encoding is deterministic for a given card, and decoding never
- * throws for malformed input.
+ * This module is pure: it imports the shared validation, report-card contract,
+ * link codec and card-wire validation helpers, and never reads a clock,
+ * storage, the DOM or the network. Encoding is deterministic for a given card,
+ * and decoding never throws for malformed input.
  */
 
-import { bytesToBase64Url, base64UrlToBytes } from './base64url';
-import {
-  REPORT_CARD_MAX_SECONDARY_NUMBERS,
-  isReportCardKnownGameId,
-  type ReportCard,
-} from './report-card';
+import { isRecord } from '../core/validation';
+import type { ReportCard } from './report-card';
 import { messageFailure as failure } from './failure';
+import { decodeLinkPayload, encodeLinkPayload } from './link-codec';
+import { validateReportCardWire } from './report-card-wire';
 
 /** Current payload version. A decoder rejects every other value. */
 export const REPORT_LINK_VERSION = 1;
@@ -72,42 +70,18 @@ interface ReportLinkPayload {
   readonly accent: string;
 }
 
-/** Same accepted accent shape as the report-card contract. */
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNonNegativeFiniteNumber(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isFinite(value) && value >= 0
-  );
-}
-
-function isLinkText(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim().length > 0 &&
-    value.length <= REPORT_LINK_MAX_TEXT_LENGTH
-  );
-}
-
 function encodeJson(payload: ReportLinkPayload): string {
-  const json = JSON.stringify(payload);
-  if (json === undefined) {
-    throw new TypeError('无法编码战报链接：战报卡无法序列化');
-  }
-  return bytesToBase64Url(new TextEncoder().encode(json));
+  return encodeLinkPayload(payload, '无法编码战报链接：战报卡无法序列化');
 }
 
 /**
  * Validate the decoded payload and rebuild a card.
  *
- * Every field is checked against the shared report-card rules: the game must be
- * one of the registered ids, the result and accent must be in range, numbers
- * must be finite and non-negative, the supporting-number list must not exceed
- * the card budget, and text must be non-blank and within the link budget.
+ * Every field is checked against the shared report-card wire rules: the game
+ * must be one of the registered ids, the result and accent must be in range,
+ * numbers must be finite and non-negative, the supporting-number list must not
+ * exceed the card budget, and text must be non-blank and within the link
+ * budget.
  */
 function cardFromPayload(payload: unknown): ReportLinkDecodeResult {
   if (!isRecord(payload)) {
@@ -121,76 +95,23 @@ function cardFromPayload(payload: unknown): ReportLinkDecodeResult {
     );
   }
 
-  const rawGameId = payload.gameId;
-  if (typeof rawGameId !== 'string') {
-    return failure('invalid-field', 'gameId 缺失或不是字符串');
-  }
-  if (!isReportCardKnownGameId(rawGameId)) {
-    return failure('unknown-game', `战报链接包含未知游戏：${rawGameId}`);
-  }
-
-  const result = payload.result;
-  if (result !== 'won' && result !== 'lost' && result !== 'ended') {
-    return failure('invalid-field', 'result 必须是 won、lost 或 ended');
-  }
-
-  const primaryNumber = payload.primaryNumber;
-  if (!isNonNegativeFiniteNumber(primaryNumber)) {
-    return failure('invalid-field', 'primaryNumber 必须是非负有限数字');
-  }
-
-  const rawSecondaryNumbers = payload.secondaryNumbers;
-  if (!Array.isArray(rawSecondaryNumbers)) {
-    return failure('invalid-field', 'secondaryNumbers 必须是数组');
-  }
-  const secondarySource: readonly unknown[] = rawSecondaryNumbers;
-  if (secondarySource.length > REPORT_CARD_MAX_SECONDARY_NUMBERS) {
-    return failure(
-      'invalid-field',
-      `secondaryNumbers 不能超过 ${REPORT_CARD_MAX_SECONDARY_NUMBERS} 项`,
-    );
-  }
-  const secondaryNumbers: number[] = [];
-  for (const value of secondarySource) {
-    if (!isNonNegativeFiniteNumber(value)) {
-      return failure('invalid-field', 'secondaryNumbers 只能包含非负有限数字');
-    }
-    secondaryNumbers.push(value);
-  }
-
-  const gameTitle = payload.gameTitle;
-  if (!isLinkText(gameTitle)) {
-    return failure(
-      'invalid-field',
-      `gameTitle 必须是 1-${REPORT_LINK_MAX_TEXT_LENGTH} 个字符的字符串`,
-    );
-  }
-
-  const timeLabel = payload.timeLabel;
-  if (!isLinkText(timeLabel)) {
-    return failure(
-      'invalid-field',
-      `timeLabel 必须是 1-${REPORT_LINK_MAX_TEXT_LENGTH} 个字符的字符串`,
-    );
-  }
-
-  const accent = payload.accent;
-  if (typeof accent !== 'string' || !HEX_COLOR.test(accent)) {
-    return failure('invalid-field', 'accent 必须是 3、6 或 8 位十六进制颜色');
-  }
-
-  return {
-    ok: true,
-    card: {
-      gameId: rawGameId,
-      gameTitle,
-      result,
-      primaryNumber,
-      secondaryNumbers,
-      timeLabel,
-      accent,
+  const assessed = validateReportCardWire(payload, {
+    maxTextLength: REPORT_LINK_MAX_TEXT_LENGTH,
+    messagePrefix: '',
+    invalidFieldCode: 'invalid-field',
+    missingGameId: {
+      code: 'invalid-field',
+      message: 'gameId 缺失或不是字符串',
     },
-  };
+    unknownGame: (rawGameId) => ({
+      code: 'unknown-game',
+      message: `战报链接包含未知游戏：${rawGameId}`,
+    }),
+  });
+  if (!assessed.ok) {
+    return failure(assessed.code, assessed.message);
+  }
+  return { ok: true, card: assessed.card };
 }
 
 /**
@@ -256,26 +177,16 @@ export function decodeReportLink(code: string): ReportLinkDecodeResult {
     );
   }
 
-  const bytes = base64UrlToBytes(code);
-  if (bytes === null) {
-    return failure('invalid-base64url', '战报链接不是合法的 base64url');
+  const decoded = decodeLinkPayload(code, {
+    invalidBase64Url: '战报链接不是合法的 base64url',
+    invalidUtf8: '战报链接不是合法的 UTF-8',
+    invalidJson: '战报链接内容不是合法的 JSON',
+  });
+  if (!decoded.ok) {
+    return failure(decoded.code, decoded.message);
   }
 
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return failure('invalid-utf8', '战报链接不是合法的 UTF-8');
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return failure('invalid-json', '战报链接内容不是合法的 JSON');
-  }
-
-  return cardFromPayload(parsed);
+  return cardFromPayload(decoded.value);
 }
 
 /**

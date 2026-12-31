@@ -28,6 +28,8 @@
  */
 
 import type { StorageService } from '../core/storage';
+import { isCount, isRecord } from '../core/validation';
+import { GAME_TITLES } from './game-titles';
 
 /** The six games that carry achievements, in registry order. */
 export const ACHIEVEMENT_GAME_IDS = [
@@ -106,27 +108,6 @@ export type AchievementProgressSnapshot =
       readonly status: 'failed';
       readonly progress: null;
     };
-
-/** Chinese display title for each tracked game. */
-const GAME_TITLES: Readonly<Record<AchievementGameId, string>> = {
-  snake: '贪食蛇',
-  tetris: '俄罗斯方块',
-  '2048': '2048',
-  breakout: '打砖块',
-  minesweeper: '扫雷',
-  'zhen-sha': '镇煞',
-};
-
-/** A count stored in progress: a finite, non-negative integer. */
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
-}
-
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** True when `value` is one of the six tracked games. */
 function isAchievementGameId(value: unknown): value is AchievementGameId {
@@ -257,11 +238,11 @@ function decodeProgress(raw: string): AchievementProgress | null {
     return null;
   }
 
-  if (!isPlainObject(parsed) || parsed.version !== ACHIEVEMENT_PROGRESS_VERSION) {
+  if (!isRecord(parsed) || parsed.version !== ACHIEVEMENT_PROGRESS_VERSION) {
     return null;
   }
   const rawPlays = parsed.plays;
-  if (!isPlainObject(rawPlays)) {
+  if (!isRecord(rawPlays)) {
     return null;
   }
   if (!isCount(parsed.dailyDays)) {
@@ -421,7 +402,7 @@ export function hasRecordedAchievementProgress(
     return true;
   }
   const rawPlays: unknown = progress?.plays;
-  if (!isPlainObject(rawPlays)) {
+  if (!isRecord(rawPlays)) {
     return false;
   }
   return ACHIEVEMENT_GAME_IDS.some((gameId) => readCount(rawPlays[gameId]) > 0);
@@ -468,7 +449,7 @@ export function evaluateAchievements(
   progress: AchievementProgress,
 ): AchievementEvaluation[] {
   const rawPlays: unknown = progress?.plays;
-  const stored = isPlainObject(rawPlays) ? rawPlays : {};
+  const stored = isRecord(rawPlays) ? rawPlays : {};
   const counts = {} as Record<AchievementGameId, number>;
   for (const gameId of ACHIEVEMENT_GAME_IDS) {
     counts[gameId] = readCount(stored[gameId]);

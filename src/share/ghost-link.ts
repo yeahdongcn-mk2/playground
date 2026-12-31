@@ -9,9 +9,9 @@
  *
  * The JSON fields are written in one fixed order and every input is a compact
  * `[actionIndex, tick]` pair, so the same run always produces exactly the same
- * code. The byte-to-text conversion reuses the shared unpadded base64url codec
- * in `src/share/base64url.ts`, which `challenge-link.ts` and `report-link.ts`
- * also share; no platform base64 dependency is added.
+ * code. The transport conversion reuses the shared link codec and unpadded
+ * base64url helper, which `challenge-link.ts` and `report-link.ts` also share;
+ * no platform base64 dependency is added.
  *
  * This module is pure apart from {@link ghostSettlementUrl}'s optional
  * `document` lookup: it never reads a clock, storage, randomness or the
@@ -25,13 +25,16 @@
  */
 
 /*
- * The unpadded base64url codec is shared with the other share-link codecs, so
- * this module reuses `src/share/base64url.ts` instead of keeping a private
- * copy. The shared helper also owns the canonicality masks that reject
- * non-zero unused bits, so every accepted code has exactly one spelling and
- * the source text cannot smuggle in padding or standard-base64 characters.
+ * The transport layer is shared with the other share-link codecs, so this
+ * module reuses `src/share/link-codec.ts` and its base64url/UTF-8 helpers
+ * instead of keeping a private copy. The shared base64url helper also owns the
+ * canonicality masks that reject non-zero unused bits, so every accepted code
+ * has exactly one spelling and the source text cannot smuggle in padding or
+ * standard-base64 characters.
  */
-import { base64UrlToBytes, bytesToBase64Url } from './base64url';
+import { isRecord } from '../core/validation';
+import { resolveDocument } from '../core/dom';
+import { messageFailure as failure } from './failure';
 import {
   GHOST_ACTIONS,
   GHOST_MAX_INPUTS,
@@ -41,8 +44,7 @@ import {
   type GhostInput,
   type GhostRun,
 } from './ghost-contract';
-import { resolveDocument } from '../core/dom';
-import { messageFailure as failure } from './failure';
+import { decodeLinkPayload, encodeLinkPayload } from './link-codec';
 
 /** Schema version written to and accepted from a ghost link. */
 export const GHOST_LINK_VERSION = GHOST_RUN_VERSION;
@@ -164,16 +166,8 @@ interface GhostWirePayload {
   };
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function encodeJson(payload: unknown): string {
-  const json = JSON.stringify(payload);
-  if (json === undefined) {
-    throw new TypeError('无法编码幽灵链接：幽灵内容无法序列化');
-  }
-  return bytesToBase64Url(new TextEncoder().encode(json));
+  return encodeLinkPayload(payload, '无法编码幽灵链接：幽灵内容无法序列化');
 }
 
 /**
@@ -353,32 +347,22 @@ export function decodeGhostLink(code: unknown): GhostLinkDecodeResult {
     );
   }
 
-  const bytes = base64UrlToBytes(code);
-  if (bytes === null) {
-    return failure('invalid-base64url', '幽灵链接不是合法的 base64url');
+  const decoded = decodeLinkPayload(
+    code,
+    {
+      invalidBase64Url: '幽灵链接不是合法的 base64url',
+      invalidUtf8: '幽灵链接不是合法的 UTF-8',
+      invalidJson: '幽灵链接内容不是合法的 JSON',
+    },
+    // Keeping a leading byte-order mark in the text makes JSON.parse reject it
+    // instead of accepting a second byte spelling of the same payload.
+    true,
+  );
+  if (!decoded.ok) {
+    return failure(decoded.code, decoded.message);
   }
 
-  let text: string;
-  try {
-    // Keeping a leading byte-order mark in the text makes JSON.parse reject
-    // it. Otherwise the decoder would strip the mark and accept a second byte
-    // spelling of the same payload.
-    text = new TextDecoder('utf-8', {
-      fatal: true,
-      ignoreBOM: true,
-    }).decode(bytes);
-  } catch {
-    return failure('invalid-utf8', '幽灵链接不是合法的 UTF-8');
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return failure('invalid-json', '幽灵链接内容不是合法的 JSON');
-  }
-
-  return runFromWire(parsed);
+  return runFromWire(decoded.value);
 }
 
 /**

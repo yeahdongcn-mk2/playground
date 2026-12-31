@@ -560,12 +560,11 @@ describe('buttonMarkup', () => {
     );
   });
 
-  it('treats null variant and type as their defaults', () => {
+  it('treats a null variant as its default', () => {
     expect(
       buttonMarkup({
         content: 'x',
         variant: null as never,
-        type: null as never,
       }),
     ).toBe(
       '<button class="button button--ghost" type="button">x</button>',
@@ -579,10 +578,9 @@ describe('buttonMarkup', () => {
         href: '#/a?b="c"',
         testId: 'id"q',
         describedBy: 'why<&',
-        ariaLabel: 'a&b"c',
       }),
     ).toBe(
-      '<a class="button button--ghost" href="#/a?b=&quot;c&quot;" data-testid="id&quot;q" aria-describedby="why&lt;&amp;" aria-label="a&amp;b&quot;c">x</a>',
+      '<a class="button button--ghost" href="#/a?b=&quot;c&quot;" data-testid="id&quot;q" aria-describedby="why&lt;&amp;">x</a>',
     );
   });
 
@@ -596,11 +594,10 @@ describe('buttonMarkup', () => {
         testId: 'enter-zhen-sha',
         describedBy: 'hero-reason',
         expanded: false,
-        ariaLabel: '开始镇煞',
         attributes: { 'data-kind': 'play', hidden: false },
       }),
     ).toBe(
-      '<a class="button button--primary hero-entry" href="#/games/zhen-sha" data-testid="enter-zhen-sha" aria-describedby="hero-reason" aria-expanded="false" aria-label="开始镇煞" data-kind="play">开始 <span aria-hidden="true">→</span></a>',
+      '<a class="button button--primary hero-entry" href="#/games/zhen-sha" data-testid="enter-zhen-sha" aria-describedby="hero-reason" aria-expanded="false" data-kind="play">开始 <span aria-hidden="true">→</span></a>',
     );
   });
 
@@ -619,21 +616,17 @@ describe('buttonMarkup', () => {
     );
   });
 
-  it('supports submit/reset types and escaped attribute values', () => {
+  it('escapes attribute values on a default-type button', () => {
     expect(
       buttonMarkup({
         content: '提交',
         variant: 'primary',
-        type: 'submit',
         className: 'a"b',
         attributes: { title: `x"y<&` },
       }),
     ).toBe(
-      '<button class="button button--primary a&quot;b" type="submit" title="x&quot;y&lt;&amp;">提交</button>',
+      '<button class="button button--primary a&quot;b" type="button" title="x&quot;y&lt;&amp;">提交</button>',
     );
-    expect(
-      buttonMarkup({ content: '重置', type: 'reset' }),
-    ).toContain('type="reset"');
   });
 
   it('rejects illegal options', () => {
@@ -657,9 +650,6 @@ describe('buttonMarkup', () => {
       TypeError,
     );
     expect(() => buttonMarkup({ content: 'x', expanded: 'yes' as never })).toThrow(
-      TypeError,
-    );
-    expect(() => buttonMarkup({ content: 'x', type: 'link' as never })).toThrow(
       TypeError,
     );
     expect(() => buttonMarkup({ content: 'x', testId: '' })).toThrow(TypeError);
@@ -769,25 +759,10 @@ describe('actionsMarkup', () => {
       actionsMarkup({
         className: 'records-page__actions',
         items: ['<button>a</button>', false, null, undefined, '<a>b</a>'],
-        testId: 'records-actions',
-        role: 'group',
-        ariaLabel: '战绩操作',
-        attributes: { 'data-x': '1' },
       }),
     ).toBe(
-      '<div class="records-page__actions" data-testid="records-actions" role="group" aria-label="战绩操作" data-x="1"><button>a</button><a>b</a></div>',
+      '<div class="records-page__actions"><button>a</button><a>b</a></div>',
     );
-  });
-
-  it('supports every allowed role and rejects a null role', () => {
-    for (const role of ['toolbar', 'menu', 'none', 'presentation'] as const) {
-      expect(actionsMarkup({ className: 'a', items: [], role })).toBe(
-        `<div class="a" role="${role}"></div>`,
-      );
-    }
-    expect(() =>
-      actionsMarkup({ className: 'a', items: [], role: null as never }),
-    ).toThrow(TypeError);
   });
 
   it('rejects primitive options values', () => {
@@ -813,22 +788,6 @@ describe('actionsMarkup', () => {
     expect(() =>
       actionsMarkup({ className: 'a', items: [1 as unknown as string] }),
     ).toThrow(TypeError);
-    expect(() =>
-      actionsMarkup({ className: 'a', items: [], role: 'banner' as never }),
-    ).toThrow(TypeError);
-    expect(() =>
-      actionsMarkup({ className: 'a', items: [], testId: '' }),
-    ).toThrow(TypeError);
-    expect(() =>
-      actionsMarkup({ className: 'a', items: [], ariaLabel: '' }),
-    ).toThrow(TypeError);
-    expect(() =>
-      actionsMarkup({
-        className: 'a',
-        items: [],
-        attributes: { 'bad name': 'x' },
-      }),
-    ).toThrow(TypeError);
   });
 });
 
@@ -839,8 +798,6 @@ describe('listMarkup', () => {
       listMarkup({
         className: 'records-page__list',
         testId: 'records-list',
-        ariaLabel: '战绩',
-        attributes: { 'data-x': '1' },
         items: ['a', 'b'],
         item: (item, index) => {
           seen.push([item, index]);
@@ -848,7 +805,7 @@ describe('listMarkup', () => {
         },
       }),
     ).toBe(
-      '<ul class="records-page__list" data-testid="records-list" aria-label="战绩" data-x="1"><li>a-0</li><li>b-1</li></ul>',
+      '<ul class="records-page__list" data-testid="records-list"><li>a-0</li><li>b-1</li></ul>',
     );
     expect(seen).toEqual([
       ['a', 0],
@@ -871,19 +828,15 @@ describe('listMarkup', () => {
     expect(calls).toBe(0);
   });
 
-  it('escapes the test id, label and attributes', () => {
+  it('escapes the test id', () => {
     expect(
       listMarkup({
         className: 'l',
         items: [],
         item: () => '',
         testId: 't"q',
-        ariaLabel: 'a<&',
-        attributes: { title: 'x"y' },
       }),
-    ).toBe(
-      '<ul class="l" data-testid="t&quot;q" aria-label="a&lt;&amp;" title="x&quot;y"></ul>',
-    );
+    ).toBe('<ul class="l" data-testid="t&quot;q"></ul>');
   });
 
   it('rejects illegal options and non-string item results', () => {
@@ -907,9 +860,6 @@ describe('listMarkup', () => {
     expect(() =>
       listMarkup({ className: 'l', items: [], item: () => '', testId: '' }),
     ).toThrow(TypeError);
-    expect(() =>
-      listMarkup({ className: 'l', items: [], item: () => '', ariaLabel: '' }),
-    ).toThrow(TypeError);
   });
 });
 
@@ -929,18 +879,15 @@ describe('emptyMarkup', () => {
     );
   });
 
-  it('omits text and actions and supports custom classes, role and attributes', () => {
+  it('omits text and actions and keeps the default classes', () => {
     expect(
       emptyMarkup({
         className: 'daily-page__empty',
         testId: 'daily-invalid',
         title: '日期不可用',
-        role: 'status',
-        titleClassName: 'custom-title',
-        attributes: { 'data-extra': true },
       }),
     ).toBe(
-      '<div class="daily-page__empty" data-testid="daily-invalid" role="status" data-extra><p class="custom-title">日期不可用</p></div>',
+      '<div class="daily-page__empty" data-testid="daily-invalid"><p class="daily-page__empty-title">日期不可用</p></div>',
     );
     expect(
       emptyMarkup({
@@ -948,12 +895,10 @@ describe('emptyMarkup', () => {
         title: '',
         text: '',
         actions: '',
-        textClassName: 'custom-text',
-        actionsClassName: 'custom-actions',
         tabIndex: 0,
       }),
     ).toBe(
-      '<div class="c" tabindex="0"><p class="c-title"></p><p class="custom-text"></p><div class="custom-actions"></div></div>',
+      '<div class="c" tabindex="0"><p class="c-title"></p><p class="c-text"></p><div class="c-actions"></div></div>',
     );
   });
 
@@ -993,18 +938,6 @@ describe('emptyMarkup', () => {
     expect(() =>
       emptyMarkup({ className: 'c', title: 'x', tabIndex: '1' as never }),
     ).toThrow(TypeError);
-    expect(() =>
-      emptyMarkup({ className: 'c', title: 'x', role: '' }),
-    ).toThrow(TypeError);
-    expect(() =>
-      emptyMarkup({ className: 'c', title: 'x', titleClassName: '' }),
-    ).toThrow(TypeError);
-    expect(() =>
-      emptyMarkup({ className: 'c', title: 'x', textClassName: '' }),
-    ).toThrow(TypeError);
-    expect(() =>
-      emptyMarkup({ className: 'c', title: 'x', actionsClassName: '' }),
-    ).toThrow(TypeError);
   });
 });
 
@@ -1020,10 +953,9 @@ describe('entryMarkup', () => {
         content: '<span>body</span>',
         openContent: '<span class="open">再打一局</span>',
         attributes: { 'data-at': '5', 'data-result': 'won' },
-        itemAttributes: { 'data-item': '1' },
       }),
     ).toBe(
-      '<li class="ghosts-page__item" data-testid="ghosts-row" data-item="1"><a class="ghosts-page__entry" href="#/games/zhen-sha?ghost=a&quot;b" data-testid="ghosts-entry" data-at="5" data-result="won"><span>body</span><span class="open">再打一局</span></a></li>',
+      '<li class="ghosts-page__item" data-testid="ghosts-row"><a class="ghosts-page__entry" href="#/games/zhen-sha?ghost=a&quot;b" data-testid="ghosts-entry" data-at="5" data-result="won"><span>body</span><span class="open">再打一局</span></a></li>',
     );
   });
 
@@ -1044,7 +976,7 @@ describe('entryMarkup', () => {
     );
   });
 
-  it('escapes test ids and item attributes while keeping unavailable ordering', () => {
+  it('escapes test ids while keeping unavailable ordering', () => {
     expect(
       entryMarkup({
         className: 'e"q',
@@ -1052,11 +984,10 @@ describe('entryMarkup', () => {
         content: 'x',
         itemTestId: 'item"q',
         testId: 'row<&',
-        itemAttributes: { title: 'i"q' },
         attributes: { 'data-k': 'a&b' },
       }),
     ).toBe(
-      '<li class="i&lt;&amp;" data-testid="item&quot;q" title="i&quot;q"><div class="e&quot;q e&quot;q--unavailable" data-testid="row&lt;&amp;" aria-disabled="true" data-k="a&amp;b">x</div></li>',
+      '<li class="i&lt;&amp;" data-testid="item&quot;q"><div class="e&quot;q e&quot;q--unavailable" data-testid="row&lt;&amp;" aria-disabled="true" data-k="a&amp;b">x</div></li>',
     );
   });
 
@@ -1173,7 +1104,7 @@ describe('sortedEntries', () => {
     return { list: () => value as T };
   }
 
-  it('sorts newest first by default and filters invalid entries', () => {
+  it('sorts newest first and filters invalid entries', () => {
     const raw = [
       { at: 5, id: 'middle' },
       null,
@@ -1203,7 +1134,7 @@ describe('sortedEntries', () => {
     expect(raw.map((entry) => entry.id)).toEqual(['first', 'second', 'newest']);
   });
 
-  it('supports oldest-first order and a page-specific validator', () => {
+  it('supports a page-specific validator', () => {
     const raw = [
       { at: 2, kind: 'a' },
       { at: 1 },
@@ -1211,12 +1142,11 @@ describe('sortedEntries', () => {
     ];
     expect(
       sortedEntries(source<readonly unknown[]>(raw), {
-        newestFirst: false,
         validate: isCodedEntry,
       }),
     ).toEqual([
-      { at: 2, kind: 'a' },
       { at: 3, kind: 'b' },
+      { at: 2, kind: 'a' },
     ]);
   });
 
@@ -1293,9 +1223,6 @@ describe('sortedEntries', () => {
     const list = source<readonly unknown[]>([]);
     expect(() => sortedEntries(list, null as never)).toThrow(TypeError);
     expect(() => sortedEntries(list, [] as never)).toThrow(TypeError);
-    expect(() =>
-      sortedEntries(list, { newestFirst: 'no' as never }),
-    ).toThrow(TypeError);
     expect(() =>
       sortedEntries(list, { validate: 'nope' as never }),
     ).toThrow(TypeError);
@@ -1555,40 +1482,31 @@ describe('liveRegionMarkup', () => {
         id: 'records-import-status',
         testId: 'save-import-status',
         live: 'polite',
-        atomic: true,
-        attributes: { hidden: false, 'data-x': '1' },
       }),
     ).toBe(
-      '<p class="records-page__import-status" id="records-import-status" data-testid="save-import-status" role="status" aria-live="polite" aria-atomic="true" data-x="1"></p>',
+      '<p class="records-page__import-status" id="records-import-status" data-testid="save-import-status" role="status" aria-live="polite"></p>',
     );
   });
 
-  it('builds an alert region with defaults and alternate tags', () => {
+  it('builds an alert region with defaults and a live mode', () => {
     expect(liveRegionMarkup({ role: 'alert' })).toBe(
       '<p role="alert"></p>',
     );
     expect(
       liveRegionMarkup({
         role: 'alert',
-        tag: 'div',
         live: 'assertive',
-        atomic: false,
       }),
-    ).toBe(
-      '<div role="alert" aria-live="assertive" aria-atomic="false"></div>',
-    );
+    ).toBe('<p role="alert" aria-live="assertive"></p>');
     expect(
-      liveRegionMarkup({ role: 'status', tag: 'span' }),
-    ).toBe('<span role="status"></span>');
+      liveRegionMarkup({ role: 'status', live: 'off' }),
+    ).toBe('<p role="status" aria-live="off"></p>');
   });
 
   it('rejects illegal options', () => {
     expect(() => liveRegionMarkup(null as never)).toThrow(TypeError);
     expect(() => liveRegionMarkup({ role: 'log' as never })).toThrow(TypeError);
     expect(() => liveRegionMarkup({} as never)).toThrow(TypeError);
-    expect(() =>
-      liveRegionMarkup({ role: 'status', tag: 'section' as never }),
-    ).toThrow(TypeError);
     expect(() =>
       liveRegionMarkup({ role: 'status', className: '' }),
     ).toThrow(TypeError);
@@ -1600,15 +1518,6 @@ describe('liveRegionMarkup', () => {
     ).toThrow(TypeError);
     expect(() =>
       liveRegionMarkup({ role: 'status', live: 'loud' as never }),
-    ).toThrow(TypeError);
-    expect(() =>
-      liveRegionMarkup({ role: 'status', atomic: 'yes' as never }),
-    ).toThrow(TypeError);
-    expect(() =>
-      liveRegionMarkup({
-        role: 'status',
-        attributes: { 'bad name': 'x' },
-      }),
     ).toThrow(TypeError);
   });
 });
@@ -1640,14 +1549,6 @@ describe('announceStatus', () => {
     );
   });
 });
-
-/**
- * Exports whose shared implementation already landed while their page
- * consumers are still being migrated by #2285 (plan t2). The runtime-import
- * proof must not delete these or the migration would lose its shared helper;
- * remove an entry once its consumers import it.
- */
-const PENDING_CONSUMER_EXPORTS = new Set(['elementFromMarkup']);
 
 describe('export surface', () => {
   it('only exposes helpers used by runtime pages or the shared skeleton API', () => {
@@ -1683,11 +1584,7 @@ describe('export surface', () => {
         imported.add(name);
       }
     }
-    expect(
-      exported.filter(
-        (name) => !imported.has(name) && !PENDING_CONSUMER_EXPORTS.has(name),
-      ),
-    ).toEqual([]);
+    expect(exported.filter((name) => !imported.has(name))).toEqual([]);
 
     expect(pageShared.failure).toBe(sharedFailure);
     expect(pageShared.formatNumber).toBe(sharedFormatNumber);

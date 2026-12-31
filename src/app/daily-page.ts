@@ -35,6 +35,7 @@ import {
   createDailyRecords,
   type DailyRecordEntry,
 } from '../share/daily-record';
+import { GAME_TITLES } from '../share/game-titles';
 import {
   REPORT_CARD_HEIGHT,
   REPORT_CARD_WIDTH,
@@ -53,16 +54,6 @@ import './daily-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link DAILY_PAGE_TITLE}. */
 export const DAILY_PAGE_TITLE = '每日一局';
-
-/** Fallback game name when the registry no longer knows a daily game id. */
-const GAME_TITLE_FALLBACK: Readonly<Record<DailyGameId, string>> = {
-  snake: '贪食蛇',
-  tetris: '俄罗斯方块',
-  '2048': '2048',
-  breakout: '打砖块',
-  minesweeper: '扫雷',
-  'zhen-sha': '镇煞',
-};
 
 /** Options for {@link renderDailyPage}; every dependency can be injected. */
 interface DailyPageOptions {
@@ -131,9 +122,9 @@ export interface RenderedDailyPage {
   readonly canvas: HTMLCanvasElement | null;
 }
 
-/** A real game name from the registry, with a stable fallback per game id. */
+/** A real game name from the registry, with the shared title table fallback. */
 function gameTitleFor(gameId: DailyGameId): string {
-  return findGame(gameId)?.meta.title ?? GAME_TITLE_FALLBACK[gameId] ?? gameId;
+  return findGame(gameId)?.meta.title ?? GAME_TITLES[gameId] ?? gameId;
 }
 
 /** The canonical daily start link for one game and date. */

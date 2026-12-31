@@ -37,6 +37,35 @@ export function isUsableTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** True for a finite number that is zero or greater. */
+export function isNonNegativeFinite(value: unknown): value is number {
+  return isUsableTime(value) && value >= 0;
+}
+
+/** True for a whole safe integer at or above `minimum`. */
+export function isCount(value: unknown, minimum = 0): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= minimum
+  );
+}
+
+/**
+ * True when every index of a number array is a real element.
+ *
+ * `JSON.stringify` turns holes in sparse arrays into `null`, so stored
+ * supporting-number lists are rejected instead of silently changing shape.
+ */
+export function hasDenseNumbers(values: readonly number[]): boolean {
+  for (let index = 0; index < values.length; index += 1) {
+    if (!Object.hasOwn(values, index)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Format one card number exactly as the shared renderer paints it.
  *

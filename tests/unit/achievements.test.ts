@@ -231,7 +231,18 @@ describe('achievement catalogue', () => {
       [...SOURCE.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
         (match) => match[1],
       ),
-    ).toEqual(['../core/storage']);
+    ).toEqual(['../core/storage', '../core/validation', './game-titles']);
+  });
+
+  it('reuses the shared game title table and validation helpers', () => {
+    expect(SOURCE).toMatch(
+      /import\s*\{\s*GAME_TITLES\s*\}\s*from\s*'\.\/game-titles';/,
+    );
+    expect(SOURCE).toMatch(
+      /import\s*\{\s*isCount\s*,\s*isRecord\s*\}\s*from\s*'\.\.\/core\/validation';/,
+    );
+    expect(SOURCE).not.toMatch(/const GAME_TITLES\b/);
+    expect(SOURCE).not.toMatch(/\bfunction\s+(?:isCount|isPlainObject)\b/);
   });
 });
 

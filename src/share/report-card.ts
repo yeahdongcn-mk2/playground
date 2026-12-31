@@ -3,10 +3,11 @@
  *
  * A report card freezes the summary of one finished game: which game it was,
  * the outcome, the headline number, up to three supporting numbers, a
- * caller-formatted time label and an accent colour. This module owns only the
- * data shape, the fallback rules and the PNG file-name rule. It loads no other
- * module and never reaches for a clock, randomness, storage or the network, so
- * the same input always normalises to the same card.
+ * caller-formatted time label and an accent colour. This module also owns the
+ * shared summary game ids / placeholder and accent / time-label predicates so
+ * every page and adapter reads one pure copy. It loads no other module and
+ * never reaches for a clock, randomness, storage or the network, so the same
+ * input always normalises to the same card.
  *
  * Drawing and PNG encoding live in later modules; they consume this contract
  * and the option types below, including the injectable canvas factory that lets
@@ -93,6 +94,47 @@ export const REPORT_CARD_PLACEHOLDER: Readonly<ReportCard> = Object.freeze({
   accent: '#857f87',
 });
 
+/** Game ids that implement the report-summary contract, in registry order. */
+export const REPORT_SUMMARY_GAME_IDS = [
+  'snake',
+  'tetris',
+  '2048',
+  'breakout',
+  'minesweeper',
+  'zhen-sha',
+] as const;
+
+/**
+ * Explicit fallback for an illegal or unknown final-state summary.
+ *
+ * This is a read-only copy of {@link REPORT_CARD_PLACEHOLDER} with its own
+ * array, so the two placeholders never share mutable structure.
+ */
+export const REPORT_SUMMARY_PLACEHOLDER: Readonly<ReportCard> = Object.freeze({
+  ...REPORT_CARD_PLACEHOLDER,
+  secondaryNumbers: Object.freeze([
+    ...REPORT_CARD_PLACEHOLDER.secondaryNumbers,
+  ]),
+});
+
+/** Builds one fresh placeholder summary with its own number array. */
+export function reportSummaryPlaceholder(): ReportCard {
+  return {
+    ...REPORT_SUMMARY_PLACEHOLDER,
+    secondaryNumbers: [...REPORT_SUMMARY_PLACEHOLDER.secondaryNumbers],
+  };
+}
+
+/** True for a caller-formatted label that carries at least one character. */
+export function isTimeLabel(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+/** True for a supported report-card accent colour string. */
+export function isReportCardAccent(value: unknown): value is string {
+  return typeof value === 'string' && HEX_COLOR.test(value);
+}
+
 /** One field that had to fall back to a placeholder value. */
 export interface ReportCardIssue {
   readonly field: ReportCardField;
@@ -171,7 +213,7 @@ function asRecord(input: unknown): Readonly<Record<string, unknown>> | null {
     : null;
 }
 
-function isNonNegativeFinite(value: unknown): value is number {
+export function isNonNegativeFinite(value: unknown): value is number {
   return (
     typeof value === 'number' && Number.isFinite(value) && value >= 0
   );
@@ -201,23 +243,24 @@ function readGameId(
   return value;
 }
 
-function readTitle(
+function readNonBlankText(
   record: Readonly<Record<string, unknown>> | null,
   issues: ReportCardIssue[],
+  field: 'gameTitle' | 'timeLabel',
 ): string {
-  const raw = record?.gameTitle;
+  const raw = record?.[field];
   if (typeof raw !== 'string') {
     issues.push({
-      field: 'gameTitle',
-      reason: 'gameTitle is missing or is not a string',
+      field,
+      reason: `${field} is missing or is not a string`,
     });
-    return REPORT_CARD_PLACEHOLDER.gameTitle;
+    return REPORT_CARD_PLACEHOLDER[field];
   }
 
   const value = raw.trim();
   if (value.length === 0) {
-    issues.push({ field: 'gameTitle', reason: 'gameTitle is blank' });
-    return REPORT_CARD_PLACEHOLDER.gameTitle;
+    issues.push({ field, reason: `${field} is blank` });
+    return REPORT_CARD_PLACEHOLDER[field];
   }
   return value;
 }
@@ -285,26 +328,6 @@ function readSecondaryNumbers(
   );
 }
 
-function readTimeLabel(
-  record: Readonly<Record<string, unknown>> | null,
-  issues: ReportCardIssue[],
-): string {
-  const raw = record?.timeLabel;
-  if (typeof raw !== 'string') {
-    issues.push({
-      field: 'timeLabel',
-      reason: 'timeLabel is missing or is not a string',
-    });
-    return REPORT_CARD_PLACEHOLDER.timeLabel;
-  }
-
-  const value = raw.trim();
-  if (value.length === 0) {
-    issues.push({ field: 'timeLabel', reason: 'timeLabel is blank' });
-    return REPORT_CARD_PLACEHOLDER.timeLabel;
-  }
-  return value;
-}
 
 function readAccent(
   record: Readonly<Record<string, unknown>> | null,
@@ -320,7 +343,7 @@ function readAccent(
   }
 
   const value = raw.trim();
-  if (!HEX_COLOR.test(value)) {
+  if (!isReportCardAccent(value)) {
     issues.push({
       field: 'accent',
       reason: 'accent must be a 3, 6 or 8 digit hex colour',
@@ -341,11 +364,11 @@ function assessReportCard(input: unknown): Assessment {
   const issues: ReportCardIssue[] = [];
   const card: ReportCard = {
     gameId: readGameId(record, issues),
-    gameTitle: readTitle(record, issues),
+    gameTitle: readNonBlankText(record, issues, 'gameTitle'),
     result: readResult(record, issues),
     primaryNumber: readPrimaryNumber(record, issues),
     secondaryNumbers: readSecondaryNumbers(record, issues),
-    timeLabel: readTimeLabel(record, issues),
+    timeLabel: readNonBlankText(record, issues, 'timeLabel'),
     accent: readAccent(record, issues),
   };
   return { card, issues };

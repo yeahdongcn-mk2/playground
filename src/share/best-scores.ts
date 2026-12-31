@@ -8,19 +8,22 @@
  * the normal tier; reading the normal tier takes the larger of the new key and
  * the legacy key, while easy and hard never consult a legacy key.
  *
- * This module is a read-only contract: it only exposes key names, reading and
- * value parsing. All writes go through the asynchronous, Web Locks-serialised
- * writer in `src/share/best-score-lock.ts`, which owns validation, the
+ * This module is a read-only contract: it exposes key names, reading and value
+ * parsing, and also provides the game-id, difficulty and stored-score parsing
+ * rules that `src/share/best-score-lock.ts` reuses for validation and
+ * read-back verification. All writes go through the asynchronous, Web
+ * Locks-serialised writer in `src/share/best-score-lock.ts`, which owns the
  * strictly-greater comparison, new-key-only writes and read-back verification.
  *
- * The module is pure: it imports only the storage type and the shared tier
- * constants, reads no clock, randomness, engine or DOM, and never throws for
- * invalid inputs or unavailable storage. Stored values are valid only when
- * they are canonical non-negative safe integers; every other value falls back
- * to `0`.
+ * The module is pure: it imports only the storage type, the shared validation
+ * guard and the shared tier constants, reads no clock, randomness, engine or
+ * DOM, and never throws for invalid inputs or unavailable storage. Stored
+ * values are valid only when they are canonical non-negative safe integers;
+ * every other value falls back to `0`.
  */
 
 import type { StorageService } from '../core/storage';
+import { isCount } from '../core/validation';
 import { DIFFICULTY_TIERS } from './difficulty';
 
 /** The four games that keep one local high score per difficulty tier. */
@@ -65,11 +68,15 @@ const GAME_IDS: readonly string[] = BEST_SCORE_GAME_IDS;
 const DIFFICULTY_VALUES: readonly string[] = DIFFICULTY_TIERS;
 const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/;
 
-function isBestScoreGameId(value: unknown): value is BestScoreGameId {
+/** True when `value` is one of the four games that own best scores. */
+export function isBestScoreGameId(value: unknown): value is BestScoreGameId {
   return typeof value === 'string' && GAME_IDS.includes(value);
 }
 
-function isBestScoreDifficulty(value: unknown): value is BestScoreDifficulty {
+/** True when `value` is one of the shared difficulty tiers. */
+export function isBestScoreDifficulty(
+  value: unknown,
+): value is BestScoreDifficulty {
   return typeof value === 'string' && DIFFICULTY_VALUES.includes(value);
 }
 
@@ -81,12 +88,12 @@ function isBestScoreDifficulty(value: unknown): value is BestScoreDifficulty {
  * zeros, whitespace, signs, fractions, exponents, non-finite values, negative
  * numbers and unsafe integers all return `null`.
  */
-function parseStoredScore(raw: unknown): number | null {
+export function parseStoredScore(raw: unknown): number | null {
   if (typeof raw !== 'string' || !NON_NEGATIVE_INTEGER.test(raw)) {
     return null;
   }
   const score = Number(raw);
-  return Number.isSafeInteger(score) && score >= 0 ? score : null;
+  return isCount(score) ? score : null;
 }
 
 /** Read and parse one key without throwing when storage is unavailable. */

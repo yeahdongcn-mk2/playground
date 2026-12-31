@@ -125,15 +125,25 @@ describe('report summary adapter contract', () => {
 describe('report summary module purity', () => {
   const source = readFileSync(SOURCE_PATH, 'utf8');
 
-  it('imports only the shared report-card contract', () => {
-    const specifiers = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
-      (match) => match[1],
-    );
+  it('imports only the shared report-card contract and validation helpers', () => {
+    const specifiers = [
+      ...new Set(
+        [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
+          (match) => match[1],
+        ),
+      ),
+    ];
 
-    expect(specifiers.length).toBeGreaterThan(0);
-    for (const specifier of specifiers) {
-      expect(specifier).toBe('./report-card');
-    }
+    expect(specifiers.sort()).toEqual(['../core/validation', './report-card']);
+    expect(source).toContain(
+      "export { isCount, isRecord } from '../core/validation';",
+    );
+    expect(source).toContain(
+      "export { isNonNegativeFinite as isElapsedMs } from '../core/validation';",
+    );
+    expect(source).not.toMatch(
+      /\bfunction\s+(?:isRecord|isCount|isNonNegativeFinite|isElapsedMs)\b/,
+    );
     expect(source).not.toMatch(/\bimport\s*\(/);
   });
 

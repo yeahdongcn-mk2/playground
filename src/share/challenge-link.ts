@@ -13,21 +13,22 @@
  * than the Latin-1 bytes a platform base64 helper would produce from the JSON
  * text.
  *
- * This module is pure: it imports only the report-card contract and the
- * shared base64url codec, and never reads a clock, storage, the page or the
- * network. Decoding returns a discriminated error result with a stable code
- * instead of throwing, and encoding rejects a malformed challenge with
- * `TypeError`.
+ * This module is pure: it imports the shared validation, report-card contract,
+ * link codec and card-wire validation helpers, and never reads a clock,
+ * storage, the page or the network. Decoding returns a discriminated error
+ * result with a stable code instead of throwing, and encoding rejects a
+ * malformed challenge with `TypeError`.
  */
 
-import { base64UrlToBytes, bytesToBase64Url } from './base64url';
+import { isRecord } from '../core/validation';
 import {
-  REPORT_CARD_MAX_SECONDARY_NUMBERS,
   REPORT_CARD_UNKNOWN_GAME_ID,
   isReportCardKnownGameId,
   type ReportCard,
 } from './report-card';
 import { messageFailure as failure } from './failure';
+import { decodeLinkPayload, encodeLinkPayload } from './link-codec';
+import { validateReportCardWire } from './report-card-wire';
 
 /** Current payload version. A decoder rejects every other value. */
 export const CHALLENGE_LINK_VERSION = 1;
@@ -176,30 +177,11 @@ interface ChallengeWireCard {
   readonly accent: string;
 }
 
-/** Same accepted accent shape as the report-card contract. */
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNonNegativeFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
 function isSeed(value: unknown): value is number {
   if (typeof value !== 'number' || !Number.isInteger(value)) {
     return false;
   }
   return value >= 0 && value <= CHALLENGE_MAX_SEED;
-}
-
-function isChallengeText(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim().length > 0 &&
-    value.length <= CHALLENGE_LINK_MAX_TEXT_LENGTH
-  );
 }
 
 function isChallengeDifficulty(value: unknown): value is ChallengeDifficulty {
@@ -220,11 +202,7 @@ export function isChallengeGameId(
 }
 
 function encodeJson(payload: unknown): string {
-  const json = JSON.stringify(payload);
-  if (json === undefined) {
-    throw new TypeError('无法编码挑战链接：挑战内容无法序列化');
-  }
-  return bytesToBase64Url(new TextEncoder().encode(json));
+  return encodeLinkPayload(payload, '无法编码挑战链接：挑战内容无法序列化');
 }
 
 /** Validate one custom board and rebuild it in the fixed field order. */
@@ -335,83 +313,24 @@ function cardFromWire(
   if (!isRecord(value)) {
     return failure('invalid-field', '挑战链接缺少战报卡');
   }
-
-  const rawGameId = value.gameId;
-  if (typeof rawGameId !== 'string' || !isReportCardKnownGameId(rawGameId)) {
-    return failure('invalid-field', '战报卡 gameId 缺失或不是已知游戏');
-  }
-  if (rawGameId !== gameId) {
-    return failure('game-mismatch', '战报卡游戏与挑战链接游戏不一致');
-  }
-
-  const gameTitle = value.gameTitle;
-  if (!isChallengeText(gameTitle)) {
-    return failure(
-      'invalid-field',
-      `战报卡 gameTitle 必须是 1-${CHALLENGE_LINK_MAX_TEXT_LENGTH} 个字符的字符串`,
-    );
-  }
-
-  const result = value.result;
-  if (result !== 'won' && result !== 'lost' && result !== 'ended') {
-    return failure('invalid-field', '战报卡 result 必须是 won、lost 或 ended');
-  }
-
-  const primaryNumber = value.primaryNumber;
-  if (!isNonNegativeFiniteNumber(primaryNumber)) {
-    return failure('invalid-field', '战报卡 primaryNumber 必须是非负有限数字');
-  }
-
-  const rawSecondaryNumbers = value.secondaryNumbers;
-  if (!Array.isArray(rawSecondaryNumbers)) {
-    return failure('invalid-field', '战报卡 secondaryNumbers 必须是数组');
-  }
-  const secondarySource: readonly unknown[] = rawSecondaryNumbers;
-  if (secondarySource.length > REPORT_CARD_MAX_SECONDARY_NUMBERS) {
-    return failure(
-      'invalid-field',
-      `战报卡 secondaryNumbers 不能超过 ${REPORT_CARD_MAX_SECONDARY_NUMBERS} 项`,
-    );
-  }
-  const secondaryNumbers: number[] = [];
-  for (const candidate of secondarySource) {
-    if (!isNonNegativeFiniteNumber(candidate)) {
-      return failure(
-        'invalid-field',
-        '战报卡 secondaryNumbers 只能包含非负有限数字',
-      );
-    }
-    secondaryNumbers.push(candidate);
-  }
-
-  const timeLabel = value.timeLabel;
-  if (!isChallengeText(timeLabel)) {
-    return failure(
-      'invalid-field',
-      `战报卡 timeLabel 必须是 1-${CHALLENGE_LINK_MAX_TEXT_LENGTH} 个字符的字符串`,
-    );
-  }
-
-  const accent = value.accent;
-  if (typeof accent !== 'string' || !HEX_COLOR.test(accent)) {
-    return failure(
-      'invalid-field',
-      '战报卡 accent 必须是 3、6 或 8 位十六进制颜色',
-    );
-  }
-
-  return {
-    ok: true,
-    card: {
-      gameId: rawGameId,
-      gameTitle,
-      result,
-      primaryNumber,
-      secondaryNumbers,
-      timeLabel,
-      accent,
+  return validateReportCardWire(value, {
+    maxTextLength: CHALLENGE_LINK_MAX_TEXT_LENGTH,
+    messagePrefix: '战报卡 ',
+    invalidFieldCode: 'invalid-field',
+    missingGameId: {
+      code: 'invalid-field',
+      message: '战报卡 gameId 缺失或不是已知游戏',
     },
-  };
+    unknownGame: () => ({
+      code: 'invalid-field',
+      message: '战报卡 gameId 缺失或不是已知游戏',
+    }),
+    expectedGameId: gameId,
+    gameMismatch: {
+      code: 'game-mismatch',
+      message: '战报卡游戏与挑战链接游戏不一致',
+    },
+  });
 }
 
 /** Validate one decoded JSON payload and rebuild it canonically. */
@@ -589,32 +508,22 @@ export function decodeChallengeLink(code: string): ChallengeLinkDecodeResult {
     );
   }
 
-  const bytes = base64UrlToBytes(code);
-  if (bytes === null) {
-    return failure('invalid-base64url', '挑战链接不是合法的 base64url');
+  const decoded = decodeLinkPayload(
+    code,
+    {
+      invalidBase64Url: '挑战链接不是合法的 base64url',
+      invalidUtf8: '挑战链接不是合法的 UTF-8',
+      invalidJson: '挑战链接内容不是合法的 JSON',
+    },
+    // Keeping a leading byte-order mark in the text makes JSON.parse reject it
+    // instead of accepting a second byte spelling of the same payload.
+    true,
+  );
+  if (!decoded.ok) {
+    return failure(decoded.code, decoded.message);
   }
 
-  let text: string;
-  try {
-    // Keeping a leading byte-order mark in the text makes JSON.parse reject
-    // it. Otherwise the decoder would strip the mark and accept a second
-    // byte spelling of the same payload.
-    text = new TextDecoder('utf-8', {
-      fatal: true,
-      ignoreBOM: true,
-    }).decode(bytes);
-  } catch {
-    return failure('invalid-utf8', '挑战链接不是合法的 UTF-8');
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return failure('invalid-json', '挑战链接内容不是合法的 JSON');
-  }
-
-  return challengeFromWire(parsed);
+  return challengeFromWire(decoded.value);
 }
 
 /**
