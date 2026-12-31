@@ -165,10 +165,6 @@ interface GhostWirePayload {
   };
 }
 
-function encodeJson(payload: unknown): string {
-  return encodeLinkPayload(payload, '无法编码幽灵链接：幽灵内容无法序列化');
-}
-
 /**
  * Turn the compact wire inputs back into contract inputs.
  *
@@ -296,7 +292,10 @@ export function tryEncodeGhostLink(run: GhostRun): GhostLinkEncodeResult {
     };
   }
 
-  const code = encodeJson(wireFromRun(validation.run));
+  const code = encodeLinkPayload(
+    wireFromRun(validation.run),
+    '无法编码幽灵链接：幽灵内容无法序列化',
+  );
   if (code.length > GHOST_LINK_MAX_CODE_LENGTH) {
     return {
       ok: false,

@@ -585,7 +585,7 @@ describe('daily module purity', () => {
   it('reuses the shared date-key parser without duplicating its logic', () => {
     expect(code).toContain(DAILY_EPOCH_DATE_KEY);
     expect(code).toMatch(
-      /import\s*\{\s*parseDateKey\s*\}\s*from\s*'\.\/date-key';/,
+      /import\s*\{[\s\S]*?\bparseDateKey\b[\s\S]*?\}\s*from\s*'\.\/date-key';/,
     );
     expect(code).not.toMatch(/\b(?:function|const)\s+parseDateKey\b/);
     for (const token of [

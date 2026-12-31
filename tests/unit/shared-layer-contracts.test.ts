@@ -9,7 +9,16 @@ import {
   isNonNegativeFinite,
 } from '../../src/core/validation';
 import { findGame } from '../../src/games/registry';
-import { isNonNegativeFinite as reportCardIsNonNegativeFinite } from '../../src/share/report-card';
+import {
+  isNonNegativeFinite as reportCardIsNonNegativeFinite,
+  isReportSummaryGameId,
+} from '../../src/share/report-card';
+import { isDailyGameId } from '../../src/share/daily';
+import {
+  formatClockParts,
+  formatDateKeyParts,
+  padDecimal,
+} from '../../src/share/date-key';
 import { bytesToBase64Url } from '../../src/share/base64url';
 import { GAME_TITLES } from '../../src/share/game-titles';
 import {
@@ -22,6 +31,7 @@ import {
 } from '../../src/share/report-card-wire';
 import {
   ABSENT_STORED_VALUE,
+  decodeStoredEntries,
   decodeStoredEnvelope,
   encodeStoredEnvelope,
   sortNewestFirst,
@@ -453,6 +463,60 @@ describe('shared stored-entry helpers', () => {
       { key: 'b', value: 2 },
     ]);
   });
+
+  it('decodes entries through the shared validator with both reject modes', () => {
+    const decodeNumber = (raw: unknown): number | null =>
+      typeof raw === 'number' && raw > 0 ? raw : null;
+    const raw = encodeStoredEnvelope(1, [2, 1]);
+    expect(decodeStoredEntries(raw, 1, decodeNumber)).toEqual([2, 1]);
+    expect(decodeStoredEntries('not json', 1, decodeNumber)).toBeNull();
+    expect(decodeStoredEntries(raw, 2, decodeNumber)).toBeNull();
+
+    const withInvalid = encodeStoredEnvelope(1, [2, 'bad', 1]);
+    expect(decodeStoredEntries(withInvalid, 1, decodeNumber)).toBeNull();
+    expect(
+      decodeStoredEntries(withInvalid, 1, decodeNumber, { skipInvalid: true }),
+    ).toEqual([2, 1]);
+  });
+});
+
+describe('shared date padding helpers', () => {
+  it('pads decimal components without truncation', () => {
+    expect(padDecimal(3, 2)).toBe('03');
+    expect(padDecimal(0, 4)).toBe('0000');
+    expect(padDecimal(12345, 4)).toBe('12345');
+  });
+
+  it('formats date and clock parts with the shared separators', () => {
+    expect(formatDateKeyParts(2026, 1, 2)).toBe('2026-01-02');
+    expect(formatDateKeyParts(999, 12, 31)).toBe('0999-12-31');
+    expect(formatClockParts(3, 4)).toBe('03:04');
+    expect(formatClockParts(23, 59)).toBe('23:59');
+  });
+});
+
+describe('shared game id guards', () => {
+  it('matches the summary game ids for the daily rotation guard', () => {
+    const valid = ['snake', 'tetris', '2048', 'breakout', 'minesweeper', 'zhen-sha'];
+    for (const value of valid) {
+      expect(isReportSummaryGameId(value), value).toBe(true);
+      expect(isDailyGameId(value), value).toBe(true);
+    }
+    for (const value of [
+      'blank',
+      'unknown',
+      '',
+      'SNEK',
+      0,
+      null,
+      undefined,
+      {},
+      ['snake'],
+    ]) {
+      expect(isReportSummaryGameId(value), String(value)).toBe(false);
+      expect(isDailyGameId(value), String(value)).toBe(false);
+    }
+  });
 });
 
 describe('shared game title table', () => {
@@ -542,6 +606,12 @@ describe('shared helper reuse in the page and storage layers', () => {
       );
       expect(source, path).not.toContain('new TextEncoder()');
       expect(source, path).not.toContain('new TextDecoder(');
+      expect(source, `${path} should call the shared encoder directly`).toContain(
+        'encodeLinkPayload(',
+      );
+      expect(source, `${path} should not keep a local JSON wrapper`).not.toMatch(
+        /\bfunction\s+encodeJson\b/,
+      );
     }
     for (const path of [
       'src/share/challenge-link.ts',
@@ -551,6 +621,56 @@ describe('shared helper reuse in the page and storage layers', () => {
         "from './report-card-wire'",
       );
     }
+  });
+
+  it('keeps storage modules on the shared entry decoder and guards', () => {
+    for (const path of [
+      'src/share/daily-record.ts',
+      'src/share/report-history.ts',
+      'src/share/ghost-ledger.ts',
+    ]) {
+      const source = read(path);
+      expect(source, `${path} should use the shared entry decoder`).toContain(
+        'decodeStoredEntries(',
+      );
+      expect(source, path).not.toContain('decodeStoredEnvelope(');
+    }
+    const dailyRecord = read('src/share/daily-record.ts');
+    expect(dailyRecord).toContain('isReportSummaryGameId(');
+    expect(dailyRecord).toContain('isReportCardKnownGameId(');
+    expect(dailyRecord).not.toContain('DAILY_GAME_IDS');
+    expect(dailyRecord).not.toContain('REPORT_CARD_GAME_IDS');
+  });
+
+  it('keeps daily and report-time on the shared date padding helpers', () => {
+    const daily = read('src/share/daily.ts');
+    const reportTime = read('src/share/report-time.ts');
+    for (const [path, source, helpers] of [
+      ['src/share/daily.ts', daily, ['formatDateKeyParts']],
+      [
+        'src/share/report-time.ts',
+        reportTime,
+        ['formatDateKeyParts', 'formatClockParts'],
+      ],
+    ] as const) {
+      expect(source, `${path} should import from date-key`).toContain(
+        "from './date-key'",
+      );
+      for (const helper of helpers) {
+        expect(source, `${path} should use ${helper}`).toContain(helper);
+      }
+      expect(source, `${path} should not pad date parts locally`).not.toContain(
+        '.padStart(',
+      );
+    }
+  });
+
+  it('keeps download-blob on the shared ambient document lookup', () => {
+    const source = read('src/share/download-blob.ts');
+    expect(source).toContain("from '../core/dom'");
+    expect(source).toContain('resolveAmbientDocument(');
+    expect(source).not.toContain('globalThis.document');
+    expect(source).not.toMatch(/\bfunction\s+resolveDocument\b/);
   });
 
   it('keeps achievements and ghost contract on the shared validation helpers', () => {

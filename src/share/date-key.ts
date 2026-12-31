@@ -68,3 +68,28 @@ export function parseDateKey(value: unknown): ParsedDateKey | null {
 export function isCalendarDateKey(value: unknown): value is string {
   return parseDateKey(value) !== null;
 }
+
+/** Zero-pad one non-negative integer to at least `width` decimal digits. */
+export function padDecimal(value: number, width: number): string {
+  return String(value).padStart(width, '0');
+}
+
+/**
+ * Join local calendar components as `YYYY-MM-DD` without validating them.
+ *
+ * Callers that must reject impossible dates parse the result with
+ * {@link parseDateKey}; this helper only owns the shared zero-padding and
+ * separator layout.
+ */
+export function formatDateKeyParts(
+  year: number,
+  month: number,
+  day: number,
+): string {
+  return `${padDecimal(year, 4)}-${padDecimal(month, 2)}-${padDecimal(day, 2)}`;
+}
+
+/** Join local clock components as `HH:mm` with shared zero-padding. */
+export function formatClockParts(hours: number, minutes: number): string {
+  return `${padDecimal(hours, 2)}:${padDecimal(minutes, 2)}`;
+}

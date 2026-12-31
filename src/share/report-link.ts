@@ -70,10 +70,6 @@ interface ReportLinkPayload {
   readonly accent: string;
 }
 
-function encodeJson(payload: ReportLinkPayload): string {
-  return encodeLinkPayload(payload, '无法编码战报链接：战报卡无法序列化');
-}
-
 /**
  * Validate the decoded payload and rebuild a card.
  *
@@ -150,7 +146,10 @@ export function encodeReportLink(card: ReportCard): string {
     throw new TypeError(`无法编码战报链接：${assessed.message}`);
   }
 
-  const code = encodeJson(payload);
+  const code = encodeLinkPayload(
+    payload,
+    '无法编码战报链接：战报卡无法序列化',
+  );
   if (code.length > REPORT_LINK_MAX_CODE_LENGTH) {
     throw new TypeError(
       `无法编码战报链接：编码后超过 ${REPORT_LINK_MAX_CODE_LENGTH} 个字符`,

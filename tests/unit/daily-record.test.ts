@@ -689,22 +689,23 @@ describe('daily-record source guard', () => {
     }
   });
 
-  it('keeps only shared storage, validation, date-key and envelope helpers as runtime imports', () => {
-    // core/storage, core/validation, ./date-key and ./stored-entries are the
-    // only runtime dependencies, while share/daily.ts and share/report-card.ts
-    // are imported with `import type` and erased from the build.
+  it('keeps only shared storage, validation, date-key, contract and envelope helpers as runtime imports', () => {
+    // core/storage, core/validation, ./date-key, ./report-card and
+    // ./stored-entries are the only runtime dependencies, while the daily type
+    // is imported with `import type` and erased from the build.
     expect(valueImports).toEqual([
       '../core/storage',
       '../core/validation',
       './date-key',
+      './report-card',
       './stored-entries',
     ]);
-    expect(typeImports).toEqual(['./daily', './report-card']);
+    expect(typeImports).toEqual(['./daily']);
   });
 
   it('reuses the shared stored-envelope decode, sort and dedup helpers', () => {
-    expect(code).toMatch(/import\s*\{[\s\S]*?decodeStoredEnvelope[\s\S]*?\}\s*from\s*'\.\/stored-entries';/);
-    expect(code).toContain('decodeStoredEnvelope(raw, DAILY_RECORD_VERSION)');
+    expect(code).toMatch(/import\s*\{[\s\S]*?decodeStoredEntries[\s\S]*?\}\s*from\s*'\.\/stored-entries';/);
+    expect(code).toContain('decodeStoredEntries(');
     expect(code).toContain('uniqueBy(');
     expect(code).toContain('encodeStoredEnvelope(DAILY_RECORD_VERSION, entries)');
     expect(code).not.toMatch(
@@ -732,19 +733,12 @@ describe('daily-record source guard', () => {
     expect(code).toContain('parseDateKey(');
   });
 
-  it('pins the report-card game id copy to the real contract', () => {
-    // The acceptance test catches an id missing from the module's copy; this
-    // catches an extra id the report-card contract no longer carries.
-    const match = /const REPORT_CARD_GAME_IDS[^=]*=\s*\[([\s\S]*?)\]/.exec(
-      code,
-    );
-    expect(match, 'REPORT_CARD_GAME_IDS declaration').not.toBeNull();
-    const copiedIds = [...(match?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
-      (entry) => entry[1] ?? '',
-    );
-
-    expect(new Set(copiedIds)).toEqual(
-      new Set([...REPORT_CARD_KNOWN_GAME_IDS, REPORT_CARD_UNKNOWN_GAME_ID]),
-    );
+  it('uses the shared daily and report-card game id guards instead of local copies', () => {
+    expect(code).toMatch(/from\s+'\.\/report-card';/);
+    expect(code).toContain('isReportSummaryGameId(');
+    expect(code).toContain('isReportCardKnownGameId(');
+    expect(code).not.toMatch(/\bfunction\s+isDailyGameIdValue\b/);
+    expect(code).not.toContain('DAILY_GAME_IDS');
+    expect(code).not.toContain('REPORT_CARD_GAME_IDS');
   });
 });

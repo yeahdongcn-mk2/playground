@@ -24,6 +24,17 @@ export function escapeHtml(value: string): string {
 }
 
 /**
+ * Return the ambient browser document, or `null` when this runtime has none.
+ *
+ * This is the single ambient lookup used by {@link resolveDocument} and the
+ * download helper, so neither keeps its own `globalThis.document` probe.
+ */
+export function resolveAmbientDocument(): Document | null {
+  const ambient = globalThis.document as Document | null | undefined;
+  return ambient ?? null;
+}
+
+/**
  * Resolve an explicitly injected document, or fall back to the ambient one.
  * `message` is thrown when no browser document exists. Callers that validate
  * the candidate themselves can reuse this for the ambient lookup.
@@ -35,8 +46,8 @@ export function resolveDocument(
   if (candidate !== undefined) {
     return candidate;
   }
-  const ambient = globalThis.document as Document | null | undefined;
-  if (ambient === undefined || ambient === null) {
+  const ambient = resolveAmbientDocument();
+  if (ambient === null) {
     throw new Error(message);
   }
   return ambient;

@@ -831,7 +831,8 @@ describe('ghost ledger source boundaries', () => {
   });
 
   it('reuses the shared envelope, dedup and UTF-8 helpers', () => {
-    expect(CODE).toContain('decodeStoredEnvelope(raw, GHOST_LEDGER_VERSION)');
+    expect(CODE).toContain('decodeStoredEntries(');
+    expect(CODE).toContain('GHOST_LEDGER_VERSION');
     expect(CODE).toContain('uniqueBy(');
     expect(CODE).toContain('utf8ByteLength(');
     expect(CODE).not.toMatch(

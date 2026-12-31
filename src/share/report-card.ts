@@ -202,6 +202,16 @@ export function isReportCardKnownGameId(
   );
 }
 
+/** True when `value` is one of the six report-summary game ids. */
+export function isReportSummaryGameId(
+  value: unknown,
+): value is (typeof REPORT_SUMMARY_GAME_IDS)[number] {
+  return (
+    typeof value === 'string' &&
+    (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(value)
+  );
+}
+
 interface Assessment {
   readonly card: ReportCard;
   readonly issues: readonly ReportCardIssue[];

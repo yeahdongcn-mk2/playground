@@ -23,6 +23,8 @@
  * happens after the download has already been reported as started.
  */
 
+import { resolveAmbientDocument } from '../core/dom';
+
 /** Options for {@link downloadBlob}. */
 export interface DownloadBlobOptions {
   /** Document that owns the synthetic anchor; defaults to the global one. */
@@ -34,13 +36,13 @@ export interface DownloadBlobOptions {
 }
 
 /** The document to receive the anchor, or `null` when there is no DOM. */
-function resolveDocument(options: DownloadBlobOptions): Document | null {
+function resolveDownloadDocument(
+  options: DownloadBlobOptions,
+): Document | null {
   if (options.document !== undefined) {
     return options.document;
   }
-  return typeof globalThis.document === 'undefined'
-    ? null
-    : globalThis.document;
+  return resolveAmbientDocument();
 }
 
 /** The object-URL factory to use, or `null` when the browser lacks one. */
@@ -120,7 +122,7 @@ export function downloadBlob(
   filename: string,
   options: DownloadBlobOptions = {},
 ): void {
-  const documentSeam = resolveDocument(options);
+  const documentSeam = resolveDownloadDocument(options);
   const createObjectURL = resolveCreateObjectURL(options);
   const revokeObjectURL = resolveRevokeObjectURL(options);
 

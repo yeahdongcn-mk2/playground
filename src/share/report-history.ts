@@ -29,7 +29,7 @@ import {
 } from './report-card';
 import {
   ABSENT_STORED_VALUE,
-  decodeStoredEnvelope,
+  decodeStoredEntries,
   encodeStoredEnvelope,
   sortNewestFirst,
 } from './stored-entries';
@@ -92,26 +92,17 @@ function sameCard(left: ReportCard, right: ReportCard): boolean {
  * the shared report-card contract. The reader treats `null` as corrupt data
  * and removes the key instead of partially trusting it.
  */
-function decodeEntries(raw: string): ReportHistoryEntry[] | null {
-  const rawEntries = decodeStoredEnvelope(raw, REPORT_HISTORY_VERSION);
-  if (rawEntries === null) {
+function decodeEntry(rawEntry: unknown): ReportHistoryEntry | null {
+  if (!isRecord(rawEntry)) {
     return null;
   }
-
-  const entries: ReportHistoryEntry[] = [];
-  for (const rawEntry of rawEntries) {
-    if (!isRecord(rawEntry)) {
-      return null;
-    }
-    if (!isUsableTime(rawEntry.at)) {
-      return null;
-    }
-    if (!validateReportCard(rawEntry.card).ok) {
-      return null;
-    }
-    entries.push({ card: normalizeReportCard(rawEntry.card), at: rawEntry.at });
+  if (!isUsableTime(rawEntry.at)) {
+    return null;
   }
-  return entries;
+  if (!validateReportCard(rawEntry.card).ok) {
+    return null;
+  }
+  return { card: normalizeReportCard(rawEntry.card), at: rawEntry.at };
 }
 
 /**
@@ -205,7 +196,11 @@ export class ReportHistory {
       return [];
     }
 
-    const decoded = decodeEntries(raw);
+    const decoded = decodeStoredEntries(
+      raw,
+      REPORT_HISTORY_VERSION,
+      decodeEntry,
+    );
     if (decoded === null) {
       this.clear();
       return [];

@@ -63,7 +63,7 @@ describe('date-key cross-module deduplication guard', () => {
       const source = readFileSync(join(ROOT, path), 'utf8');
       expect(source).toMatch(
         new RegExp(
-          `import\\s*\\{\\s*${symbol}\\s*\\}\\s*from\\s*['"]\\.\\/date-key['"];`,
+          `import\\s*\\{[\\s\\S]*?\\b${symbol}\\b[\\s\\S]*?\\}\\s*from\\s*['"]\\.\\/date-key['"];`,
         ),
       );
       expect(stripComments(source)).toContain(`${symbol}(`);

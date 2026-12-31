@@ -201,10 +201,6 @@ export function isChallengeGameId(
   );
 }
 
-function encodeJson(payload: unknown): string {
-  return encodeLinkPayload(payload, '无法编码挑战链接：挑战内容无法序列化');
-}
-
 /** Validate one custom board and rebuild it in the fixed field order. */
 function boardFromWire(
   value: unknown,
@@ -477,7 +473,10 @@ export function encodeChallengeLink(challenge: ChallengeLinkPayload): string {
     throw new TypeError(`无法编码挑战链接：${assessed.message}`);
   }
 
-  const code = encodeJson(wireFromChallenge(assessed));
+  const code = encodeLinkPayload(
+    wireFromChallenge(assessed),
+    '无法编码挑战链接：挑战内容无法序列化',
+  );
   if (code.length > CHALLENGE_LINK_MAX_CODE_LENGTH) {
     throw new TypeError(
       `无法编码挑战链接：编码后超过 ${CHALLENGE_LINK_MAX_CODE_LENGTH} 个字符`,

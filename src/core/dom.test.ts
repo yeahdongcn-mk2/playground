@@ -1,8 +1,45 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { INTERACTIVE_FOCUS_SELECTOR } from '../share/keyboard-controls';
-import { escapeHtml, query } from './dom';
+import {
+  escapeHtml,
+  isDocumentCandidate,
+  query,
+  requireDocument,
+  resolveAmbientDocument,
+  resolveDocument,
+} from './dom';
 import { isEditableTarget as isEditableTargetFromInput } from './input';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('document resolution helpers', () => {
+  it('shares the ambient lookup between resolveDocument and requireDocument', () => {
+    expect(resolveAmbientDocument()).toBe(document);
+    expect(resolveDocument(document, '缺失文档')).toBe(document);
+    expect(resolveDocument(undefined, '缺失文档')).toBe(document);
+    expect(requireDocument(document, '缺失文档')).toBe(document);
+    expect(requireDocument(undefined, '缺失文档')).toBe(document);
+    expect(isDocumentCandidate(document)).toBe(true);
+    expect(isDocumentCandidate({})).toBe(false);
+  });
+
+  it('returns null when the ambient document is missing and throws on demand', () => {
+    vi.stubGlobal('document', undefined);
+    expect(resolveAmbientDocument()).toBeNull();
+    expect(() => resolveDocument(undefined, 'no document')).toThrow(
+      'no document',
+    );
+    expect(() => requireDocument(undefined, 'no document')).toThrow(
+      'no document',
+    );
+    expect(() =>
+      requireDocument({} as unknown as Document, 'no document', 'bad document'),
+    ).toThrow('bad document');
+  });
+});
 
 describe('escapeHtml', () => {
   it('escapes the five HTML-sensitive characters', () => {

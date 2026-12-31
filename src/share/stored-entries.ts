@@ -43,6 +43,40 @@ export function decodeStoredEnvelope(
   return Array.isArray(entries) ? entries : null;
 }
 
+/**
+ * Decode and validate one stored entry list through a per-entry decoder.
+ *
+ * Returns `null` when the envelope is corrupt, has the wrong version or is not
+ * an entry array, so callers can remove the key. By default one invalid entry
+ * also returns `null`; pass `{ skipInvalid: true }` for ledgers whose contract
+ * is to keep every readable entry and skip the bad ones. Each module still
+ * owns its entry validation, order and retention rules.
+ */
+export function decodeStoredEntries<T>(
+  raw: string,
+  version: number,
+  decodeEntry: (raw: unknown) => T | null,
+  options: { readonly skipInvalid?: boolean } = {},
+): T[] | null {
+  const rawEntries = decodeStoredEnvelope(raw, version);
+  if (rawEntries === null) {
+    return null;
+  }
+
+  const entries: T[] = [];
+  for (const rawEntry of rawEntries) {
+    const entry = decodeEntry(rawEntry);
+    if (entry === null) {
+      if (options.skipInvalid === true) {
+        continue;
+      }
+      return null;
+    }
+    entries.push(entry);
+  }
+  return entries;
+}
+
 /** Serialize one `{ version, entries }` envelope exactly as storage holds it. */
 export function encodeStoredEnvelope(
   version: number,
