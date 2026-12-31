@@ -50,6 +50,13 @@ import {
   type SaveFileErrorCode,
   type SaveFileStorage,
 } from '../share/save-file';
+import {
+  bindModalKeyboard,
+  focusIfConnected,
+  inertBackground,
+  restoreBackground,
+  type InertSnapshot,
+} from './page-modal';
 import { failure } from './page-shared';
 
 /** The save-file ceiling expressed in KiB, for the user-facing copy. */
@@ -191,60 +198,6 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * One background node's original `inert` state, restored when the layer closes.
- *
- * `value` is `null` when the node had no `inert` attribute, so closing can tell
- * "never inert" apart from `inert=""` and restore either exactly.
- */
-interface InertSnapshot {
-  readonly node: Element;
-  readonly value: string | null;
-}
-
-/** Controls that can take keyboard focus, in DOM order. */
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** Every focusable control inside the open dialog, in DOM order. */
-function focusableControls(dialog: HTMLElement): HTMLElement[] {
-  return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-}
-
-/**
- * Make every top-level body node except the overlay inert.
- *
- * The screen behind a modal must not stay keyboard- or screen-reader-reachable,
- * so the app root (`#app` in production) is removed from the accessibility tree
- * while the confirmation is open. Each node's previous `inert` value is kept so
- * {@link restoreBackground} can put it back byte-for-byte.
- */
-function inertBackground(
-  host: HTMLElement,
-  overlay: HTMLElement,
-): InertSnapshot[] {
-  const snapshots: InertSnapshot[] = [];
-  for (const node of Array.from(host.children)) {
-    if (node === overlay) {
-      continue;
-    }
-    snapshots.push({ node, value: node.getAttribute('inert') });
-    node.setAttribute('inert', '');
-  }
-  return snapshots;
-}
-
-/** Restore each recorded background node's exact previous `inert` state. */
-function restoreBackground(snapshots: readonly InertSnapshot[]): void {
-  for (const { node, value } of snapshots) {
-    if (value === null) {
-      node.removeAttribute('inert');
-    } else {
-      node.setAttribute('inert', value);
-    }
-  }
-}
-
-/**
  * Build, mount and wait on the `role="alertdialog"` confirmation layer.
  *
  * The layer is mounted into the injected document's body before focus moves, so
@@ -331,24 +284,21 @@ function openConfirmation(
   return new Promise<ImportChoice>((resolve) => {
     let settled = false;
     let inerted: InertSnapshot[] = [];
+    let unbindKeyboard: (() => void) | null = null;
 
     const finish = (choice: ImportChoice): void => {
       if (settled) {
         return;
       }
       settled = true;
-      doc.removeEventListener('keydown', onKeyDown);
+      unbindKeyboard?.();
+      unbindKeyboard = null;
       signal?.removeEventListener('abort', onAbort);
       overlay.remove();
       restoreBackground(inerted);
       inerted = [];
-      if (previousFocus !== null && previousFocus.isConnected) {
-        try {
-          previousFocus.focus({ preventScroll: true });
-        } catch {
-          // Focus restoration is best-effort; cancelling must still succeed.
-        }
-      }
+      // Focus restoration is best-effort; cancelling must still succeed.
+      focusIfConnected(previousFocus);
       resolve(choice);
     };
 
@@ -356,39 +306,16 @@ function openConfirmation(
       finish('cancel');
     };
 
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        finish('cancel');
-        return;
-      }
-      if (event.key !== 'Tab') {
-        return;
-      }
-      // The page behind the overlay is inert, but keep the keyboard cycle
-      // explicit so Tab never escapes even if a browser ignores `inert`.
-      const controls = focusableControls(dialog);
-      if (controls.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const active = doc.activeElement;
-      const current =
-        active instanceof HTMLElement ? controls.indexOf(active) : -1;
-      const next =
-        current === -1
-          ? event.shiftKey
-            ? controls.length - 1
-            : 0
-          : (current + (event.shiftKey ? -1 : 1) + controls.length) %
-            controls.length;
-      event.preventDefault();
-      controls[next]?.focus();
-    };
-
     cancel.addEventListener('click', () => finish('cancel'));
     confirm.addEventListener('click', () => finish('confirm'));
-    doc.addEventListener('keydown', onKeyDown);
+    // Escape cancels; the page behind the overlay is inert, but keep the
+    // keyboard cycle explicit so Tab never escapes even if a browser ignores
+    // `inert`.
+    unbindKeyboard = bindModalKeyboard({
+      document: doc,
+      onEscape: () => finish('cancel'),
+      trapFocusIn: () => dialog,
+    });
     signal?.addEventListener('abort', onAbort, { once: true });
 
     inerted = inertBackground(host, overlay);
