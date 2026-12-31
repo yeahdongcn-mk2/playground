@@ -301,6 +301,36 @@ describe('bindModalKeyboard', () => {
     expect(onEscape).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves Tab to the browser when the trap container is absent', () => {
+    document.body.innerHTML = '<button id="one" type="button">one</button>';
+    const one = must<HTMLButtonElement>('#one');
+    one.focus();
+    const trapFocusIn = vi.fn(() => null);
+    bind({ document, trapFocusIn });
+
+    const tab = press(one, keydown('Tab'));
+
+    expect(trapFocusIn).toHaveBeenCalledTimes(1);
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(one);
+  });
+
+  it('ignores Escape without preventing it when no onEscape is configured', () => {
+    document.body.innerHTML = '<button id="one" type="button">one</button>';
+    const one = must<HTMLButtonElement>('#one');
+    one.focus();
+    const trapFocusIn = vi.fn(() => must<HTMLElement>('#dialog'));
+    document.body.innerHTML +=
+      '<div id="dialog"><button type="button">first</button></div>';
+    bind({ document, trapFocusIn });
+
+    const escape = press(one, keydown('Escape'));
+
+    expect(escape.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(one);
+    expect(trapFocusIn).not.toHaveBeenCalled();
+  });
+
   it('binds the listener to the injected document, not the ambient one', () => {
     const injected = document.implementation.createHTMLDocument('injected');
     const onEscape = vi.fn();

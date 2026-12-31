@@ -15,10 +15,10 @@
  *   scrolling the page.
  *
  * Every helper takes the injected `Document` explicitly, so tests can drive a
- * separate document. Element types are resolved from the injected document's
- * realm first; when it has no `defaultView` (such as a document created with
- * `document.implementation.createHTMLDocument()`), `asHtmlElement` falls back
- * to the host global `HTMLElement` rather than reaching for it by default.
+ * separate document. Element identity checks use the host global
+ * `HTMLElement`, matching the pre-extraction `save-import` behavior; a document
+ * from another realm (for example an iframe's) is not treated as a host
+ * `HTMLElement` here.
  */
 
 /**
@@ -75,15 +75,6 @@ export function restoreBackground(snapshots: readonly InertSnapshot[]): void {
   }
 }
 
-/** The HTML element behind a retrieved `Element`, using the injected realm. */
-function asHtmlElement(doc: Document, value: Element | null): HTMLElement | null {
-  if (value === null) {
-    return null;
-  }
-  const HtmlElementCtor = doc.defaultView?.HTMLElement ?? HTMLElement;
-  return value instanceof HtmlElementCtor ? value : null;
-}
-
 /**
  * Handle one Tab keydown by moving focus to the next control in `container`.
  *
@@ -102,8 +93,9 @@ export function cycleFocus(
     event.preventDefault();
     return;
   }
-  const active = asHtmlElement(doc, doc.activeElement);
-  const current = active === null ? -1 : controls.indexOf(active);
+  const active = doc.activeElement;
+  const current =
+    active instanceof HTMLElement ? controls.indexOf(active) : -1;
   const next =
     current === -1
       ? event.shiftKey
