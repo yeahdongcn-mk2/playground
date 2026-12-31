@@ -220,12 +220,19 @@ describe('playbook system facts', () => {
   });
 
   it('covers the settings defaults, clear-local-data boundary and PWA semantics', () => {
+    expect(HTML).toContain('四项设置');
     expect(HTML).toContain('playground:v1:settings.volume');
     expect(HTML).toContain('playground:v1:settings.motion');
     expect(HTML).toContain('playground:v1:settings.sound');
+    expect(HTML).toContain('playground:v1:settings.textScale');
     expect(HTML).toContain('音量 100');
     expect(HTML).toContain('动画跟随系统');
     expect(HTML).toContain('音效开');
+    expect(HTML).toContain('正文大小标准');
+    expect(HTML).toContain('normal / large / xlarge');
+    expect(HTML).toContain('16 / 20 / 24 px');
+    expect(HTML).toContain('data-text-scale');
+    expect(HTML).toContain('主题 / 键位自定义仍不做');
     expect(HTML).toContain('即时生效');
 
     expect(HTML).toContain('二次确认');
@@ -254,11 +261,12 @@ describe('playbook generated page constraints', () => {
       '云同步',
       '在线排行榜',
       '推送',
-      '主题',
-      '字号',
-      '键位自定义',
+      '字号自定义',
+      '主题自定义',
+      '键位自定义已支持',
     ]) {
       expect(HTML).not.toContain(forbidden);
     }
+    expect(HTML).toContain('主题 / 键位自定义仍不做');
   });
 });

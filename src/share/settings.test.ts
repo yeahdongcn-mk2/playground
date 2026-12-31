@@ -5,11 +5,16 @@ import {
   SETTINGS_DEFAULTS,
   SETTINGS_STORAGE_KEYS,
   SOUND_SETTING_VALUES,
+  TEXT_SCALE_ROOT_FONT_PX,
+  TEXT_SCALE_SETTING_VALUES,
   parseMotionSetting,
   parseSettings,
   parseSoundSetting,
+  parseTextScaleSetting,
   parseVolumeSetting,
   resolveReduceMotion,
+  resolveTextScale,
+  resolveTextScaleRootFontPx,
 } from './settings';
 
 const SOURCE = readFileSync(new URL('./settings.ts', import.meta.url), 'utf8');
@@ -37,21 +42,42 @@ afterEach(() => {
 });
 
 describe('settings contract constants', () => {
-  it('fixes the three logical keys and the defaults', () => {
+  it('fixes the four logical keys and the defaults', () => {
     expect(SETTINGS_STORAGE_KEYS).toEqual({
       sound: 'settings.sound',
       volume: 'settings.volume',
       motion: 'settings.motion',
+      textScale: 'settings.textScale',
     });
     expect(SETTINGS_DEFAULTS).toEqual({
       sound: 'on',
       volume: 100,
       motion: 'system',
+      textScale: 'normal',
     });
     expect(SOUND_SETTING_VALUES).toEqual(['on', 'off']);
     expect(MOTION_SETTING_VALUES).toEqual(['system', 'reduce']);
+    expect(TEXT_SCALE_SETTING_VALUES).toEqual(['normal', 'large', 'xlarge']);
     expect(Object.isFrozen(SETTINGS_DEFAULTS)).toBe(true);
     expect(Object.isFrozen(SETTINGS_STORAGE_KEYS)).toBe(true);
+  });
+
+  it('maps every text-scale tier to its 16 / 20 / 24 px root font size', () => {
+    expect(TEXT_SCALE_ROOT_FONT_PX).toEqual({
+      normal: 16,
+      large: 20,
+      xlarge: 24,
+    });
+    expect(Object.isFrozen(TEXT_SCALE_ROOT_FONT_PX)).toBe(true);
+    for (const tier of TEXT_SCALE_SETTING_VALUES) {
+      expect(resolveTextScale(tier)).toBe(tier);
+      expect(resolveTextScaleRootFontPx(tier)).toBe(
+        TEXT_SCALE_ROOT_FONT_PX[tier],
+      );
+    }
+    expect(TEXT_SCALE_SETTING_VALUES.map((tier) => TEXT_SCALE_ROOT_FONT_PX[tier])).toEqual([
+      16, 20, 24,
+    ]);
   });
 
   it('stays a pure module without imports', () => {
@@ -159,15 +185,55 @@ describe('parseMotionSetting', () => {
   });
 });
 
+describe('parseTextScaleSetting', () => {
+  it.each([
+    ['normal', 'normal'],
+    ['large', 'large'],
+    ['xlarge', 'xlarge'],
+  ] as const)('returns the valid text scale %s unchanged', (input, expected) => {
+    expect(parseTextScaleSetting(input)).toBe(expected);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['empty string', ''],
+    ['whitespace', ' '],
+    ['uppercase LARGE', 'LARGE'],
+    ['mixed case XLarge', 'XLarge'],
+    ['unknown', 'huge'],
+    ['numeric tier', 2],
+    ['boolean', true],
+    ['object', { textScale: 'large' }],
+  ])('falls back to normal for %s', (_label, input) => {
+    expect(parseTextScaleSetting(input)).toBe('normal');
+  });
+
+  it('resolves the centralized mapping with the same fallback', () => {
+    expect(resolveTextScaleRootFontPx('large')).toBe(20);
+    expect(resolveTextScaleRootFontPx('xlarge')).toBe(24);
+    expect(resolveTextScaleRootFontPx('bogus')).toBe(
+      TEXT_SCALE_ROOT_FONT_PX.normal,
+    );
+    expect(resolveTextScale('bogus')).toBe('normal');
+  });
+});
+
 describe('parseSettings', () => {
-  it('normalizes all three raw values at once', () => {
+  it('normalizes all four raw values at once', () => {
     expect(
       parseSettings({
         sound: 'off',
         volume: '37',
         motion: 'reduce',
+        textScale: 'xlarge',
       }),
-    ).toEqual({ sound: 'off', volume: 37, motion: 'reduce' });
+    ).toEqual({
+      sound: 'off',
+      volume: 37,
+      motion: 'reduce',
+      textScale: 'xlarge',
+    });
   });
 
   it('fills every missing or invalid field with its default', () => {
@@ -177,6 +243,7 @@ describe('parseSettings', () => {
         sound: 'maybe',
         volume: '101',
         motion: 'auto',
+        textScale: 'huge',
       }),
     ).toEqual(SETTINGS_DEFAULTS);
     expect(
@@ -184,8 +251,14 @@ describe('parseSettings', () => {
         sound: 'off',
         volume: '',
         motion: 'reduce',
+        textScale: 'large',
       }),
-    ).toEqual({ sound: 'off', volume: 100, motion: 'reduce' });
+    ).toEqual({
+      sound: 'off',
+      volume: 100,
+      motion: 'reduce',
+      textScale: 'large',
+    });
   });
 });
 

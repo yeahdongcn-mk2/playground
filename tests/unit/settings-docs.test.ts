@@ -41,6 +41,7 @@ type TargetId =
   | 'frameworkSettings'
   | 'frameworkAudio'
   | 'frameworkMotion'
+  | 'frameworkTextScale'
   | 'frameworkCoverage'
   | 'gameServices';
 
@@ -125,6 +126,13 @@ const TARGET_SPECS: readonly TargetSpec[] = [
     end: '\n### ',
   },
   {
+    id: 'frameworkTextScale',
+    label: 'docs/framework.md「正文大小与根属性」',
+    doc: 'framework',
+    start: '### 正文大小与根属性（`settings.textScale` / `src/app/app.ts`）',
+    end: '\n### ',
+  },
+  {
     id: 'frameworkCoverage',
     label: 'docs/framework.md 12.1 节',
     doc: 'framework',
@@ -148,13 +156,16 @@ const README_OVERVIEW_FACTS = [
   '顶栏「设置」入口',
   '`data-testid="enter-settings"`',
   '进入 `#/settings` 设置页',
+  '四项设置',
   '音量 0–100',
   '动画「跟随系统」/「始终减弱」',
   '（默认跟随系统，既有行为不变）',
   '与音效开关',
+  '正文大小「标准」/「大」/「特大」（默认标准）',
   '`playground:v1:settings.volume`（默认 `100`）',
   '`playground:v1:settings.motion`（默认 `system`）',
   '`playground:v1:settings.sound`（默认 `on`）',
+  '`playground:v1:settings.textScale`（默认 `normal`）',
   '缺失或非法值回退默认且不写回脏值',
   '改动即时生效并在刷新后保持',
   '全程无网络、无账号',
@@ -170,19 +181,19 @@ const README_OVERVIEW_FACTS = [
   '`src/share/local-data-reset.ts` 共享契约',
   '调用一次并立即禁用',
   '成功由 `role="status"` 的 `settings-reset-status` 播报已清空条数',
-  '立即恢复默认值（音效 on / 音量 100 / 动画 system）且同步外壳',
+  '立即恢复默认值（音效 on / 音量 100 / 动画 system / 正文大小 标准）且同步外壳（顶栏喇叭按钮、`html[data-motion]` 与 `html[data-text-scale]`）',
   '失败由 `role="alert"` 的 `settings-reset-alert` 播报失败',
   '`settings-reset-cancel`「取消」或 Escape 只收起确认区并把焦点归还 `settings-reset`',
   '取消 / Escape 不删任何键',
   '确认前不调用清空或删除任何键',
   '全程不刷新、不导航、不发网络请求',
   '不新增存储键或网络请求',
-  '主题 / 字号 / 键位自定义仍不做',
+  '主题 / 键位自定义仍不做',
 ] as const;
 
 const README_SAVE_FACTS = [
-  '导入成功后设置页的动画偏好、音效开关与音量',
-  '`playground:v1:settings.motion` / `settings.sound` / `settings.volume`',
+  '导入成功后设置页的动画偏好、音效开关、音量与正文大小',
+  '`playground:v1:settings.motion` / `settings.sound` / `settings.volume` / `settings.textScale`',
   '立即生效，无需刷新',
 ] as const;
 
@@ -204,19 +215,20 @@ const README_VERIFICATION_FACTS = [
   '`tests/unit/settings-docs.test.ts`',
   '`GameServices.reduceMotion` 注释',
   '取消 / Escape 不删任何键',
-  '立即恢复设置页默认值（音效 on / 音量 100 / 动画 system）与顶栏 `sound-toggle` 同步',
-  '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
+  '正文大小档位（`html[data-text-scale]` 与 16 / 20 / 24 px 根字号）由 `src/app/app.test.ts` 与 `tests/unit/settings-page.test.ts` 单测断言',
+  '立即恢复设置页默认值（音效 on / 音量 100 / 动画 system / 正文大小 标准）与顶栏 `sound-toggle` 同步',
+  '`html[data-motion]` 清空后立即回到 `system` 与 `html[data-text-scale]` 清空后立即回到 `normal` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖这两个属性）',
   '不新增存储键或网络请求',
   '清空本机数据只清本机 `localStorage` 的 `playground:v1:` 前缀且不清 Service Worker 缓存',
   '确认前等待 Service Worker 就绪并预置一个带已知内容的标记 Cache Storage 缓存，记录 `caches.keys()` 与标记缓存内容，断言取消 / Escape、确认后与刷新后缓存清单和标记缓存内容保持不变',
-  '默认值音效开 / 音量 100 / 动画跟随系统并即时同步外壳',
-  '主题 / 字号 / 键位自定义仍不做',
+  '默认值音效开 / 音量 100 / 动画跟随系统 / 正文大小标准并即时同步外壳',
+  '主题 / 键位自定义仍不做',
 ] as const;
 
 const README_LIMITS_FACTS = [
-  '设置（音量 0–100、动画跟随系统 / 始终减弱、音效开关）',
-  '`playground:v1:settings.volume` / `settings.motion` / `settings.sound`',
-  '默认值依次为 `100` / `system` / `on`',
+  '设置（音量 0–100、动画跟随系统 / 始终减弱、音效开关、正文大小标准 / 大 / 特大）',
+  '`playground:v1:settings.volume` / `settings.motion` / `settings.sound` / `settings.textScale`',
+  '默认值依次为 `100` / `system` / `on` / `normal`',
   '缺失或非法值回退默认且不写回',
   '默认跟随系统的既有行为不变',
   '系统 `prefers-reduced-motion: reduce` 命中时才减弱动画',
@@ -227,15 +239,17 @@ const README_LIMITS_FACTS = [
   '不触碰其他应用数据',
   '需二次确认、不提供撤销',
   '确认前不删键，取消 / Escape 不删任何键并只收起确认区、把焦点归还入口',
-  '确认后立即恢复默认值音效开 / 音量 100 / 动画跟随系统并同步外壳',
+  '确认后立即恢复默认值音效开 / 音量 100 / 动画跟随系统 / 正文大小标准并同步外壳',
   '不新增存储键或网络请求',
-  '主题 / 字号 / 键位自定义仍不做',
+  '主题 / 键位自定义仍不做',
 ] as const;
 
 const FRAMEWORK_CONTRACT_FACTS = [
   '`playground:v1:settings.volume`：音量 0–100 的十进制整数',
   '默认 `100`；缺失、空串、前导零、空白、正负号、小数、指数、越界或非整数等非法值回退 `100`，只读回退、不写回。',
   '`playground:v1:settings.motion`：`system` 或 `reduce`，默认 `system`（跟随系统）；缺失或其它非法值回退 `system`。',
+  '`playground:v1:settings.textScale`：`normal`、`large` 或 `xlarge`，默认 `normal`（标准），三档分别对应根字号 16 / 20 / 24 px',
+  '缺失、空串或其它非法值回退 `normal`，只读回退、不写回，且不删除键',
   '`playground:v1:settings.sound`：`on` 或 `off`，默认 `on`；缺失或其它非法值回退 `on`。',
   '`GameServices.reduceMotion` 是每次进入游戏挂载时按当前 `settings.motion` 与 `matchMedia(\'(prefers-reduced-motion: reduce)\')` 重新计算的生效减弱动画值',
   '`settings.motion === \'reduce\'`，或 `settings.motion === \'system\'` 且媒体查询命中时为 `true`，否则为 `false`',
@@ -254,15 +268,16 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '`#/setting`、`#/settings/extra` 等相似路径仍显示可恢复的未知路由错误页',
   '设置页由外壳懒加载 `src/app/settings-page.ts`（配套 `settings-page.css`），不进入首屏入口块',
   '**默认值与即时生效**',
-  '三项设置默认值依次为音量 `100`（`playground:v1:settings.volume`，0–100）、动画 `system`「跟随系统」（`settings.motion`，`system` / `reduce`）与音效 `on`（`settings.sound`，`on` / `off`）',
+  '四项设置默认值依次为音量 `100`（`playground:v1:settings.volume`，0–100）、动画 `system`「跟随系统」（`settings.motion`，`system` / `reduce`）、音效 `on`（`settings.sound`，`on` / `off`）与正文大小 `normal`「标准」（`settings.textScale`，`normal` / `large` / `xlarge`，对应根字号 16 / 20 / 24 px）',
   '缺失或非法值按第 4 节设置契约回退默认且不写回脏值',
-  '设置页只经共享 `SettingsService` 与 `AudioService` 读写',
+  '设置页当前提供音量、动画与音效控件，只经共享 `SettingsService` 与 `AudioService` 读写',
   '音量滑杆（`settings-volume`）在 `input` / `change` 时调用 `SettingsService.setVolume` 与 `AudioService.setVolume`',
   '下一次发声即按 `gain × volume / 100` 生效，`0` 静音',
   '音效开关（`settings-sound`）写入 `settings.sound` 并同步 `AudioService`',
   '动画单选（`settings-motion-system` / `settings-motion-reduce`）调用 `SettingsService.setMotion`',
   'App 订阅后立即刷新 `html[data-motion]` 与 7 处 `html[data-motion="reduce"]` CSS 覆盖',
-  '三项改动当场生效并在刷新后保持',
+  '四项改动当场生效并在刷新后保持',
+  '设置页当前尚未提供正文大小控件，档位由共享设置契约、`html[data-text-scale]` 与 16 / 20 / 24 px 根字号生效',
   '**顶栏与设置页双向同步**',
   '顶栏 `sound-toggle` 与设置页 `settings-sound` 共用同一个 `SettingsService`',
   '点顶栏切换会调用 `SettingsService.setSound`',
@@ -270,9 +285,9 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '在设置页切换也会经同一订阅回写顶栏按钮',
   '**存档导入后即时同步**',
   'App 调用 `SettingsService.refresh()` 只读重读当前有效设置并通知订阅者',
-  '立即更新 `html[data-motion]`、顶栏 `sound-toggle` 与 `AudioService.syncEnabled`',
+  '立即更新 `html[data-motion]`、`html[data-text-scale]`、顶栏 `sound-toggle` 与 `AudioService.syncEnabled`',
   '音量在下一次发声按新值生效',
-  '刷新路径不写回省略或非法的 `settings.sound` / `settings.motion` / `settings.volume`',
+  '刷新路径不写回省略或非法的 `settings.sound` / `settings.motion` / `settings.volume` / `settings.textScale`',
   '**本机数据清空**',
   '设置页提供「本机数据」卡',
   '`data-testid="settings-reset"`「清空本机数据」按钮可一键清空本机数据，用 `aria-expanded` 标记 `data-testid="settings-reset-confirm"` 二次确认区',
@@ -282,7 +297,7 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '禁止自行枚举 / 删除 `localStorage` 或复制前缀规则',
   '调用一次并立即禁用',
   '成功由 `role="status"` 的 `settings-reset-status` 播报已清空条数',
-  '立即恢复默认值（音效 on / 音量 100 / 动画 system）且同步外壳',
+  '立即恢复默认值（音效 on / 音量 100 / 动画 system / 正文大小 标准）且同步外壳（`html[data-motion]`、`html[data-text-scale]`、顶栏 `sound-toggle` 与 `AudioService`）',
   '失败由 `role="alert"` 的 `settings-reset-alert` 播报失败',
   '取消按钮 `settings-reset-cancel`「取消」或 Escape 只收起确认区并把焦点归还 `settings-reset`',
   '取消 / Escape 不删任何键',
@@ -298,14 +313,14 @@ const FRAMEWORK_SETTINGS_FACTS = [
   '全程零 `fetch` / XHR / WebSocket，不需要账号',
   '只读写本机 `localStorage` 的 `playground:v1:settings.*` 键',
   '清空本机数据另经共享 `local-data-reset` 契约处理 `playground:v1:` 命名空间',
-  '主题 / 字号 / 键位自定义仍不做',
+  '主题 / 键位自定义仍不做',
   '`tests/unit/settings-page.test.ts`、`tests/unit/local-data-reset.test.ts`、`src/share/settings.test.ts`、`src/core/settings.test.ts`、`src/core/audio.test.ts` 与 `src/app/app.test.ts`',
   '`tests/unit/settings-docs.test.ts` 守卫本小节、第 4 / 9 节与 `README.md` 的设置文档事实',
 ] as const;
 
 const FRAMEWORK_AUDIO_FACTS = [
-  '三个用户设置键的完整名称是 `playground:v1:settings.sound`（默认 `on`，只接受 `on` / `off`，缺失或其它非法值回退 `on`）、`playground:v1:settings.volume`（默认 `100`，0–100 整数，缺失或非法值回退 `100`）与 `playground:v1:settings.motion`（默认 `system`，只接受 `system` / `reduce`，缺失或其它非法值回退 `system`）',
-  '解析器只读、不写回脏值，写入经 `SettingsService` 规范化为 `on` / `off` 或 0–100 整数',
+  '四个用户设置键的完整名称是 `playground:v1:settings.sound`（默认 `on`，只接受 `on` / `off`，缺失或其它非法值回退 `on`）、`playground:v1:settings.volume`（默认 `100`，0–100 整数，缺失或非法值回退 `100`）、`playground:v1:settings.motion`（默认 `system`，只接受 `system` / `reduce`，缺失或其它非法值回退 `system`）与 `playground:v1:settings.textScale`（默认 `normal`，只接受 `normal` / `large` / `xlarge`，缺失或其它非法值回退 `normal`）',
+  '解析器只读、不写回脏值，写入经 `SettingsService` 规范化为 `on` / `off`、0–100 整数或 `normal` / `large` / `xlarge`',
   '音量每次 `play()` 都从存储读取当前有效值',
   '实际增益按 `gain × volume / 100` 缩放（`gain` 为 tone 的基准增益）',
   '`volume = 50` 时增益减半',
@@ -317,7 +332,7 @@ const FRAMEWORK_MOTION_FACTS = [
   '生效动画值的唯一口径是 `resolveReduceMotion({ motion: settings.motion, systemPrefersReducedMotion: matchMedia(\'(prefers-reduced-motion: reduce)\').matches })`',
   '`settings.motion === \'reduce\'`，或 `settings.motion === \'system\'` 且系统媒体查询命中时为减弱',
   '缺省与非法存储值按 `system` 回退，默认行为与改造前一致',
-  '根容器选定为 `<html>`（`document.documentElement`），根属性 `html[data-motion]` 在生效值为减弱时写 `"reduce"`（`html[data-motion="reduce"]`）、非减弱时写 `"system"`（`html[data-motion="system"]`）',
+  '根容器选定为 `<html>`（`document.documentElement`），根属性 `html[data-motion]` 在生效值为减弱时写 `"reduce"`（`html[data-motion="reduce"]`）、非减弱时写 `"system"`（`html[data-motion="system"]`）；该属性与 `html[data-text-scale]` 是外壳仅有的两个根属性，不新增其它属性或存储键',
   '设置页与 `#/settings` 的路由契约（默认值、即时生效、顶栏 `sound-toggle` 与 `settings-sound` 双向同步、存档导入后即时同步）见 5.2',
   "设置页调用共享 `SettingsService.setMotion('system' | 'reduce')` 经 App 订阅即时刷新根属性，选择「始终减弱」时即使系统未开启减弱也命中 `html[data-motion=\"reduce\"]` 的 7 处 CSS 覆盖",
   '`GameServices.reduceMotion` 在每次进入游戏挂载时从当前设置与 `matchMedia` 重新计算',
@@ -329,6 +344,18 @@ const FRAMEWORK_MOTION_FACTS = [
   '`src/games/minesweeper/minesweeper.css`',
   '`src/games/minesweeper/online/client/board.css`',
   '`src/games/zhen-sha/zhen-sha.css`',
+] as const;
+
+const FRAMEWORK_TEXT_SCALE_FACTS = [
+  '生效正文大小由 `parseTextScaleSetting(settings.textScale)` 归一化',
+  '合法值仅 `normal` / `large` / `xlarge`，默认 `normal`',
+  '缺失、空串或非法值回退 `normal`，只读回退、不写回、不删键',
+  '`TEXT_SCALE_ROOT_FONT_PX` 把三档集中映射为 `16` / `20` / `24` CSS px',
+  '`html[data-text-scale="normal" | "large" | "xlarge"]`',
+  '`normal` 与当前 16px 行为逐项一致',
+  '在启动、设置变化、`refresh()` 与清空本机数据后把生效档位写到 `html[data-text-scale]`（默认也写 `normal`）',
+  '设置页当前尚未提供正文大小控件',
+  '`src/styles/app.css`',
 ] as const;
 
 const FRAMEWORK_COVERAGE_FACTS = [
@@ -359,6 +386,7 @@ const REQUIRED_FACTS: readonly RequiredFact[] = [
   ...factsFor('frameworkSettings', FRAMEWORK_SETTINGS_FACTS),
   ...factsFor('frameworkAudio', FRAMEWORK_AUDIO_FACTS),
   ...factsFor('frameworkMotion', FRAMEWORK_MOTION_FACTS),
+  ...factsFor('frameworkTextScale', FRAMEWORK_TEXT_SCALE_FACTS),
   ...factsFor('frameworkCoverage', FRAMEWORK_COVERAGE_FACTS),
   ...factsFor('gameServices', GAME_SERVICES_FACTS),
 ];
@@ -626,32 +654,32 @@ describe('设置文档守卫：改值或改路径时失败', () => {
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
   });
 
-  it('改动清空后默认值（音效 on / 音量 100 / 动画 system）时失败', () => {
+  it('改动清空后默认值（音效 on / 音量 100 / 动画 system / 正文大小 标准）时失败', () => {
     const mutated = replaceFact(
       ORIGINAL_DOCS,
       'readmeOverview',
-      '（音效 on / 音量 100 / 动画 system）',
-      '（音效 off / 音量 50 / 动画 reduce）',
+      '（音效 on / 音量 100 / 动画 system / 正文大小 标准）',
+      '（音效 off / 音量 50 / 动画 reduce / 正文大小 大）',
     );
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
   });
 
-  it('改动默认值音效开 / 音量 100 / 动画跟随系统的中文表述时失败', () => {
+  it('改动默认值音效开 / 音量 100 / 动画跟随系统 / 正文大小标准的中文表述时失败', () => {
     const mutated = replaceFact(
       ORIGINAL_DOCS,
       'readmeLimits',
-      '默认值音效开 / 音量 100 / 动画跟随系统',
-      '默认值音效开 / 音量 50 / 动画跟随系统',
+      '默认值音效开 / 音量 100 / 动画跟随系统 / 正文大小标准',
+      '默认值音效开 / 音量 50 / 动画跟随系统 / 正文大小标准',
     );
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
   });
 
-  it('把主题 / 字号 / 键位自定义改成已支持时失败', () => {
+  it('把主题 / 键位自定义改成已支持时失败', () => {
     const mutated = replaceFact(
       ORIGINAL_DOCS,
       'frameworkSettings',
-      '主题 / 字号 / 键位自定义仍不做',
-      '主题 / 字号 / 键位自定义已支持',
+      '主题 / 键位自定义仍不做',
+      '主题 / 键位自定义已支持',
     );
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
   });
@@ -690,8 +718,38 @@ describe('设置文档守卫：改值或改路径时失败', () => {
     const mutated = replaceFact(
       ORIGINAL_DOCS,
       'readmeVerification',
-      '`html[data-motion]` 清空后立即回到 `system` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖该属性）',
+      '`html[data-motion]` 清空后立即回到 `system` 与 `html[data-text-scale]` 清空后立即回到 `normal` 仅由 `src/app/app.test.ts` 单测断言（e2e 未覆盖这两个属性）',
       '同步外壳（顶栏 `sound-toggle` 与 `html[data-motion]`）',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把正文大小默认值改成 large 时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkContract',
+      '默认 `normal`（标准）',
+      '默认 `large`（标准）',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把正文大小根字号映射改成 16 / 18 / 20 px 时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkTextScale',
+      '`16` / `20` / `24` CSS px',
+      '`16` / `18` / `20` CSS px',
+    );
+    expect(collectProblems(mutated).length).toBeGreaterThan(0);
+  });
+
+  it('把根属性写成 data-font-size 时失败', () => {
+    const mutated = replaceFact(
+      ORIGINAL_DOCS,
+      'frameworkTextScale',
+      'html[data-text-scale]',
+      'html[data-font-size]',
     );
     expect(collectProblems(mutated).length).toBeGreaterThan(0);
   });
