@@ -316,12 +316,13 @@ describe('bindModalKeyboard', () => {
   });
 
   it('ignores Escape without preventing it when no onEscape is configured', () => {
-    document.body.innerHTML = '<button id="one" type="button">one</button>';
+    document.body.innerHTML = `
+      <button id="one" type="button">one</button>
+      <div id="dialog"><button type="button">first</button></div>
+    `;
     const one = must<HTMLButtonElement>('#one');
     one.focus();
     const trapFocusIn = vi.fn(() => must<HTMLElement>('#dialog'));
-    document.body.innerHTML +=
-      '<div id="dialog"><button type="button">first</button></div>';
     bind({ document, trapFocusIn });
 
     const escape = press(one, keydown('Escape'));
