@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pageShared from './page-shared';
 import { failure as sharedFailure } from '../share/failure';
 import { formatNumber } from '../share/format';
+import { runtimeImportsFrom } from '../../tests/unit/import-helpers';
 import {
   actionsMarkup,
   announceStatus,
@@ -50,348 +51,6 @@ const PAGE_SHARED_SOURCE = readFileSync(
 );
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-
-interface SourceToken {
-  readonly kind: 'identifier' | 'string' | 'number' | 'punctuation';
-  readonly value: string;
-}
-
-const REGEX_PREFIX_KEYWORDS = new Set([
-  'await',
-  'case',
-  'delete',
-  'do',
-  'else',
-  'extends',
-  'in',
-  'instanceof',
-  'new',
-  'of',
-  'return',
-  'throw',
-  'typeof',
-  'void',
-  'yield',
-]);
-
-/** Whether a `/` after these tokens opens a regex instead of division. */
-function canStartRegexLiteral(tokens: readonly SourceToken[]): boolean {
-  const previous = tokens[tokens.length - 1];
-  if (previous === undefined) {
-    return true;
-  }
-  if (previous.kind === 'identifier') {
-    return REGEX_PREFIX_KEYWORDS.has(previous.value);
-  }
-  if (previous.kind === 'number' || previous.kind === 'string') {
-    return false;
-  }
-  return previous.value !== ')' && previous.value !== ']';
-}
-
-/** Tokenize enough of a module to read its static import declarations. */
-function sourceTokens(source: string): SourceToken[] {
-  const tokens: SourceToken[] = [];
-  const length = source.length;
-  let index = 0;
-
-  function skipRegex(): void {
-    index += 1;
-    let inCharacterClass = false;
-    while (index < length) {
-      const char = source[index];
-      if (char === '\\') {
-        index += 2;
-        continue;
-      }
-      if (char === '\n' || char === '\r') {
-        break;
-      }
-      if (char === '[') {
-        inCharacterClass = true;
-      } else if (char === ']') {
-        inCharacterClass = false;
-      } else if (char === '/' && !inCharacterClass) {
-        index += 1;
-        break;
-      }
-      index += 1;
-    }
-    while (index < length && /[a-z]/i.test(source[index] ?? '')) {
-      index += 1;
-    }
-  }
-
-  function skipQuoted(quote: string): string {
-    let value = '';
-    index += 1;
-    while (index < length) {
-      const char = source[index];
-      if (char === '\\') {
-        value += source[index + 1] ?? '';
-        index += 2;
-        continue;
-      }
-      index += 1;
-      if (char === quote) {
-        break;
-      }
-      value += char ?? '';
-    }
-    return value;
-  }
-
-  function skipLineComment(): void {
-    while (index < length && source[index] !== '\n') {
-      index += 1;
-    }
-  }
-
-  function skipBlockComment(): void {
-    const end = source.indexOf('*/', index + 2);
-    index = end === -1 ? length : end + 2;
-  }
-
-  function skipTemplate(): void {
-    index += 1;
-    while (index < length) {
-      const char = source[index];
-      if (char === '\\') {
-        index += 2;
-      } else if (char === '`') {
-        index += 1;
-        return;
-      } else if (char === '$' && source[index + 1] === '{') {
-        index += 2;
-        skipBraced();
-      } else {
-        index += 1;
-      }
-    }
-  }
-
-  function skipBraced(): void {
-    let depth = 1;
-    while (index < length && depth > 0) {
-      const char = source[index];
-      if (char === "'" || char === '"') {
-        skipQuoted(char);
-      } else if (char === '`') {
-        skipTemplate();
-      } else if (char === '/' && source[index + 1] === '/') {
-        skipLineComment();
-      } else if (char === '/' && source[index + 1] === '*') {
-        skipBlockComment();
-      } else {
-        if (char === '{') {
-          depth += 1;
-        } else if (char === '}') {
-          depth -= 1;
-        }
-        index += 1;
-      }
-    }
-  }
-
-  while (index < length) {
-    const char = source[index];
-    if (char === undefined) {
-      break;
-    }
-    if (/\s/.test(char)) {
-      index += 1;
-      continue;
-    }
-    if (char === '/' && source[index + 1] === '/') {
-      skipLineComment();
-      continue;
-    }
-    if (char === '/' && source[index + 1] === '*') {
-      skipBlockComment();
-      continue;
-    }
-    if (char === '/' && canStartRegexLiteral(tokens)) {
-      skipRegex();
-      continue;
-    }
-    if (char === "'" || char === '"') {
-      tokens.push({ kind: 'string', value: skipQuoted(char) });
-      continue;
-    }
-    if (char === '`') {
-      skipTemplate();
-      tokens.push({ kind: 'string', value: '' });
-      continue;
-    }
-    if (/[A-Za-z_$]/.test(char)) {
-      let end = index + 1;
-      while (end < length && /[\w$]/.test(source[end] ?? '')) {
-        end += 1;
-      }
-      tokens.push({ kind: 'identifier', value: source.slice(index, end) });
-      index = end;
-      continue;
-    }
-    if (/[0-9]/.test(char)) {
-      let end = index + 1;
-      while (end < length && /[0-9A-Za-z_.]/.test(source[end] ?? '')) {
-        end += 1;
-      }
-      tokens.push({ kind: 'number', value: source.slice(index, end) });
-      index = end;
-      continue;
-    }
-    tokens.push({ kind: 'punctuation', value: char });
-    index += 1;
-  }
-  return tokens;
-}
-
-const PAGE_SHARED_IMPORT = /(?:^|\/)page-shared(?:\.[cm]?[jt]sx?)?$/;
-
-function collectSpecifier(
-  tokens: readonly SourceToken[],
-  start: number,
-  end: number,
-  names: string[],
-): void {
-  let position = start;
-  while (
-    position < end &&
-    tokens[position]?.kind === 'punctuation' &&
-    tokens[position]?.value === ','
-  ) {
-    position += 1;
-  }
-  const first = tokens[position];
-  if (position >= end || first === undefined) {
-    return;
-  }
-  const second = position + 1 < end ? tokens[position + 1] : undefined;
-  if (
-    first.kind === 'identifier' &&
-    first.value === 'type' &&
-    second !== undefined &&
-    !(second.kind === 'identifier' && second.value === 'as')
-  ) {
-    return;
-  }
-  if (first.kind === 'identifier' || first.kind === 'string') {
-    names.push(first.value);
-  }
-}
-
-function collectNamedImports(
-  tokens: readonly SourceToken[],
-  start: number,
-  end: number,
-  names: string[],
-): void {
-  let depth = 0;
-  let specifierStart = -1;
-  for (let scan = start; scan < end; scan += 1) {
-    const token = tokens[scan];
-    if (token?.kind !== 'punctuation') {
-      continue;
-    }
-    if (token.value === '{') {
-      depth += 1;
-      if (depth === 1) {
-        specifierStart = scan + 1;
-      }
-    } else if (token.value === '}') {
-      if (depth === 1 && specifierStart !== -1) {
-        collectSpecifier(tokens, specifierStart, scan, names);
-        specifierStart = -1;
-      }
-      depth -= 1;
-    } else if (
-      token.value === ',' &&
-      depth === 1 &&
-      specifierStart !== -1
-    ) {
-      collectSpecifier(tokens, specifierStart, scan, names);
-      specifierStart = scan + 1;
-    }
-  }
-}
-
-/** Named runtime value bindings one module imports from page-shared. */
-function importedPageSharedNames(source: string): string[] {
-  const tokens = sourceTokens(source);
-  const names: string[] = [];
-  let index = 0;
-  while (index < tokens.length) {
-    const token = tokens[index];
-    index += 1;
-    if (token?.kind !== 'identifier' || token.value !== 'import') {
-      continue;
-    }
-    const first = tokens[index];
-    if (
-      first === undefined ||
-      first.kind === 'string' ||
-      (first.kind === 'punctuation' &&
-        (first.value === '(' || first.value === '.'))
-    ) {
-      continue;
-    }
-    let typeOnly = false;
-    if (first.kind === 'identifier' && first.value === 'type') {
-      const next = tokens[index + 1];
-      const isTypeOnlyPrefix =
-        next !== undefined &&
-        (next.value === '{' ||
-          next.value === '*' ||
-          (next.kind === 'identifier' && next.value !== 'from'));
-      if (isTypeOnlyPrefix) {
-        typeOnly = true;
-        index += 1;
-      }
-    }
-    const clauseStart = index;
-    let depth = 0;
-    let fromIndex = -1;
-    for (let scan = clauseStart; scan < tokens.length; scan += 1) {
-      const current = tokens[scan];
-      if (current === undefined) {
-        break;
-      }
-      if (current.kind === 'punctuation') {
-        if (current.value === '{') {
-          depth += 1;
-        } else if (current.value === '}') {
-          depth -= 1;
-        } else if (current.value === ';' && depth === 0) {
-          break;
-        }
-      }
-      if (
-        depth === 0 &&
-        current.kind === 'identifier' &&
-        current.value === 'from'
-      ) {
-        fromIndex = scan;
-        break;
-      }
-    }
-    if (fromIndex === -1) {
-      continue;
-    }
-    const specifier = tokens[fromIndex + 1];
-    index = fromIndex + 1;
-    if (
-      specifier?.kind !== 'string' ||
-      !PAGE_SHARED_IMPORT.test(specifier.value)
-    ) {
-      continue;
-    }
-    if (!typeOnly) {
-      collectNamedImports(tokens, clauseStart, fromIndex, names);
-    }
-  }
-  return names;
-}
 
 const TEST_SOURCE_PATTERN =
   /(?:^|\/)(?:tests|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
@@ -1858,7 +1517,7 @@ describe('export surface', () => {
         continue;
       }
       const source = readFileSync(join(REPO_ROOT, file), 'utf8');
-      for (const name of importedPageSharedNames(source)) {
+      for (const name of runtimeImportsFrom(source, 'page-shared')) {
         imported.add(name);
       }
     }
@@ -1881,18 +1540,26 @@ describe('export surface', () => {
   it('counts only runtime value imports from page-shared', () => {
     const source = [
       "import type { actionsMarkup } from './page-shared';",
+      "import type * as typeOnlyNamespace from './page-shared';",
+      'import { resultLabel as renamedResult } from "./page-shared";',
+      "import { sortedEntries } from '../app/page-shared.ts';",
       "import { type buttonMarkup, cardMarkup as card, formatCount } from './page-shared';",
       "import * as pageShared from './page-shared';",
       "import { failure } from './other-module';",
+      "import { extra } from './page-shared-extra';",
+      "import { nested } from './page-shared/extra';",
       "// import { listMarkup } from './page-shared';",
       "const text = \"import { emptyMarkup } from './page-shared'\";",
       "const template = `import { liveRegionMarkup } from './page-shared'`;",
+      "const nestedTemplate = `outer ${`import { nestedMarkup } from './page-shared'`} tail`;",
       "const dynamic = import('./page-shared');",
       "const regex = /import { foo } from '.\\/page-shared'/;",
       "const slashRegex = /\\/\\/ not a comment \\/\\* still a regex \\*\\//;",
       'const division = 100 / 2;',
     ].join('\n');
-    expect(importedPageSharedNames(source)).toEqual([
+    expect(runtimeImportsFrom(source, 'page-shared')).toEqual([
+      'resultLabel',
+      'sortedEntries',
       'cardMarkup',
       'formatCount',
     ]);
@@ -1913,8 +1580,9 @@ describe('export surface', () => {
       (file) =>
         file !== 'src/app/page-shared.ts' &&
         isRuntimeSource(file) &&
-        importedPageSharedNames(
+        runtimeImportsFrom(
           readFileSync(join(REPO_ROOT, file), 'utf8'),
+          'page-shared',
         ).length > 0,
     );
     expect(runtimeImporters).not.toContain('src/app/page-shared.test.ts');
