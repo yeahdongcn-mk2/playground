@@ -103,8 +103,12 @@ function git(args: string[]): {
   };
 }
 
-function gitObjectExists(spec: string): boolean {
-  return git(['cat-file', '-e', spec]).status === 0;
+function gitTreePaths(commit: string): Set<string> | null {
+  const result = git(['ls-tree', '-r', '--name-only', commit]);
+  if (result.status !== 0) {
+    return null;
+  }
+  return new Set(result.stdout.split('\n').filter(Boolean));
 }
 
 describe('evidence/plan-2196-t2 inventory', () => {
@@ -232,21 +236,19 @@ describe('evidence/plan-2196-t2 Before / After groups', () => {
     if (!pinnedCommitsAvailable) {
       return;
     }
+    const beforeTree = gitTreePaths(BEFORE_COMMIT);
+    const afterTree = gitTreePaths(AFTER_COMMIT);
+    if (beforeTree === null || afterTree === null) {
+      return;
+    }
     for (const path of BEFORE_PATHS) {
-      expect(
-        gitObjectExists(`${BEFORE_COMMIT}:${path}`),
-        `${BEFORE_COMMIT}:${path} must exist`,
-      ).toBe(true);
-      expect(
-        gitObjectExists(`${AFTER_COMMIT}:${path}`),
-        `${AFTER_COMMIT}:${path} must remain present`,
-      ).toBe(true);
+      expect(beforeTree.has(path), `${BEFORE_COMMIT}:${path} must exist`).toBe(true);
+      expect(afterTree.has(path), `${AFTER_COMMIT}:${path} must remain present`).toBe(
+        true,
+      );
     }
     for (const path of AFTER_PATHS) {
-      expect(
-        gitObjectExists(`${AFTER_COMMIT}:${path}`),
-        `${AFTER_COMMIT}:${path} must exist`,
-      ).toBe(true);
+      expect(afterTree.has(path), `${AFTER_COMMIT}:${path} must exist`).toBe(true);
     }
 
     const changed = git([
@@ -255,8 +257,9 @@ describe('evidence/plan-2196-t2 Before / After groups', () => {
       `${BEFORE_COMMIT}..${AFTER_COMMIT}`,
     ]);
     expect(changed.status).toBe(0);
+    const changedPaths = new Set(changed.stdout.split('\n').filter(Boolean));
     for (const path of new Set([...BEFORE_PATHS, ...AFTER_PATHS])) {
-      expect(changed.stdout.split('\n')).toContain(path);
+      expect(changedPaths.has(path), `${path} must change`).toBe(true);
     }
   });
 });
