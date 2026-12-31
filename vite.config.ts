@@ -78,6 +78,23 @@ export default defineConfig({
   base: resolveViteBase(),
   build: {
     target: 'es2022',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Keep the pure shared helpers in one eager chunk. The tests, links,
+          // records and page helpers all import this layer, so letting
+          // Rolldown split it per module duplicates the same predicates and
+          // codecs across lazy chunks. Only pure share/core modules are named
+          // here; page and game runtime modules stay lazy.
+          groups: [
+            {
+              name: 'shared',
+              test: /src[\\/](?:core[\\/]validation|share[\\/](?:base64url|utf8|link-codec|report-card|report-card-wire|report-summary|stored-entries|game-titles|difficulty|report-time))\.ts$/,
+            },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

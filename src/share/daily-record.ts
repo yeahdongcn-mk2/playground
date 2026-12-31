@@ -17,20 +17,31 @@
  * and every public method stays quiet when storage is missing, full or
  * throwing.
  *
- * The runtime imports are `core/storage` and `./date-key`; `DailyGameId` and
- * `ReportCard` are type-only imports. Strict date-key parsing comes from the
- * shared `./date-key` module so this file does not repeat the date pattern or
- * the low-year correction. The six daily game ids are repeated in
+ * The runtime imports are the shared storage factory, pure validation helpers,
+ * strict date-key parsing and stored-envelope mechanics; `DailyGameId` and
+ * `ReportCard` are type-only imports. The six daily game ids are repeated in
  * {@link DAILY_GAME_IDS} and the report-card game ids in
- * {@link REPORT_CARD_GAME_IDS} because importing those values would add a
- * runtime dependency the guard forbids; the unit tests pin both copies to the
+ * {@link REPORT_CARD_GAME_IDS} because the module keeps the report-card
+ * contract out of its runtime graph; the unit tests pin both copies to the
  * real lists.
  */
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
+import {
+  hasDenseNumbers,
+  isNonNegativeFinite,
+  isRecord,
+} from '../core/validation';
 import { parseDateKey } from './date-key';
 import type { DailyGameId } from './daily';
 import type { ReportCard } from './report-card';
+import {
+  ABSENT_STORED_VALUE,
+  decodeStoredEnvelope,
+  encodeStoredEnvelope,
+  sortNewestFirst,
+  uniqueBy,
+} from './stored-entries';
 
 /** Namespaced key that holds the whole daily record list. */
 export const DAILY_RECORD_STORAGE_KEY = 'daily.history';
@@ -40,9 +51,6 @@ export const DAILY_RECORD_VERSION = 1;
 
 /** Maximum number of days kept; adding beyond this drops the oldest. */
 export const DAILY_RECORD_LIMIT = 180;
-
-/** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
-const ABSENT_VALUE = '\u0000absent';
 
 /** The six games a daily round rotates through, in registry order. */
 const DAILY_GAME_IDS: readonly DailyGameId[] = [
@@ -86,31 +94,6 @@ export interface DailyRecordEntry {
   readonly card: ReportCard;
 }
 
-interface StoredDailyRecords {
-  readonly version: typeof DAILY_RECORD_VERSION;
-  readonly entries: readonly DailyRecordEntry[];
-}
-
-function isPlainObject(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isFiniteNonNegative(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
-/** True when a number array has no holes; `JSON.stringify` would write nulls. */
-function hasDenseNumbers(values: readonly number[]): boolean {
-  for (let index = 0; index < values.length; index += 1) {
-    if (!Object.hasOwn(values, index)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 /** True when `value` is one of the six daily games. */
 function isDailyGameIdValue(value: unknown): value is DailyGameId {
   return (
@@ -130,15 +113,15 @@ function isReportCardGameIdValue(value: unknown): boolean {
 /**
  * Check that a stored card still satisfies the shared report-card shape.
  *
- * This is a structural check only: the module keeps its runtime imports to
- * `core/storage` and `./date-key`, so it cannot call the report-card
- * validators. The game id is checked against the pinned
- * {@link REPORT_CARD_GAME_IDS} list rather than only for being a non-empty
- * string, so a hand-edited payload with an unknown id is treated as corrupt
- * record data, which discards the whole stored list.
+ * This is a structural check only: the report-card contract stays out of this
+ * module's runtime graph, so it cannot call the report-card validators. The
+ * game id is checked against the pinned {@link REPORT_CARD_GAME_IDS} list
+ * rather than only for being a non-empty string, so a hand-edited payload with
+ * an unknown id is treated as corrupt record data, which discards the whole
+ * stored list.
  */
 function isReportCardValue(value: unknown): value is ReportCard {
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return false;
   }
   const secondaryNumbers = value.secondaryNumbers;
@@ -159,8 +142,8 @@ function isReportCardValue(value: unknown): value is ReportCard {
     (value.result === 'won' ||
       value.result === 'lost' ||
       value.result === 'ended') &&
-    isFiniteNonNegative(value.primaryNumber) &&
-    secondaryNumbers.every((number) => isFiniteNonNegative(number)) &&
+    isNonNegativeFinite(value.primaryNumber) &&
+    secondaryNumbers.every((number) => isNonNegativeFinite(number)) &&
     typeof value.timeLabel === 'string' &&
     value.timeLabel.trim().length > 0 &&
     typeof value.accent === 'string' &&
@@ -182,10 +165,10 @@ function snapshotCard(card: ReportCard): ReportCard {
 }
 
 /** Date keys are canonical `YYYY-MM-DD`, so plain string order is date order. */
-function sortNewestFirst(
+function sortDailyRecords(
   entries: readonly DailyRecordEntry[],
 ): DailyRecordEntry[] {
-  return [...entries].sort((left, right) => right.date.localeCompare(left.date));
+  return sortNewestFirst(entries, (entry) => entry.date);
 }
 
 /**
@@ -199,25 +182,14 @@ function sortNewestFirst(
  * unique.
  */
 function decodeEntries(raw: string): DailyRecordEntry[] | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
+  const rawEntries = decodeStoredEnvelope(raw, DAILY_RECORD_VERSION);
+  if (rawEntries === null) {
     return null;
   }
 
-  if (!isPlainObject(parsed) || parsed.version !== DAILY_RECORD_VERSION) {
-    return null;
-  }
-  const rawEntries = parsed.entries;
-  if (!Array.isArray(rawEntries)) {
-    return null;
-  }
-
-  const seenDates = new Set<string>();
   const entries: DailyRecordEntry[] = [];
-  for (const rawEntry of rawEntries as readonly unknown[]) {
-    if (!isPlainObject(rawEntry)) {
+  for (const rawEntry of rawEntries) {
+    if (!isRecord(rawEntry)) {
       return null;
     }
     const parsedDate = parseDateKey(rawEntry.date);
@@ -233,13 +205,9 @@ function decodeEntries(raw: string): DailyRecordEntry[] | null {
     if (!isReportCardValue(card)) {
       return null;
     }
-    if (seenDates.has(date)) {
-      continue;
-    }
-    seenDates.add(date);
     entries.push({ date, game, card: snapshotCard(card) });
   }
-  return entries;
+  return uniqueBy(entries, (entry) => entry.date);
 }
 
 /**
@@ -289,7 +257,7 @@ export class DailyRecords {
       card: snapshotCard(card),
     };
     this.write(
-      sortNewestFirst([entry, ...entries]).slice(0, DAILY_RECORD_LIMIT),
+      sortDailyRecords([entry, ...entries]).slice(0, DAILY_RECORD_LIMIT),
     );
     return true;
   }
@@ -356,11 +324,14 @@ export class DailyRecords {
   private read(): DailyRecordEntry[] {
     let raw: string;
     try {
-      raw = this.storage.getString(DAILY_RECORD_STORAGE_KEY, ABSENT_VALUE);
+      raw = this.storage.getString(
+        DAILY_RECORD_STORAGE_KEY,
+        ABSENT_STORED_VALUE,
+      );
     } catch {
       return [];
     }
-    if (raw === ABSENT_VALUE) {
+    if (raw === ABSENT_STORED_VALUE) {
       return [];
     }
 
@@ -369,16 +340,15 @@ export class DailyRecords {
       this.clear();
       return [];
     }
-    return sortNewestFirst(decoded).slice(0, DAILY_RECORD_LIMIT);
+    return sortDailyRecords(decoded).slice(0, DAILY_RECORD_LIMIT);
   }
 
   private write(entries: readonly DailyRecordEntry[]): void {
-    const payload: StoredDailyRecords = {
-      version: DAILY_RECORD_VERSION,
-      entries,
-    };
     try {
-      this.storage.set(DAILY_RECORD_STORAGE_KEY, JSON.stringify(payload));
+      this.storage.set(
+        DAILY_RECORD_STORAGE_KEY,
+        encodeStoredEnvelope(DAILY_RECORD_VERSION, entries),
+      );
     } catch {
       // A full or unavailable store silently skips the write.
     }

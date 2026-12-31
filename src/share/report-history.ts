@@ -18,11 +18,21 @@
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
 import {
+  hasDenseNumbers,
+  isRecord,
+  isUsableTime,
+} from '../core/validation';
+import {
   normalizeReportCard,
   validateReportCard,
   type ReportCard,
 } from './report-card';
-import { isRecord, isUsableTime } from '../core/validation';
+import {
+  ABSENT_STORED_VALUE,
+  decodeStoredEnvelope,
+  encodeStoredEnvelope,
+  sortNewestFirst,
+} from './stored-entries';
 
 /** Namespaced key that holds the whole record list. */
 export const REPORT_HISTORY_STORAGE_KEY = 'report.history';
@@ -47,14 +57,6 @@ export interface ReportHistoryEntry {
  */
 export type ReportHistoryClock = () => number;
 
-interface StoredReportHistory {
-  readonly version: typeof REPORT_HISTORY_VERSION;
-  readonly entries: readonly ReportHistoryEntry[];
-}
-
-/** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
-const ABSENT_VALUE = '\u0000absent';
-
 function sameNumbers(left: readonly number[], right: readonly number[]): boolean {
   return (
     left.length === right.length &&
@@ -63,25 +65,13 @@ function sameNumbers(left: readonly number[], right: readonly number[]): boolean
 }
 
 /**
- * True when a number array has no holes.
+ * True when both cards describe the same round with the same summary values.
  *
- * `validateReportCard` checks supporting numbers with `Array.prototype.some`,
- * which skips holes, and `normalizeReportCard` keeps them, so a sparse array
- * such as `[1, , 3]` would otherwise pass validation. `JSON.stringify` would
- * then persist `[1,null,3]`, which the next read rejects and clears — wiping
- * every previously saved record. Rejecting the card here keeps one odd input
- * from destroying the table.
+ * `append` rejects a sparse supporting-number array through the shared
+ * {@link hasDenseNumbers} check because `JSON.stringify` would persist
+ * `[1,null,3]`, which the next read rejects and clears — wiping every
+ * previously saved record.
  */
-function hasDenseNumbers(values: readonly number[]): boolean {
-  for (let index = 0; index < values.length; index += 1) {
-    if (!Object.hasOwn(values, index)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/** True when both cards describe the same round with the same summary values. */
 function sameCard(left: ReportCard, right: ReportCard): boolean {
   return (
     left.gameId === right.gameId &&
@@ -95,20 +85,6 @@ function sameCard(left: ReportCard, right: ReportCard): boolean {
 }
 
 /**
- * Newest injected time first; equal times keep their array order.
- *
- * The sort is stable, so {@link ReportHistory.append} prepends a new record
- * before sorting: a later save at the same instant therefore stays above the
- * older save and survives the 30-record cap instead of being sliced off as the
- * last equal-time entry.
- */
-function sortNewestFirst(
-  entries: readonly ReportHistoryEntry[],
-): ReportHistoryEntry[] {
-  return [...entries].sort((left, right) => right.at - left.at);
-}
-
-/**
  * Parse and validate one raw storage value.
  *
  * Returns `null` for any payload the module did not write: unknown versions,
@@ -117,23 +93,13 @@ function sortNewestFirst(
  * and removes the key instead of partially trusting it.
  */
 function decodeEntries(raw: string): ReportHistoryEntry[] | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-
-  if (!isRecord(parsed) || parsed.version !== REPORT_HISTORY_VERSION) {
-    return null;
-  }
-  const rawEntries = parsed.entries;
-  if (!Array.isArray(rawEntries)) {
+  const rawEntries = decodeStoredEnvelope(raw, REPORT_HISTORY_VERSION);
+  if (rawEntries === null) {
     return null;
   }
 
   const entries: ReportHistoryEntry[] = [];
-  for (const rawEntry of rawEntries as readonly unknown[]) {
+  for (const rawEntry of rawEntries) {
     if (!isRecord(rawEntry)) {
       return null;
     }
@@ -199,7 +165,10 @@ export class ReportHistory {
     // cap drops.
     const newest: ReportHistoryEntry = { card: normalized, at };
     this.write(
-      sortNewestFirst([newest, ...entries]).slice(0, REPORT_HISTORY_LIMIT),
+      sortNewestFirst([newest, ...entries], (entry) => entry.at).slice(
+        0,
+        REPORT_HISTORY_LIMIT,
+      ),
     );
   }
 
@@ -225,11 +194,14 @@ export class ReportHistory {
   private read(): ReportHistoryEntry[] {
     let raw: string;
     try {
-      raw = this.storage.getString(REPORT_HISTORY_STORAGE_KEY, ABSENT_VALUE);
+      raw = this.storage.getString(
+        REPORT_HISTORY_STORAGE_KEY,
+        ABSENT_STORED_VALUE,
+      );
     } catch {
       return [];
     }
-    if (raw === ABSENT_VALUE) {
+    if (raw === ABSENT_STORED_VALUE) {
       return [];
     }
 
@@ -238,16 +210,18 @@ export class ReportHistory {
       this.clear();
       return [];
     }
-    return sortNewestFirst(decoded).slice(0, REPORT_HISTORY_LIMIT);
+    return sortNewestFirst(decoded, (entry) => entry.at).slice(
+      0,
+      REPORT_HISTORY_LIMIT,
+    );
   }
 
   private write(entries: readonly ReportHistoryEntry[]): void {
-    const payload: StoredReportHistory = {
-      version: REPORT_HISTORY_VERSION,
-      entries,
-    };
     try {
-      this.storage.set(REPORT_HISTORY_STORAGE_KEY, JSON.stringify(payload));
+      this.storage.set(
+        REPORT_HISTORY_STORAGE_KEY,
+        encodeStoredEnvelope(REPORT_HISTORY_VERSION, entries),
+      );
     } catch {
       // A full or unavailable store silently skips the write.
     }
