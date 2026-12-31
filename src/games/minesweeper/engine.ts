@@ -323,6 +323,10 @@ function parseSavedCell(value: unknown): MinesweeperSavedCell | null {
   return { mine, revealed, flagged, adjacent };
 }
 
+/**
+ * Returns `null` when the optional saved mine list is absent, `undefined` when
+ * it is present but invalid, or the validated mine indexes.
+ */
 function parseSavedMineIndexes(
   value: unknown,
   mineCount: number,
@@ -585,6 +589,8 @@ export class MinesweeperEngine {
   private readonly rng: () => number;
   private readonly initialMineIndexes: readonly number[] | null;
 
+  // Assigned by restart() from the constructor; `declare` avoids emitting
+  // duplicate field initializers in the minified bundle.
   private declare cells: CellState[];
   private declare gameStatus: MinesweeperStatus;
   private declare elapsed: number;

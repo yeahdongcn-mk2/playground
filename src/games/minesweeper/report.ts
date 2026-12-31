@@ -75,7 +75,7 @@ function toResult(status: MinesweeperStatus): ReportSummary['result'] {
   return 'ended';
 }
 
-/** Convert milliseconds to seconds rounded to one decimal, without negative zero. */
+/** Convert milliseconds to seconds rounded to one decimal (100 ms per tenth), without negative zero. */
 function toElapsedSeconds(elapsedMs: number): number {
   const seconds = Math.round(elapsedMs / 100) / 10;
   return seconds === 0 ? 0 : seconds;

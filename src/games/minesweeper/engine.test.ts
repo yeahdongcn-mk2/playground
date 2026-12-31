@@ -1590,6 +1590,14 @@ describe('engine state snapshot and restore', () => {
       const candidate = { ...saved, config };
       expect(parseMinesweeperSavedState(candidate)).toBeNull();
     }
+
+    const savedConfig = saved.config as Record<string, unknown>;
+    for (const config of [
+      { ...savedConfig, rows: '5' },
+      { ...savedConfig, firstClickSafe: 'yes' },
+    ]) {
+      expect(parseMinesweeperSavedState({ ...saved, config })).toBeNull();
+    }
   });
 
   it('enforces integer and range boundaries on saved state fields', () => {

@@ -1,10 +1,10 @@
 /**
  * Minesweeper difficulty presets and custom-board parsing.
  *
- * Pure logic: this module never touches the DOM. The board rules stay in the
- * engine's `validateConfig`, so presets and parsed custom boards pass through
- * exactly the same validation instead of duplicating the bounds, mine-count
- * and first-click safe-zone rules.
+ * Pure logic: this module never touches the DOM. Presets and custom boards go
+ * through the engine's `validateConfig`; `translateConfigError` mirrors its
+ * bounds, mine-count and first-click safe-zone checks in the same order to keep
+ * the existing Chinese messages without parsing the error text.
  */
 import type { MinesweeperConfig } from './engine';
 import {

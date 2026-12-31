@@ -1442,13 +1442,9 @@ describe('minesweeper shared page template', () => {
     const { services } = createServices();
     const root = await mount(services);
 
-    const fields = [
-      ['rows', '行数'],
-      ['cols', '列数'],
-      ['mines', '雷数'],
-    ] as const;
+    const fields = ['rows', 'cols', 'mines'] as const;
     expect(
-      fields.map(([id, label]) => {
+      fields.map((id) => {
         const input = root.querySelector<HTMLInputElement>(
           `[data-testid="custom-${id}"]`,
         );
@@ -1465,7 +1461,6 @@ describe('minesweeper shared page template', () => {
           input.name,
           input.value,
           root.querySelector(`label[for="minesweeper-custom-${id}"]`)?.textContent,
-          label,
         ];
       }),
     ).toEqual([
@@ -1479,7 +1474,6 @@ describe('minesweeper shared page template', () => {
         'rows',
         '5',
         '行数',
-        '行数',
       ],
       [
         'minesweeper-custom-cols',
@@ -1491,7 +1485,6 @@ describe('minesweeper shared page template', () => {
         'cols',
         '5',
         '列数',
-        '列数',
       ],
       [
         'minesweeper-custom-mines',
@@ -1502,7 +1495,6 @@ describe('minesweeper shared page template', () => {
         '1',
         'mines',
         '1',
-        '雷数',
         '雷数',
       ],
     ]);
