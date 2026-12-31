@@ -78,6 +78,27 @@ export default defineConfig({
   base: resolveViteBase(),
   build: {
     target: 'es2022',
+    // Preload dependency-table dedup assessment (Issue #2290/t5): Vite 8 emits
+    // `const __vite__mapDeps = ...` inline in every chunk that has a dynamic
+    // import. Its `vite:build-import-analysis` plugin hard-codes that template
+    // per chunk and exposes no config to hoist the table into a shared runtime
+    // module. The nearby options do not give a lossless reduction either:
+    // - `modulePreload.resolveDependencies` only filters/reorders one chunk's
+    //   dependency list; dropping entries would change preload semantics;
+    // - `modulePreload: false` drops JS dependency preloading for dynamic
+    //   imports altogether (lossy);
+    // - `experimental.renderBuiltUrl` only rewrites the URL strings, so the
+    //   array stays inline, and Vite warns it is unsupported together with
+    //   `chunkImportMap`;
+    // - `build.chunkImportMap` (experimental) adds an import-map asset and
+    //   HTML import map while leaving every emitted `__vite__mapDeps` table in
+    //   place at the same total size (measured: 6 tables, 2,648 B both ways).
+    // Hoisting the tables with a custom post-build plugin would add a shared
+    // chunk/request and rewriting risk to remove only the ~0.6 KB of
+    // duplicated URL entries across the current build, so the lossless choice
+    // is to keep Vite's default per-chunk tables.
+    // `tests/unit/vite-preload-deps.test.ts` locks this config contract and the
+    // emitted preload table/preload link behaviour.
     rolldownOptions: {
       output: {
         codeSplitting: {
