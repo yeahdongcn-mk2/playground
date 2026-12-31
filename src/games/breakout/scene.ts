@@ -53,22 +53,10 @@ function keyboardCodeFor(event: KeyboardEvent): string {
 
 /** Whether the event target or focused element is an interactive control. */
 function isInteractiveKeyboardTarget(event: KeyboardEvent): boolean {
-  const candidates: Array<EventTarget | null> = [
-    event.target,
-    document.activeElement,
-  ];
-  return candidates.some(
+  return [event.target, document.activeElement].some(
     (candidate) =>
       candidate instanceof Element &&
       candidate.closest(INTERACTIVE_FOCUS_SELECTOR) !== null,
-  );
-}
-
-/** Whether typing belongs to a form field or editor rather than the game. */
-function isEditableKeyboardTarget(event: KeyboardEvent): boolean {
-  return (
-    isEditableTarget(event.target) ||
-    isEditableTarget(document.activeElement)
   );
 }
 
@@ -194,7 +182,10 @@ export class BreakoutScene {
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
-    if (isEditableKeyboardTarget(event)) {
+    if (
+      isEditableTarget(event.target) ||
+      isEditableTarget(document.activeElement)
+    ) {
       return;
     }
 
@@ -338,9 +329,6 @@ export class BreakoutScene {
     this.stopped = true;
     this.runtime = null;
     this.fixedSteps = null;
-    this.held.clear();
-    this.gamepadHeld.clear();
-    this.dragPointerId = null;
   }
 
   private updatePaddleDirection(): void {
@@ -389,21 +377,17 @@ export class BreakoutScene {
     }
   }
 
-  private metrics(state: BreakoutSnapshot): CourtMetrics {
-    return courtMetrics(
-      this.size.width,
-      this.size.height,
-      state.width,
-      state.height,
-    );
-  }
-
   private draw(state: BreakoutSnapshot): void {
     const runtime = this.runtime;
     if (runtime === null || this.stopped) {
       return;
     }
-    const view = this.metrics(state);
+    const view: CourtMetrics = courtMetrics(
+      this.size.width,
+      this.size.height,
+      state.width,
+      state.height,
+    );
     const width = this.size.width;
     const height = this.size.height;
     const radius = Math.min(20, view.width * 0.04);

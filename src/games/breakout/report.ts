@@ -34,39 +34,22 @@ export const BREAKOUT_REPORT_TITLE = '打砖块';
 /** Breakout's cyan accent, matching the registry metadata. */
 export const BREAKOUT_REPORT_ACCENT = '#22d3ee';
 
-/** Every status a real Breakout snapshot may carry. */
-const VALID_STATUSES: readonly BreakoutStatus[] = [
-  'ready',
-  'running',
-  'levelclear',
-  'gameover',
-];
+/** Shared result for every status a Breakout snapshot can carry. */
+const REPORT_RESULTS: Readonly<
+  Record<BreakoutStatus, 'won' | 'lost' | 'ended'>
+> = {
+  ready: 'ended',
+  running: 'ended',
+  levelclear: 'won',
+  gameover: 'lost',
+};
 
 /** The validated numbers the summary is built from. */
 interface SnapshotNumbers {
   readonly score: number;
   readonly level: number;
   readonly lives: number;
-  readonly status: BreakoutStatus;
-}
-
-/** True for a status the engine can actually report. */
-function isStatus(value: unknown): value is BreakoutStatus {
-  return (
-    typeof value === 'string' &&
-    (VALID_STATUSES as readonly string[]).includes(value)
-  );
-}
-
-/** Map a final snapshot status to the shared result. */
-function toResult(status: BreakoutStatus): 'won' | 'lost' | 'ended' {
-  if (status === 'levelclear') {
-    return 'won';
-  }
-  if (status === 'gameover') {
-    return 'lost';
-  }
-  return 'ended';
+  readonly result: 'won' | 'lost' | 'ended';
 }
 
 /**
@@ -85,11 +68,16 @@ function readSnapshot(snapshot: unknown): SnapshotNumbers | null {
   if (!isCount(score) || !isCount(lives) || !isCount(level, 1)) {
     return null;
   }
-  if (!isStatus(status)) {
+  if (typeof status !== 'string' || !Object.hasOwn(REPORT_RESULTS, status)) {
     return null;
   }
 
-  return { score, level, lives, status };
+  return {
+    score,
+    level,
+    lives,
+    result: REPORT_RESULTS[status as BreakoutStatus],
+  };
 }
 
 /**
@@ -113,7 +101,7 @@ export const toReportSummary: ReportSummaryAdapter<BreakoutSnapshot> = (
     return {
       gameId: 'breakout',
       gameTitle: BREAKOUT_REPORT_TITLE,
-      result: toResult(numbers.status),
+      result: numbers.result,
       primaryNumber: numbers.score,
       secondaryNumbers: [numbers.level, numbers.lives],
       timeLabel: timeLabel.trim(),

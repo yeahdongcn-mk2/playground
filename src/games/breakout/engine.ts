@@ -16,7 +16,7 @@
  * by simply not calling `update()` and resumes with the next call.
  */
 
-import { isRecord } from '../../core/validation';
+import { isIntegerAtLeast, isRecord, isUsableTime } from '../../core/validation';
 import { createSeededRngWithOptions } from '../seeded-rng';
 
 /** The simulation always advances in steps of this many milliseconds. */
@@ -106,6 +106,10 @@ export const DEFAULT_BREAKOUT_CONFIG: Readonly<BreakoutConfig> = Object.freeze({
   serveAngleDegrees: 30,
   maxBounceAngleDegrees: 60,
 });
+
+const CONFIG_KEYS = Object.keys(
+  DEFAULT_BREAKOUT_CONFIG,
+) as readonly (keyof BreakoutConfig)[];
 
 /** A brick position in grid coordinates, used for custom starting layouts. */
 export interface BrickSpec {
@@ -349,21 +353,12 @@ export function createLevelBricks(
 
 function buildLevelBricks(level: number, config: BreakoutConfig): Brick[] {
   const rows = brickRowsForLevel(level, config);
-  const brickWidth = brickWidthFor(config);
   const bricks: Brick[] = [];
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < config.brickColumns; col += 1) {
-      bricks.push({
-        id: row * config.brickColumns + col,
-        row,
-        col,
-        x: config.brickSideMargin + col * (brickWidth + config.brickGap),
-        y: config.brickTop + row * (config.brickHeight + config.brickGap),
-        width: brickWidth,
-        height: config.brickHeight,
-        colorTier: brickColorTierForRow(row),
-        points: config.scorePerBrick,
-      });
+      bricks.push(
+        brickFor({ row, col }, config, row * config.brickColumns + col),
+      );
     }
   }
   return bricks;
@@ -378,8 +373,26 @@ function brickWidthFor(config: BreakoutConfig): number {
   );
 }
 
-function copyBrick(brick: Brick): Brick {
-  return { ...brick };
+function brickFor(
+  spec: BrickSpec,
+  config: BreakoutConfig,
+  id: number,
+): Brick {
+  const width = brickWidthFor(config);
+  return {
+    id,
+    row: spec.row,
+    col: spec.col,
+    x: config.brickSideMargin + spec.col * (width + config.brickGap),
+    y: config.brickTop + spec.row * (config.brickHeight + config.brickGap),
+    width,
+    height: config.brickHeight,
+    colorTier: Math.min(
+      BRICK_COLOR_TIERS - 1,
+      spec.colorTier ?? brickColorTierForRow(spec.row),
+    ),
+    points: spec.points ?? config.scorePerBrick,
+  };
 }
 
 function emptyAccumulator(): StepAccumulator {
@@ -399,7 +412,7 @@ type MutableConfig = {
 
 function resolveConfig(overrides: Partial<BreakoutConfig>): BreakoutConfig {
   const config: MutableConfig = { ...DEFAULT_BREAKOUT_CONFIG };
-  for (const key of Object.keys(DEFAULT_BREAKOUT_CONFIG) as (keyof BreakoutConfig)[]) {
+  for (const key of CONFIG_KEYS) {
     config[key] = overrides[key] ?? DEFAULT_BREAKOUT_CONFIG[key];
   }
   validateConfig(config);
@@ -612,7 +625,7 @@ export class BreakoutEngine {
         vy: this.ball.vy,
         attached: this.ball.attached,
       },
-      bricks: this.bricks.map(copyBrick),
+      bricks: this.bricks.map((brick) => ({ ...brick })),
       score: this.score,
       lives: this.lives,
       level: this.level,
@@ -650,7 +663,7 @@ export class BreakoutEngine {
       paddleX: this.paddleX,
       paddleDirection: this.paddleDirection,
       ball: { ...this.ball },
-      bricks: this.bricks.map(copyBrick),
+      bricks: this.bricks.map((brick) => ({ ...brick })),
       score: this.score,
       lives: this.lives,
       level: this.level,
@@ -675,7 +688,7 @@ export class BreakoutEngine {
         : { initialBricks: parsed.initialBricks }),
       ...(parsed.initialBall === null ? {} : { initialBall: parsed.initialBall }),
     });
-    engine.bricks = parsed.bricks.map(copyBrick);
+    engine.bricks = parsed.bricks.map((brick) => ({ ...brick }));
     engine.ball = { ...parsed.ball };
     engine.paddleX = parsed.paddleX;
     engine.paddleDirection = parsed.paddleDirection;
@@ -845,15 +858,7 @@ export class BreakoutEngine {
       this.advanceBall(FIXED_STEP_SECONDS, accumulator);
     }
 
-    return {
-      destroyedBricks: accumulator.destroyedBricks,
-      scoreGained: accumulator.scoreGained,
-      lifeLost: accumulator.lifeLost,
-      levelCleared: accumulator.levelCleared,
-      gameOver: accumulator.gameOver,
-      paddleHit: accumulator.paddleHit,
-      status: this.status,
-    };
+    return this.accumulatorResult(accumulator);
   }
 
   private get paddleTop(): number {
@@ -993,7 +998,7 @@ export class BreakoutEngine {
       this.bricks.splice(index, 1);
       this.score += brick.points;
       accumulator.scoreGained += brick.points;
-      accumulator.destroyedBricks.push(copyBrick(brick));
+      accumulator.destroyedBricks.push({ ...brick });
       this.bounceOffBrick(brick);
 
       if (this.bricks.length === 0) {
@@ -1044,9 +1049,8 @@ export class BreakoutEngine {
     }
   }
 
-  private finishUpdate(steps: number, accumulator: StepAccumulator): BreakoutUpdate {
+  private accumulatorResult(accumulator: StepAccumulator): BreakoutStep {
     return {
-      steps,
       destroyedBricks: accumulator.destroyedBricks,
       scoreGained: accumulator.scoreGained,
       lifeLost: accumulator.lifeLost,
@@ -1055,6 +1059,13 @@ export class BreakoutEngine {
       paddleHit: accumulator.paddleHit,
       status: this.status,
     };
+  }
+
+  private finishUpdate(
+    steps: number,
+    accumulator: StepAccumulator,
+  ): BreakoutUpdate {
+    return { steps, ...this.accumulatorResult(accumulator) };
   }
 
   private reset(): void {
@@ -1080,21 +1091,7 @@ export class BreakoutEngine {
   }
 
   private buildCustomBricks(specs: readonly BrickSpec[]): Brick[] {
-    const brickWidth = brickWidthFor(this.config);
-    return specs.map((spec, index) => ({
-      id: index,
-      row: spec.row,
-      col: spec.col,
-      x: this.config.brickSideMargin + spec.col * (brickWidth + this.config.brickGap),
-      y: this.config.brickTop + spec.row * (this.config.brickHeight + this.config.brickGap),
-      width: brickWidth,
-      height: this.config.brickHeight,
-      colorTier: Math.min(
-        BRICK_COLOR_TIERS - 1,
-        spec.colorTier ?? brickColorTierForRow(spec.row),
-      ),
-      points: spec.points ?? this.config.scorePerBrick,
-    }));
+    return specs.map((spec, index) => brickFor(spec, this.config, index));
   }
 
   private random(): number {
@@ -1111,14 +1108,14 @@ function invalidSnapshot(message: string): Error {
 }
 
 function snapshotFinite(value: unknown, label: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (!isUsableTime(value)) {
     throw invalidSnapshot(`${label} must be a finite number.`);
   }
   return value;
 }
 
 function snapshotInteger(value: unknown, label: string, minimum = 0): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum) {
+  if (!isIntegerAtLeast(value, minimum)) {
     throw invalidSnapshot(`${label} must be an integer of at least ${minimum}.`);
   }
   return value;
@@ -1129,7 +1126,7 @@ function readSnapshotConfig(value: unknown): BreakoutConfig {
     throw invalidSnapshot('config must be an object.');
   }
   const config = {} as MutableConfig;
-  for (const key of Object.keys(DEFAULT_BREAKOUT_CONFIG) as (keyof BreakoutConfig)[]) {
+  for (const key of CONFIG_KEYS) {
     config[key] = snapshotFinite(value[key], `config.${key}`);
   }
   try {
@@ -1204,9 +1201,6 @@ function readSnapshotInitialBricks(
   value: unknown,
   config: BreakoutConfig,
 ): BrickSpec[] | null {
-  if (value === undefined) {
-    throw invalidSnapshot('initialBricks must be an array or null.');
-  }
   if (value === null) {
     return null;
   }
@@ -1246,22 +1240,18 @@ function readSnapshotInitialBricks(
 }
 
 function readSnapshotInitialBall(value: unknown): InitialBall | null {
-  if (value === undefined) {
-    throw invalidSnapshot('initialBall must be an object or null.');
-  }
   if (value === null) {
     return null;
   }
   if (!isRecord(value)) {
     throw invalidSnapshot('initialBall must be an object or null.');
   }
-  const ball: InitialBall = {
+  return {
     x: snapshotFinite(value.x, 'initialBall.x'),
     y: snapshotFinite(value.y, 'initialBall.y'),
     vx: snapshotFinite(value.vx, 'initialBall.vx'),
     vy: snapshotFinite(value.vy, 'initialBall.vy'),
   };
-  return ball;
 }
 
 function readSnapshotBall(value: unknown): BreakoutBallState {

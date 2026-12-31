@@ -47,6 +47,7 @@ import {
 import {
   BreakoutEngine,
   createSeededRng,
+  DEFAULT_BREAKOUT_CONFIG,
   type BreakoutEngineSnapshot,
   type BreakoutSnapshot,
   type BreakoutStatus,
@@ -5655,6 +5656,43 @@ describe('breakout shared view skeleton wiring', () => {
 
     await mount('#/games/breakout?debug=1&seed=4294967296');
     expect(debugState().seed).toBe(freshSeed);
+  });
+
+  it('parses debug bricks, ball and level while ignoring out-of-range overrides', async () => {
+    await mount(
+      '#/games/breakout?debug=1&seed=99&level=2&lives=99&speed=700&bricks=0,0;0,0;2,3&ball=100,200,0,-300',
+    );
+    const parsed = debugState();
+    expect(parsed.status).toBe('running');
+    expect(parsed.level).toBe(2);
+    expect(parsed.lives).toBe(DEFAULT_BREAKOUT_CONFIG.lives);
+    expect(parsed.ballSpeed).toBe(
+      DEFAULT_BREAKOUT_CONFIG.ballSpeed + DEFAULT_BREAKOUT_CONFIG.ballSpeedGain,
+    );
+    expect(parsed.ball).toMatchObject({ x: 100, y: 200, vx: 0, vy: -300 });
+    expect(parsed.bricks.map((brick) => [brick.row, brick.col])).toEqual([
+      [0, 0],
+      [2, 3],
+    ]);
+    closeMounted();
+
+    await mount('#/games/breakout?debug=1&bricks=0,0;0&ball=100,200,0');
+    const malformed = debugState();
+    expect(malformed.status).toBe('ready');
+    expect(malformed.level).toBe(1);
+    expect(malformed.bricks).toHaveLength(
+      DEFAULT_BREAKOUT_CONFIG.brickColumns *
+        DEFAULT_BREAKOUT_CONFIG.brickRows,
+    );
+    closeMounted();
+
+    await mount('#/games/breakout?debug=1&bricks=8,0&ball=100,200,0,0');
+    const invalidBall = debugState();
+    expect(invalidBall.status).toBe('ready');
+    expect(invalidBall.bricks).toHaveLength(
+      DEFAULT_BREAKOUT_CONFIG.brickColumns *
+        DEFAULT_BREAKOUT_CONFIG.brickRows,
+    );
   });
 
   it('keeps the terminal settlement action DOM order save -> challenge -> achievement', async () => {
