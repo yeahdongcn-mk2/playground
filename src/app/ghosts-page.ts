@@ -38,6 +38,7 @@ import {
 } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
 import { formatReportTimeLabel } from '../share/report-time';
+import { bindEscapeClose, focusIfConnected } from './page-modal';
 import {
   actionsMarkup,
   announceStatus,
@@ -386,12 +387,6 @@ export function renderGhostsPage(
     '[data-testid="ghosts-status"]',
   );
 
-  function focusIfConnected(element: Element | null): void {
-    if (element !== null && section.isConnected) {
-      (element as HTMLElement).focus({ preventScroll: true });
-    }
-  }
-
   /**
    * Read and format every entry, skipping anything an injected seam makes
    * unrenderable. The real ledger validates first, so this defensive loop only
@@ -520,6 +515,10 @@ export function renderGhostsPage(
       ?.addEventListener('click', confirmClear);
   }
 
+  // Paint before installing the document listener: if the injected seam makes
+  // the first render throw, no listener is left behind without a cleanup path.
+  paintList();
+
   /**
    * Escape closes an open confirmation, matching the cancel button.
    *
@@ -527,19 +526,11 @@ export function renderGhostsPage(
    * it still works after an in-place repaint; aborting the route signal removes
    * it again below.
    */
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (!state.confirmationOpen || event.key !== 'Escape') {
-      return;
-    }
-    event.preventDefault();
-    closeConfirmation();
-  };
-
-  // Paint before installing the document listener: if the injected seam makes
-  // the first render throw, no listener is left behind without a cleanup path.
-  paintList();
-
-  doc.addEventListener('keydown', onKeydown);
+  const unbindEscape = bindEscapeClose({
+    document: doc,
+    isOpen: () => state.confirmationOpen,
+    onClose: closeConfirmation,
+  });
 
   let disposed = false;
   const cleanup = (): void => {
@@ -547,7 +538,7 @@ export function renderGhostsPage(
       return;
     }
     disposed = true;
-    doc.removeEventListener('keydown', onKeydown);
+    unbindEscape();
     // Drop the live-region semantics as well as the element, so a reference
     // kept by a caller cannot keep announcing from a detached region.
     status.removeAttribute('aria-live');
