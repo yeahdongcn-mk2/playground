@@ -337,6 +337,7 @@ describe('shared app and scene reuse', () => {
       expect(importsFrom(source, '../core/dom'), path).toContain(
         'requireDocument',
       );
+      expect(source, path).not.toContain('resolveDocument');
       expect(source, path).not.toMatch(/\bfunction\s+requireDocument\b/);
       expect(source, path).not.toContain('globalThis.document');
     }

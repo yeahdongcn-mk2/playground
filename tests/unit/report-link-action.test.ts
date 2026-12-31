@@ -63,6 +63,16 @@ afterEach(() => {
   window.history.replaceState({}, '', '/index.html');
 });
 
+/** Capture the error a call throws, failing the test when it does not throw. */
+function captureThrown(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw');
+}
+
 function mount(clipboard: ReportLinkClipboard | null): ReportLinkAction {
   const action = createReportLinkAction(CARD, {
     clipboard,
@@ -149,7 +159,7 @@ describe('createReportLinkAction', () => {
     expect(action.status.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('honours an injected document and throws the shared missing-document error', () => {
+  it('honours an injected document and throws the shared missing-document Error', () => {
     const customDocument = document.implementation.createHTMLDocument('custom');
     const action = createReportLinkAction(CARD, {
       document: customDocument,
@@ -162,16 +172,30 @@ describe('createReportLinkAction', () => {
     expect(action.link).toBe(EXPECTED_LINK);
 
     vi.stubGlobal('document', undefined);
-    expect(() => createReportLinkAction(CARD, { baseUrl: PAGE_URL })).toThrow(
-      Error,
-    );
-    expect(() => createReportLinkAction(CARD, { baseUrl: PAGE_URL })).toThrow(
-      '复制战报链接需要在浏览器文档中创建',
-    );
-    expect(() => reportLinkUrl(CARD)).toThrow(Error);
-    expect(() => reportLinkUrl(CARD)).toThrow(
-      '复制战报链接需要在浏览器文档中创建',
-    );
+    for (const run of [
+      () => createReportLinkAction(CARD, { baseUrl: PAGE_URL }),
+      () => reportLinkUrl(CARD),
+    ]) {
+      const error = captureThrown(run);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).constructor).toBe(Error);
+      expect((error as Error).message).toBe(
+        '复制战报链接需要在浏览器文档中创建',
+      );
+    }
+  });
+
+  it('rejects a non-Document injected document with the shared TypeError', () => {
+    const invalid = { document: {} as unknown as Document };
+    for (const run of [
+      () => createReportLinkAction(CARD, invalid),
+      () => reportLinkUrl(CARD, invalid),
+    ]) {
+      const error = captureThrown(run);
+      expect(error).toBeInstanceOf(TypeError);
+      expect((error as TypeError).constructor).toBe(TypeError);
+      expect((error as TypeError).message).toBe('Expected a Document.');
+    }
   });
 
   it('CSS 给按钮 44px 触控目标并隐藏降级字段', () => {

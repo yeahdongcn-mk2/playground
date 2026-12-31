@@ -45,6 +45,16 @@ const RUN: GhostRun = {
 const PAGE_URL =
   'https://arcade.test/playground/index.html?debug=1#/games/zhen-sha';
 
+/** Capture the error a call throws, failing the test when it does not throw. */
+function captureThrown(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw');
+}
+
 /** Decode the ghost code the action's copied URL carries. */
 function decodeFromLink(link: string): GhostLinkDecodeResult {
   const hash = new URL(link).hash;
@@ -427,7 +437,7 @@ describe('createGhostLinkAction', () => {
     expectNoNetwork();
   });
 
-  it('honours an injected document and throws the shared missing-document error', () => {
+  it('honours an injected document and throws the shared missing-document Error', () => {
     const customDocument = document.implementation.createHTMLDocument('custom');
     const action = createGhostLinkAction(RUN, {
       document: customDocument,
@@ -439,12 +449,26 @@ describe('createGhostLinkAction', () => {
     expect(action.replay.ownerDocument).toBe(customDocument);
 
     vi.stubGlobal('document', undefined);
-    expect(() => createGhostLinkAction(RUN, { baseUrl: PAGE_URL })).toThrow(
-      Error,
+    const error = captureThrown(() =>
+      createGhostLinkAction(RUN, { baseUrl: PAGE_URL }),
     );
-    expect(() => createGhostLinkAction(RUN, { baseUrl: PAGE_URL })).toThrow(
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).constructor).toBe(Error);
+    expect((error as Error).message).toBe(
       '复制幽灵链接需要在浏览器文档中创建',
     );
+  });
+
+  it('rejects a non-Document injected document with the shared TypeError', () => {
+    const error = captureThrown(() =>
+      createGhostLinkAction(RUN, {
+        document: {} as unknown as Document,
+        baseUrl: PAGE_URL,
+      }),
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as TypeError).constructor).toBe(TypeError);
+    expect((error as TypeError).message).toBe('Expected a Document.');
   });
 
   it('非法 run 不抛异常，而是返回可 append 的失败状态', () => {

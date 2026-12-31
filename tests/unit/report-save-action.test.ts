@@ -36,6 +36,16 @@ const CARD: ReportCard = {
   accent: '#a3e635',
 };
 
+/** Capture the error a call throws, failing the test when it does not throw. */
+function captureThrown(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw');
+}
+
 let fetchSpy: ReturnType<typeof vi.fn>;
 let xhrOpenSpy: ReturnType<typeof vi.spyOn>;
 let webSocketSpy: ReturnType<typeof vi.fn>;
@@ -325,7 +335,7 @@ describe('createReportSaveAction contract', () => {
     expect(label).toContain('PNG');
   });
 
-  it('honours an injected document and throws the shared missing-document error', () => {
+  it('honours an injected document and throws the shared missing-document Error', () => {
     const customDocument = document.implementation.createHTMLDocument('custom');
     const action = createReportSaveAction(CARD, {
       document: customDocument,
@@ -335,10 +345,21 @@ describe('createReportSaveAction contract', () => {
     expect(action.button.ownerDocument).toBe(customDocument);
 
     vi.stubGlobal('document', undefined);
-    expect(() => createReportSaveAction(CARD)).toThrow(Error);
-    expect(() => createReportSaveAction(CARD)).toThrow(
-      '保存战报需要在浏览器文档中创建',
+    const error = captureThrown(() => createReportSaveAction(CARD));
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).constructor).toBe(Error);
+    expect((error as Error).message).toBe('保存战报需要在浏览器文档中创建');
+  });
+
+  it('rejects a non-Document injected document with the shared TypeError', () => {
+    const error = captureThrown(() =>
+      createReportSaveAction(CARD, {
+        document: {} as unknown as Document,
+      }),
     );
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as TypeError).constructor).toBe(TypeError);
+    expect((error as TypeError).message).toBe('Expected a Document.');
   });
 
   it('keeps a 44px touch target and adds no animation dependency', () => {
