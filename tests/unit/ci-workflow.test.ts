@@ -75,6 +75,7 @@ const VERIFY_CHECK_ORDER = [
 
 interface WorkflowStep {
   name?: string;
+  id?: string;
   uses?: string;
   run?: string;
   shell?: string;
@@ -257,6 +258,31 @@ const DOC_COUNTS_COMMAND = `npm run verify:doc-counts -- --report ${UNIT_TEST_RE
 const DOC_COUNTS_GENERATE_COMMAND = `npm run docs:counts:write -- --report ${UNIT_TEST_REPORT}`;
 const isUnitTests = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === UNIT_TEST_COMMAND;
+const UNIT_TESTS_STEP_ID = 'unit_tests';
+/**
+ * Issue #2279: the gates after Unit tests keep the default short-circuit on
+ * success but also run when Unit tests specifically failed, so each gate
+ * reports its own result while the job still fails because of Unit tests.
+ */
+const UNIT_TESTS_FAILURE_CONTINUATION_CONDITION =
+  "${{ success() || steps.unit_tests.outcome == 'failure' }}";
+/** Ordered verify steps that must still report after a Unit tests failure. */
+const UNIT_TESTS_FAILURE_CONTINUATION_STEPS = [
+  'Generate doc test counts',
+  'Verify doc test counts',
+  'Screenshot doc dimensions',
+  'Screenshot evidence sha256 manifest',
+  'Production build',
+  'Pages build check',
+  'PWA artifacts',
+  'Bundle budget',
+  'Budget docs',
+  'Score baseline bytes',
+  'Score baseline',
+  'End-to-end tests',
+  'Check target e2e flakes',
+  'WebKit narrow screenshot smoke test',
+];
 const isDocCountsGenerate = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === DOC_COUNTS_GENERATE_COMMAND;
 const BUILD_COMMAND = 'npm run build';
@@ -361,6 +387,46 @@ describe('CI workflow', () => {
       steps.some(isPrEvidenceLinks),
       'PR evidence links must run in its own job, not inside verify',
     ).toBe(false);
+  });
+
+  it('keeps running the later verify gates after Unit tests fails without tolerating failure', () => {
+    const unitTests = requireStep(isUnitTests, 'a Unit tests step');
+    expect(unitTests.name).toBe('Unit tests');
+    expect(unitTests.id).toBe(UNIT_TESTS_STEP_ID);
+    // Unit tests itself must keep failing verify and the workflow: no
+    // condition or continue-on-error may swallow its non-zero exit.
+    expect(unitTests.if).toBeUndefined();
+    expect(unitTests['continue-on-error']).toBeUndefined();
+    expect(verify?.if).toBeUndefined();
+    expect(verify?.['continue-on-error']).toBeUndefined();
+
+    const unitTestsIndex = stepIndex(isUnitTests);
+    expect(unitTestsIndex).toBeGreaterThanOrEqual(0);
+    const laterSteps = steps.slice(unitTestsIndex + 1);
+    // Lock the exact set and order of steps after Unit tests so a newly added
+    // gate cannot silently regress to the default skip-on-failure behavior.
+    expect(laterSteps.map((step) => step.name)).toEqual(
+      UNIT_TESTS_FAILURE_CONTINUATION_STEPS,
+    );
+    for (const step of laterSteps) {
+      // When Unit tests fails, success() is false but the unit step's outcome
+      // is 'failure', so this condition evaluates to true and the step runs.
+      expect(
+        step.if,
+        `${step.name} must still run after a Unit tests failure`,
+      ).toBe(UNIT_TESTS_FAILURE_CONTINUATION_CONDITION);
+      expect(
+        step['continue-on-error'],
+        `${step.name} must still fail verify when its own gate fails`,
+      ).toBeUndefined();
+    }
+
+    // Generating the counts is preparation, not a numbered gate; the other
+    // steps keep the existing documented gate order exactly.
+    expect(UNIT_TESTS_FAILURE_CONTINUATION_STEPS[0]).toBe('Generate doc test counts');
+    expect(UNIT_TESTS_FAILURE_CONTINUATION_STEPS.slice(1)).toEqual(
+      VERIFY_CHECK_ORDER.slice(VERIFY_CHECK_ORDER.indexOf('Unit tests') + 1),
+    );
   });
 
   it('runs the verify job in the pinned official Playwright image', () => {
@@ -557,7 +623,8 @@ describe('CI workflow', () => {
     // job instead of warning, and must not override the base the build used:
     // deploy-pages.yml owns the `/playground/` release check (Issue #1065).
     expect(step['continue-on-error']).toBeUndefined();
-    expect(step.if).toBeUndefined();
+    // Issue #2279: a Unit tests failure must not skip this independent gate.
+    expect(step.if).toBe(UNIT_TESTS_FAILURE_CONTINUATION_CONDITION);
     expect((step.run ?? '').trim()).not.toContain('--base');
     expect((step.run ?? '').trim()).not.toContain('PAGES_BASE_PATH');
 

@@ -127,26 +127,38 @@ jobs:
         run: npm run lint
 
       - name: Unit tests
+        id: unit_tests
         run: npm run test:unit -- --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/vitest-report.json"
 
+      # Issue #2279: Unit tests failing must still fail verify and the whole
+      # workflow, but it must not skip the independent gates below. Each later
+      # step keeps the default success() behavior and additionally runs when
+      # Unit tests specifically failed, so every gate reports its own result
+      # without tolerating its own failure (no continue-on-error).
+      #
       # Issue #426: PRs (and this main run) only need the freshly measured
       # numbers in the working tree for the checks below, so this step writes
       # the four bookkeeping files without committing them. The committed
       # counts stay untouched here; doc-counts-sync commits them after a push
       # to main.
       - name: Generate doc test counts
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run docs:counts:write -- --report "$RUNNER_TEMP/vitest-report.json"
 
       - name: Verify doc test counts
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run verify:doc-counts -- --report "$RUNNER_TEMP/vitest-report.json"
 
       - name: Screenshot doc dimensions
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run verify:screenshots:doc-dims
 
       - name: Screenshot evidence sha256 manifest
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run verify:screenshots:sha256
 
       - name: Production build
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run build
 
       # Issue #1149: run the Pages deploy checker on this PR build's default
@@ -155,20 +167,24 @@ jobs:
       # deploy-pages.yml still builds with /playground/ and runs the same CLI
       # before upload. Never downgrade a mismatch to a warning or skip it.
       - name: Pages build check
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: node scripts/check-pages-build.mjs --dist dist
 
       # The build writes dist/sw.js and dist/pwa-build.json, so check them on
       # the fresh output before the budget and baseline gates take their
       # measurements. Never downgrade a mismatch to a warning.
       - name: PWA artifacts
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run check:pwa
 
       - name: Bundle budget
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run check:budget
 
       # The docs gate reads the same dist/ measurement as Bundle budget and
       # compares README's "验证" block and docs/framework.md section 14 with it.
       - name: Budget docs
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run check:budget-docs
 
       # Exact-byte freshness gate for docs/score-baseline.json. It reads the
@@ -178,6 +194,7 @@ jobs:
       # few bytes of growth (Issue #530). Never pass --update here and never
       # downgrade a stale baseline to a warning.
       - name: Score baseline bytes
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run check:score-baseline
 
       # Score compares the current checks against docs/score-baseline.json.
@@ -188,17 +205,21 @@ jobs:
       # metrics (or a corrupted baseline) fails the job. The regenerated
       # unitTests is not a regression gate here.
       - name: Score baseline
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run score
 
       - name: End-to-end tests
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run test:e2e
         env:
           CI: 'true'
 
       - name: Check target e2e flakes
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: node scripts/check-e2e-flakes.mjs
 
       - name: WebKit narrow screenshot smoke test
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         # Keep the pipeline failure semantics under the container's default
         # `sh`, which does not support `set -o pipefail`.
         shell: bash
