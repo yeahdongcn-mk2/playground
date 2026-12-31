@@ -199,11 +199,14 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
+/** Throw a `RangeError` with one message. */
+function rangeError(message: string): never {
+  throw new RangeError(message);
+}
+
 /** Throw a `RangeError` naming `field` and the rejected value. */
 function rejectConfig(field: string, reason: string, value: unknown): never {
-  throw new RangeError(
-    `${field} ${reason}, received ${formatValue(value)}.`,
-  );
+  rangeError(`${field} ${reason}, received ${formatValue(value)}.`);
 }
 
 function validateDimension(
@@ -770,7 +773,7 @@ export class MinesweeperEngine {
    */
   tick(deltaMs: number): number {
     if (!Number.isFinite(deltaMs) || deltaMs < 0) {
-      throw new RangeError('deltaMs must be a non-negative finite number.');
+      rangeError('deltaMs invalid');
     }
     if (this.gameStatus === 'playing') {
       this.elapsed += deltaMs;
@@ -795,21 +798,17 @@ export class MinesweeperEngine {
   private validateMines(mines: readonly Cell[]): number[] {
     const { rows, cols, mines: mineCount } = this.config;
     if (mines.length !== mineCount) {
-      throw new RangeError(
-        `initialMines must contain exactly ${mineCount} cells, received ${mines.length}.`,
-      );
+      rangeError(`initialMines needs exactly ${mineCount} cells, got ${mines.length}.`);
     }
     const seen = new Set<number>();
     const indexes: number[] = [];
     for (const mine of mines) {
       if (!isInside(rows, cols, mine.row, mine.col)) {
-        throw new RangeError(
-          `Mine out of bounds: (${mine.row}, ${mine.col}) for a ${rows}x${cols} board.`,
-        );
+        rangeError(`mine out of bounds: (${mine.row}, ${mine.col})`);
       }
       const index = mine.row * cols + mine.col;
       if (seen.has(index)) {
-        throw new RangeError(`Duplicate mine at (${mine.row}, ${mine.col}).`);
+        rangeError(`duplicate mine: (${mine.row}, ${mine.col})`);
       }
       seen.add(index);
       indexes.push(index);
@@ -855,7 +854,7 @@ export class MinesweeperEngine {
 
     const needed = mineCount - mines.size;
     if (candidates.length < needed) {
-      throw new RangeError('Not enough cells outside the first-click safe zone.');
+      rangeError('Not enough cells outside the first-click safe zone.');
     }
     for (let placed = 0; placed < needed; placed += 1) {
       const offset = Math.min(candidates.length - 1, Math.floor(this.roll() * candidates.length));
@@ -937,7 +936,7 @@ export class MinesweeperEngine {
   private cellAt(row: number, col: number): CellState {
     const { rows, cols } = this.config;
     if (!isInside(rows, cols, row, col)) {
-      throw new RangeError(`Cell out of bounds: (${row}, ${col}).`);
+      rangeError(`out of bounds: (${row}, ${col})`);
     }
     return this.cells[row * cols + col]!;
   }
