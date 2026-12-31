@@ -37,6 +37,22 @@ export const DEFAULT_BREAKOUT_DIFFICULTY: BreakoutDifficulty =
 export const BREAKOUT_DIFFICULTY_TIERS: readonly BreakoutDifficulty[] =
   DIFFICULTY_TIERS;
 
+function tierConfig(
+  lives: number,
+  paddleWidth: number,
+  ballSpeed: number,
+  ballSpeedGain: number,
+  maxBallSpeed: number,
+): BreakoutDifficultyConfig {
+  return Object.freeze({
+    lives,
+    paddleWidth,
+    ballSpeed,
+    ballSpeedGain,
+    maxBallSpeed,
+  });
+}
+
 /**
  * Frozen per-tier Breakout difficulty parameters.
  *
@@ -46,27 +62,9 @@ export const BREAKOUT_DIFFICULTY_TIERS: readonly BreakoutDifficulty[] =
 export const BREAKOUT_DIFFICULTY_CONFIGS: Readonly<
   Record<BreakoutDifficulty, BreakoutDifficultyConfig>
 > = Object.freeze({
-  easy: Object.freeze({
-    lives: 5,
-    paddleWidth: 128,
-    ballSpeed: 280,
-    ballSpeedGain: 30,
-    maxBallSpeed: 600,
-  }),
-  normal: Object.freeze({
-    lives: 3,
-    paddleWidth: 96,
-    ballSpeed: 320,
-    ballSpeedGain: 40,
-    maxBallSpeed: 680,
-  }),
-  hard: Object.freeze({
-    lives: 2,
-    paddleWidth: 72,
-    ballSpeed: 380,
-    ballSpeedGain: 50,
-    maxBallSpeed: 760,
-  }),
+  easy: tierConfig(5, 128, 280, 30, 600),
+  normal: tierConfig(3, 96, 320, 40, 680),
+  hard: tierConfig(2, 72, 380, 50, 760),
 });
 
 /**

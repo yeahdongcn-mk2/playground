@@ -382,36 +382,26 @@ function copyBrick(brick: Brick): Brick {
   return { ...brick };
 }
 
-function resolveConfig(overrides: Partial<BreakoutConfig>): BreakoutConfig {
-  const config: BreakoutConfig = {
-    width: overrides.width ?? DEFAULT_BREAKOUT_CONFIG.width,
-    height: overrides.height ?? DEFAULT_BREAKOUT_CONFIG.height,
-    paddleWidth: overrides.paddleWidth ?? DEFAULT_BREAKOUT_CONFIG.paddleWidth,
-    paddleHeight: overrides.paddleHeight ?? DEFAULT_BREAKOUT_CONFIG.paddleHeight,
-    paddleSpeed: overrides.paddleSpeed ?? DEFAULT_BREAKOUT_CONFIG.paddleSpeed,
-    paddleBottomMargin:
-      overrides.paddleBottomMargin ?? DEFAULT_BREAKOUT_CONFIG.paddleBottomMargin,
-    ballRadius: overrides.ballRadius ?? DEFAULT_BREAKOUT_CONFIG.ballRadius,
-    ballSpeed: overrides.ballSpeed ?? DEFAULT_BREAKOUT_CONFIG.ballSpeed,
-    ballSpeedGain: overrides.ballSpeedGain ?? DEFAULT_BREAKOUT_CONFIG.ballSpeedGain,
-    maxBallSpeed: overrides.maxBallSpeed ?? DEFAULT_BREAKOUT_CONFIG.maxBallSpeed,
-    lives: overrides.lives ?? DEFAULT_BREAKOUT_CONFIG.lives,
-    brickColumns: overrides.brickColumns ?? DEFAULT_BREAKOUT_CONFIG.brickColumns,
-    brickRows: overrides.brickRows ?? DEFAULT_BREAKOUT_CONFIG.brickRows,
-    brickMaxRows: overrides.brickMaxRows ?? DEFAULT_BREAKOUT_CONFIG.brickMaxRows,
-    brickRowsPerLevel:
-      overrides.brickRowsPerLevel ?? DEFAULT_BREAKOUT_CONFIG.brickRowsPerLevel,
-    brickTop: overrides.brickTop ?? DEFAULT_BREAKOUT_CONFIG.brickTop,
-    brickSideMargin:
-      overrides.brickSideMargin ?? DEFAULT_BREAKOUT_CONFIG.brickSideMargin,
-    brickGap: overrides.brickGap ?? DEFAULT_BREAKOUT_CONFIG.brickGap,
-    brickHeight: overrides.brickHeight ?? DEFAULT_BREAKOUT_CONFIG.brickHeight,
-    scorePerBrick: overrides.scorePerBrick ?? DEFAULT_BREAKOUT_CONFIG.scorePerBrick,
-    serveAngleDegrees:
-      overrides.serveAngleDegrees ?? DEFAULT_BREAKOUT_CONFIG.serveAngleDegrees,
-    maxBounceAngleDegrees:
-      overrides.maxBounceAngleDegrees ?? DEFAULT_BREAKOUT_CONFIG.maxBounceAngleDegrees,
+function emptyAccumulator(): StepAccumulator {
+  return {
+    destroyedBricks: [],
+    scoreGained: 0,
+    lifeLost: false,
+    levelCleared: false,
+    gameOver: false,
+    paddleHit: false,
   };
+}
+
+type MutableConfig = {
+  -readonly [Key in keyof BreakoutConfig]: BreakoutConfig[Key];
+};
+
+function resolveConfig(overrides: Partial<BreakoutConfig>): BreakoutConfig {
+  const config: MutableConfig = { ...DEFAULT_BREAKOUT_CONFIG };
+  for (const key of Object.keys(DEFAULT_BREAKOUT_CONFIG) as (keyof BreakoutConfig)[]) {
+    config[key] = overrides[key] ?? DEFAULT_BREAKOUT_CONFIG[key];
+  }
   validateConfig(config);
   return config;
 }
@@ -810,14 +800,7 @@ export class BreakoutEngine {
    * times do not change the physics. Huge gaps are capped at 250 ms.
    */
   update(deltaMs: number): BreakoutUpdate {
-    const accumulator: StepAccumulator = {
-      destroyedBricks: [],
-      scoreGained: 0,
-      lifeLost: false,
-      levelCleared: false,
-      gameOver: false,
-      paddleHit: false,
-    };
+    const accumulator = emptyAccumulator();
 
     if (this.status === 'levelclear' || this.status === 'gameover') {
       this.accumulatorMs = 0;
@@ -852,14 +835,7 @@ export class BreakoutEngine {
 
   /** Advance exactly one fixed simulation step. */
   step(): BreakoutStep {
-    const accumulator: StepAccumulator = {
-      destroyedBricks: [],
-      scoreGained: 0,
-      lifeLost: false,
-      levelCleared: false,
-      gameOver: false,
-      paddleHit: false,
-    };
+    const accumulator = emptyAccumulator();
 
     if (this.status === 'ready' || this.status === 'running') {
       this.movePaddleByDirection(FIXED_STEP_SECONDS);
@@ -1002,10 +978,7 @@ export class BreakoutEngine {
 
   private collideWithBricks(accumulator: StepAccumulator): void {
     for (let index = 0; index < this.bricks.length; index += 1) {
-      const brick = this.bricks[index];
-      if (!brick) {
-        continue;
-      }
+      const brick = this.bricks[index]!;
       if (
         !circleIntersectsRect(
           this.ball.x,
@@ -1155,42 +1128,10 @@ function readSnapshotConfig(value: unknown): BreakoutConfig {
   if (!isRecord(value)) {
     throw invalidSnapshot('config must be an object.');
   }
-  const config: BreakoutConfig = {
-    width: snapshotFinite(value.width, 'config.width'),
-    height: snapshotFinite(value.height, 'config.height'),
-    paddleWidth: snapshotFinite(value.paddleWidth, 'config.paddleWidth'),
-    paddleHeight: snapshotFinite(value.paddleHeight, 'config.paddleHeight'),
-    paddleSpeed: snapshotFinite(value.paddleSpeed, 'config.paddleSpeed'),
-    paddleBottomMargin: snapshotFinite(
-      value.paddleBottomMargin,
-      'config.paddleBottomMargin',
-    ),
-    ballRadius: snapshotFinite(value.ballRadius, 'config.ballRadius'),
-    ballSpeed: snapshotFinite(value.ballSpeed, 'config.ballSpeed'),
-    ballSpeedGain: snapshotFinite(value.ballSpeedGain, 'config.ballSpeedGain'),
-    maxBallSpeed: snapshotFinite(value.maxBallSpeed, 'config.maxBallSpeed'),
-    lives: snapshotFinite(value.lives, 'config.lives'),
-    brickColumns: snapshotFinite(value.brickColumns, 'config.brickColumns'),
-    brickRows: snapshotFinite(value.brickRows, 'config.brickRows'),
-    brickMaxRows: snapshotFinite(value.brickMaxRows, 'config.brickMaxRows'),
-    brickRowsPerLevel: snapshotFinite(
-      value.brickRowsPerLevel,
-      'config.brickRowsPerLevel',
-    ),
-    brickTop: snapshotFinite(value.brickTop, 'config.brickTop'),
-    brickSideMargin: snapshotFinite(value.brickSideMargin, 'config.brickSideMargin'),
-    brickGap: snapshotFinite(value.brickGap, 'config.brickGap'),
-    brickHeight: snapshotFinite(value.brickHeight, 'config.brickHeight'),
-    scorePerBrick: snapshotFinite(value.scorePerBrick, 'config.scorePerBrick'),
-    serveAngleDegrees: snapshotFinite(
-      value.serveAngleDegrees,
-      'config.serveAngleDegrees',
-    ),
-    maxBounceAngleDegrees: snapshotFinite(
-      value.maxBounceAngleDegrees,
-      'config.maxBounceAngleDegrees',
-    ),
-  };
+  const config = {} as MutableConfig;
+  for (const key of Object.keys(DEFAULT_BREAKOUT_CONFIG) as (keyof BreakoutConfig)[]) {
+    config[key] = snapshotFinite(value[key], `config.${key}`);
+  }
   try {
     validateConfig(config);
   } catch (error) {
@@ -1253,12 +1194,8 @@ function readSnapshotBricks(
   const bricks = value.map((item, index) =>
     readSnapshotBrick(item, index, config),
   );
-  const ids = new Set<number>();
-  for (const brick of bricks) {
-    if (ids.has(brick.id)) {
-      throw invalidSnapshot('bricks must have unique ids.');
-    }
-    ids.add(brick.id);
+  if (new Set(bricks.map((brick) => brick.id)).size !== bricks.length) {
+    throw invalidSnapshot('bricks must have unique ids.');
   }
   return bricks;
 }
@@ -1380,12 +1317,7 @@ function parseBreakoutSnapshot(value: unknown): BreakoutEngineSnapshot {
     throw invalidSnapshot('ballSpeed does not match the level and config.');
   }
   const status = value.status;
-  if (
-    status !== 'ready' &&
-    status !== 'running' &&
-    status !== 'levelclear' &&
-    status !== 'gameover'
-  ) {
+  if (status !== 'ready' && status !== 'running' && status !== 'levelclear' && status !== 'gameover') {
     throw invalidSnapshot('status is not a valid Breakout status.');
   }
   const accumulatorMs = snapshotFinite(value.accumulatorMs, 'accumulatorMs');

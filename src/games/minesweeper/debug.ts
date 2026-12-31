@@ -11,6 +11,5 @@ import { resolveDebugSeedOrDefault } from '../view-runtime';
 /** Minesweeper's documented debug fallback seed for a missing/invalid `seed`. */
 export const MINESWEEPER_DEBUG_SEED = 1;
 
-export function resolveDebugSeed(raw: string | null): number {
-  return resolveDebugSeedOrDefault(raw, MINESWEEPER_DEBUG_SEED);
-}
+export const resolveDebugSeed = (raw: string | null): number =>
+  resolveDebugSeedOrDefault(raw, MINESWEEPER_DEBUG_SEED);
