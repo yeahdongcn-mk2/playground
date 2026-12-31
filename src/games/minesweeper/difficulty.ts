@@ -1,13 +1,19 @@
 /**
  * Minesweeper difficulty presets and custom-board parsing.
  *
- * Pure logic: this module never touches the DOM. The board rules stay in the
- * engine's `validateConfig`, so presets and parsed custom boards pass through
- * exactly the same validation instead of duplicating the bounds, mine-count
- * and first-click safe-zone rules.
+ * Pure logic: this module never touches the DOM. Presets and custom boards go
+ * through the engine's `validateConfig`; `translateConfigError` mirrors its
+ * bounds, mine-count and first-click safe-zone checks in the same order to keep
+ * the existing Chinese messages without parsing the error text.
  */
 import type { MinesweeperConfig } from './engine';
-import { validateConfig } from './engine';
+import {
+  MAX_COLS,
+  MAX_ROWS,
+  MIN_COLS,
+  MIN_ROWS,
+  validateConfig,
+} from './engine';
 
 /** Stable identifier for one of the built-in difficulty presets. */
 export type DifficultyId = 'beginner' | 'intermediate' | 'expert';
@@ -98,34 +104,31 @@ function parseIntegerField(raw: string | null | undefined, field: ConfigField): 
 }
 
 /** Translate an engine `validateConfig` rejection into a readable Chinese reason. */
-function translateConfigError(error: unknown): string {
-  const message = error instanceof RangeError ? error.message : '';
-
-  if (message.startsWith('rows ') || message.startsWith('cols ')) {
-    const field: ConfigField = message.startsWith('rows ') ? 'rows' : 'cols';
-    const bounds = /between (\d+) and (\d+)/.exec(message);
-    if (bounds !== null) {
-      return `${FIELD_LABELS[field]}必须是 ${bounds[1] ?? ''} 到 ${bounds[2] ?? ''} 之间的整数。`;
+function translateConfigError(
+  error: unknown,
+  config: MinesweeperConfig,
+): string {
+  if (error instanceof RangeError) {
+    const { rows, cols, mines } = config;
+    if (rows < MIN_ROWS || rows > MAX_ROWS) {
+      return `行数必须是 ${MIN_ROWS} 到 ${MAX_ROWS} 之间的整数。`;
     }
-    return `${FIELD_LABELS[field]}无效。`;
-  }
-
-  if (message.startsWith('mines ')) {
-    if (message.includes('positive integer')) {
+    if (cols < MIN_COLS || cols > MAX_COLS) {
+      return `列数必须是 ${MIN_COLS} 到 ${MAX_COLS} 之间的整数。`;
+    }
+    const cellCount = rows * cols;
+    if (mines <= 0) {
       return '雷数必须是正整数。';
     }
-    const cells = /smaller than the (\d+) board cells/.exec(message);
-    if (cells !== null) {
-      return `雷数必须小于格子总数（${cells[1] ?? ''}）。`;
+    if (mines >= cellCount) {
+      return `雷数必须小于格子总数（${cellCount}）。`;
     }
-    const safeZone = /outside the (\d+)-cell first-click safe zone \(at most (\d+)\)/.exec(message);
-    if (safeZone !== null) {
-      return `雷数过多：首点安全区占 ${safeZone[1] ?? ''} 格，最多只能放 ${safeZone[2] ?? ''} 颗雷。`;
+    const safeZone = Math.min(rows, 3) * Math.min(cols, 3);
+    if (mines > cellCount - safeZone) {
+      return `雷数过多：首点安全区占 ${safeZone} 格，最多只能放 ${cellCount - safeZone} 颗雷。`;
     }
-    return '雷数无效。';
   }
-
-  return `无效的棋盘配置：${message}`;
+  return `无效的棋盘配置：${error instanceof RangeError ? error.message : ''}`;
 }
 
 /**
@@ -155,15 +158,15 @@ export function parseCustomDifficulty(
     return mines;
   }
 
+  const rawConfig: MinesweeperConfig = {
+    rows: rows.value,
+    cols: cols.value,
+    mines: mines.value,
+    firstClickSafe: true,
+  };
   try {
-    const config = validateConfig({
-      rows: rows.value,
-      cols: cols.value,
-      mines: mines.value,
-      firstClickSafe: true,
-    });
-    return { ok: true, config };
+    return { ok: true, config: validateConfig(rawConfig) };
   } catch (error) {
-    return { ok: false, message: translateConfigError(error) };
+    return { ok: false, message: translateConfigError(error, rawConfig) };
   }
 }

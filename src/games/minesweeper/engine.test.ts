@@ -1518,6 +1518,88 @@ describe('engine state snapshot and restore', () => {
     expect(parseMinesweeperSavedState(badStatus)).toBeNull();
   });
 
+  it('rejects contradictory explosion status, missing layout and invalid cell fields', () => {
+    const engine = new MinesweeperEngine({
+      config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },
+      rng: createSeededRng(2),
+      initialMines: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+        { row: 0, col: 2 },
+      ],
+    });
+    engine.reveal(0, 0);
+    const saved = engine.exportState();
+    expect(saved.status).toBe('lost');
+    expect(saved.exploded).toEqual({ row: 0, col: 0 });
+    const clone = (): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
+
+    const playingWithExplosion = clone();
+    playingWithExplosion.status = 'playing';
+    expect(parseMinesweeperSavedState(playingWithExplosion)).toBeNull();
+
+    const wonWithExplosion = clone();
+    wonWithExplosion.status = 'won';
+    expect(parseMinesweeperSavedState(wonWithExplosion)).toBeNull();
+
+    const missingLayout = clone();
+    delete missingLayout.initialMineIndexes;
+    expect(parseMinesweeperSavedState(missingLayout)).toBeNull();
+
+    for (const field of [
+      ['cells', 'bad'],
+      ['exploded', { row: '0', col: 0 }],
+      ['config', 'bad'],
+    ] as const) {
+      const candidate = clone();
+      candidate[field[0]] = field[1];
+      expect(parseMinesweeperSavedState(candidate), field[0]).toBeNull();
+    }
+  });
+
+  it('rejects non-plain saved config objects while accepting a plain copy', () => {
+    const engine = new MinesweeperEngine({
+      config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },
+      rng: createSeededRng(2),
+      initialMines: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+        { row: 0, col: 2 },
+      ],
+    });
+    const saved = JSON.parse(JSON.stringify(engine.exportState())) as Record<
+      string,
+      unknown
+    >;
+    expect(parseMinesweeperSavedState(saved)).not.toBeNull();
+
+    const arrayConfig = Object.assign([], {
+      rows: 5,
+      cols: 5,
+      mines: 3,
+      firstClickSafe: false,
+    });
+    const dateConfig = Object.assign(new Date(0), {
+      rows: 5,
+      cols: 5,
+      mines: 3,
+      firstClickSafe: false,
+    });
+    for (const config of [arrayConfig, dateConfig]) {
+      const candidate = { ...saved, config };
+      expect(parseMinesweeperSavedState(candidate)).toBeNull();
+    }
+
+    const savedConfig = saved.config as Record<string, unknown>;
+    for (const config of [
+      { ...savedConfig, rows: '5' },
+      { ...savedConfig, firstClickSafe: 'yes' },
+    ]) {
+      expect(parseMinesweeperSavedState({ ...saved, config })).toBeNull();
+    }
+  });
+
   it('enforces integer and range boundaries on saved state fields', () => {
     const engine = makeEngine({
       config: { rows: 5, cols: 5, mines: 3, firstClickSafe: false },

@@ -29,6 +29,7 @@ import {
   debugEnabled,
   debugParams,
   installDebugApi,
+  queryAll,
   resolveDebugInt,
   resolveOpeningSeed,
 } from '../view-runtime';
@@ -100,7 +101,7 @@ const STATUS_LABELS: Readonly<Record<MinesweeperStatus, string>> = {
 function difficultyPresetButtonsHtml(config: Readonly<MinesweeperConfig>): string {
   const active = findDifficultyForConfig(config);
   return DIFFICULTY_PRESETS.map(
-    (preset) => `<button class="button button--ghost minesweeper-preset" type=button data-difficulty="${preset.id}" data-testid="difficulty-${preset.id}" aria-pressed="${String(preset.id === active)}">${preset.label}</button>`,
+    (preset) => `<button class="button button--ghost minesweeper-preset" type=button data-difficulty=${preset.id} data-testid=difficulty-${preset.id} aria-pressed=${preset.id === active}>${preset.label}</button>`,
   ).join('');
 }
 
@@ -110,7 +111,7 @@ function difficultyPresetButtonsHtml(config: Readonly<MinesweeperConfig>): strin
  */
 function scorePresetRowsHtml(): string {
   return DIFFICULTY_PRESETS.map(
-    (preset) => `<div class=minesweeper-score data-score-bucket="${preset.id}"><dt>${preset.label}<dd data-testid="score-${preset.id}-time">—</div>`,
+    (preset) => `<div class=minesweeper-score data-score-bucket=${preset.id}><dt>${preset.label}<dd data-testid=score-${preset.id}-time>—</div>`,
   ).join('');
 }
 
@@ -130,7 +131,7 @@ function keyboardHelpHtml(testId: string): string {
       const actions = [...new Set(group.map((control) => control.action))].join(' / ');
       return `<div><dt>${keys}<dd>${actions}</div>`;
   }).join('');
-  return `<div class=minesweeper-keyboard-help data-testid="${testId}"><dl class=control-list>${rows}</dl></div>`;
+  return `<div class=minesweeper-keyboard-help data-testid=${testId}><dl class=control-list>${rows}</dl></div>`;
 }
 
 /** Render the shell for one board configuration; the board itself is rebuilt later. */
@@ -144,7 +145,7 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
   ]
     .map(
       ([id, label, min, max]) =>
-        `<div class=minesweeper-field><label for="minesweeper-custom-${id}">${label}</label><input id="minesweeper-custom-${id}" type=number inputmode=numeric min="${min}"${max === undefined ? '' : ` max="${max}"`} step=1 name="${id}" value="${config[id as 'rows' | 'cols' | 'mines']}" data-testid="custom-${id}"></div>`,
+        `<div class=minesweeper-field><label for=minesweeper-custom-${id}>${label}</label><input id=minesweeper-custom-${id} type=number inputmode=numeric min=${min}${max === undefined ? '' : ` max=${max}`} step=1 name=${id} value=${config[id as 'rows' | 'cols' | 'mines']} data-testid=custom-${id}></div>`,
     )
     .join('');
   const difficultyBody = `<div class=minesweeper-presets role=group aria-label=预设难度 data-testid=difficulty-presets>${difficultyPresetButtonsHtml(config)}</div><form class=minesweeper-custom data-testid=custom-difficulty-form aria-describedby=minesweeper-difficulty-error novalidate><div class=minesweeper-custom-fields>${customFields}</div><button class="button button--primary minesweeper-custom-submit" type=submit data-testid=custom-difficulty-submit>开始自定义</button><p class=minesweeper-error id=minesweeper-difficulty-error role=alert data-testid=difficulty-error hidden></form>${keyboardHelpHtml('keyboard-help-difficulty')}`;
@@ -154,8 +155,8 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
             kicker: 'RESULT',
             title: '棋局结束',
             body: '点击「再来一局」重新开始。',
-            actionsHtml: `<button class="button button--primary" type="button" data-action="restart"
-                  data-testid="overlay-primary">再来一局</button>`,
+            actionsHtml: `<button class="button button--primary" type=button data-action=restart
+                  data-testid=overlay-primary>再来一局</button>`,
             hidden: true,
             showScore: false,
           })}</div><p class=minesweeper-board-size-warning data-testid=board-size-warning role=status>大棋盘在窄屏下按比例缩小，≥36px 的触控目标只对 9×9 保证；建议横屏或改用更小的棋盘。<p class="minesweeper-hint minesweeper-pointer-hint">左键翻开格子，右键插旗标记地雷。第一次翻开总是安全的，雷区在第一次翻开后生成。<p class=minesweeper-touch-hint data-testid=touch-hint>轻点翻开格子，长按约 0.5 秒插旗 / 取消旗。长按期间移动或滚动会取消，不会误触。<div class=minesweeper-touch-actions><button class="button button--ghost" type=button data-action=restart data-testid=mobile-restart-button>重开</button></div></div><aside class=minesweeper-panel aria-label=操作与状态>${panelCardHtml({
@@ -205,7 +206,7 @@ function boardHtml(config: Readonly<MinesweeperConfig>): string {
     const cells = Array.from(
       { length: config.cols },
       (_, col) =>
-        `<button class=minesweeper-cell type=button tabindex=-1 data-cell data-row="${row}" data-col="${col}" data-testid="cell-${row}-${col}"></button>`,
+        `<button class=minesweeper-cell type=button tabindex=-1 data-cell data-row=${row} data-col=${col} data-testid=cell-${row}-${col}></button>`,
     ).join('');
     return `<div class=minesweeper-row>${cells}</div>`;
   }).join('');
@@ -216,9 +217,7 @@ function cellButtonsFor(
   board: HTMLElement,
   config: Readonly<MinesweeperConfig>,
 ): HTMLButtonElement[][] {
-  const cells = Array.from(
-    board.querySelectorAll<HTMLButtonElement>('[data-cell]'),
-  );
+  const cells = queryAll<HTMLButtonElement>(board, '[data-cell]');
   return Array.from({ length: config.rows }, (_, row) =>
     cells.slice(row * config.cols, (row + 1) * config.cols),
   );
@@ -444,8 +443,9 @@ export async function mountMinesweeper(
   const boardSummary = byId<HTMLElement>('board-summary');
   const announcer = byId<HTMLElement>('announcer');
   const controlsCard = query<HTMLElement>(root, '.minesweeper-panel .panel-card');
-  const presetButtons = Array.from(
-    root.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
+  const presetButtons = queryAll<HTMLButtonElement>(
+    root,
+    'button[data-difficulty]',
   );
   const rowsInput = byId<HTMLInputElement>('custom-rows');
   const colsInput = byId<HTMLInputElement>('custom-cols');
@@ -644,16 +644,20 @@ export async function mountMinesweeper(
     });
   }
 
+  function closeResumePrompt(): void {
+    resumePending = false;
+    pendingResumeState = null;
+    resumePromptElement?.remove();
+    resumePromptElement = null;
+  }
+
   function resumeRound(): void {
     const saved = pendingResumeState;
     if (!resumePending || saved === null) {
       return;
     }
     const restored = MinesweeperEngine.restore(saved.engine);
-    resumePending = false;
-    pendingResumeState = null;
-    resumePromptElement?.remove();
-    resumePromptElement = null;
+    closeResumePrompt();
     if (restored === null) {
       clearResume();
       restart();
@@ -672,10 +676,7 @@ export async function mountMinesweeper(
     if (!resumePending) {
       return;
     }
-    resumePending = false;
-    pendingResumeState = null;
-    resumePromptElement?.remove();
-    resumePromptElement = null;
+    closeResumePrompt();
     clearResume();
     restart();
   }
@@ -721,13 +722,13 @@ export async function mountMinesweeper(
 
     const customEntries = entries.filter(
       (entry) =>
-        !presetScoreElements.some(({ preset }) => preset.id === entry.bucket.id),
+        !DIFFICULTY_PRESETS.some((preset) => preset.id === entry.bucket.id),
     );
     scoresCustom.hidden = customEntries.length === 0;
     scoresCustomList.innerHTML = customEntries
       .map(
         (entry) =>
-          `<div class=minesweeper-score data-score-bucket="${entry.bucket.id}"><dt>${entry.bucket.label}<dd>${formatTime(entry.elapsedMs)}</div>`,
+          `<div class=minesweeper-score data-score-bucket=${entry.bucket.id}><dt>${entry.bucket.label}<dd>${formatTime(entry.elapsedMs)}</div>`,
       )
       .join('');
     // The button stays in the DOM on an empty table so the card does not shift
@@ -965,12 +966,16 @@ export async function mountMinesweeper(
     };
   }
 
+  function roundActive(): boolean {
+    return (
+      !resumePending &&
+      engine.currentStatus !== 'won' &&
+      engine.currentStatus !== 'lost'
+    );
+  }
+
   function reveal(row: number, col: number): void {
-    if (resumePending) {
-      return;
-    }
-    const status = engine.currentStatus;
-    if (status === 'won' || status === 'lost') {
+    if (!roundActive()) {
       return;
     }
     services.audio.unlock();
@@ -1010,11 +1015,7 @@ export async function mountMinesweeper(
   }
 
   function toggleFlag(row: number, col: number): void {
-    if (resumePending) {
-      return;
-    }
-    const status = engine.currentStatus;
-    if (status === 'won' || status === 'lost') {
+    if (!roundActive()) {
       return;
     }
     services.audio.unlock();
@@ -1223,7 +1224,6 @@ export async function mountMinesweeper(
   boardElement.addEventListener(
     'pointerup',
     (event) => {
-      clickSuppressor.endPointer(event.pointerId);
       if (touchGesture?.pointerId === event.pointerId) {
         // A quick tap reaches the click handler below and reveals exactly once.
         endTouchGesture(false);
@@ -1422,10 +1422,7 @@ export async function mountMinesweeper(
     if (move) {
       // Like the keyboard arrows, navigation belongs to the board: a finished
       // round keeps focus on the overlay instead of moving it behind it.
-      if (
-        engine.currentStatus !== 'ready' &&
-        engine.currentStatus !== 'playing'
-      ) {
+      if (!roundActive()) {
         return;
       }
       rovingFocus.move(rovingFocus.row, rovingFocus.col, move[0], move[1]);
