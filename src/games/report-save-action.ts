@@ -31,7 +31,7 @@ import {
 import { exportReportCardPng } from '../share/report-card-renderer';
 import { formatReportTimeLabel } from '../share/report-time';
 import './report-save-action.css';
-import { resolveDocument } from '../core/dom';
+import { requireDocument } from '../core/dom';
 
 export { formatReportTimeLabel };
 
@@ -78,11 +78,6 @@ export interface ReportSaveAction {
    * announced through the live region and the button is restored.
    */
   save(): Promise<void>;
-}
-
-/** The document the action uses when no explicit one is injected. */
-function requireDocument(candidate?: Document): Document {
-  return resolveDocument(candidate, '保存战报需要在浏览器文档中创建');
 }
 
 /** Default offscreen-canvas factory, bound to the action's document. */
@@ -136,7 +131,10 @@ export function createReportSaveAction(
   card: ReportCard,
   dependencies: ReportSaveActionDependencies = {},
 ): ReportSaveAction {
-  const document = requireDocument(dependencies.document);
+  const document = requireDocument(
+    dependencies.document,
+    '保存战报需要在浏览器文档中创建',
+  );
   const now = dependencies.now ?? Date.now;
   const createCanvas =
     dependencies.createCanvas ?? documentCanvasFactory(document);

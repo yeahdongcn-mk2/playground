@@ -36,7 +36,7 @@ import {
 import type { ReportCard } from '../share/report-card';
 import { createClipboardCopyHandler } from './clipboard-copy';
 import './challenge-settlement.css';
-import { resolveDocument } from '../core/dom';
+import { requireDocument } from '../core/dom';
 
 /** Visible text on the "发起挑战" button. */
 export const CHALLENGE_ACTION_LABEL = '发起挑战';
@@ -121,11 +121,6 @@ export interface ChallengeSettlement {
   readonly link: string;
 }
 
-/** The document the action uses when no explicit one is injected. */
-function requireDocument(candidate?: Document): Document {
-  return resolveDocument(candidate, '发起挑战需要在浏览器文档中创建');
-}
-
 /** Read the document's Clipboard implementation, or `null` when absent. */
 function documentClipboard(document: Document): ChallengeClipboard | null {
   const navigator = document.defaultView?.navigator ?? globalThis.navigator;
@@ -153,7 +148,11 @@ export function challengeSettlementUrl(
   options: ChallengeSettlementUrlOptions = {},
 ): string {
   const base = new URL(
-    options.baseUrl ?? requireDocument(options.document).baseURI,
+    options.baseUrl ??
+      requireDocument(
+        options.document,
+        '发起挑战需要在浏览器文档中创建',
+      ).baseURI,
   );
   base.search = '';
   base.hash = '';
@@ -182,7 +181,10 @@ export function createChallengeSettlement(
   input: ChallengeSettlementInput,
   dependencies: ChallengeSettlementDependencies = {},
 ): ChallengeSettlement {
-  const document = requireDocument(dependencies.document);
+  const document = requireDocument(
+    dependencies.document,
+    '发起挑战需要在浏览器文档中创建',
+  );
   const link = challengeSettlementUrl(input, {
     document,
     baseUrl: dependencies.baseUrl,

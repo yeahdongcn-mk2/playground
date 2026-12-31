@@ -45,6 +45,16 @@ function stripSourceComments(source: string): string {
 
 const SOURCE_CODE = stripSourceComments(SOURCE);
 
+/** Capture the error a call throws, failing the test when it does not throw. */
+function captureThrown(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw');
+}
+
 function progressWith(
   plays: Readonly<Partial<Record<AchievementGameId, number>>> = {},
   dailyDays = 0,
@@ -523,7 +533,7 @@ describe('compact layout', () => {
 });
 
 describe('purity and module contract', () => {
-  it('imports only the shared feedback contract, the unit copy table, its progress type and its CSS', () => {
+  it('imports only the shared DOM helper, feedback contract, unit copy table, progress type and CSS', () => {
     const specifiers = [...SOURCE_CODE.matchAll(
       /\b(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g,
     )]
@@ -532,6 +542,7 @@ describe('purity and module contract', () => {
       .sort();
 
     expect(specifiers).toEqual([
+      '../core/dom',
       '../share/achievement-copy',
       '../share/achievement-feedback',
       '../share/achievements',
@@ -661,6 +672,30 @@ describe('purity and module contract', () => {
     expect(required(first, 'achievement-next').textContent).toBe(
       required(second, 'achievement-next').textContent,
     );
+  });
+
+  it('throws the shared missing-document Error when no browser document exists', () => {
+    const progress = progressWith();
+    vi.stubGlobal('document', undefined);
+
+    const error = captureThrown(() =>
+      createAchievementSettlement(progress, progress),
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).constructor).toBe(Error);
+    expect((error as Error).message).toBe('成就反馈需要在浏览器文档中创建');
+  });
+
+  it('rejects a non-Document injected document with the shared TypeError', () => {
+    const progress = progressWith();
+    const error = captureThrown(() =>
+      createAchievementSettlement(progress, progress, {
+        document: {} as unknown as Document,
+      }),
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as TypeError).constructor).toBe(TypeError);
+    expect((error as TypeError).message).toBe('Expected a Document.');
   });
 });
 

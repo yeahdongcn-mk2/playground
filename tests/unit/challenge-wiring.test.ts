@@ -112,6 +112,16 @@ const SETTLEMENT_INPUT = {
   card: PAYLOAD.card,
 } as const;
 
+/** Capture the error a call throws, failing the test when it does not throw. */
+function captureThrown(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw');
+}
+
 function appendSettlement(
   friendCard: ReportCard | null = null,
 ): ReturnType<typeof createChallengeSettlement> {
@@ -328,6 +338,55 @@ describe('challenge settlement action', () => {
       expect(settlement.link).not.toContain('debug=1');
     } finally {
       window.history.replaceState({}, '', originalUrl);
+    }
+  });
+
+  it('honours an injected document and throws the shared missing-document Error', () => {
+    const customDocument = document.implementation.createHTMLDocument('custom');
+    const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
+      document: customDocument,
+      clipboard: null,
+      baseUrl: BASE_URL,
+    });
+
+    expect(settlement.element.ownerDocument).toBe(customDocument);
+    expect(settlement.button.ownerDocument).toBe(customDocument);
+    expect(settlement.link).toContain(BASE_URL);
+    expect(
+      challengeSettlementUrl(SETTLEMENT_INPUT, {
+        document: customDocument,
+        baseUrl: BASE_URL,
+      }),
+    ).toBe(settlement.link);
+
+    try {
+      vi.stubGlobal('document', undefined);
+      for (const run of [
+        () => challengeSettlementUrl(SETTLEMENT_INPUT),
+        () => createChallengeSettlement(SETTLEMENT_INPUT),
+      ]) {
+        const error = captureThrown(run);
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).constructor).toBe(Error);
+        expect((error as Error).message).toBe(
+          '发起挑战需要在浏览器文档中创建',
+        );
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects a non-Document injected document with the shared TypeError', () => {
+    const invalid = { document: {} as unknown as Document };
+    for (const run of [
+      () => challengeSettlementUrl(SETTLEMENT_INPUT, invalid),
+      () => createChallengeSettlement(SETTLEMENT_INPUT, invalid),
+    ]) {
+      const error = captureThrown(run);
+      expect(error).toBeInstanceOf(TypeError);
+      expect((error as TypeError).constructor).toBe(TypeError);
+      expect((error as TypeError).message).toBe('Expected a Document.');
     }
   });
 
