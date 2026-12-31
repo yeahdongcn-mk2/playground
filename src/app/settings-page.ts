@@ -5,6 +5,7 @@ import {
   type LocalDataResetResult,
 } from '../share/local-data-reset';
 import type { Settings } from '../share/settings';
+import { bindEscapeClose, focusIfConnected } from './page-modal';
 import {
   announceStatus,
   buttonMarkup,
@@ -276,7 +277,7 @@ export function renderSettingsPage(
       return;
     }
     setResetOpen(false);
-    resetButton.focus();
+    focusIfConnected(resetButton, false);
   };
 
   const openReset = (): void => {
@@ -304,22 +305,19 @@ export function renderSettingsPage(
       closeReset();
     } else {
       resetYes.disabled = false;
-      resetYes.focus();
+      focusIfConnected(resetYes, false);
       announceStatus(resetAlert, '清空失败，请重试');
-    }
-  };
-
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (!disposed && !resetConfirm.hidden && event.key === 'Escape') {
-      event.preventDefault();
-      closeReset();
     }
   };
 
   resetButton.addEventListener('click', openReset);
   resetCancel.addEventListener('click', closeReset);
   resetYes.addEventListener('click', confirmReset);
-  doc.addEventListener('keydown', onKeydown);
+  const unbindEscape = bindEscapeClose({
+    document: doc,
+    isOpen: () => !disposed && !resetConfirm.hidden,
+    onClose: closeReset,
+  });
 
   const unsubscribe = settings.subscribe(syncControls);
   syncControls();
@@ -333,7 +331,7 @@ export function renderSettingsPage(
         return;
       }
       disposed = true;
-      doc.removeEventListener('keydown', onKeydown);
+      unbindEscape();
       unsubscribe();
     },
   };
