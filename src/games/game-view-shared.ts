@@ -19,7 +19,6 @@ import type { GamepadEvent, GamepadRuntime } from '../core/gamepad';
 import {
   hasRecordedAchievementProgress,
   readAchievementProgressSnapshot,
-  type AchievementProgress,
 } from '../share/achievements';
 import {
   readBestScore,
@@ -257,19 +256,6 @@ export const gamePageShellHtml = ({
   }>${headingHtml}${contentHtml}</section>`;
 
 /**
- * Read one achievement snapshot, or `null` when the read fails.
- *
- * The shared snapshot reader reports a failed backing-store read as
- * `status: 'failed'` with a `null` progress value, so a failed read hides the
- * settlement feedback while the existing save, challenge and best-score paths
- * still proceed.
- */
-const readAchievementSnapshot = (
-  storage: GameServices['storage'],
-): AchievementProgress | null =>
-  readAchievementProgressSnapshot(storage).progress;
-
-/**
  * Shared settlement action lifecycle for one mounted game view:
  * `[ensure, clear]`.
  *
@@ -326,8 +312,12 @@ type SettlementActionSlot =
   | 'achievement'
   | 'challenge';
 
-const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] =
-  Object.freeze(['save', 'extra', 'achievement', 'challenge']);
+const DEFAULT_SETTLEMENT_ACTION_ORDER: readonly SettlementActionSlot[] = [
+  'save',
+  'extra',
+  'achievement',
+  'challenge',
+];
 
 /**
  * Optional settlement customization:
@@ -440,9 +430,11 @@ export const createSettlementActions = <TState>(
     };
     // A non-terminal settlement (for example a cleared level) writes nothing:
     // no report history, daily check-in, extra actions or achievement snapshot
-    // reads, only the save and challenge actions built below.
+    // reads, only the save and challenge actions built below. The shared
+    // snapshot reader reports a failed read as `status: 'failed'` with a
+    // `null` progress value, so a failed read only hides achievement feedback.
     const achievementBefore = terminal
-      ? readAchievementSnapshot(storage)
+      ? readAchievementProgressSnapshot(storage).progress
       : null;
     let saved = false;
     if (createSaveAction) {
@@ -477,7 +469,7 @@ export const createSettlementActions = <TState>(
       }
       const achievementAfter =
         achievementBefore || !options.skipAfterFailedRead
-          ? readAchievementSnapshot(storage)
+          ? readAchievementProgressSnapshot(storage).progress
           : null;
       if (
         achievementBefore &&
@@ -504,11 +496,10 @@ export const createSettlementActions = <TState>(
         friendCard,
       }).element,
     );
-    const order = new Set([
+    for (const slot of new Set([
       ...(options.actionOrder ?? []),
       ...DEFAULT_SETTLEMENT_ACTION_ORDER,
-    ]);
-    for (const slot of order) {
+    ])) {
       overlayActions.append(...slots[slot]);
     }
     mounted = true;
@@ -590,7 +581,7 @@ export const createBestScoreTracker = (
     reread?: boolean,
   ): void => {
     tier = difficulty;
-    runToken += 1;
+    runToken++;
     if (reread) {
       best = readBestScore(storage, gameId, tier);
     }
@@ -606,8 +597,10 @@ export const createBestScoreTracker = (
     // its own best, and the HUD / settlement must then follow the stored
     // value instead of keeping a stale in-memory best and new-record flag.
     const storedBest = readBestScore(storage, gameId, difficulty);
-    const standingBest = storedBest > best ? storedBest : best;
-    if (score > standingBest) {
+    if (storedBest > best) {
+      best = storedBest;
+    }
+    if (score > best) {
       // The HUD, settlement copy and new-record check always follow the
       // in-memory best immediately, even while the asynchronous write is
       // pending or storage is unavailable (private mode, quota).
@@ -663,7 +656,6 @@ export const createBestScoreTracker = (
         () => settle(false),
       );
     } else {
-      best = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
       // itself, including while that asynchronous write is still pending; a
       // higher stored record, or an equal one after this run's write failed,
@@ -786,19 +778,19 @@ export const createGamepadView = (
   const owners: Record<string, number | undefined> = {};
 
   const syncHint = (connected: boolean): void => {
-    if (!hintText || !connected) {
+    if (hintText && connected) {
+      if (!hintElement) {
+        const hint = document.createElement(hintTag);
+        hint.className = hintClassName;
+        hint.dataset.testid = 'gamepad-hint';
+        hint.textContent = hintText;
+        hintElement = hint;
+      }
+      hintAnchor[hintPlacement](hintElement);
+    } else {
       hintElement?.remove();
       hintElement = null;
-      return;
     }
-    if (!hintElement) {
-      const hint = document.createElement(hintTag);
-      hint.className = hintClassName;
-      hint.dataset.testid = 'gamepad-hint';
-      hint.textContent = hintText;
-      hintElement = hint;
-    }
-    hintAnchor[hintPlacement](hintElement);
   };
 
   const handleEvent = (event: GamepadEvent): void => {
@@ -815,8 +807,8 @@ export const createGamepadView = (
       // changed the first connected index before the edge.
       if (owner === index) {
         owners[action] = -1;
-        if (phases.includes('release')) {
-          onAction(action, index, 'release');
+        if (phases.includes(phase)) {
+          onAction(action, index, phase);
         }
       }
       return;
