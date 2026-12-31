@@ -31,7 +31,7 @@ import {
   type SaveFileErrorCode,
   type SaveFileStorage,
 } from '../share/save-file';
-import { failure } from './page-shared';
+import { failure, localDateTimeParts } from './page-shared';
 
 /** MIME type of the downloaded save file. */
 export const SAVE_EXPORT_MIME = 'application/json';
@@ -93,11 +93,6 @@ export interface SaveExportOptions {
   readonly revokeObjectURL?: ((url: string) => void) | null;
 }
 
-/** Two-digit decimal, so month/day/hour/minute/second always pad. */
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
 /**
  * Build the local-time download name for one export timestamp.
  *
@@ -119,10 +114,9 @@ export function saveFileName(exportedAt: number): string {
     throw new RangeError('exportedAt is outside the representable date range.');
   }
 
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const stamp =
-    `${year}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}` +
-    `-${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}`;
+  const { year, month, day, hours, minutes, seconds } =
+    localDateTimeParts(date);
+  const stamp = `${year}${month}${day}-${hours}${minutes}${seconds}`;
   return `${SAVE_FILE_FORMAT}-${stamp}.json`;
 }
 

@@ -40,7 +40,12 @@ import {
 import {
   actionsMarkup,
   buttonMarkup,
-  liveRegionMarkup,
+  cardMarkup,
+  elementFromMarkup,
+  FRAMEWORK_DOC_URL,
+  loadingStatusMarkup,
+  noticeMarkup,
+  REPO_URL,
 } from './page-shared';
 import { PlayHistory } from './play-history';
 import type { PwaUpdateController } from './pwa-update';
@@ -52,8 +57,6 @@ import {
 } from './pwa-update-prompt';
 import { gameHref, parseRoute, settingsHref } from './router';
 
-const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
-const FRAMEWORK_DOC_URL = `${REPO_URL}/blob/main/docs/framework.md`;
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const SOUND_ICON = `
@@ -595,7 +598,7 @@ export class App {
 
     if (route.kind === 'online') {
       this.view.className = 'view view--game';
-      this.view.innerHTML = renderLoadingStatus('正在加载「联机扫雷」…');
+      this.view.innerHTML = loadingStatusMarkup('正在加载「联机扫雷」…');
       document.title = '联机扫雷 · Playground Arcade';
 
       const controller = new AbortController();
@@ -719,7 +722,7 @@ export class App {
 
     const mountPoint = document.createElement('div');
     mountPoint.className = 'game-mount';
-    mountPoint.innerHTML = renderLoadingStatus(`正在加载「${game.meta.title}」…`);
+    mountPoint.innerHTML = loadingStatusMarkup(`正在加载「${game.meta.title}」…`);
     // Keep notices outside the game mount: the game replaces its own
     // container's contents, so a notice inside it would disappear on mount.
     this.view.replaceChildren(...notices, mountPoint);
@@ -780,9 +783,12 @@ export class App {
     this.view.removeAttribute('aria-busy');
     this.view.className = 'view view--game';
     this.view.replaceChildren();
-    const section = document.createElement('section');
-    section.className = 'route-error';
-    section.innerHTML = `
+    const section = elementFromMarkup(
+      document,
+      cardMarkup({
+        tag: 'section',
+        className: 'route-error',
+        content: `
       <p class="panel-kicker">ROUTE ERROR</p>
       <h1>${escapeHtml(title)}</h1>
       <p>${escapeHtml(message)}</p>
@@ -804,7 +810,10 @@ export class App {
         ],
       })}
       <p class="route-error-hint">可用入口：<a href="${gameHref('blank')}">#/games/blank</a></p>
-    `;
+    `,
+      }),
+      '路由错误模板为空',
+    );
     this.view.append(section);
     document.title = `${title} · Playground Arcade`;
 
@@ -851,7 +860,7 @@ export class App {
     this.root.dataset.route = route.id;
     this.view.className = route.viewClass;
     this.view.setAttribute('aria-busy', 'true');
-    this.view.innerHTML = renderLoadingStatus(route.loading);
+    this.view.innerHTML = loadingStatusMarkup(route.loading);
     hooks.beforeLoad?.();
 
     let pageModule: M | null;
@@ -1074,34 +1083,22 @@ function renderGhostNotice(reason: GhostRouteInvalidReason): HTMLElement {
   );
 }
 
-/** Build one polite route notice region and fill it with escaped markup. */
+/** Build one polite route notice element from the shared notice markup. */
 function createRouteNotice(
   testId: string,
   title: string,
   detail: string,
 ): HTMLElement {
-  const template = document.createElement('template');
-  template.innerHTML = liveRegionMarkup({
-    role: 'status',
-    className: 'challenge-notice',
-    testId,
-  });
-  const notice = template.content.firstElementChild;
-  if (notice === null) {
-    throw new Error('live region markup did not render a notice element');
-  }
-  notice.innerHTML = `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail)}</span>`;
-  return notice as HTMLElement;
-}
-
-/** One Chinese status region shared by the game, report, records, ghost wall, daily, achievements, about and settings loading states. */
-function renderLoadingStatus(message: string): string {
-  return `
-    <div class="route-loading" role="status">
-      <span class="spinner" aria-hidden="true"></span>
-      <p>${escapeHtml(message)}</p>
-    </div>
-  `;
+  return elementFromMarkup(
+    document,
+    noticeMarkup({
+      title,
+      detail,
+      className: 'challenge-notice',
+      testId,
+    }),
+    'live region markup did not render a notice element',
+  );
 }
 
 function prefersReducedMotion(): boolean {

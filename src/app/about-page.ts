@@ -23,18 +23,14 @@ import { escapeHtml } from '../core/dom';
 import {
   buttonMarkup,
   cardMarkup,
+  elementFromMarkup,
+  FRAMEWORK_DOC_URL,
   requireDocument,
 } from './page-shared';
 import './about-page.css';
 
 /** Page heading; the shell appends its own `· Playground Arcade` suffix. */
 export const ABOUT_PAGE_TITLE = '这个街机厅是怎么造的';
-
-/** Public repository the framework guide and the code live in. */
-const GITHUB_URL = 'https://github.com/yeahdongcn-mk2/playground';
-
-/** Authoritative framework guide linked from the quick start. */
-const FRAMEWORK_DOC_URL = `${GITHUB_URL}/blob/main/docs/framework.md`;
 
 /**
  * The six things the shared framework provides.
@@ -147,11 +143,14 @@ function nextGamePlaceholderMarkup(): string {
  */
 export function renderAboutPage(): RenderedAboutPage {
   const doc = requireDocument(undefined, '关于页');
-  const section = doc.createElement('section');
-  section.className = 'about-page';
-  section.setAttribute('data-testid', 'about-page');
-  section.setAttribute('aria-labelledby', 'about-title');
-  section.innerHTML = `
+  const section = elementFromMarkup(
+    doc,
+    cardMarkup({
+      tag: 'section',
+      className: 'about-page',
+      testId: 'about-page',
+      ariaLabelledBy: 'about-title',
+      content: `
     <header class="about-page__header">
       <p class="panel-kicker">ABOUT · 关于</p>
       <h1 id="about-title">${escapeHtml(ABOUT_PAGE_TITLE)}</h1>
@@ -223,7 +222,10 @@ npm run build</code></pre>
         testId: 'about-home',
       })}
     </footer>
-  `;
+  `,
+    }),
+    '关于页页面模板为空',
+  );
 
   return { element: section, title: ABOUT_PAGE_TITLE };
 }

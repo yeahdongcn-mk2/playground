@@ -30,6 +30,12 @@ import { formatNumber as sharedFormatNumber } from '../share/format';
 /** Format one card number with the shared deterministic formatter. */
 export const formatNumber = sharedFormatNumber;
 
+/** Public repository URL shared by the shell, lobby and about page. */
+export const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
+
+/** Authoritative framework guide URL shared by the shell and about page. */
+export const FRAMEWORK_DOC_URL = `${REPO_URL}/blob/main/docs/framework.md`;
+
 /** Construct one failed result with the shared validation contract. */
 export const failure = sharedFailure;
 
@@ -541,6 +547,48 @@ export function sortedEntries<T extends RenderableEntry = RenderableEntry>(
  * Formatting
  * ------------------------------------------------------------------------ */
 
+/** Zero-padded local calendar and clock fields for one valid instant. */
+export interface LocalDateTimeParts {
+  /** Four-digit local year. */
+  readonly year: string;
+  /** Two-digit month, `01` to `12`. */
+  readonly month: string;
+  /** Two-digit day of month. */
+  readonly day: string;
+  /** Two-digit local hour, `00` to `23`. */
+  readonly hours: string;
+  /** Two-digit local minute. */
+  readonly minutes: string;
+  /** Two-digit local second. */
+  readonly seconds: string;
+}
+
+function padLocalField(value: number, width = 2): string {
+  return String(value).padStart(width, '0');
+}
+
+/**
+ * Read the local calendar and clock fields of one valid {@link Date}.
+ *
+ * Every field is zero-padded to its fixed width so callers can assemble their
+ * own stable local timestamp without repeating the padding rules. An invalid
+ * `Date` throws a `TypeError`; callers that need page-specific fallbacks or
+ * diagnostics validate the instant before calling.
+ */
+export function localDateTimeParts(date: Date): LocalDateTimeParts {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new TypeError('Expected a valid Date.');
+  }
+  return {
+    year: padLocalField(date.getFullYear(), 4),
+    month: padLocalField(date.getMonth() + 1),
+    day: padLocalField(date.getDate()),
+    hours: padLocalField(date.getHours()),
+    minutes: padLocalField(date.getMinutes()),
+    seconds: padLocalField(date.getSeconds()),
+  };
+}
+
 const RESULT_LABELS = Object.freeze({
   won: '胜利',
   lost: '失败',
@@ -654,9 +702,11 @@ interface LiveRegionMarkupOptions {
   readonly id?: string;
   readonly testId?: string;
   readonly live?: 'polite' | 'assertive' | 'off';
+  /** Already-safe inner markup; omitted values keep an empty region. */
+  readonly content?: string;
 }
 
-/** Build one empty `role="status"` or `role="alert"` live region. */
+/** Build one `role="status"` or `role="alert"` live region. */
 export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
   assertOptions(options);
   const role = oneOf(options.role, ['status', 'alert'] as const);
@@ -667,7 +717,55 @@ export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
     options.live === undefined
       ? undefined
       : oneOf(options.live, ['polite', 'assertive', 'off'] as const);
-  return `<p${attr('class', className)}${attr('id', id)}${attr('data-testid', testId)} role="${role}"${attr('aria-live', live)}></p>`;
+  const content = optionalString(options.content) ?? '';
+  return `<p${attr('class', className)}${attr('id', id)}${attr('data-testid', testId)} role="${role}"${attr('aria-live', live)}>${content}</p>`;
+}
+
+/** Options for {@link noticeMarkup}. */
+interface NoticeMarkupOptions {
+  readonly title: string;
+  readonly detail: string;
+  readonly className?: string;
+  readonly testId?: string;
+  readonly role?: LiveRegionRole;
+}
+
+/**
+ * Build one notice live region with an escaped title and detail.
+ *
+ * The visible copy stays at the call site; this helper owns only the shared
+ * `strong` / `span` structure so every route notice keeps the same markup and
+ * escaping. The role defaults to `status`.
+ */
+export function noticeMarkup(options: NoticeMarkupOptions): string {
+  assertOptions(options);
+  const title = requireString(options.title);
+  const detail = requireString(options.detail);
+  const className = optionalString(options.className, true);
+  const testId = optionalString(options.testId, true);
+  const role = oneOf(options.role ?? 'status', ['status', 'alert'] as const);
+  return liveRegionMarkup({
+    role,
+    className,
+    testId,
+    content: `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail)}</span>`,
+  });
+}
+
+/**
+ * Build the shared loading status placeholder for one lazy route.
+ *
+ * The message is escaped; the spinner is decorative and hidden from assistive
+ * technology. Callers own the route-specific loading copy.
+ */
+export function loadingStatusMarkup(message: string): string {
+  const text = requireString(message);
+  return `
+    <div class="route-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>${escapeHtml(text)}</p>
+    </div>
+  `;
 }
 
 function requireRegion(region: unknown): Element | null {

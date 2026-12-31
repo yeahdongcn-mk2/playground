@@ -208,8 +208,13 @@ describe('about page', () => {
     expect(now).toHaveBeenCalled();
   });
 
-  it('reuses the shared document, card and button helpers', () => {
-    for (const helper of ['requireDocument', 'cardMarkup', 'buttonMarkup']) {
+  it('reuses the shared document, card, button and template helpers', () => {
+    for (const helper of [
+      'requireDocument',
+      'cardMarkup',
+      'buttonMarkup',
+      'elementFromMarkup',
+    ]) {
       expect(
         PAGE_SOURCE,
         `about-page should import shared ${helper}`,
@@ -234,6 +239,13 @@ describe('about page', () => {
     expect(PAGE_SOURCE).not.toMatch(/\btypeof\s+document\b/);
     expect(PAGE_SOURCE).not.toMatch(/<article\b/);
     expect(PAGE_SOURCE).not.toMatch(/<a\s+class="button\b/);
+    // Both external links reuse the shared URL constants instead of keeping
+    // their own copies of the repository or framework-guide URL.
+    expect(PAGE_SOURCE).toMatch(
+      /import\s*\{[^}]*\bFRAMEWORK_DOC_URL\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    expect(PAGE_SOURCE).not.toContain('https://github.com/yeahdongcn-mk2/playground');
+    expect(PAGE_SOURCE).not.toMatch(/\bconst\s+(?:GITHUB_URL|FRAMEWORK_DOC_URL)\b/);
   });
 
   it('fails with the page-specific error when no browser document exists', () => {

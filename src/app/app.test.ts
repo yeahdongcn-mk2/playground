@@ -5574,7 +5574,7 @@ describe('App challenge notice wrapping contract', () => {
 describe('App shared page helpers', () => {
   const APP_SOURCE = readFileSync(join(TEST_DIR, 'app.ts'), 'utf8');
 
-  it('imports and calls the shared action, button and live-region helpers', () => {
+  it('imports and calls the shared links, notice, loading, card and action helpers', () => {
     const importClause = /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/.exec(
       APP_SOURCE,
     );
@@ -5587,7 +5587,12 @@ describe('App shared page helpers', () => {
     for (const [helper, callSite] of [
       ['actionsMarkup', /\bactionsMarkup\s*\(/],
       ['buttonMarkup', /\bbuttonMarkup\s*\(/],
-      ['liveRegionMarkup', /\bliveRegionMarkup\s*\(/],
+      ['cardMarkup', /\bcardMarkup\s*\(/],
+      ['elementFromMarkup', /\belementFromMarkup\s*\(/],
+      ['FRAMEWORK_DOC_URL', /\$\{FRAMEWORK_DOC_URL\}/],
+      ['loadingStatusMarkup', /\bloadingStatusMarkup\s*\(/],
+      ['noticeMarkup', /\bnoticeMarkup\s*\(/],
+      ['REPO_URL', /\$\{REPO_URL\}/],
     ] as const) {
       expect(helpers, `app.ts must import ${helper}`).toContain(helper);
       expect(
@@ -5604,8 +5609,12 @@ describe('App shared page helpers', () => {
 
     // The duplicated local route markup, notices and loading placeholders are
     // gone; restoring any of them would bypass the shared helpers above.
+    expect(APP_SOURCE).not.toContain('https://github.com/yeahdongcn-mk2/playground');
+    expect(APP_SOURCE).not.toMatch(/\bconst\s+(?:REPO_URL|FRAMEWORK_DOC_URL)\b/);
     expect(APP_SOURCE).not.toContain("notice.className = 'challenge-notice'");
     expect(APP_SOURCE).not.toContain("notice.setAttribute('role', 'status')");
+    expect(APP_SOURCE).not.toContain("document.createElement('template')");
+    expect(APP_SOURCE).not.toContain('function renderLoadingStatus');
     expect(APP_SOURCE).not.toContain(
       '<a class="button button--primary" href="#/">返回大厅</a>',
     );
