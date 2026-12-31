@@ -25,6 +25,7 @@ import {
   REPORT_CARD_WIDTH,
   type ReportCard,
 } from '../../src/share/report-card';
+import { importsFrom } from './import-helpers';
 
 const NAMESPACE = 'test:v1';
 const STORAGE_KEY = `${NAMESPACE}:${DAILY_RECORD_STORAGE_KEY}`;
@@ -539,26 +540,6 @@ describe('daily page played state', () => {
   });
 });
 
-/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
-function sharedPageImports(source: string): string[] {
-  const names: string[] = [];
-  for (const match of source.matchAll(
-    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
-  )) {
-    for (const entry of match[1]?.split(',') ?? []) {
-      const name = entry
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-        ?.trim();
-      if (name !== undefined && name.length > 0) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
-}
-
 describe('daily page source constraints', () => {
   const source = readFileSync(join(REPO_ROOT, 'src/app/daily-page.ts'), 'utf8');
   const css = readFileSync(join(REPO_ROOT, 'src/app/daily-page.css'), 'utf8');
@@ -582,7 +563,11 @@ describe('daily page source constraints', () => {
   });
 
   it('reuses the shared page helpers instead of keeping local copies', () => {
-    const imports = sharedPageImports(source);
+    const imports = importsFrom(source, './page-shared');
+    expect(
+      imports,
+      'daily-page should import shared page helpers from ./page-shared',
+    ).not.toHaveLength(0);
     for (const helper of [
       'requireDocument',
       'reportNumberParts',
