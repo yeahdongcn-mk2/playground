@@ -14,32 +14,12 @@ import {
 } from '../../src/games/seeded-rng';
 import { failure, messageFailure } from '../../src/share/failure';
 import { formatNumber } from '../../src/share/format';
+import { importsFrom } from './import-helpers';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function read(path: string): string {
   return readFileSync(join(ROOT, path), 'utf8');
-}
-
-/** Named bindings imported from one module specifier, ignoring `type` and aliases. */
-function importsFrom(source: string, specifier: string): string[] {
-  const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const names: string[] = [];
-  for (const match of source.matchAll(
-    new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'${escaped}'`, 'g'),
-  )) {
-    for (const entry of match[1]?.split(',') ?? []) {
-      const name = entry
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-        ?.trim();
-      if (name !== undefined && name.length > 0) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
 }
 
 describe('shared validation helpers', () => {
