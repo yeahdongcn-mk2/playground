@@ -79,55 +79,29 @@ export const blurActiveElement = (): void => {
 export const queryAll = <T extends Element>(
   root: ParentNode,
   selector: string,
-): T[] => Array.from(root.querySelectorAll<T>(selector));
+): T[] => [...root.querySelectorAll<T>(selector)];
 
 /**
  * Parse the debug query string after the hash route, falling back to the page
  * search query when the hash carries no `?` query. Shared by every game view
  * so one query parser stays in the lazy view runtime chunk.
  */
-export const debugParams = (): URLSearchParams => {
-  const { hash, search } = location;
-  const index = hash.indexOf('?');
-  return new URLSearchParams(index < 0 ? search : hash.slice(index + 1));
-};
+export const debugParams = (): URLSearchParams =>
+  new URLSearchParams(
+    location.hash.match(/\?(.*)/)?.[1] ?? location.search,
+  );
 
 /** True on the Vite dev server, or in a build opened with `?debug=1`. */
 export const debugEnabled = (): boolean =>
   import.meta.env.DEV ||
   new URLSearchParams(location.hash.split('?')[1]).has('debug');
 
-/**
- * The parsed debug query, or `null` outside debug mode.
- *
- * Views that need one or more query parameters can gate and parse in one call
- * instead of repeating `debugEnabled() ? debugParams() : ...` at each seam.
- * Outside debug mode it returns `null`. In debug mode — always true on the dev
- * server — it returns {@link debugParams} even without a `debug` flag or hash
- * query, so callers still check for the parameters they need. The parsed query
- * keeps the {@link debugParams} hash-then-search precedence.
- */
-export const debugQuery = (): URLSearchParams | null =>
-  debugEnabled() ? debugParams() : null;
-
 /** Fresh non-deterministic opening seed, used when no seed is injected. */
 export const nextSeed = (): number =>
   (Date.now() ^ (Math.random() * 0xffff_ffff)) >>> 0;
 
-/**
- * Typed view of the shared `window.__playground` test seam.
- *
- * Every game view installs one API object under this property and removes it
- * when the mount is destroyed. The property name is shared across games, so
- * this one generic cast replaces the per-view `DebugWindow` interfaces and
- * conflicting global `Window` declarations. The returned object is the live
- * window: assigning `api.__playground` exposes it to tests, and deleting the
- * property removes only this seam.
- */
+/** Typed view of the shared `window.__playground` test seam. */
 type DebugWindow<TApi> = { __playground?: TApi };
-
-export const debugWindow = <TApi>(): DebugWindow<TApi> =>
-  window as unknown as DebugWindow<TApi>;
 
 /**
  * Install one view's debug API on the shared `window.__playground` seam and
@@ -167,12 +141,13 @@ export const resolveDebugInt = (
   raw: string | null | undefined,
   min: number,
   max: number,
-): number | undefined => {
-  const value = Number(raw);
-  return raw?.trim() && value % 1 === 0 && value >= min && value <= max
-    ? value
+): number | undefined =>
+  raw?.trim() &&
+  +raw! % 1 === 0 &&
+  +raw! >= min &&
+  +raw! <= max
+    ? +raw!
     : undefined;
-};
 
 /** Resolve a debug `seed` parameter to a uint32, or `undefined` when absent. */
 export const resolveDebugSeed = (
@@ -208,4 +183,4 @@ export const resolveDebugSeedOrDefault = (
   raw: string | null | undefined,
   fallback: number,
 ): number =>
-  raw?.trim() && Number.isFinite(Number(raw)) ? Number(raw) : fallback;
+  raw?.trim() && isFinite(+raw!) ? +raw! : fallback;

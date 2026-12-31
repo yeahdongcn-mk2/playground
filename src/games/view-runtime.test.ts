@@ -6,8 +6,6 @@ import {
   createMountSignal,
   debugEnabled,
   debugParams,
-  debugQuery,
-  debugWindow,
   installDebugApi,
   nextSeed,
   queryAll,
@@ -181,6 +179,21 @@ describe('debugParams', () => {
     expect(fallback.has('debug')).toBe(true);
     expect(fallback.get('seed')).toBe('page');
   });
+
+  it('keeps a ? inside the hash query value and treats an empty hash query as authoritative', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?seed=page#/games/2048?seed=1&note=a?b',
+    );
+    const params = debugParams();
+    expect(params.get('seed')).toBe('1');
+    expect(params.get('note')).toBe('a?b');
+
+    window.history.replaceState(null, '', '/?seed=page#/games/2048?');
+    const emptyHashQuery = debugParams();
+    expect(emptyHashQuery.get('seed')).toBeNull();
+  });
 });
 
 describe('debugEnabled', () => {
@@ -217,34 +230,6 @@ describe('debugEnabled', () => {
       window.history.replaceState(null, '', url);
       expect(debugEnabled(), url).toBe(expected);
     }
-  });
-});
-
-describe('debugQuery', () => {
-  it('returns null while debug mode is off and the parsed query while on', () => {
-    vi.stubEnv('DEV', false);
-    window.history.replaceState(null, '', '/?seed=page#/games/2048');
-    expect(debugQuery()).toBeNull();
-
-    window.history.replaceState(
-      null,
-      '',
-      '/?seed=page#/games/2048?debug=1&seed=hash',
-    );
-    expect(debugQuery()?.get('seed')).toBe('hash');
-    expect(debugQuery()?.has('debug')).toBe(true);
-
-    vi.stubEnv('DEV', true);
-    window.history.replaceState(null, '', '/#/games/2048');
-    expect(debugQuery()).toEqual(new URLSearchParams());
-    window.history.replaceState(null, '', '/#/games/2048?seed=dev');
-    expect(debugQuery()?.get('seed')).toBe('dev');
-  });
-
-  it('keeps the page-search fallback while debug mode is on', () => {
-    vi.stubEnv('DEV', true);
-    window.history.replaceState(null, '', '/?seed=page#/games/2048');
-    expect(debugQuery()?.get('seed')).toBe('page');
   });
 });
 
@@ -369,30 +354,6 @@ describe('resolveOpeningSeed', () => {
     expect(resolveOpeningSeed(undefined, undefined)).toBe(
       Math.floor(0.25 * 0xffff_ffff) >>> 0,
     );
-  });
-});
-
-describe('debugWindow', () => {
-  it('returns the live window and exposes, reads and removes the shared seam', () => {
-    interface TestDebugApi {
-      readonly gameId: 'test';
-      readonly getState: () => number;
-    }
-    const api = debugWindow<TestDebugApi>();
-    expect(api as unknown).toBe(window);
-    expect(api.__playground).toBeUndefined();
-
-    const seam: TestDebugApi = { gameId: 'test', getState: () => 1 };
-    api.__playground = seam;
-    expect(
-      (window as unknown as { __playground?: TestDebugApi }).__playground,
-    ).toBe(seam);
-
-    delete api.__playground;
-    expect(api.__playground).toBeUndefined();
-    expect(
-      (window as unknown as { __playground?: TestDebugApi }).__playground,
-    ).toBeUndefined();
   });
 });
 

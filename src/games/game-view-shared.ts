@@ -70,12 +70,13 @@ type SettlementGameId = ChallengeGameId & DailyGameId;
 export const syncDifficultySelector = (
   root: ParentNode,
   difficulty: string | null,
-  selector = '[data-testid="difficulty-selector"]',
+  selector = '[data-testid=difficulty-selector]',
 ): void => {
   for (const button of root.querySelectorAll<HTMLButtonElement>(
     selector + ' [data-difficulty]',
   )) {
-    button.ariaPressed = `${button.dataset.difficulty === difficulty}`;
+    button.ariaPressed = (button.dataset.difficulty ===
+      difficulty) as unknown as string;
   }
 };
 
@@ -132,17 +133,17 @@ export const gameHeadingHtml = ({
   englishTitle,
   stats = [],
   trailingHtml = '',
-}: GameHeadingOptions): string => {
-  const hud = stats.length
-    ? `<dl class="${prefix}-hud" aria-label=游戏数据>${stats
-        .map(
-          (stat) =>
-            `<div class="${prefix}-stat"><dt>${stat.label}<dd data-testid="${stat.testId}">${stat.value}</div>`,
-        )
-        .join('')}</dl>`
-    : '';
-  return `<div class=game-heading><a class=back-link href=#/><span aria-hidden=true>←</span> 返回大厅</a><div class=game-heading-copy><p class=eyebrow><span class=status-dot aria-hidden=true></span> ${eyebrow}<h1>${title} <span>${englishTitle}</span></h1></div>${hud}${trailingHtml}</div>`;
-}
+}: GameHeadingOptions): string =>
+  `<div class=game-heading><a class=back-link href=#/><span aria-hidden=true>←</span> 返回大厅</a><div class=game-heading-copy><p class=eyebrow><span class=status-dot aria-hidden=true></span> ${eyebrow}<h1>${title} <span>${englishTitle}</span></h1></div>${
+    stats.length
+      ? `<dl class="${prefix}-hud" aria-label=游戏数据>${stats
+          .map(
+            (stat) =>
+              `<div class=${prefix}-stat><dt>${stat.label}<dd data-testid=${stat.testId}>${stat.value}</div>`,
+          )
+          .join('')}</dl>`
+      : ''
+  }${trailingHtml}</div>`;
 
 /** Options for {@link panelCardHtml}; `body` is trusted static markup. */
 interface PanelCardOptions {
@@ -251,8 +252,8 @@ export const gamePageShellHtml = ({
   headingHtml,
   contentHtml,
 }: GamePageShellOptions): string =>
-  `<section class="${className}" data-testid="${testId}"${
-    status ? ` data-status="${status}"` : ''
+  `<section class=${className} data-testid=${testId}${
+    status ? ` data-status=${status}` : ''
   }>${headingHtml}${contentHtml}</section>`;
 
 /**
@@ -384,7 +385,7 @@ export const createSettlementActions = <TState>(
 ): SettlementActions<TState> => {
   const { createSaveAction, createExtraActions } = options;
   const slots = {} as Record<SettlementActionSlot, HTMLElement[]>;
-  let mounted = false;
+  let mounted: boolean | undefined;
 
   const clear = (): void => {
     for (const slot of DEFAULT_SETTLEMENT_ACTION_ORDER) {
@@ -433,10 +434,9 @@ export const createSettlementActions = <TState>(
     // reads, only the save and challenge actions built below. The shared
     // snapshot reader reports a failed read as `status: 'failed'` with a
     // `null` progress value, so a failed read only hides achievement feedback.
-    const achievementBefore = terminal
-      ? readAchievementProgressSnapshot(storage).progress
-      : null;
-    let saved = false;
+    const achievementBefore =
+      terminal && readAchievementProgressSnapshot(storage).progress;
+    let saved: boolean | undefined;
     if (createSaveAction) {
       try {
         addAction('save', createSaveAction(context));
@@ -446,7 +446,7 @@ export const createSettlementActions = <TState>(
       }
     }
     if (!saved) {
-      slots.save.push(createReportSaveAction(summary, { announcer }).element);
+      addAction('save', createReportSaveAction(summary, { announcer }).element);
     }
     if (terminal) {
       // Record the history before building the optional challenge action, so a
@@ -468,16 +468,16 @@ export const createSettlementActions = <TState>(
         }
       }
       const achievementAfter =
-        achievementBefore || !options.skipAfterFailedRead
-          ? readAchievementProgressSnapshot(storage).progress
-          : null;
+        (achievementBefore || !options.skipAfterFailedRead) &&
+        readAchievementProgressSnapshot(storage).progress;
       if (
         achievementBefore &&
         achievementAfter &&
         hasRecordedAchievementProgress(achievementAfter)
       ) {
         try {
-          slots.achievement.push(
+          addAction(
+            'achievement',
             createAchievementSettlement(achievementBefore, achievementAfter, {
               compact: options.compactAchievement,
             }),
@@ -487,7 +487,8 @@ export const createSettlementActions = <TState>(
         }
       }
     }
-    slots.challenge.push(
+    addAction(
+      'challenge',
       createChallengeSettlement({
         gameId,
         seed,
@@ -497,7 +498,7 @@ export const createSettlementActions = <TState>(
       }).element,
     );
     for (const slot of new Set([
-      ...(options.actionOrder ?? []),
+      ...(options.actionOrder ?? DEFAULT_SETTLEMENT_ACTION_ORDER),
       ...DEFAULT_SETTLEMENT_ACTION_ORDER,
     ])) {
       overlayActions.append(...slots[slot]);
@@ -533,13 +534,6 @@ type BestScoreTracker = readonly [
   destroy: () => void,
 ];
 
-interface PendingBestWrite {
-  readonly s: number;
-  readonly d: BestScoreDifficulty;
-  /** Token of the latest round that requested or coalesced into this write. */
-  t: number;
-}
-
 /**
  * Create the best-score tracker for one mounted view.
  *
@@ -564,17 +558,10 @@ export const createBestScoreTracker = (
   let runStartBest = best;
   let runRaisedBest = false;
   let runRecordedBest = 0;
-  let runToken = 0;
+  let runToken = 1;
   let destroyed: boolean | undefined;
-  let pendingBestWrites: PendingBestWrite[] = [];
-
-  const pendingBestWrite = (
-    score: number,
-    difficulty: BestScoreDifficulty,
-  ): PendingBestWrite | undefined =>
-    pendingBestWrites.find(
-      (write) => write.d === difficulty && write.s === score,
-    );
+  /** Maps `difficulty:score` to the round token of its in-flight write. */
+  const pendingBestWrites: Record<string, number> = {};
 
   const beginRound = (
     difficulty: BestScoreDifficulty,
@@ -600,6 +587,7 @@ export const createBestScoreTracker = (
     if (storedBest > best) {
       best = storedBest;
     }
+    const key = difficulty + ':' + score;
     if (score > best) {
       // The HUD, settlement copy and new-record check always follow the
       // in-memory best immediately, even while the asynchronous write is
@@ -608,29 +596,25 @@ export const createBestScoreTracker = (
       // every sync; the stored value stays authoritative across restarts.
       best = score;
       runRaisedBest = true;
-      const pending = pendingBestWrite(score, difficulty);
+      const pending = pendingBestWrites[key];
       if (pending) {
         // A later round reaching the same tier and score reuses the in-flight
         // write and shares ownership of its result, so it still claims the new
         // record its own score raised instead of reading the old write as an
         // external tie.
-        pending.t = runToken;
+        pendingBestWrites[key] = runToken;
         return;
       }
-      const entry: PendingBestWrite = {
-        s: score,
-        d: difficulty,
-        t: runToken,
-      };
-      pendingBestWrites.push(entry);
+      pendingBestWrites[key] = runToken;
       const settle = (recorded: boolean): void => {
-        pendingBestWrites = pendingBestWrites.filter((write) => write !== entry);
+        const pendingToken = pendingBestWrites[key];
+        delete pendingBestWrites[key];
         if (destroyed || difficulty !== tier) {
           return;
         }
         const stored = readBestScore(storage, gameId, difficulty);
         const stateScore = readScore();
-        const ownsWrite = entry.t === runToken;
+        const ownsWrite = pendingToken === runToken;
         if (ownsWrite && recorded && score > runRecordedBest) {
           runRecordedBest = score;
         }
@@ -664,7 +648,7 @@ export const createBestScoreTracker = (
         storedBest > score ||
         (storedBest === score &&
           runRecordedBest !== score &&
-          pendingBestWrite(score, difficulty)?.t !== runToken)
+          pendingBestWrites[key] !== runToken)
       ) {
         runRaisedBest = false;
       }
@@ -765,7 +749,7 @@ export const createGamepadView = (
   onAction: GamepadViewActionHandler,
   options: GamepadViewOptions = {},
 ): GamepadView => {
-  let hintElement: HTMLElement | null = null;
+  let hintElement: HTMLElement | null | undefined;
   let disposed: boolean | undefined;
   const {
     hintTag = 'p',
@@ -815,7 +799,7 @@ export const createGamepadView = (
     }
     if (
       (phase === 'press' || tap) &&
-      !(first && index !== first()) &&
+      (!first || index === first()) &&
       !(tap && owner === index) &&
       phases.includes('press')
     ) {
@@ -890,13 +874,12 @@ export const connectGamepadView = (
       return subscription(), detach;
     }
     unsubscribe = subscription;
-    let connected = false;
     try {
-      connected = runtime.connectedIndices().length > 0;
+      syncHint(runtime.connectedIndices().length > 0);
     } catch {
       // An unreadable connected list simply shows no hint.
+      syncHint(false);
     }
-    syncHint(connected);
   }
   return detach;
 };
@@ -947,7 +930,7 @@ export const createResumeController = <TState>(
       readRunSave<TState>(storage, gameId, validateState, { mode, daily })
         ?.state) ??
     null;
-  let lastSavedFingerprint: string | null = null;
+  let lastSavedFingerprint = '';
 
   return [
     mode,
@@ -974,7 +957,7 @@ export const createResumeController = <TState>(
       if (mode) {
         clearRunSave(storage, gameId);
       }
-      lastSavedFingerprint = null;
+      lastSavedFingerprint = '';
     },
   ];
 };
