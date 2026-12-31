@@ -15,7 +15,10 @@
  *   scrolling the page.
  *
  * Every helper takes the injected `Document` explicitly, so tests can drive a
- * separate document and no module reaches for the ambient global one.
+ * separate document. Element types are resolved from the injected document's
+ * realm first; when it has no `defaultView` (such as a document created with
+ * `document.implementation.createHTMLDocument()`), `asHtmlElement` falls back
+ * to the host global `HTMLElement` rather than reaching for it by default.
  */
 
 /**

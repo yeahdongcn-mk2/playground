@@ -330,11 +330,13 @@ describe('bindModalKeyboard', () => {
   it('binds Escape-only closers for inline panels', () => {
     let open = true;
     const onClose = vi.fn();
-    bindEscapeClose({
-      document,
-      isOpen: () => open,
-      onClose,
-    });
+    unbinders.push(
+      bindEscapeClose({
+        document,
+        isOpen: () => open,
+        onClose,
+      }),
+    );
 
     const tab = press(document.body, keydown('Tab'));
     expect(tab.defaultPrevented).toBe(false);
