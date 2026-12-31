@@ -48,9 +48,13 @@ const TEST_PATHS = [
   'src/games/achievement-settlement.test.ts',
   'tests/unit/shared-helper-reuse.test.ts',
 ];
+const DOC_PATHS = ['README.md', 'docs/framework.md', 'docs/score-baseline.json'];
 const EVIDENCE_CHANGED_PATHS = [...SOURCE_PATHS, ...TEST_PATHS];
+const BEFORE_PATHS = [...SOURCE_PATHS, ...TEST_PATHS];
+const AFTER_PATHS = [...SOURCE_PATHS, ...TEST_PATHS];
 const PR_CHANGED_FILES = [
   ...EVIDENCE_CHANGED_PATHS,
+  ...DOC_PATHS,
   README_RELATIVE,
   TEST_RELATIVE,
 ];
@@ -143,7 +147,7 @@ describe('evidence/plan-2326 Before / After groups', () => {
 
     const links = parsePrEvidenceLinks(readme);
     expect(links.length).toBeGreaterThanOrEqual(
-      SOURCE_PATHS.length + TEST_PATHS.length,
+      BEFORE_PATHS.length + AFTER_PATHS.length,
     );
     for (const link of links) {
       expect(link.immutable, `mutable evidence link ${link.url}`).toBe(true);
@@ -165,11 +169,11 @@ describe('evidence/plan-2326 Before / After groups', () => {
   it('pins every Before link to the baseline commit and lists the changed files', () => {
     const beforeSection = markdownSection(readme, '## Before');
     const beforeLinks = parsePrEvidenceLinks(beforeSection);
-    expect(beforeLinks.length).toBeGreaterThanOrEqual(SOURCE_PATHS.length);
+    expect(beforeLinks.length).toBeGreaterThanOrEqual(BEFORE_PATHS.length);
     for (const link of beforeLinks) {
       expect(['main', BEFORE_COMMIT]).toContain(link.ref);
     }
-    for (const path of [...SOURCE_PATHS, TEST_PATHS[5]]) {
+    for (const path of BEFORE_PATHS) {
       expect(beforeSection).toContain(
         `${REPOSITORY_BLOB_ROOT}/${BEFORE_COMMIT}/${path}`,
       );
@@ -181,11 +185,11 @@ describe('evidence/plan-2326 Before / After groups', () => {
   it('pins every After link to the change revision and lists the changed files', () => {
     const afterSection = markdownSection(readme, '## After');
     const afterLinks = parsePrEvidenceLinks(afterSection);
-    expect(afterLinks.length).toBeGreaterThanOrEqual(SOURCE_PATHS.length);
+    expect(afterLinks.length).toBeGreaterThanOrEqual(AFTER_PATHS.length);
     for (const link of afterLinks) {
       expect(['main', AFTER_COMMIT]).toContain(link.ref);
     }
-    for (const path of [...SOURCE_PATHS, TEST_PATHS[5]]) {
+    for (const path of AFTER_PATHS) {
       expect(afterSection).toContain(
         `${REPOSITORY_BLOB_ROOT}/${AFTER_COMMIT}/${path}`,
       );
@@ -200,6 +204,9 @@ describe('evidence/plan-2326 Before / After groups', () => {
     }
     for (const path of TEST_PATHS) {
       expect(classifyPrEvidenceChangedFile(path)).toBe('test');
+    }
+    for (const path of DOC_PATHS) {
+      expect(classifyPrEvidenceChangedFile(path)).toBe('other');
     }
     expect(classifyPrEvidenceChangedFile(README_RELATIVE)).toBe('other');
     expect(classifyPrEvidenceChangedFile(TEST_RELATIVE)).toBe('test');
@@ -226,17 +233,13 @@ describe('evidence/plan-2326 Before / After groups', () => {
     if (!pinnedCommitsAvailable) {
       return;
     }
-    for (const path of SOURCE_PATHS) {
+    for (const path of BEFORE_PATHS) {
       expect(
         gitObjectExists(`${BEFORE_COMMIT}:${path}`),
         `${BEFORE_COMMIT}:${path} must exist`,
       ).toBe(true);
-      expect(
-        gitObjectExists(`${AFTER_COMMIT}:${path}`),
-        `${AFTER_COMMIT}:${path} must exist`,
-      ).toBe(true);
     }
-    for (const path of TEST_PATHS) {
+    for (const path of AFTER_PATHS) {
       expect(
         gitObjectExists(`${AFTER_COMMIT}:${path}`),
         `${AFTER_COMMIT}:${path} must exist`,

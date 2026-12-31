@@ -14,8 +14,9 @@ PR #2388（分支 `agent/plan-2326-t0`）把五个游戏动作 / 结算模块
 这里没有任何 PNG、`capture.mjs` 或 mockup。
 
 - **Before 基线**：`7bde15271d3f497c6d28e1b6e9707bb5a180d819`（`main`，PR #2388 的
-  merge-base 基线提交）。此时五个模块各自持有本地 `requireDocument` 包装或文档探测，
-  缺失文档时的错误文案与 `Error` 类型分散在本地维护。
+  merge-base 基线提交）。此时四个模块各自持有本地 `requireDocument` 包装，缺失文档
+  时经由共享 `resolveDocument` 抛出现有 `Error` 文案；`achievement-settlement.ts`
+  则自建本地文档探测并抛出相同语义的 `Error`。
 - **After 改动 revision**：`4af4c70356125d28c0f4092013e6486898cefe6f`（统一复用
   `core/dom` 的 `requireDocument` 并按评审意见收紧错误类型断言后的提交）。五个模块
   直接调用共享 `requireDocument`，保留各自原有的缺失文档错误文案；注入非 Document
@@ -44,11 +45,19 @@ PR #2388 改的是内部文档解析 helper 的复用与对应单测：五个模
 基线 `7bde15271d3f497c6d28e1b6e9707bb5a180d819` 的五个模块各自维护本地文档解析：
 
 - [`src/games/ghost-link-action.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/ghost-link-action.ts) — 本地 `requireDocument` 包装 `resolveDocument`，缺失文档错误文案在模块内。
-- [`src/games/challenge-settlement.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/challenge-settlement.ts) — 两个文档解析点各自调用 `resolveDocument`，缺失文档错误文案在模块内。
-- [`src/games/report-link-action.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/report-link-action.ts) — 两个文档解析点各自调用 `resolveDocument`，缺失文档错误文案在模块内。
+- [`src/games/challenge-settlement.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/challenge-settlement.ts) — 本地 `requireDocument` 包装 `resolveDocument`，两个解析点，缺失文档错误文案在模块内。
+- [`src/games/report-link-action.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/report-link-action.ts) — 本地 `requireDocument` 包装 `resolveDocument`，两个解析点，缺失文档错误文案在模块内。
 - [`src/games/report-save-action.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/report-save-action.ts) — 本地 `requireDocument` 包装 `resolveDocument`，缺失文档错误文案在模块内。
 - [`src/games/achievement-settlement.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/achievement-settlement.ts) — 本地文档探测函数，缺失文档错误文案在模块内。
 - [`tests/unit/shared-helper-reuse.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/tests/unit/shared-helper-reuse.test.ts) — 复用守卫仍断言导入 `resolveDocument`，未覆盖五个模块。
+
+相关模块单测在基线 revision 的对应文件（改动 revision 中同步更新）：
+
+- [`tests/unit/challenge-wiring.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/tests/unit/challenge-wiring.test.ts)
+- [`tests/unit/ghost-link-action.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/tests/unit/ghost-link-action.test.ts)
+- [`tests/unit/report-link-action.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/tests/unit/report-link-action.test.ts)
+- [`tests/unit/report-save-action.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/tests/unit/report-save-action.test.ts)
+- [`src/games/achievement-settlement.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/7bde15271d3f497c6d28e1b6e9707bb5a180d819/src/games/achievement-settlement.test.ts)
 
 ## After
 
@@ -61,6 +70,14 @@ PR #2388 改的是内部文档解析 helper 的复用与对应单测：五个模
 - [`src/games/report-save-action.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/src/games/report-save-action.ts) — 改为导入并调用共享 `requireDocument`，删除本地包装，保留错误文案「保存战报需要在浏览器文档中创建」。
 - [`src/games/achievement-settlement.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/src/games/achievement-settlement.ts) — 删除本地文档探测，改为共享 `requireDocument`，保留错误文案「成就反馈需要在浏览器文档中创建」。
 - [`tests/unit/shared-helper-reuse.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/tests/unit/shared-helper-reuse.test.ts) — 守卫改为断言导入 `requireDocument`、排除 `resolveDocument` 调用与本地声明；同步五个模块单测的错误构造器、原文案与非法注入候选断言。
+
+相关模块单测（改动 revision，覆盖缺失文档 `Error` 构造器 / 原文案、合法注入文档与非法注入候选 `TypeError`）：
+
+- [`tests/unit/challenge-wiring.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/tests/unit/challenge-wiring.test.ts)
+- [`tests/unit/ghost-link-action.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/tests/unit/ghost-link-action.test.ts)
+- [`tests/unit/report-link-action.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/tests/unit/report-link-action.test.ts)
+- [`tests/unit/report-save-action.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/tests/unit/report-save-action.test.ts)
+- [`src/games/achievement-settlement.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4af4c70356125d28c0f4092013e6486898cefe6f/src/games/achievement-settlement.test.ts)
 
 其余界面、样式、文案与对外接口在改动 revision 中保持原样，未改变渲染结果。
 
