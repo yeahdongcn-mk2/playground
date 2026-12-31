@@ -38,7 +38,7 @@ import { isRecord, isUsableTime } from '../core/validation';
 import { validateGhostRun, type GhostRun } from './ghost-contract';
 import {
   ABSENT_STORED_VALUE,
-  decodeStoredEnvelope,
+  decodeStoredEntries,
   encodeStoredEnvelope,
   sortNewestFirst,
   uniqueBy,
@@ -142,20 +142,15 @@ function decodeEntry(value: unknown): GhostLedgerEntry | null {
  * and the caller still receives every readable run.
  */
 function decodeEntries(raw: string): GhostLedgerEntry[] | null {
-  const rawEntries = decodeStoredEnvelope(raw, GHOST_LEDGER_VERSION);
-  if (rawEntries === null) {
-    return null;
-  }
-
-  const entries: GhostLedgerEntry[] = [];
-  for (const rawEntry of rawEntries) {
-    const entry = decodeEntry(rawEntry);
-    if (entry === null) {
-      continue;
-    }
-    entries.push(entry);
-  }
-  return uniqueBy(entries, (entry) => ghostRunFingerprint(entry.run));
+  const entries = decodeStoredEntries(
+    raw,
+    GHOST_LEDGER_VERSION,
+    decodeEntry,
+    { skipInvalid: true },
+  );
+  return entries === null
+    ? null
+    : uniqueBy(entries, (entry) => ghostRunFingerprint(entry.run));
 }
 
 /** Serialize a ledger exactly as it is written to storage. */

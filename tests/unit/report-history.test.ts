@@ -519,7 +519,7 @@ describe('ReportHistory module source', () => {
 
     expect(code).toMatch(/from\s+['"]\.\.\/core\/validation['"]/);
     expect(code).toMatch(/from\s+['"]\.\/stored-entries['"]/);
-    expect(code).toContain('decodeStoredEnvelope(');
+    expect(code).toContain('decodeStoredEntries(');
     expect(code).toContain('encodeStoredEnvelope(');
     expect(code).toContain('sortNewestFirst(');
     expect(code).not.toMatch(

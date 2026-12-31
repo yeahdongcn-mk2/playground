@@ -18,12 +18,10 @@
  * throwing.
  *
  * The runtime imports are the shared storage factory, pure validation helpers,
- * strict date-key parsing and stored-envelope mechanics; `DailyGameId` and
- * `ReportCard` are type-only imports. The six daily game ids are repeated in
- * {@link DAILY_GAME_IDS} and the report-card game ids in
- * {@link REPORT_CARD_GAME_IDS} because the module keeps the report-card
- * contract out of its runtime graph; the unit tests pin both copies to the
- * real lists.
+ * strict date-key parsing, the shared report-card game-id predicates and the
+ * shared stored-envelope mechanics; `DailyGameId` stays a type-only import.
+ * The six daily game ids and the report-card game ids are read from the shared
+ * report-card contract instead of local list copies.
  */
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
@@ -34,10 +32,15 @@ import {
 } from '../core/validation';
 import { parseDateKey } from './date-key';
 import type { DailyGameId } from './daily';
-import type { ReportCard } from './report-card';
+import {
+  REPORT_CARD_UNKNOWN_GAME_ID,
+  isReportCardKnownGameId,
+  isReportSummaryGameId,
+  type ReportCard,
+} from './report-card';
 import {
   ABSENT_STORED_VALUE,
-  decodeStoredEnvelope,
+  decodeStoredEntries,
   encodeStoredEnvelope,
   sortNewestFirst,
   uniqueBy,
@@ -52,35 +55,6 @@ export const DAILY_RECORD_VERSION = 1;
 /** Maximum number of days kept; adding beyond this drops the oldest. */
 export const DAILY_RECORD_LIMIT = 180;
 
-/** The six games a daily round rotates through, in registry order. */
-const DAILY_GAME_IDS: readonly DailyGameId[] = [
-  'snake',
-  'tetris',
-  '2048',
-  'breakout',
-  'minesweeper',
-  'zhen-sha',
-];
-
-/**
- * Every game id a normalised report card can carry, including the placeholder.
- *
- * `share/report-card.ts` owns the real list, but importing it as a value would
- * add a second runtime dependency; the unit tests pin this copy in both
- * directions, so a new card game id cannot silently become unreadable here and
- * a dropped one cannot stay accepted.
- */
-const REPORT_CARD_GAME_IDS: readonly ReportCard['gameId'][] = [
-  '2048',
-  'blank',
-  'breakout',
-  'minesweeper',
-  'snake',
-  'tetris',
-  'zhen-sha',
-  'unknown',
-];
-
 /** Maximum supporting numbers one report card may carry. */
 const REPORT_CARD_MAX_SECONDARY_NUMBERS = 3;
 
@@ -94,28 +68,18 @@ export interface DailyRecordEntry {
   readonly card: ReportCard;
 }
 
-/** True when `value` is one of the six daily games. */
-function isDailyGameIdValue(value: unknown): value is DailyGameId {
-  return (
-    typeof value === 'string' &&
-    (DAILY_GAME_IDS as readonly string[]).includes(value)
-  );
-}
-
 /** True when `value` is a game id the report-card contract accepts. */
 function isReportCardGameIdValue(value: unknown): boolean {
   return (
-    typeof value === 'string' &&
-    REPORT_CARD_GAME_IDS.some((gameId) => gameId === value)
+    value === REPORT_CARD_UNKNOWN_GAME_ID || isReportCardKnownGameId(value)
   );
 }
 
 /**
  * Check that a stored card still satisfies the shared report-card shape.
  *
- * This is a structural check only: the report-card contract stays out of this
- * module's runtime graph, so it cannot call the report-card validators. The
- * game id is checked against the pinned {@link REPORT_CARD_GAME_IDS} list
+ * This is a structural check only, so it does not call the full report-card
+ * validators. The game id is checked through the shared report-card predicate
  * rather than only for being a non-empty string, so a hand-edited payload with
  * an unknown id is treated as corrupt record data, which discards the whole
  * stored list.
@@ -181,33 +145,32 @@ function sortDailyRecords(
  * repeats a date, the first entry for that date is kept so the list stays
  * unique.
  */
-function decodeEntries(raw: string): DailyRecordEntry[] | null {
-  const rawEntries = decodeStoredEnvelope(raw, DAILY_RECORD_VERSION);
-  if (rawEntries === null) {
+function decodeEntry(rawEntry: unknown): DailyRecordEntry | null {
+  if (!isRecord(rawEntry)) {
     return null;
   }
-
-  const entries: DailyRecordEntry[] = [];
-  for (const rawEntry of rawEntries) {
-    if (!isRecord(rawEntry)) {
-      return null;
-    }
-    const parsedDate = parseDateKey(rawEntry.date);
-    if (parsedDate === null) {
-      return null;
-    }
-    const date = parsedDate.date;
-    const game = rawEntry.game;
-    if (!isDailyGameIdValue(game)) {
-      return null;
-    }
-    const card = rawEntry.card;
-    if (!isReportCardValue(card)) {
-      return null;
-    }
-    entries.push({ date, game, card: snapshotCard(card) });
+  const parsedDate = parseDateKey(rawEntry.date);
+  if (parsedDate === null) {
+    return null;
   }
-  return uniqueBy(entries, (entry) => entry.date);
+  const game = rawEntry.game;
+  if (!isReportSummaryGameId(game)) {
+    return null;
+  }
+  const card = rawEntry.card;
+  if (!isReportCardValue(card)) {
+    return null;
+  }
+  return { date: parsedDate.date, game, card: snapshotCard(card) };
+}
+
+function decodeEntries(raw: string): DailyRecordEntry[] | null {
+  const entries = decodeStoredEntries(
+    raw,
+    DAILY_RECORD_VERSION,
+    decodeEntry,
+  );
+  return entries === null ? null : uniqueBy(entries, (entry) => entry.date);
 }
 
 /**
@@ -239,7 +202,7 @@ export class DailyRecords {
     if (parseDateKey(date) === null) {
       return false;
     }
-    if (!isDailyGameIdValue(game)) {
+    if (!isReportSummaryGameId(game)) {
       return false;
     }
     if (!isReportCardValue(card)) {

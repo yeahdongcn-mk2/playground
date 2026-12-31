@@ -37,6 +37,7 @@ export type ReportSummaryAdapter<State> = (
 export {
   REPORT_SUMMARY_GAME_IDS,
   REPORT_SUMMARY_PLACEHOLDER,
+  isReportSummaryGameId,
   isTimeLabel,
   reportSummaryPlaceholder,
 } from './report-card';

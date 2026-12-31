@@ -21,7 +21,11 @@
 
 import type { ChallengeStartConfig } from './challenge-link';
 import { parseDateKey } from './date-key';
-import { REPORT_SUMMARY_GAME_IDS } from './report-summary';
+import { formatDateKeyParts } from './report-card';
+import {
+  REPORT_SUMMARY_GAME_IDS,
+  isReportSummaryGameId,
+} from './report-summary';
 
 /** The six games a daily round rotates through, in registry order. */
 export const DAILY_GAME_IDS = REPORT_SUMMARY_GAME_IDS;
@@ -99,10 +103,7 @@ export function isDailyError(value: unknown): value is DailyError {
 
 /** True when `value` is one of the six daily games. */
 export function isDailyGameId(value: unknown): value is DailyGameId {
-  return (
-    typeof value === 'string' &&
-    (DAILY_GAME_IDS as readonly string[]).includes(value)
-  );
+  return isReportSummaryGameId(value);
 }
 
 /** Non-negative rotation index for any day number, including pre-epoch days. */
@@ -152,10 +153,11 @@ export function formatDailyDateKey(date: Date): string | DailyError {
   if (yearNumber < 0 || yearNumber > 9999) {
     return DAILY_INVALID_DATE;
   }
-  const year = String(yearNumber).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return formatDateKeyParts(
+    yearNumber,
+    date.getMonth() + 1,
+    date.getDate(),
+  );
 }
 
 /**

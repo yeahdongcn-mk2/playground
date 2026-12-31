@@ -8,11 +8,16 @@
  *
  * Keeping this rule in its own module lets games that only need the label avoid
  * importing the PNG renderer or the save action. This module never reads a
- * clock, storage, browser globals or the network, and it loads no other module
- * besides the read-only report-card contract that owns the fallback label.
+ * clock, storage, browser globals or the network. Its only import is the
+ * read-only report-card contract, which also owns the shared padding helpers
+ * and the fallback label.
  */
 
-import { REPORT_CARD_PLACEHOLDER } from './report-card';
+import {
+  REPORT_CARD_PLACEHOLDER,
+  formatClockParts,
+  formatDateKeyParts,
+} from './report-card';
 
 /**
  * Format one instant as a `YYYY-MM-DD HH:mm` local-time label.
@@ -27,10 +32,9 @@ export function formatReportTimeLabel(date: Date): string {
     return REPORT_CARD_PLACEHOLDER.timeLabel;
   }
 
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day} ${hours}:${minutes}`;
+  return `${formatDateKeyParts(
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate(),
+  )} ${formatClockParts(date.getHours(), date.getMinutes())}`;
 }
