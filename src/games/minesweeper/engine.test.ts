@@ -623,6 +623,53 @@ describe('snapshots', () => {
   });
 });
 
+function thrownMessage(action: () => unknown): string | undefined {
+  try {
+    action();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return undefined;
+}
+
+describe('compact diagnostic messages', () => {
+  it('reports shortened tick and coordinate errors verbatim', () => {
+    const engine = makeEngine();
+    for (const delta of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(thrownMessage(() => engine.tick(delta))).toBe('deltaMs invalid');
+    }
+    expect(thrownMessage(() => engine.reveal(-1, 0))).toBe('out of bounds: (-1, 0)');
+    expect(thrownMessage(() => engine.toggleFlag(0, COLS))).toBe(`out of bounds: (0, ${COLS})`);
+  });
+
+  it('reports shortened injected-mine errors verbatim', () => {
+    expect(
+      thrownMessage(() => new MinesweeperEngine({ initialMines: RING_MINES.slice(0, 9) })),
+    ).toBe('initialMines needs exactly 10 cells, got 9.');
+    expect(
+      thrownMessage(
+        () => new MinesweeperEngine({ config: INTERMEDIATE_CONFIG, initialMines: RING_MINES }),
+      ),
+    ).toBe('initialMines needs exactly 40 cells, got 10.');
+    expect(
+      thrownMessage(
+        () =>
+          new MinesweeperEngine({
+            initialMines: [...RING_MINES.slice(0, 9), { row: ROWS, col: 0 }],
+          }),
+      ),
+    ).toBe(`mine out of bounds: (${ROWS}, 0)`);
+    expect(
+      thrownMessage(
+        () =>
+          new MinesweeperEngine({
+            initialMines: [RING_MINES[0]!, ...RING_MINES.slice(0, 9)],
+          }),
+      ),
+    ).toBe('duplicate mine: (3, 3)');
+  });
+});
+
 describe('validation', () => {
   it('rejects out-of-bounds and fractional coordinates', () => {
     const engine = makeEngine();
