@@ -769,6 +769,36 @@ describe('minesweeper keyboard controls', () => {
     expect(textOf(root, 'flag-count')).toBe('0');
     expect(announcerText(root)).toBe('已取消插旗');
     expect(document.activeElement).toBe(target);
+
+    // Legacy events without `code` normalize key names to the shared codes.
+    const legacyRight = keydownOn(target, 'ArrowRight', {
+      code: '',
+      key: 'ArrowRight',
+    });
+    expect(legacyRight.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(cell(root, 2, 3));
+
+    const legacyFlag = keydownOn(cell(root, 2, 3), 'KeyF', {
+      code: '',
+      key: 'f',
+    });
+    expect(legacyFlag.defaultPrevented).toBe(true);
+    expect(snapshotCell(2, 3).flagged).toBe(true);
+
+    const legacySpaceTarget = cell(root, 2, 2);
+    legacySpaceTarget.focus();
+    const legacyRepeatedSpace = keydownOn(legacySpaceTarget, 'Spacebar', {
+      code: '',
+      key: 'Spacebar',
+      repeat: true,
+    });
+    expect(legacyRepeatedSpace.defaultPrevented).toBe(true);
+    const legacySpace = pressCellKey(legacySpaceTarget, 'Space', {
+      code: '',
+      key: ' ',
+    });
+    expect(legacySpace.defaultPrevented).toBe(false);
+    expect(snapshotCell(2, 2).revealed).toBe(true);
   });
 
   it('reveals with Enter and Space once, keeps focus and announces the cell', async () => {
