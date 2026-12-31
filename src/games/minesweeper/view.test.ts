@@ -1222,6 +1222,61 @@ describe('minesweeper shared view skeleton wiring', () => {
       expect(viewSource, local).not.toContain(local);
     }
   });
+
+  it('keeps the custom form submit listener on the stable form with the mount signal', () => {
+    expect(viewSource).toMatch(
+      /customForm\.addEventListener\(\s*'submit',/,
+    );
+    expect(viewSource).toMatch(
+      /customForm\.addEventListener\(\s*'submit',[\s\S]*?listenerOptions,\s*\);/,
+    );
+    expect(viewSource).not.toMatch(/root\.addEventListener\(\s*'submit',/);
+  });
+
+  it('registers the submit listener on the stable custom form and aborts it on destroy', async () => {
+    const submitRegistrations: Array<{
+      target: EventTarget;
+      signal: AbortSignal | undefined;
+    }> = [];
+    const originalAddEventListener = EventTarget.prototype.addEventListener;
+    const addEventListenerSpy = vi
+      .spyOn(EventTarget.prototype, 'addEventListener')
+      .mockImplementation(function (
+        this: EventTarget,
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        if (type === 'submit') {
+          submitRegistrations.push({
+            target: this,
+            signal:
+              typeof options === 'object' && options !== null
+                ? options.signal
+                : undefined,
+          });
+        }
+        return originalAddEventListener.call(this, type, listener, options);
+      });
+    try {
+      const root = await mount(createServices().services);
+      const form = root.querySelector<HTMLFormElement>(
+        '[data-testid="custom-difficulty-form"]',
+      );
+      if (!form) {
+        throw new Error('Expected the custom difficulty form');
+      }
+      expect(submitRegistrations).toHaveLength(1);
+      expect(submitRegistrations[0]?.target).toBe(form);
+      const signal = submitRegistrations[0]?.signal;
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal?.aborted).toBe(false);
+      mounted?.handle.destroy();
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      addEventListenerSpy.mockRestore();
+    }
+  });
 });
 
 describe('minesweeper board-shared cell rendering', () => {

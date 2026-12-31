@@ -450,6 +450,7 @@ export async function mountMinesweeper(
   const rowsInput = byId<HTMLInputElement>('custom-rows');
   const colsInput = byId<HTMLInputElement>('custom-cols');
   const minesInput = byId<HTMLInputElement>('custom-mines');
+  const customForm = byId<HTMLFormElement>('custom-difficulty-form');
   const customSubmit = byId<HTMLButtonElement>('custom-difficulty-submit');
   const difficultyError = byId<HTMLElement>('difficulty-error');
   const scoresEmpty = byId<HTMLElement>('scores-empty');
@@ -1368,7 +1369,7 @@ export async function mountMinesweeper(
     listenerOptions,
   );
 
-  root.addEventListener(
+  customForm.addEventListener(
     'submit',
     (event) => {
       // Always own the submission so a rejected custom board never reloads the
