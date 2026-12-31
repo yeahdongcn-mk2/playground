@@ -7,9 +7,6 @@
  */
 
 import type { GameStart } from '../core/game';
-// Keep the shared view skeleton in the same chunk as these runtime helpers so
-// game views share one gzip stream instead of fetching overlapping chunks.
-import './game-view-shared';
 
 /** Build the `AbortError` thrown or rejected when a mount is cancelled. */
 export const abortError = (): DOMException =>

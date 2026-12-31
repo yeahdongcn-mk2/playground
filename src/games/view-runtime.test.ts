@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   abortError,
@@ -26,6 +28,28 @@ afterEach(() => {
   document.body.innerHTML = '';
   delete (window as unknown as { __playground?: unknown }).__playground;
   window.history.replaceState(null, '', '/');
+});
+
+describe('static dependency boundary', () => {
+  it('does not pull the shared view skeleton in through a side-effect import', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'src', 'games', 'view-runtime.ts'),
+      'utf8',
+    );
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    expect(code).not.toMatch(/game-view-shared/);
+    const specifiers = [
+      ...code.matchAll(
+        /\b(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g,
+      ),
+    ].map((match) => match[1]);
+    expect(specifiers).toEqual(['../core/game']);
+    expect(code).toMatch(
+      /^import type \{ GameStart \} from '\.\.\/core\/game';$/m,
+    );
+  });
 });
 
 describe('abortError', () => {

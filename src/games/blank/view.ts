@@ -6,7 +6,7 @@ import {
   gameHeadingHtml,
   gamePageShellHtml,
   panelCardHtml,
-} from '../game-view-shared';
+} from '../game-view-templates';
 import { abortError, waitForReady } from '../view-runtime';
 import type { BlankScene, BlankState } from './scene';
 
@@ -16,7 +16,7 @@ const READY_TIMEOUT_MS = 12_000;
  * Compose the blank page from the shared page-template helpers.
  *
  * The page shell, heading, panel cards and announcer come from
- * `game-view-shared.ts`. The loading overlay keeps its own markup: it is a
+ * `game-view-templates.ts`. The loading overlay keeps its own markup: it is a
  * spinner status panel, not the shared settlement overlay skeleton.
  */
 function blankViewHtml(): string {

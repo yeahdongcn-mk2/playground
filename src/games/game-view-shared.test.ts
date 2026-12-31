@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { setFlagsFromString } from 'node:v8';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +29,7 @@ import {
   runSaveStorageKey,
   type RunSaveGameId,
 } from '../share/run-save';
+import * as templateHelpers from './game-view-templates';
 import {
   announcerHtml,
   connectGamepadView,
@@ -2719,5 +2722,51 @@ describe('syncResumePrompt', () => {
     expect(primaryButton.dataset.testid).toBeUndefined();
     expect(discardButton.hidden).toBe(true);
     expect(gameRoot.dataset.runSave).toBeUndefined();
+  });
+});
+
+describe('lightweight template module boundary', () => {
+  it('re-exports every template helper straight from game-view-templates', () => {
+    const pairs: ReadonlyArray<readonly [string, unknown, unknown]> = [
+      ['announcerHtml', announcerHtml, templateHelpers.announcerHtml],
+      [
+        'difficultyButtonsHtml',
+        difficultyButtonsHtml,
+        templateHelpers.difficultyButtonsHtml,
+      ],
+      ['gameHeadingHtml', gameHeadingHtml, templateHelpers.gameHeadingHtml],
+      ['gameOverlayHtml', gameOverlayHtml, templateHelpers.gameOverlayHtml],
+      [
+        'gamePageShellHtml',
+        gamePageShellHtml,
+        templateHelpers.gamePageShellHtml,
+      ],
+      ['panelCardHtml', panelCardHtml, templateHelpers.panelCardHtml],
+      [
+        'syncDifficultySelector',
+        syncDifficultySelector,
+        templateHelpers.syncDifficultySelector,
+      ],
+    ];
+    for (const [name, fromShared, fromTemplates] of pairs) {
+      expect(fromShared, name).toBe(fromTemplates);
+    }
+  });
+
+  it('keeps game-view-templates dependent only on the shared difficulty contract', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'src', 'games', 'game-view-templates.ts'),
+      'utf8',
+    );
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    const specifiers = [
+      ...code.matchAll(
+        /\b(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g,
+      ),
+    ].map((match) => match[1]);
+    expect(specifiers).toEqual(['../share/difficulty']);
+    expect(code).not.toMatch(/\bimport\s*\(/);
   });
 });
