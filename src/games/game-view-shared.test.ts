@@ -288,6 +288,78 @@ describe('difficultyButtonsHtml', () => {
       ),
     ).toEqual(['false', 'false', 'true']);
   });
+
+  it('omits test ids for selectors that only query data-difficulty', () => {
+    const root = document.createElement('div');
+    const selector = document.createElement('div');
+    selector.dataset.testid = 'difficulty-selector';
+    selector.innerHTML = difficultyButtonsHtml(
+      null,
+      'button button--ghost game-2048-difficulty-button',
+      { testIds: false },
+    );
+    root.append(selector);
+    const buttons = Array.from(
+      selector.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
+    );
+
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    expect(
+      buttons.every((button) => button.className ===
+        'button button--ghost game-2048-difficulty-button'),
+    ).toBe(true);
+    expect(
+      buttons.every((button) => !button.hasAttribute('data-testid')),
+    ).toBe(true);
+    expect(
+      buttons.every((button) => button.getAttribute('aria-pressed') === 'false'),
+    ).toBe(true);
+    expect(buttons.every((button) => button.disabled === false)).toBe(true);
+
+    syncDifficultySelector(root, 'normal');
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+  });
+
+  it('can render disabled buttons with an explicit active tier', () => {
+    const root = document.createElement('div');
+    root.innerHTML = difficultyButtonsHtml(
+      'hard',
+      'button button--ghost tetris-difficulty-button',
+      { testIds: false, disabled: true },
+    );
+    const buttons = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('button[data-difficulty]'),
+    );
+
+    expect(buttons).toHaveLength(3);
+    expect(
+      buttons.every((button) => button.className ===
+        'button button--ghost tetris-difficulty-button'),
+    ).toBe(true);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+    expect(buttons.every((button) => !button.hasAttribute('data-testid'))).toBe(
+      true,
+    );
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+    ]);
+  });
 });
 
 describe('gamePageShellHtml', () => {
@@ -468,6 +540,28 @@ describe('panelCardHtml', () => {
       'game-2048-difficulty-title',
     );
   });
+
+  it('can keep the heading id without labelling the card itself', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `<aside class="blank-panel" aria-labelledby="blank-controls-title">${panelCardHtml(
+      {
+        kicker: 'CONTROLS',
+        title: '操作',
+        titleId: 'blank-controls-title',
+        titleLabelsCard: false,
+        body: '<dl class="control-list"></dl>',
+      },
+    )}</aside>`;
+    const card = root.querySelector<HTMLElement>('.panel-card');
+    const title = card?.querySelector('h2');
+
+    expect(title?.id).toBe('blank-controls-title');
+    expect(title?.textContent).toBe('操作');
+    expect(card?.hasAttribute('aria-labelledby')).toBe(false);
+    expect(
+      Array.from(card?.children ?? []).map((child) => child.tagName),
+    ).toEqual(['P', 'H2', 'DL']);
+  });
 });
 
 describe('gameOverlayHtml', () => {
@@ -548,6 +642,32 @@ describe('gameOverlayHtml', () => {
       'overlay-body',
       'overlay-actions',
     ]);
+  });
+
+  it('appends static markup after the actions slot when requested', () => {
+    const root = document.createElement('div');
+    root.innerHTML = gameOverlayHtml({
+      prefix: 'snake',
+      kicker: 'LOADING',
+      title: '正在准备棋盘',
+      body: '引擎加载中，马上开始。',
+      actionsHtml:
+        '<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button>',
+      afterActionsHtml:
+        '<div class="duel-entry"><button class="duel-start" type="button" data-testid="duel-start">双人对战</button></div>',
+    });
+    const card = root.querySelector<HTMLElement>('.snake-overlay-card');
+    expect(Array.from(card?.children ?? []).map((child) => child.tagName)).toEqual(
+      ['P', 'H2', 'P', 'P', 'DIV', 'DIV'],
+    );
+    const actions = card?.children[4] as HTMLElement;
+    const extra = card?.children[5] as HTMLElement;
+    expect(actions.dataset.testid).toBe('overlay-actions');
+    expect(extra.className).toBe('duel-entry');
+    expect(extra.previousElementSibling).toBe(actions);
+    expect(
+      extra.querySelector('[data-testid="duel-start"]')?.textContent,
+    ).toBe('双人对战');
   });
 });
 
