@@ -19,9 +19,14 @@ import {
   formatCount,
   formatDuration,
   formatNumber,
+  FRAMEWORK_DOC_URL,
   isRenderableEntry,
   listMarkup,
   liveRegionMarkup,
+  loadingStatusMarkup,
+  localDateTimeParts,
+  noticeMarkup,
+  REPO_URL,
   requireDocument,
   resultLabel,
   sortedEntries,
@@ -1503,6 +1508,18 @@ describe('liveRegionMarkup', () => {
     ).toBe('<p role="status" aria-live="off"></p>');
   });
 
+  it('keeps optional content inside the region and escapes nothing itself', () => {
+    expect(
+      liveRegionMarkup({ role: 'status', content: '<strong>标题</strong>' }),
+    ).toBe('<p role="status"><strong>标题</strong></p>');
+    expect(liveRegionMarkup({ role: 'status', content: '' })).toBe(
+      '<p role="status"></p>',
+    );
+    expect(() =>
+      liveRegionMarkup({ role: 'status', content: 1 as never }),
+    ).toThrow(TypeError);
+  });
+
   it('rejects illegal options', () => {
     expect(() => liveRegionMarkup(null as never)).toThrow(TypeError);
     expect(() => liveRegionMarkup({ role: 'log' as never })).toThrow(TypeError);
@@ -1550,10 +1567,109 @@ describe('announceStatus', () => {
   });
 });
 
+describe('shared site links', () => {
+  it('pins the repository URL and derives the framework guide link from it', () => {
+    expect(REPO_URL).toBe('https://github.com/yeahdongcn-mk2/playground');
+    expect(FRAMEWORK_DOC_URL).toBe(
+      'https://github.com/yeahdongcn-mk2/playground/blob/main/docs/framework.md',
+    );
+    expect(FRAMEWORK_DOC_URL.startsWith(`${REPO_URL}/`)).toBe(true);
+  });
+});
+
+describe('localDateTimeParts', () => {
+  it('formats every local calendar and clock field with fixed padding', () => {
+    expect(localDateTimeParts(new Date(2026, 0, 2, 3, 4, 5))).toEqual({
+      year: '2026',
+      month: '01',
+      day: '02',
+      hours: '03',
+      minutes: '04',
+      seconds: '05',
+    });
+  });
+
+  it('keeps two-digit fields intact and reads no UTC fields', () => {
+    expect(localDateTimeParts(new Date(2027, 10, 19, 18, 27, 36))).toEqual({
+      year: '2027',
+      month: '11',
+      day: '19',
+      hours: '18',
+      minutes: '27',
+      seconds: '36',
+    });
+  });
+
+  it('rejects invalid dates instead of returning padded NaN fields', () => {
+    expect(() => localDateTimeParts(new Date(Number.NaN))).toThrow(TypeError);
+    expect(() => localDateTimeParts(null as unknown as Date)).toThrow(TypeError);
+  });
+});
+
+describe('noticeMarkup', () => {
+  it('builds a status notice with escaped title and detail', () => {
+    expect(
+      noticeMarkup({
+        title: '每日<一局>',
+        detail: '链接里没有"日期"',
+        className: 'challenge-notice',
+        testId: 'daily-notice',
+      }),
+    ).toBe(
+      '<p class="challenge-notice" data-testid="daily-notice" role="status"><strong>每日&lt;一局&gt;</strong><span>链接里没有&quot;日期&quot;</span></p>',
+    );
+  });
+
+  it('defaults to the status role and supports an explicit alert role', () => {
+    expect(noticeMarkup({ title: '标题', detail: '详情' })).toBe(
+      '<p role="status"><strong>标题</strong><span>详情</span></p>',
+    );
+    expect(
+      noticeMarkup({ title: '标题', detail: '详情', role: 'alert' }),
+    ).toBe(
+      '<p role="alert"><strong>标题</strong><span>详情</span></p>',
+    );
+  });
+
+  it('rejects illegal notice options', () => {
+    expect(() => noticeMarkup(null as never)).toThrow(TypeError);
+    expect(() => noticeMarkup({ title: 1 as never, detail: 'x' })).toThrow(
+      TypeError,
+    );
+    expect(() => noticeMarkup({ title: 'x', detail: null as never })).toThrow(
+      TypeError,
+    );
+    expect(() => noticeMarkup({ title: 'x', detail: 'y', className: '' })).toThrow(
+      TypeError,
+    );
+    expect(() => noticeMarkup({ title: 'x', detail: 'y', role: 'log' as never })).toThrow(
+      TypeError,
+    );
+  });
+});
+
+describe('loadingStatusMarkup', () => {
+  it('builds the shared loading status placeholder with an escaped message', () => {
+    expect(loadingStatusMarkup('正在加载「<联机>」…')).toBe(`
+    <div class="route-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>正在加载「&lt;联机&gt;」…</p>
+    </div>
+  `);
+  });
+
+  it('rejects non-string messages', () => {
+    expect(() => loadingStatusMarkup(1 as never)).toThrow(TypeError);
+    expect(() => loadingStatusMarkup(null as never)).toThrow(TypeError);
+  });
+});
+
 describe('export surface', () => {
   it('only exposes helpers used by runtime pages or the shared skeleton API', () => {
     const exported = Object.keys(pageShared).sort();
     expect(exported).toEqual([
+      'FRAMEWORK_DOC_URL',
+      'REPO_URL',
       'actionsMarkup',
       'announceStatus',
       'buttonMarkup',
@@ -1569,6 +1685,9 @@ describe('export surface', () => {
       'isRenderableEntry',
       'listMarkup',
       'liveRegionMarkup',
+      'loadingStatusMarkup',
+      'localDateTimeParts',
+      'noticeMarkup',
       'requireDocument',
       'resultLabel',
       'sortedEntries',

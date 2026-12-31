@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   SAVE_EXPORT_MIME,
@@ -238,6 +241,29 @@ async function downloadedPayload(
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('save-export shared local time helper', () => {
+  const SAVE_SOURCE = readFileSync(
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      'src',
+      'app',
+      'save-export.ts',
+    ),
+    'utf8',
+  );
+
+  it('reuses page-shared localDateTimeParts instead of keeping local padding', () => {
+    expect(SAVE_SOURCE).toMatch(
+      /import\s*\{[^}]*\blocalDateTimeParts\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    expect(SAVE_SOURCE).toMatch(/\blocalDateTimeParts\s*\(/);
+    expect(SAVE_SOURCE).not.toMatch(/\bfunction\s+pad2\b/);
+    expect(SAVE_SOURCE).not.toContain(".padStart(2, '0')");
+  });
 });
 
 describe('saveFileName', () => {

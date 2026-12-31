@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderHub } from '../../src/app/hub';
+import { REPO_URL } from '../../src/app/page-shared';
 import type { PlayHistoryReader } from '../../src/app/play-history';
 import type { GameModule } from '../../src/core/game';
 import { games } from '../../src/games/registry';
@@ -217,10 +218,15 @@ describe('hub card art', () => {
     expect(html).toContain('href="#/about"');
   });
 
-  it('does not add external links or image references to the hub entry', () => {
-    // The single pre-existing link is the GitHub repository constant; the new
-    // card art must not add a second URL or an <image>/xlink reference.
-    expect(HUB_SOURCE.match(/https?:\/\//g) ?? []).toHaveLength(1);
+  it('uses the shared repository link without adding image references to the hub entry', () => {
+    // The pre-existing link is the shared repository constant imported from
+    // page-shared; the hub keeps no URL literal and the card art must not add
+    // a second URL or an <image>/xlink reference.
+    expect(HUB_SOURCE).not.toMatch(/https?:\/\//);
+    expect(HUB_SOURCE).toMatch(
+      /import\s*\{[^}]*\bREPO_URL\b[^}]*\}\s*from\s*'\.\/page-shared'/,
+    );
+    expect(renderHub(games, NO_HISTORY, NOW)).toContain(`href="${REPO_URL}"`);
     expect(featureCard(renderHub(games, NO_HISTORY, NOW))).not.toMatch(
       /https?:\/\/|<image\b|xlink:href/,
     );

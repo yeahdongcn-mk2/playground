@@ -220,6 +220,7 @@ describe('hub shared page helpers', () => {
       ['cardMarkup', /\bcardMarkup\s*\(/],
       ['formatCount', /\bformatCount\s*\(/],
       ['formatDuration', /\bformatDuration\s*\(/],
+      ['REPO_URL', /\$\{REPO_URL\}/],
       ['resultLabel', /\bresultLabel\s*\(/],
     ] as const) {
       expect(helpers, `hub.ts must import ${helper}`).toContain(helper);
@@ -235,13 +236,17 @@ describe('hub shared page helpers', () => {
       expect(helpers, `hub.ts must not import ${helper}`).not.toContain(helper);
     }
 
-    // The duplicated local markup, label map and durations are gone.
+    // The duplicated local markup, label map, URL literal and durations are gone.
     expect(HUB_SOURCE).not.toContain('function formatCount');
     expect(HUB_SOURCE).not.toContain('function formatGhostDuration');
     expect(HUB_SOURCE).not.toContain('Math.round(elapsedMs / 10)');
     expect(HUB_SOURCE).not.toContain('<a class="button');
     expect(HUB_SOURCE).not.toContain('<a class="game-card');
     expect(HUB_SOURCE).not.toContain('<section class="hub-ghost"');
+    expect(HUB_SOURCE).not.toContain('<section class="hub">');
+    expect(HUB_SOURCE).not.toContain('<div class="hero-secondary-entries">');
+    expect(HUB_SOURCE).not.toContain('https://github.com/yeahdongcn-mk2/playground');
+    expect(HUB_SOURCE).not.toMatch(/\bconst\s+GITHUB_URL\b/);
     expect(HUB_SOURCE).not.toMatch(/const resultLabel = won/);
   });
 });

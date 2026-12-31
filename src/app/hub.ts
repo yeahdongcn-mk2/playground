@@ -16,6 +16,7 @@ import {
   cardMarkup,
   formatCount,
   formatDuration,
+  REPO_URL,
   resultLabel,
 } from './page-shared';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
@@ -28,8 +29,6 @@ import {
   onlineRoomHref,
   recordsHref,
 } from './router';
-
-const GITHUB_URL = 'https://github.com/yeahdongcn-mk2/playground';
 
 /** The featured game promoted from the grid into the hero visual. */
 const FEATURE_GAME_ID = 'zhen-sha';
@@ -166,8 +165,10 @@ export function renderHub(
     featureGame === undefined
       ? ''
       : renderGameCard(featureGame, playHistory, now, achievements, true);
-  return `
-    <section class="hub">
+  return cardMarkup({
+    tag: 'section',
+    className: 'hub',
+    content: `
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> ARCADE OPEN · 六款游戏 · 今天这一局</p>
@@ -178,7 +179,7 @@ export function renderHub(
           </p>
           ${heroActions}
           <p class="hero-made">
-            <a href="${GITHUB_URL}" target="_blank" rel="noreferrer">这是流水线做的 · GitHub 源码</a>
+            <a href="${REPO_URL}" target="_blank" rel="noreferrer">这是流水线做的 · GitHub 源码</a>
           </p>
         </div>
         <div class="hero-visual">
@@ -211,7 +212,8 @@ export function renderHub(
         </p>
       </section>
     </section>
-  `;
+  `,
+  });
 }
 
 /**
@@ -323,10 +325,15 @@ function renderSecondaryEntries(
   now: number,
   today: HubTodaySummary,
 ): string {
-  return `<div class="hero-secondary-entries">${renderDailyEntry(games, now, today.dailyPlayed)}
-            ${renderRecordsEntry(today.recordCount)}
-            ${renderAchievementsEntry(today)}
-            ${renderGhostsEntry()}</div>`;
+  return actionsMarkup({
+    className: 'hero-secondary-entries',
+    items: [
+      renderDailyEntry(games, now, today.dailyPlayed),
+      renderRecordsEntry(today.recordCount),
+      renderAchievementsEntry(today),
+      renderGhostsEntry(),
+    ],
+  });
 }
 
 /**
