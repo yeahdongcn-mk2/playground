@@ -68,6 +68,12 @@ describe('about page', () => {
     expect(headings[0]?.textContent).toBe(ABOUT_PAGE_TITLE);
     expect(headings[0]?.id).toBe('about-title');
     expect(page.element.getAttribute('aria-labelledby')).toBe('about-title');
+
+    // The shared page header renders the lede as one normalized line; lock the
+    // rendered copy so a template refactor cannot silently change the DOM text.
+    expect(page.element.querySelector('.about-page__lede')?.textContent).toBe(
+      '六款游戏共用同一套路由、加载态、存储与音效外壳，引擎只在进入对应游戏时按需加载；这里说明外壳替游戏做了什么，以及怎样把下一款游戏接进来。',
+    );
   });
 
   it('renders the six shared-framework feature cards in order', () => {
