@@ -331,11 +331,13 @@ describe('shared app and scene reuse', () => {
       'src/games/challenge-settlement.ts',
       'src/games/report-link-action.ts',
       'src/games/report-save-action.ts',
+      'src/games/achievement-settlement.ts',
     ]) {
       const source = read(path);
       expect(importsFrom(source, '../core/dom'), path).toContain(
-        'resolveDocument',
+        'requireDocument',
       );
+      expect(source, path).not.toMatch(/\bfunction\s+requireDocument\b/);
       expect(source, path).not.toContain('globalThis.document');
     }
     const ghostLink = read('src/share/ghost-link.ts');

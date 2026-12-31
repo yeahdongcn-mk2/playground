@@ -331,6 +331,39 @@ describe('challenge settlement action', () => {
     }
   });
 
+  it('honours an injected document and throws the shared missing-document error', () => {
+    const customDocument = document.implementation.createHTMLDocument('custom');
+    const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
+      document: customDocument,
+      clipboard: null,
+      baseUrl: BASE_URL,
+    });
+
+    expect(settlement.element.ownerDocument).toBe(customDocument);
+    expect(settlement.button.ownerDocument).toBe(customDocument);
+    expect(settlement.link).toContain(BASE_URL);
+    expect(
+      challengeSettlementUrl(SETTLEMENT_INPUT, {
+        document: customDocument,
+        baseUrl: BASE_URL,
+      }),
+    ).toBe(settlement.link);
+
+    try {
+      vi.stubGlobal('document', undefined);
+      expect(() => challengeSettlementUrl(SETTLEMENT_INPUT)).toThrow(Error);
+      expect(() => challengeSettlementUrl(SETTLEMENT_INPUT)).toThrow(
+        '发起挑战需要在浏览器文档中创建',
+      );
+      expect(() => createChallengeSettlement(SETTLEMENT_INPUT)).toThrow(Error);
+      expect(() => createChallengeSettlement(SETTLEMENT_INPUT)).toThrow(
+        '发起挑战需要在浏览器文档中创建',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows and selects a read-only field when the clipboard is missing', () => {
     const settlement = appendSettlement();
 

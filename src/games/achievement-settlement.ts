@@ -26,6 +26,7 @@ import {
   type NextAchievement,
 } from '../share/achievement-feedback';
 import './achievement-settlement.css';
+import { requireDocument } from '../core/dom';
 
 /** Copy shown when all 18 catalogue badges are unlocked. */
 export const ALL_ACHIEVEMENTS_UNLOCKED_TEXT = '18 枚徽章已全部解锁';
@@ -40,17 +41,6 @@ export interface AchievementSettlementDependencies {
    * unlocked badges, the next-badge line or the all-unlocked copy.
    */
   readonly compact?: boolean;
-}
-
-/** The document the feedback block uses when none is injected. */
-function requireDocument(candidate?: Document): Document {
-  if (candidate !== undefined) {
-    return candidate;
-  }
-  if (typeof document === 'undefined') {
-    throw new Error('成就反馈需要在浏览器文档中创建');
-  }
-  return document;
 }
 
 /**
@@ -99,7 +89,10 @@ export function createAchievementSettlement(
   after: AchievementProgress,
   dependencies: AchievementSettlementDependencies = {},
 ): HTMLElement {
-  const document = requireDocument(dependencies.document);
+  const document = requireDocument(
+    dependencies.document,
+    '成就反馈需要在浏览器文档中创建',
+  );
   const element = document.createElement('section');
   element.className = dependencies.compact
     ? 'achievement-settlement achievement-settlement--compact'

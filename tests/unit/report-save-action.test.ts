@@ -325,6 +325,22 @@ describe('createReportSaveAction contract', () => {
     expect(label).toContain('PNG');
   });
 
+  it('honours an injected document and throws the shared missing-document error', () => {
+    const customDocument = document.implementation.createHTMLDocument('custom');
+    const action = createReportSaveAction(CARD, {
+      document: customDocument,
+    });
+
+    expect(action.element.ownerDocument).toBe(customDocument);
+    expect(action.button.ownerDocument).toBe(customDocument);
+
+    vi.stubGlobal('document', undefined);
+    expect(() => createReportSaveAction(CARD)).toThrow(Error);
+    expect(() => createReportSaveAction(CARD)).toThrow(
+      '保存战报需要在浏览器文档中创建',
+    );
+  });
+
   it('keeps a 44px touch target and adds no animation dependency', () => {
     // The global `.button` transition is inherited from the app stylesheet and
     // is not required by this action; this check covers the CSS this module

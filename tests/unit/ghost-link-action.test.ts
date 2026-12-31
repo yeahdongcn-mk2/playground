@@ -427,6 +427,26 @@ describe('createGhostLinkAction', () => {
     expectNoNetwork();
   });
 
+  it('honours an injected document and throws the shared missing-document error', () => {
+    const customDocument = document.implementation.createHTMLDocument('custom');
+    const action = createGhostLinkAction(RUN, {
+      document: customDocument,
+      baseUrl: PAGE_URL,
+    });
+
+    expect(action.element.ownerDocument).toBe(customDocument);
+    expect(action.button.ownerDocument).toBe(customDocument);
+    expect(action.replay.ownerDocument).toBe(customDocument);
+
+    vi.stubGlobal('document', undefined);
+    expect(() => createGhostLinkAction(RUN, { baseUrl: PAGE_URL })).toThrow(
+      Error,
+    );
+    expect(() => createGhostLinkAction(RUN, { baseUrl: PAGE_URL })).toThrow(
+      '复制幽灵链接需要在浏览器文档中创建',
+    );
+  });
+
   it('非法 run 不抛异常，而是返回可 append 的失败状态', () => {
     const invalidRun = { ...RUN, seed: 1.5 } as unknown as GhostRun;
 

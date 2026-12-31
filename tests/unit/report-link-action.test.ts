@@ -149,6 +149,31 @@ describe('createReportLinkAction', () => {
     expect(action.status.getAttribute('aria-live')).toBe('polite');
   });
 
+  it('honours an injected document and throws the shared missing-document error', () => {
+    const customDocument = document.implementation.createHTMLDocument('custom');
+    const action = createReportLinkAction(CARD, {
+      document: customDocument,
+      clipboard: null,
+      baseUrl: PAGE_URL,
+    });
+
+    expect(action.element.ownerDocument).toBe(customDocument);
+    expect(action.button.ownerDocument).toBe(customDocument);
+    expect(action.link).toBe(EXPECTED_LINK);
+
+    vi.stubGlobal('document', undefined);
+    expect(() => createReportLinkAction(CARD, { baseUrl: PAGE_URL })).toThrow(
+      Error,
+    );
+    expect(() => createReportLinkAction(CARD, { baseUrl: PAGE_URL })).toThrow(
+      '复制战报链接需要在浏览器文档中创建',
+    );
+    expect(() => reportLinkUrl(CARD)).toThrow(Error);
+    expect(() => reportLinkUrl(CARD)).toThrow(
+      '复制战报链接需要在浏览器文档中创建',
+    );
+  });
+
   it('CSS 给按钮 44px 触控目标并隐藏降级字段', () => {
     expect(CSS).toMatch(
       /\.report-link-action__button\s*\{[^}]*min-height:\s*44px/,

@@ -523,7 +523,7 @@ describe('compact layout', () => {
 });
 
 describe('purity and module contract', () => {
-  it('imports only the shared feedback contract, the unit copy table, its progress type and its CSS', () => {
+  it('imports only the shared DOM helper, feedback contract, unit copy table, progress type and CSS', () => {
     const specifiers = [...SOURCE_CODE.matchAll(
       /\b(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g,
     )]
@@ -532,6 +532,7 @@ describe('purity and module contract', () => {
       .sort();
 
     expect(specifiers).toEqual([
+      '../core/dom',
       '../share/achievement-copy',
       '../share/achievement-feedback',
       '../share/achievements',
@@ -660,6 +661,18 @@ describe('purity and module contract', () => {
     ).toBe(customDocument);
     expect(required(first, 'achievement-next').textContent).toBe(
       required(second, 'achievement-next').textContent,
+    );
+  });
+
+  it('throws the shared missing-document error when no browser document exists', () => {
+    const progress = progressWith();
+    vi.stubGlobal('document', undefined);
+
+    expect(() => createAchievementSettlement(progress, progress)).toThrow(
+      Error,
+    );
+    expect(() => createAchievementSettlement(progress, progress)).toThrow(
+      '成就反馈需要在浏览器文档中创建',
     );
   });
 });

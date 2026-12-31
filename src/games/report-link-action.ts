@@ -18,7 +18,7 @@ import type { ReportCard } from '../share/report-card';
 import { encodeReportLink, reportHref } from '../share/report-link';
 import { createClipboardCopyHandler } from './clipboard-copy';
 import './report-link-action.css';
-import { resolveDocument } from '../core/dom';
+import { requireDocument } from '../core/dom';
 
 /** Visible text on the copy button. */
 export const REPORT_LINK_ACTION_LABEL = '复制战报链接';
@@ -79,11 +79,6 @@ export interface ReportLinkAction {
   readonly link: string;
 }
 
-/** The document the action uses when no explicit one is injected. */
-function requireDocument(candidate?: Document): Document {
-  return resolveDocument(candidate, '复制战报链接需要在浏览器文档中创建');
-}
-
 /**
  * Build the absolute report URL for one summary.
  *
@@ -96,7 +91,10 @@ export function reportLinkUrl(
   card: ReportCard,
   options: ReportLinkUrlOptions = {},
 ): string {
-  const document = requireDocument(options.document);
+  const document = requireDocument(
+    options.document,
+    '复制战报链接需要在浏览器文档中创建',
+  );
   const base = new URL(options.baseUrl ?? document.baseURI);
   base.search = '';
   base.hash = '';
@@ -131,7 +129,10 @@ export function createReportLinkAction(
   card: ReportCard,
   dependencies: ReportLinkActionDependencies = {},
 ): ReportLinkAction {
-  const document = requireDocument(dependencies.document);
+  const document = requireDocument(
+    dependencies.document,
+    '复制战报链接需要在浏览器文档中创建',
+  );
   const link = reportLinkUrl(card, {
     document,
     baseUrl: dependencies.baseUrl,
