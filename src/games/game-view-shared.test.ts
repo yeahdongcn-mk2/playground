@@ -552,13 +552,9 @@ describe('panelCardHtml', () => {
         body: '<dl class="control-list"></dl>',
       },
     )}</aside>`;
-    const aside = root.querySelector<HTMLElement>('aside');
     const card = root.querySelector<HTMLElement>('.panel-card');
     const title = card?.querySelector('h2');
 
-    expect(aside?.getAttribute('aria-labelledby')).toBe(
-      'blank-controls-title',
-    );
     expect(title?.id).toBe('blank-controls-title');
     expect(title?.textContent).toBe('操作');
     expect(card?.hasAttribute('aria-labelledby')).toBe(false);

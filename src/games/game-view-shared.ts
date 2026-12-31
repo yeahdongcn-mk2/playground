@@ -79,6 +79,12 @@ export const syncDifficultySelector = (
   }
 };
 
+/** Options for {@link difficultyButtonsHtml}. */
+interface DifficultyButtonsOptions {
+  readonly testIds?: boolean;
+  readonly disabled?: boolean;
+}
+
 /**
  * Render the three shared difficulty-tier selector buttons.
  *
@@ -96,11 +102,6 @@ export const syncDifficultySelector = (
  * starts the buttons disabled (Tetris disables the selector until the scene is
  * ready). The defaults keep the Breakout and Minesweeper DOM unchanged.
  */
-interface DifficultyButtonsOptions {
-  readonly testIds?: boolean;
-  readonly disabled?: boolean;
-}
-
 export const difficultyButtonsHtml = (
   active: string | null,
   className = 'button button--ghost',
