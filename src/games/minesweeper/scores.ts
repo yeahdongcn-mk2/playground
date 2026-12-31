@@ -19,7 +19,8 @@ import {
   type DifficultyId,
 } from './difficulty';
 import { validateConfig, type MinesweeperConfig } from './engine';
-import { isRecord } from '../../core/validation';
+import { isNonNegativeFinite, isRecord } from '../../core/validation';
+import { ABSENT_STORED_VALUE } from '../../share/stored-entries';
 
 /** Namespaced key that holds the whole best-time table. */
 export const SCORES_STORAGE_KEY = 'minesweeper.scores';
@@ -52,13 +53,6 @@ interface StoredScores {
 }
 
 const CUSTOM_BUCKET_PATTERN = /^custom:(\d+)x(\d+)x(\d+):(safe|unsafe)$/;
-
-/** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
-const ABSENT_VALUE = '\u0000absent';
-
-function isValidElapsed(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
 
 function frozenConfig(
   rows: number,
@@ -149,7 +143,7 @@ function decodeScores(raw: string): Map<string, number> | null {
   const records = new Map<string, number>();
   for (const [id, elapsedMs] of Object.entries(rawRecords)) {
     const bucket = bucketForId(id);
-    if (bucket === null || !isValidElapsed(elapsedMs)) {
+    if (bucket === null || !isNonNegativeFinite(elapsedMs)) {
       return null;
     }
     records.set(bucket.id, elapsedMs);
@@ -209,7 +203,7 @@ export class MinesweeperScores {
    * the write instead of surfacing an exception.
    */
   record(bucket: ScoreBucket, elapsedMs: number): void {
-    if (!isValidElapsed(elapsedMs)) {
+    if (!isNonNegativeFinite(elapsedMs)) {
       return;
     }
     if (bucketForId(bucket.id) === null) {
@@ -260,8 +254,8 @@ export class MinesweeperScores {
   }
 
   private readRecords(): Map<string, number> {
-    const raw = this.storage.getString(SCORES_STORAGE_KEY, ABSENT_VALUE);
-    if (raw === ABSENT_VALUE) {
+    const raw = this.storage.getString(SCORES_STORAGE_KEY, ABSENT_STORED_VALUE);
+    if (raw === ABSENT_STORED_VALUE) {
       return new Map();
     }
 

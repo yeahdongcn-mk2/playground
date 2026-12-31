@@ -97,6 +97,26 @@ describe('shared validation helpers', () => {
       );
     }
   });
+
+  it('reuses the shared stored sentinel and non-negative finite guard for Minesweeper scores', () => {
+    const source = read('src/games/minesweeper/scores.ts');
+    expect(
+      importsFrom(source, '../../share/stored-entries'),
+      'scores.ts should import ABSENT_STORED_VALUE',
+    ).toContain('ABSENT_STORED_VALUE');
+    expect(
+      importsFrom(source, '../../core/validation'),
+      'scores.ts should import isNonNegativeFinite and isRecord',
+    ).toEqual(expect.arrayContaining(['isNonNegativeFinite', 'isRecord']));
+    expect(source, 'scores.ts should not define a local sentinel').not.toMatch(
+      /\b(?:const|let|var)\s+ABSENT_VALUE\b/,
+    );
+    expect(source, 'scores.ts should not define a local elapsed guard').not.toMatch(
+      /\bfunction\s+isValidElapsed\b/,
+    );
+    expect(source, 'scores.ts should not duplicate the sentinel literal').not
+      .toContain('\\u0000absent');
+  });
 });
 
 describe('shared seeded RNG', () => {

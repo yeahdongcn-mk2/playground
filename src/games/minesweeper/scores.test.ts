@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { DIFFICULTY_PRESETS } from './difficulty';
 import { DEFAULT_MINESWEEPER_CONFIG } from './engine';
+import { isNonNegativeFinite } from '../../core/validation';
+import { ABSENT_STORED_VALUE } from '../../share/stored-entries';
 import {
   bucketForConfig,
   createMinesweeperScores,
@@ -176,6 +178,37 @@ describe('MinesweeperScores', () => {
 
     expect(scores.best(beginner)).toBeNull();
     expect(store.values.has(RAW_KEY)).toBe(false);
+  });
+
+  it('accepts exactly the non-negative finite times the shared guard accepts', () => {
+    const cases: Array<[unknown, boolean]> = [
+      [0, true],
+      [0.5, true],
+      [Number.MAX_VALUE, true],
+      [-0.5, false],
+      [-1, false],
+      [Number.NaN, false],
+      [Number.POSITIVE_INFINITY, false],
+      [Number.NEGATIVE_INFINITY, false],
+      ['12', false],
+      [null, false],
+    ];
+    for (const [value, accepted] of cases) {
+      const { store, scores } = createScores();
+      const beginner = bucketForConfig(DEFAULT_MINESWEEPER_CONFIG);
+      expect(isNonNegativeFinite(value), String(value)).toBe(accepted);
+      scores.record(beginner, value as number);
+      expect(store.values.has(RAW_KEY), String(value)).toBe(accepted);
+    }
+  });
+
+  it('uses the shared absent sentinel without treating it as corrupt data', () => {
+    expect(ABSENT_STORED_VALUE).toBe('\u0000absent');
+    const { store, scores } = createScores();
+    store.setItem(RAW_KEY, ABSENT_STORED_VALUE);
+
+    expect(scores.list()).toEqual([]);
+    expect(store.values.get(RAW_KEY)).toBe(ABSENT_STORED_VALUE);
   });
 
   it('keeps a zero best time and decodes every record in one table', () => {
