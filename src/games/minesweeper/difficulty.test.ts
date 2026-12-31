@@ -195,6 +195,16 @@ describe('parseCustomDifficulty', () => {
     expect(rejectionMessage(parseCustomDifficulty('9', '9', '-5'))).toBe('雷数必须是正整数。');
   });
 
+  it('reports the first invalid field in engine validation order', () => {
+    expect(rejectionMessage(parseCustomDifficulty('4', '4', '0'))).toBe(
+      '行数必须是 5 到 30 之间的整数。',
+    );
+    expect(rejectionMessage(parseCustomDifficulty('9', '4', '0'))).toBe(
+      '列数必须是 5 到 30 之间的整数。',
+    );
+    expect(rejectionMessage(parseCustomDifficulty('9', '9', '0'))).toBe('雷数必须是正整数。');
+  });
+
   it('rejects a mine count that fills the whole board', () => {
     expect(rejectionMessage(parseCustomDifficulty('9', '9', '81'))).toBe(
       '雷数必须小于格子总数（81）。',

@@ -378,6 +378,22 @@ describe('createClickSuppressor', () => {
     expect(suppressor.consumeClick(null, 1)).toBe(false);
   });
 
+  it('spends only the first lifted detached token on a background click', () => {
+    const suppressor = createClickSuppressor();
+    suppressor.beginPointer(1);
+    suppressor.suppressNextClick(1, null);
+    suppressor.suppressNextClick(2, null);
+
+    expect(suppressor.consumeClick(null, 1)).toBe(true);
+    expect(suppressor.hasPending()).toBe(true);
+    // The held pointer's token is still first in iteration order; a later
+    // background click must keep swallowing until its finger lifts.
+    expect(suppressor.matches(position(0, 0))).toBe(false);
+    suppressor.endPointer(1);
+    expect(suppressor.consumeClick(null, 1)).toBe(true);
+    expect(suppressor.hasPending()).toBe(false);
+  });
+
   it('swallows a still-held finger click without spending its token', () => {
     const suppressor = createClickSuppressor();
     suppressor.beginPointer(1);

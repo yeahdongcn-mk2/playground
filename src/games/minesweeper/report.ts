@@ -36,17 +36,6 @@ export const MINESWEEPER_REPORT_TITLE = '扫雷';
 /** Minesweeper's accent, matching the registry metadata and the board. */
 export const MINESWEEPER_REPORT_ACCENT = '#f472b6';
 
-/** Seconds carry one decimal place, matching the game's clock readout. */
-const ELAPSED_DECIMALS = 1;
-
-/** Every status the engine can report; anything else is malformed input. */
-const VALID_STATUSES: readonly MinesweeperStatus[] = [
-  'ready',
-  'playing',
-  'won',
-  'lost',
-];
-
 /** The validated facts the summary is built from. */
 interface SnapshotFacts {
   readonly status: MinesweeperStatus;
@@ -56,16 +45,13 @@ interface SnapshotFacts {
   readonly remainingMines: number;
 }
 
-/** True for a whole, safe integer. */
-function isSafeInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value);
-}
-
 /** True for a status the engine can actually report. */
 function isStatus(value: unknown): value is MinesweeperStatus {
   return (
-    typeof value === 'string' &&
-    (VALID_STATUSES as readonly string[]).includes(value)
+    value === 'ready' ||
+    value === 'playing' ||
+    value === 'won' ||
+    value === 'lost'
   );
 }
 
@@ -75,7 +61,7 @@ function readTimeLabel(value: unknown): string | null {
     return null;
   }
   const label = value.trim();
-  return label.length === 0 ? null : label;
+  return label || null;
 }
 
 /** Map a finished or still-running game to the shared result. */
@@ -91,8 +77,7 @@ function toResult(status: MinesweeperStatus): ReportSummary['result'] {
 
 /** Convert milliseconds to seconds rounded to one decimal, without negative zero. */
 function toElapsedSeconds(elapsedMs: number): number {
-  const scale = 10 ** ELAPSED_DECIMALS;
-  const seconds = Math.round(elapsedMs / (1000 / scale)) / scale;
+  const seconds = Math.round(elapsedMs / 100) / 10;
   return seconds === 0 ? 0 : seconds;
 }
 
@@ -116,7 +101,10 @@ function readSnapshot(snapshot: unknown): SnapshotFacts | null {
   if (!isStatus(status) || !isElapsedMs(elapsedMs)) {
     return null;
   }
-  if (!isSafeInteger(remainingMines)) {
+  if (
+    typeof remainingMines !== 'number' ||
+    !Number.isSafeInteger(remainingMines)
+  ) {
     return null;
   }
 

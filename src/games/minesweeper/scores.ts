@@ -129,9 +129,6 @@ function bucketForId(id: string): ScoreBucket | null {
   const cols = Number(match[2]);
   const mines = Number(match[3]);
   const firstClickSafe = match[4] === 'safe';
-  if (!Number.isInteger(rows) || !Number.isInteger(cols) || !Number.isInteger(mines)) {
-    return null;
-  }
 
   let config: Readonly<MinesweeperConfig>;
   try {

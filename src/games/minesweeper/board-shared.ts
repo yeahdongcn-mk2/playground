@@ -418,31 +418,6 @@ export function createClickSuppressor(): ClickSuppressor {
       if (detail <= 0 || tokens.size === 0) {
         return false;
       }
-      let matched: number | undefined;
-      let detached: number | undefined;
-      for (const [pointerId, suppressed] of tokens) {
-        if (target !== null && suppressed !== null && sameCell(suppressed, target)) {
-          matched = pointerId;
-          break;
-        }
-        if (
-          suppressed === null &&
-          detached === undefined &&
-          !activePointers.has(pointerId)
-        ) {
-          detached = pointerId;
-        }
-      }
-      const consumed = matched ?? detached;
-      if (consumed !== undefined) {
-        // Only a lifted finger's token is spent here. Another pointer's click
-        // can land on a still-held finger's cell; the click is swallowed, but
-        // the token stays for its owner's own release click.
-        if (!activePointers.has(consumed)) {
-          tokens.delete(consumed);
-        }
-        return true;
-      }
       if (target === null) {
         // The click missed every cell. Consume a token whose finger has
         // already lifted so it cannot swallow a later real click, but keep a
@@ -455,7 +430,32 @@ export function createClickSuppressor(): ClickSuppressor {
         }
         return true;
       }
-      return false;
+      let matched: number | undefined;
+      let detached: number | undefined;
+      for (const [pointerId, suppressed] of tokens) {
+        if (suppressed !== null && sameCell(suppressed, target)) {
+          matched = pointerId;
+          break;
+        }
+        if (
+          suppressed === null &&
+          detached === undefined &&
+          !activePointers.has(pointerId)
+        ) {
+          detached = pointerId;
+        }
+      }
+      const consumed = matched ?? detached;
+      if (consumed === undefined) {
+        return false;
+      }
+      // Only a lifted finger's token is spent here. Another pointer's click
+      // can land on a still-held finger's cell; the click is swallowed, but
+      // the token stays for its owner's own release click.
+      if (!activePointers.has(consumed)) {
+        tokens.delete(consumed);
+      }
+      return true;
     },
     clear(): void {
       tokens.clear();

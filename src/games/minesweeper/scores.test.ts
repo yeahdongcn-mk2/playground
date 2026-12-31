@@ -280,6 +280,13 @@ describe('MinesweeperScores', () => {
       'a custom bucket with too many mines',
       JSON.stringify({ version: 1, records: { 'custom:5x5x30:safe': 1_000 } }),
     ],
+    [
+      'a custom bucket with overflowing dimensions',
+      JSON.stringify({
+        version: 1,
+        records: { 'custom:999999999999999999999x9x10:safe': 1_000 },
+      }),
+    ],
   ])('clears %s and keeps other keys', (_label, raw) => {
     const { store, scores } = createScores();
     store.setItem(RAW_KEY, raw);
