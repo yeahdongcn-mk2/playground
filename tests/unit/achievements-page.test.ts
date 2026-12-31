@@ -21,6 +21,7 @@ import {
   type AchievementGameId,
   type AchievementProgress,
 } from '../../src/share/achievements';
+import { importsFrom } from './import-helpers';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, '..', '..');
@@ -32,26 +33,6 @@ const PAGE_CSS = readFileSync(
   join(REPO_ROOT, 'src', 'app', 'achievements-page.css'),
   'utf8',
 );
-
-/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
-function sharedPageImports(source: string): string[] {
-  const names: string[] = [];
-  for (const match of source.matchAll(
-    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
-  )) {
-    for (const entry of match[1]?.split(',') ?? []) {
-      const name = entry
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-        ?.trim();
-      if (name !== undefined && name.length > 0) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
-}
 
 /** Build a complete progress value with every unspecified count at 0. */
 function progressWith(
@@ -475,7 +456,11 @@ describe('achievements page groups and order', () => {
 
 describe('achievements page shared page helpers', () => {
   it('imports the shared page helpers instead of keeping local templates', () => {
-    const imports = sharedPageImports(PAGE_SOURCE);
+    const imports = importsFrom(PAGE_SOURCE, './page-shared');
+    expect(
+      imports,
+      'achievements-page should import shared page helpers from ./page-shared',
+    ).not.toHaveLength(0);
     for (const helper of [
       'requireDocument',
       'cardMarkup',
