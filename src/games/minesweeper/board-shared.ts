@@ -71,16 +71,15 @@ export function cellVisual(
   if (!cell) {
     return 'hidden';
   }
-  if (options.exposeMines === true && cell.mine === true) {
-    if (cell.revealed) {
-      return 'exploded';
-    }
-    return cell.flagged ? 'flagged' : 'mine';
-  }
   if (cell.revealed) {
-    return 'revealed';
+    return options.exposeMines === true && cell.mine === true
+      ? 'exploded'
+      : 'revealed';
   }
-  return cell.flagged ? 'flagged' : 'hidden';
+  if (cell.flagged) {
+    return 'flagged';
+  }
+  return options.exposeMines === true && cell.mine === true ? 'mine' : 'hidden';
 }
 
 /**
@@ -156,23 +155,24 @@ export function cellLabel(
   options: CellLabelOptions = {},
 ): string {
   const position = `第 ${row + 1} 行第 ${col + 1} 列`;
+  const label = (text: string): string => `${position}，${text}`;
   switch (visual) {
     case 'flagged':
-      return options.flaggedMine === true
-        ? `${position}，已插旗，地雷`
-        : `${position}，已插旗`;
+      return label(options.flaggedMine === true ? '已插旗，地雷' : '已插旗');
     case 'revealed':
-      return adjacentMines === 0
-        ? `${position}，已翻开，周围没有地雷`
-        : `${position}，已翻开，周围 ${adjacentMines} 颗雷`;
+      return label(
+        adjacentMines === 0
+          ? '已翻开，周围没有地雷'
+          : `已翻开，周围 ${adjacentMines} 颗雷`,
+      );
     case 'mine':
-      return `${position}，地雷`;
+      return label('地雷');
     case 'exploded':
-      return options.explodedWording === 'exploded'
-        ? `${position}，踩中的地雷`
-        : `${position}，地雷`;
+      return label(
+        options.explodedWording === 'exploded' ? '踩中的地雷' : '地雷',
+      );
     case 'hidden':
-      return `${position}，未翻开`;
+      return label('未翻开');
   }
 }
 
@@ -236,13 +236,11 @@ export function createRovingFocus(
       currentRow = 0;
       currentCol = 0;
     }
-    for (let row = 0; row < cells.length; row += 1) {
-      const buttons = cells[row];
+    for (const [row, buttons] of cells.entries()) {
       if (!buttons) {
         continue;
       }
-      for (let col = 0; col < buttons.length; col += 1) {
-        const button = buttons[col];
+      for (const [col, button] of buttons.entries()) {
         if (button) {
           button.tabIndex = row === currentRow && col === currentCol ? 0 : -1;
         }
@@ -282,9 +280,9 @@ export function createRovingFocus(
       if (rows === 0 || cols === 0) {
         return false;
       }
-      const nextRow = Math.min(Math.max(row + rowDelta, 0), rows - 1);
-      const nextCol = Math.min(Math.max(col + colDelta, 0), cols - 1);
-      return focusCell(nextRow, nextCol);
+      const clamp = (value: number, max: number): number =>
+        Math.min(Math.max(value, 0), max - 1);
+      return focusCell(clamp(row + rowDelta, rows), clamp(col + colDelta, cols));
     },
     focusRowEdge(row: number, fromEnd: boolean): boolean {
       const cells = getCells();
@@ -418,22 +416,20 @@ export function createClickSuppressor(): ClickSuppressor {
       if (detail <= 0 || tokens.size === 0) {
         return false;
       }
-      let matched: number | undefined;
-      let detached: number | undefined;
+      let consumed: number | undefined;
       for (const [pointerId, suppressed] of tokens) {
         if (target !== null && suppressed !== null && sameCell(suppressed, target)) {
-          matched = pointerId;
+          consumed = pointerId;
           break;
         }
         if (
           suppressed === null &&
-          detached === undefined &&
+          consumed === undefined &&
           !activePointers.has(pointerId)
         ) {
-          detached = pointerId;
+          consumed = pointerId;
         }
       }
-      const consumed = matched ?? detached;
       if (consumed !== undefined) {
         // Only a lifted finger's token is spent here. Another pointer's click
         // can land on a still-held finger's cell; the click is swallowed, but
@@ -443,19 +439,19 @@ export function createClickSuppressor(): ClickSuppressor {
         }
         return true;
       }
-      if (target === null) {
-        // The click missed every cell. Consume a token whose finger has
-        // already lifted so it cannot swallow a later real click, but keep a
-        // still-held token: its release click is still coming.
-        for (const pointerId of tokens.keys()) {
-          if (!activePointers.has(pointerId)) {
-            tokens.delete(pointerId);
-            break;
-          }
-        }
-        return true;
+      if (target !== null) {
+        return false;
       }
-      return false;
+      // The click missed every cell. Consume a token whose finger has already
+      // lifted so it cannot swallow a later real click, but keep a still-held
+      // token: its release click is still coming.
+      for (const pointerId of tokens.keys()) {
+        if (!activePointers.has(pointerId)) {
+          tokens.delete(pointerId);
+          break;
+        }
+      }
+      return true;
     },
     clear(): void {
       tokens.clear();

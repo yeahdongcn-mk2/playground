@@ -78,27 +78,19 @@ export type ParseCustomDifficultyResult =
   | { readonly ok: true; readonly config: Readonly<MinesweeperConfig> }
   | { readonly ok: false; readonly message: string };
 
-const FIELD_LABELS = {
-  rows: '行数',
-  cols: '列数',
-  mines: '雷数',
-} as const;
-
-type ConfigField = keyof typeof FIELD_LABELS;
-
 type ParsedInteger =
   | { readonly ok: true; readonly value: number }
   | { readonly ok: false; readonly message: string };
 
 /** Read one form field as an exact integer, never clamping or rounding it. */
-function parseIntegerField(raw: string | null | undefined, field: ConfigField): ParsedInteger {
+function parseIntegerField(raw: string | null | undefined, label: string): ParsedInteger {
   const text = raw?.trim() ?? '';
   if (text === '') {
-    return { ok: false, message: `${FIELD_LABELS[field]}不能为空。` };
+    return { ok: false, message: `${label}不能为空。` };
   }
   const value = Number(text);
   if (!Number.isInteger(value)) {
-    return { ok: false, message: `${FIELD_LABELS[field]}必须是整数。` };
+    return { ok: false, message: `${label}必须是整数。` };
   }
   return { ok: true, value };
 }
@@ -145,15 +137,15 @@ export function parseCustomDifficulty(
   colsRaw: string | null | undefined,
   minesRaw: string | null | undefined,
 ): ParseCustomDifficultyResult {
-  const rows = parseIntegerField(rowsRaw, 'rows');
+  const rows = parseIntegerField(rowsRaw, '行数');
   if (!rows.ok) {
     return rows;
   }
-  const cols = parseIntegerField(colsRaw, 'cols');
+  const cols = parseIntegerField(colsRaw, '列数');
   if (!cols.ok) {
     return cols;
   }
-  const mines = parseIntegerField(minesRaw, 'mines');
+  const mines = parseIntegerField(minesRaw, '雷数');
   if (!mines.ok) {
     return mines;
   }
