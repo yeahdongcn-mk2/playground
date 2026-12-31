@@ -629,6 +629,57 @@ describe('level progression', () => {
     );
   });
 
+  it('assigns stable ids and default tiers across standard and custom brick layouts', () => {
+    const standard = createLevelBricks(4);
+    for (const brick of standard) {
+      expect(brick.id).toBe(
+        brick.row * DEFAULT_BREAKOUT_CONFIG.brickColumns + brick.col,
+      );
+      expect(brick.colorTier).toBe(brickColorTierForRow(brick.row));
+      expect(brick.points).toBe(DEFAULT_BREAKOUT_CONFIG.scorePerBrick);
+    }
+
+    const custom = makeEngine({
+      initialBricks: [
+        { row: 0, col: 2, colorTier: 99, points: 0 },
+        { row: 3, col: 7 },
+      ],
+    }).state.bricks;
+    const width =
+      (WIDTH -
+        2 * DEFAULT_BREAKOUT_CONFIG.brickSideMargin -
+        (DEFAULT_BREAKOUT_CONFIG.brickColumns - 1) *
+          DEFAULT_BREAKOUT_CONFIG.brickGap) /
+      DEFAULT_BREAKOUT_CONFIG.brickColumns;
+    expect(custom).toEqual([
+      {
+        id: 0,
+        row: 0,
+        col: 2,
+        x: DEFAULT_BREAKOUT_CONFIG.brickSideMargin +
+          2 * (width + DEFAULT_BREAKOUT_CONFIG.brickGap),
+        y: DEFAULT_BREAKOUT_CONFIG.brickTop,
+        width,
+        height: DEFAULT_BREAKOUT_CONFIG.brickHeight,
+        colorTier: BRICK_COLOR_TIERS - 1,
+        points: 0,
+      },
+      {
+        id: 1,
+        row: 3,
+        col: 7,
+        x: DEFAULT_BREAKOUT_CONFIG.brickSideMargin +
+          7 * (width + DEFAULT_BREAKOUT_CONFIG.brickGap),
+        y: DEFAULT_BREAKOUT_CONFIG.brickTop +
+          3 * (DEFAULT_BREAKOUT_CONFIG.brickHeight + DEFAULT_BREAKOUT_CONFIG.brickGap),
+        width,
+        height: DEFAULT_BREAKOUT_CONFIG.brickHeight,
+        colorTier: brickColorTierForRow(3),
+        points: DEFAULT_BREAKOUT_CONFIG.scorePerBrick,
+      },
+    ]);
+  });
+
   it('follows a capped speed curve and honours a custom layout configuration', () => {
     expect(ballSpeedForLevel(1)).toBe(BALL_SPEED);
     expect(ballSpeedForLevel(2)).toBe(BALL_SPEED + DEFAULT_BREAKOUT_CONFIG.ballSpeedGain);
@@ -671,6 +722,28 @@ describe('fixed-step updates', () => {
 
     expect(after.x - before.x).toBeCloseTo(120 * (FIXED_STEP_MS / 1000), 6);
     expect(after.y - before.y).toBeCloseTo(-240 * (FIXED_STEP_MS / 1000), 6);
+  });
+
+  it('keeps single-step results free of the aggregate steps field', () => {
+    const engine = makeEngine({
+      initialBall: { x: WIDTH / 2, y: 300, vx: 0, vy: 0 },
+    });
+    const step = engine.step();
+    expect(Object.keys(step).sort()).toEqual([
+      'destroyedBricks',
+      'gameOver',
+      'levelCleared',
+      'lifeLost',
+      'paddleHit',
+      'scoreGained',
+      'status',
+    ]);
+    expect('steps' in step).toBe(false);
+
+    const frame = engine.update(2 * FIXED_STEP_MS);
+    expect(frame.steps).toBe(2);
+    expect(frame.status).toBe('running');
+    expect(frame.destroyedBricks).toEqual([]);
   });
 
   it('accumulates frame time into whole fixed steps', () => {
@@ -1262,6 +1335,27 @@ describe('BreakoutEngine snapshot and restore', () => {
     expect(() => new BreakoutEngine({ rng: () => 0.5 }).snapshot()).toThrow(
       /seeded RNG/,
     );
+  });
+
+  it('restores a snapshot whose initialBricks and initialBall are both null', () => {
+    const original = makeEngine({ rng: createSeededRng(41) });
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.initialBricks).toBeNull();
+    expect(saved.initialBall).toBeNull();
+
+    const restored = BreakoutEngine.fromSnapshot(saved);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.snapshot().initialBricks).toBeNull();
+    expect(restored.snapshot().initialBall).toBeNull();
+
+    original.start();
+    restored.start();
+    expect(restored.update(25)).toEqual(original.update(25));
+    expect(restored.state).toEqual(original.state);
+    original.restart(13);
+    restored.restart(13);
+    expect(restored.snapshot()).toEqual(original.snapshot());
   });
 
   it('preserves levelclear and gameover snapshots', () => {

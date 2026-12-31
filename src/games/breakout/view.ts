@@ -1,9 +1,10 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import { isIntegerAtLeast, isRecord } from '../../core/validation';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
+import { isBestScoreDifficulty } from '../../share/best-scores';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
-  DIFFICULTY_TIERS,
   parseDifficulty,
   readDifficulty,
   writeDifficulty,
@@ -57,6 +58,7 @@ import {
   createMountSignal,
   debugEnabled,
   debugParams,
+  debugQuery,
   installDebugApi,
   nextSeed,
   queryAll,
@@ -82,28 +84,10 @@ const STATUS_LABELS: Readonly<Record<BreakoutStatus, string>> = {
   gameover: '已结束',
 };
 
-/**
- * Codes whose keycaps the control panel displays, in the established visual
- * order. Labels still come from the shared Breakout keyboard contract so the
- * panel cannot drift from `src/share/keyboard-controls.ts`. The shared table's
- * reserved up/down codes are intentionally not shown.
- */
-const BREAKOUT_PANEL_CODES = [
-  'ArrowLeft',
-  'ArrowRight',
-  'KeyA',
-  'KeyD',
-  'Space',
-  'Enter',
-  'KeyP',
-  'Escape',
-  'KeyR',
-] as const;
-
 /** Render one panel `<kbd>` from the shared Breakout keycap contract. */
 function breakoutKeycap(code: string): string {
-  const shared = keyboardKeycapsFor('breakout');
   const keycap = keyboardKeycapFor('breakout', code);
+  const shared = keyboardKeycapsFor('breakout');
   if (
     keycap === null ||
     !shared.some((entry) => entry.code === code && entry.keycap === keycap)
@@ -115,31 +99,12 @@ function breakoutKeycap(code: string): string {
 
 /** Build the operation panel from the shared Breakout keycap contract. */
 function breakoutControlsHtml(): string {
-  const shared = keyboardKeycapsFor('breakout');
-  for (const code of BREAKOUT_PANEL_CODES) {
-    if (!shared.some((entry) => entry.code === code)) {
-      throw new Error(`Missing shared Breakout keyboard control for "${code}".`);
-    }
-  }
-  return `<div>
-              <dt>
-                ${breakoutKeycap('ArrowLeft')}${breakoutKeycap('ArrowRight')}<span class="key-divider">/</span>${breakoutKeycap('KeyA')}${breakoutKeycap('KeyD')}
-              </dt>
-              <dd>移动挡板</dd>
-            </div>
-            <div><dt>${breakoutKeycap('Space')} / ${breakoutKeycap('Enter')}</dt><dd>发球 / 继续</dd></div>
-            <div><dt>${breakoutKeycap('KeyP')} / ${breakoutKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div>
-            <div><dt>${breakoutKeycap('KeyR')}</dt><dd>重新开始</dd></div>
-            <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
+  return `<div><dt>${breakoutKeycap('ArrowLeft')}${breakoutKeycap('ArrowRight')}<span class="key-divider">/</span>${breakoutKeycap('KeyA')}${breakoutKeycap('KeyD')}</dt><dd>移动挡板</dd></div><div><dt>${breakoutKeycap('Space')} / ${breakoutKeycap('Enter')}</dt><dd>发球 / 继续</dd></div><div><dt>${breakoutKeycap('KeyP')} / ${breakoutKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div><div><dt>${breakoutKeycap('KeyR')}</dt><dd>重新开始</dd></div><div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
 }
 
 /** Action buttons filling the shared overlay's action slot. */
 function breakoutOverlayActionsHtml(): string {
-  return `<button class="button button--primary" type="button" data-action="primary" disabled>
-                  开始游戏
-                </button>
-                <button class="button button--ghost" type="button" data-action="run-discard"
-                  data-testid="run-discard" hidden>重新开始</button>`;
+  return `<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button><button class="button button--ghost" type="button" data-action="run-discard" data-testid="run-discard" hidden>重新开始</button>`;
 }
 
 /**
@@ -166,60 +131,27 @@ function breakoutViewHtml(): string {
         { label: '最高分', value: '0', testId: 'best' },
       ],
     }),
-    contentHtml: `<div class="breakout-layout">
-      <div class="breakout-main">
-        <div class="breakout-stage" data-testid="breakout-stage">
-          <div class="breakout-board" data-testid="breakout-board"></div>
-          ${gameOverlayHtml({
+    contentHtml: `<div class="breakout-layout"><div class="breakout-main"><div class="breakout-stage" data-testid="breakout-stage"><div class="breakout-board" data-testid="breakout-board"></div>${gameOverlayHtml({
             prefix: 'breakout',
             kicker: 'LOADING',
             title: '正在准备球场',
             body: '引擎加载中，马上开始。',
             actionsHtml: breakoutOverlayActionsHtml(),
-          })}
-        </div>
-
-        <p class="breakout-touch-hint" data-testid="touch-hint">
-          在球场上拖动或按住左右两侧，挡板会跟着移动。
-        </p>
-      </div>
-
-      <aside class="breakout-panel" aria-label="操作与状态">
-        ${panelCardHtml({
+          })}</div><p class="breakout-touch-hint" data-testid="touch-hint">在球场上拖动或按住左右两侧，挡板会跟着移动。</p></div><aside class="breakout-panel" aria-label="操作与状态">${panelCardHtml({
           kicker: 'CONTROLS',
           title: '操作',
-          body: `<dl class="control-list">
-            ${breakoutControlsHtml()}
-          </dl>`,
-        })}
-
-        ${panelCardHtml({
+          body: `<dl class="control-list">${breakoutControlsHtml()}</dl>`,
+        })}${panelCardHtml({
           kicker: 'DIFFICULTY',
           title: '难度',
           className: 'breakout-difficulty',
           titleId: 'breakout-difficulty-title',
-          body: `<div class="breakout-difficulty-selector" data-testid="difficulty-selector"
-            role="group" aria-label="难度"></div>`,
-        })}
-
-        ${panelCardHtml({
+          body: `<div class="breakout-difficulty-selector" data-testid="difficulty-selector" role="group" aria-label="难度"></div>`,
+        })}${panelCardHtml({
           kicker: 'STATUS',
           title: '本局',
-          body: `<p class="breakout-row"><span>状态</span><strong data-testid="status">待开始</strong></p>
-          <p class="breakout-row"><span>球速</span><strong data-testid="speed">320</strong></p>
-          <p class="breakout-row"><span>剩余砖块</span><strong data-testid="bricks-left">0</strong></p>
-          <div class="panel-actions">
-            <button class="button button--ghost" type="button" data-action="restart"
-              data-testid="restart-button" disabled>重开</button>
-          </div>`,
-        })}
-
-        <p class="breakout-hint">
-          挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。
-        </p>
-        ${announcerHtml()}
-      </aside>
-    </div>`,
+          body: `<p class="breakout-row"><span>状态</span><strong data-testid="status">待开始</strong></p><p class="breakout-row"><span>球速</span><strong data-testid="speed">320</strong></p><p class="breakout-row"><span>剩余砖块</span><strong data-testid="bricks-left">0</strong></p><div class="panel-actions"><button class="button button--ghost" type="button" data-action="restart" data-testid="restart-button" disabled>重开</button></div>`,
+        })}<p class="breakout-hint">挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。</p>${announcerHtml()}</aside></div>`,
   });
 }
 
@@ -242,12 +174,10 @@ function parseDebugBricks(raw: string | null): BrickSpec[] | undefined {
   const seen = new Set<string>();
   for (const part of raw.split(';')) {
     const tokens = part.split(',');
-    if (tokens.length !== 2) {
-      return undefined;
-    }
     const row = Number(tokens[0]);
     const col = Number(tokens[1]);
     if (
+      tokens.length !== 2 ||
       !Number.isInteger(row) ||
       !Number.isInteger(col) ||
       row < 0 ||
@@ -276,10 +206,7 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
   if (parts.length !== 4 || parts.some((value) => !Number.isFinite(value))) {
     return undefined;
   }
-  const [x, y, vx, vy] = parts;
-  if (x === undefined || y === undefined || vx === undefined || vy === undefined) {
-    return undefined;
-  }
+  const [x, y, vx, vy] = parts as [number, number, number, number];
   // A zero-velocity ball can never hit a brick or fall out, so it would leave
   // the debug game permanently running.
   if (vx === 0 && vy === 0) {
@@ -298,75 +225,53 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
  * at the tier's `maxBallSpeed` so an older debug URL stays valid after a
  * switch to a slower tier.
  */
-function engineConfig(difficulty: BreakoutDifficulty): BreakoutConfig {
+function engineConfig(
+  difficulty: BreakoutDifficulty,
+  debug: URLSearchParams | null,
+): BreakoutConfig {
   const base = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, difficulty);
-  if (!debugEnabled()) {
-    return { ...base };
+  if (!debug) {
+    return base;
   }
-  const params = debugParams();
-  const lives = resolveDebugInt(params.get('lives'), 1, 9);
+  const lives = resolveDebugInt(debug.get('lives'), 1, 9);
   const speed = resolveDebugInt(
-    params.get('speed'),
+    debug.get('speed'),
     100,
     DEFAULT_BREAKOUT_CONFIG.maxBallSpeed,
   );
   return {
     ...base,
-    ...(lives !== undefined ? { lives } : {}),
-    ...(speed !== undefined ? { ballSpeed: Math.min(speed, base.maxBallSpeed) } : {}),
+    lives: lives ?? base.lives,
+    ballSpeed:
+      speed === undefined
+        ? base.ballSpeed
+        : Math.min(speed, base.maxBallSpeed),
   };
-}
-
-/**
- * Engine options for one opening.
- *
- * The RNG comes from the already-resolved seed and the tuning comes from the
- * current difficulty tier; the debug seam's level, bricks and ball still
- * override the opening state.
- */
-function engineOptions(
-  seed: number,
-  difficulty: BreakoutDifficulty,
-): BreakoutEngineOptions {
-  const options: {
-    rng: () => number;
-    initialLevel?: number;
-    initialBricks?: BrickSpec[];
-    initialBall?: InitialBall;
-  } = { ...engineConfig(difficulty), rng: createSeededRng(seed) };
-  if (!debugEnabled()) {
-    return options;
-  }
-  const params = debugParams();
-
-  const level = resolveDebugInt(params.get('level'), 1, 99);
-  if (level !== undefined) {
-    options.initialLevel = level;
-  }
-  const bricks = parseDebugBricks(params.get('bricks'));
-  if (bricks) {
-    options.initialBricks = bricks;
-  }
-  const ball = parseDebugBall(params.get('ball'));
-  if (ball) {
-    options.initialBall = ball;
-  }
-  return options;
 }
 
 function createEngine(
   seed: number,
   difficulty: BreakoutDifficulty,
+  debug: URLSearchParams | null,
 ): BreakoutEngine {
+  const base: BreakoutEngineOptions = {
+    ...engineConfig(difficulty, debug),
+    rng: createSeededRng(seed),
+  };
+  if (!debug) {
+    return new BreakoutEngine(base);
+  }
   try {
-    return new BreakoutEngine(engineOptions(seed, difficulty));
+    return new BreakoutEngine({
+      ...base,
+      initialLevel: resolveDebugInt(debug.get('level'), 1, 99),
+      initialBricks: parseDebugBricks(debug.get('bricks')),
+      initialBall: parseDebugBall(debug.get('ball')),
+    });
   } catch {
     // Invalid debug-only state must never break the normal route, and the
     // recorded seed must still reproduce the opening at the current tier.
-    return new BreakoutEngine({
-      ...engineConfig(difficulty),
-      rng: createSeededRng(seed),
-    });
+    return new BreakoutEngine(base);
   }
 }
 
@@ -391,30 +296,18 @@ interface BreakoutStoredRunState {
 function validateBreakoutStoredRunState(
   value: unknown,
 ): BreakoutStoredRunState | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value) || value.version !== BREAKOUT_STORED_RUN_VERSION) {
     return null;
   }
-  const record = value as Record<string, unknown>;
-  if (record.version !== BREAKOUT_STORED_RUN_VERSION) {
+  const difficulty = value.difficulty;
+  if (!isBestScoreDifficulty(difficulty)) {
     return null;
   }
-  const difficulty = record.difficulty;
-  if (
-    typeof difficulty !== 'string' ||
-    !(DIFFICULTY_TIERS as readonly string[]).includes(difficulty)
-  ) {
+  const seed = value.seed;
+  if (!isIntegerAtLeast(seed, 0) || seed > 0xffff_ffff) {
     return null;
   }
-  const seed = record.seed;
-  if (
-    typeof seed !== 'number' ||
-    !Number.isInteger(seed) ||
-    seed < 0 ||
-    seed > 0xffff_ffff
-  ) {
-    return null;
-  }
-  const engine = validateBreakoutEngineSnapshot(record.engine);
+  const engine = validateBreakoutEngineSnapshot(value.engine);
   if (
     engine === null ||
     (engine.status !== 'ready' && engine.status !== 'running')
@@ -429,7 +322,7 @@ function validateBreakoutStoredRunState(
   }
   return {
     version: BREAKOUT_STORED_RUN_VERSION,
-    difficulty: difficulty as BreakoutDifficulty,
+    difficulty,
     seed,
     engine,
   };
@@ -444,6 +337,7 @@ export async function mountBreakout(
   if (mountSignal.aborted) {
     throw abortError();
   }
+  const debug = debugQuery();
   // A challenge / daily start owns this round's tier; an ordinary entry reads
   // the locally remembered preference, falling back to normal when invalid.
   let currentDifficulty: BreakoutDifficulty = start
@@ -479,11 +373,10 @@ export async function mountBreakout(
   }
   root.innerHTML = breakoutViewHtml();
 
-  const gameRoot = query<HTMLElement>(root, '[data-testid="breakout-game"]');
-  const difficultySelector = query<HTMLElement>(
-    root,
-    '[data-testid="difficulty-selector"]',
-  );
+  const byTestId = <T extends HTMLElement = HTMLElement>(testId: string): T =>
+    query<T>(root, `[data-testid="${testId}"]`);
+  const gameRoot = byTestId('breakout-game');
+  const difficultySelector = byTestId('difficulty-selector');
   difficultySelector.innerHTML = difficultyButtonsHtml(
     currentDifficulty,
     'button button--ghost breakout-difficulty__button',
@@ -492,27 +385,27 @@ export async function mountBreakout(
     difficultySelector,
     'button[data-difficulty]',
   );
-  const boardElement = query<HTMLElement>(root, '[data-testid="breakout-board"]');
-  const overlay = query<HTMLElement>(root, '[data-testid="overlay"]');
-  const overlayKicker = query<HTMLElement>(root, '[data-testid="overlay-kicker"]');
-  const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
-  const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
-  const overlayScore = query<HTMLElement>(root, '[data-testid="overlay-score"]');
-  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
+  const boardElement = byTestId('breakout-board');
+  const overlay = byTestId('overlay');
+  const overlayKicker = byTestId('overlay-kicker');
+  const overlayTitle = byTestId('overlay-title');
+  const overlayBody = byTestId('overlay-body');
+  const overlayScore = byTestId('overlay-score');
+  const overlayActions = byTestId('overlay-actions');
   const primaryButton = query<HTMLButtonElement>(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
   );
-  const discardButton = query<HTMLButtonElement>(root, '[data-testid="run-discard"]');
-  const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
-  const scoreElement = query<HTMLElement>(root, '[data-testid="score"]');
-  const livesElement = query<HTMLElement>(root, '[data-testid="lives"]');
-  const levelElement = query<HTMLElement>(root, '[data-testid="level"]');
-  const bestElement = query<HTMLElement>(root, '[data-testid="best"]');
-  const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
-  const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
-  const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
-  const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const discardButton = byTestId<HTMLButtonElement>('run-discard');
+  const restartButton = byTestId<HTMLButtonElement>('restart-button');
+  const scoreElement = byTestId('score');
+  const livesElement = byTestId('lives');
+  const levelElement = byTestId('level');
+  const bestElement = byTestId('best');
+  const statusElement = byTestId('status');
+  const speedElement = byTestId('speed');
+  const bricksLeftElement = byTestId('bricks-left');
+  const announcer = byTestId('announcer');
   const gamepadHintAnchor = query<HTMLElement>(root, '.breakout-hint');
 
   /**
@@ -529,7 +422,7 @@ export async function mountBreakout(
   );
   /** Set when this mount is destroyed so late callbacks do nothing. */
   let destroyed = false;
-  let engine = createEngine(roundSeed, currentDifficulty);
+  let engine = createEngine(roundSeed, currentDifficulty, debug);
   /**
    * Start configuration carried by this round's challenge link. It always
    * describes the tier the current round is actually using (including a tier
@@ -611,6 +504,33 @@ export async function mountBreakout(
 
   const [listenerSignal, disposeListenerSignal] = createMountSignal(mountSignal);
 
+  /** Mark the round active, persistable and audibly started. */
+  function markRunning(): void {
+    started = true;
+    if (runSaveMode !== null) {
+      runSaveActive = true;
+    }
+    services.audio.unlock();
+    services.audio.play('start');
+  }
+
+  function setOverlay(
+    kicker: string,
+    title: string,
+    body: string,
+    primary: string,
+    score?: string,
+  ): void {
+    setText(overlayKicker, kicker);
+    setText(overlayTitle, title);
+    setText(overlayBody, body);
+    setText(primaryButton, primary);
+    overlayScore.hidden = score === undefined;
+    if (score !== undefined) {
+      setText(overlayScore, score);
+    }
+  }
+
   function sync(): void {
     const state = engine.state;
     if (state.status !== 'running') {
@@ -658,54 +578,39 @@ export async function mountBreakout(
     overlay.hidden = displayStatus === 'running';
 
     if (displayStatus === 'ready' && !started) {
-      setText(overlayKicker, 'READY');
-      setText(overlayTitle, '击碎整面砖墙');
-      setText(
-        overlayBody,
+      setOverlay(
+        'READY',
+        '击碎整面砖墙',
         '← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。',
+        showResume ? '继续上一局' : '开始游戏',
       );
-      overlayScore.hidden = true;
-      setText(primaryButton, showResume ? '继续上一局' : '开始游戏');
     } else if (displayStatus === 'paused') {
-      setText(overlayKicker, 'PAUSED');
-      setText(overlayTitle, '已暂停');
-      setText(overlayBody, '按 P、Esc、空格或点击按钮继续。');
-      overlayScore.hidden = true;
-      setText(primaryButton, '继续游戏');
+      setOverlay('PAUSED', '已暂停', '按 P、Esc、空格或点击按钮继续。', '继续游戏');
     } else if (state.status === 'ready') {
-      setText(overlayKicker, 'LIFE LOST');
-      setText(overlayTitle, '漏球了');
-      setText(
-        overlayBody,
+      setOverlay(
+        'LIFE LOST',
+        '漏球了',
         `还剩 ${state.lives} 条命。按空格或点击按钮继续发球，挡板会接住下一球。`,
+        '继续发球',
+        `本局 ${state.score} 分 · 第 ${state.level} 关`,
       );
-      setText(overlayScore, `本局 ${state.score} 分 · 第 ${state.level} 关`);
-      overlayScore.hidden = false;
-      setText(primaryButton, '继续发球');
     } else if (state.status === 'levelclear') {
-      setText(overlayKicker, 'LEVEL CLEAR');
-      setText(overlayTitle, `第 ${state.level} 关清空`);
-      setText(overlayBody, '下一关砖块更多、球速更快。按空格或点击按钮继续。');
-      setText(
-        overlayScore,
+      setOverlay(
+        'LEVEL CLEAR',
+        `第 ${state.level} 关清空`,
+        '下一关砖块更多、球速更快。按空格或点击按钮继续。',
+        `进入第 ${state.level + 1} 关`,
         `本局 ${state.score} 分 · 球速 ${Math.round(state.ballSpeed)}`,
       );
-      overlayScore.hidden = false;
-      setText(primaryButton, `进入第 ${state.level + 1} 关`);
     } else if (state.status === 'gameover') {
       const newRecord = isNewRecord(state.score);
-      setText(overlayKicker, 'GAME OVER');
-      setText(overlayTitle, newRecord ? '新纪录！' : '生命用完了');
-      setText(
-        overlayBody,
+      setOverlay(
+        'GAME OVER',
+        newRecord ? '新纪录！' : '生命用完了',
         newRecord ? '这局刷新了你的最高分。' : '按 R 或点击按钮，再来一局。',
-      );
-      setText(
-        overlayScore,
+        '再来一局',
         `本局 ${state.score} 分 · 到达第 ${state.level} 关`,
       );
-      overlayScore.hidden = false;
-      setText(primaryButton, '再来一局');
     }
 
     if (state.status !== lastStatus) {
@@ -721,12 +626,13 @@ export async function mountBreakout(
     }
     lastDisplayStatus = displayStatus;
 
+    const settled = state.status === 'levelclear' || state.status === 'gameover';
     // Persist an unfinished round on every state change, and remove the key
     // as soon as the round settles. The check runs inside sync so tick, pause
     // and explicit action paths all share the same lifecycle. Challenge and
     // ghost mounts (runSaveMode === null) never touch the key.
     if (runSaveMode !== null) {
-      if (state.status === 'levelclear' || state.status === 'gameover') {
+      if (settled) {
         if (runSaveActive) {
           runSaveActive = false;
           clearStoredRunSave();
@@ -740,7 +646,7 @@ export async function mountBreakout(
     // save action and one "发起挑战" action. Ready / running overlays never
     // keep an old button or a stale challenge link. Only the finished run is
     // terminal; a cleared level skips report/daily/achievement writes.
-    if (state.status === 'levelclear' || state.status === 'gameover') {
+    if (settled) {
       ensureSettlement(
         state,
         roundSeed,
@@ -774,7 +680,7 @@ export async function mountBreakout(
     roundConfig = { difficulty: next };
     clearSettlement();
     roundSeed = nextSeed();
-    engine.setConfig(engineConfig(next), roundSeed);
+    engine.setConfig(engineConfig(next, debug), roundSeed);
     started = engine.currentStatus !== 'ready';
     if (wasPaused) {
       // A reset from the paused overlay is a new round, not a pause: replace
@@ -833,12 +739,7 @@ export async function mountBreakout(
     if (!started) {
       beginRound(currentDifficulty);
     }
-    started = true;
-    if (runSaveMode !== null) {
-      runSaveActive = true;
-    }
-    services.audio.unlock();
-    services.audio.play('start');
+    markRunning();
     if (fixedStepCount !== undefined) {
       // Guard the focus / visibility wake-ups until the deterministic frame has
       // been advanced and the scene has paused the loop itself.
@@ -857,12 +758,7 @@ export async function mountBreakout(
       sync();
       return;
     }
-    started = true;
-    if (runSaveMode !== null) {
-      runSaveActive = true;
-    }
-    services.audio.unlock();
-    services.audio.play('start');
+    markRunning();
     engine.start();
     sync();
   }
@@ -890,12 +786,8 @@ export async function mountBreakout(
       startRun();
       return;
     }
-    if (runSaveMode !== null) {
-      runSaveActive = true;
-    }
     beginRound(currentDifficulty);
-    services.audio.unlock();
-    services.audio.play('start');
+    markRunning();
     resumeAfterResumeChoice();
     sync();
   }
@@ -957,12 +849,6 @@ export async function mountBreakout(
     }
   }
 
-  /** The first connected controller in list order, or `null` when none is. */
-  function firstGamepadIndex(): number | null {
-    const index = services.gamepad?.connectedIndices()[0];
-    return index ?? null;
-  }
-
   /**
    * Apply one gamepad action to the same handlers as its keyboard contract:
    * A matches Space / Enter, Y matches R and Start matches P / Escape.
@@ -986,13 +872,9 @@ export async function mountBreakout(
     }
     if (action === 'primary') {
       primaryAction();
-      return;
-    }
-    if (action === 'restart') {
+    } else if (action === 'restart') {
       restartRun();
-      return;
-    }
-    if (action === 'pause' && engine.currentStatus === 'running') {
+    } else if (action === 'pause' && engine.currentStatus === 'running') {
       togglePause();
     }
   }
@@ -1368,7 +1250,7 @@ export async function mountBreakout(
       {
         hintPlacement: 'after',
         phases: ['press', 'release'],
-        first: firstGamepadIndex,
+        first: () => services.gamepad?.connectedIndices()[0] ?? null,
       },
     ),
     services.gamepad,
@@ -1393,7 +1275,7 @@ export async function mountBreakout(
     activeRuntime.destroy();
   };
 
-  if (debugEnabled()) {
+  if (debug) {
     uninstallDebugApi = installDebugApi<BreakoutDebugApi>({
       gameId: 'breakout',
       // Expose the same live roundSeed the settlement link reads, so the debug

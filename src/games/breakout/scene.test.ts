@@ -584,6 +584,21 @@ describe('BreakoutScene input', () => {
     expect(harness.engine.movePaddleTo).toHaveBeenCalledTimes(1);
   });
 
+  it('releases held input when destroyed and ignores later key presses', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    harness.scene.keyDown(keydown('ArrowLeft'));
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    harness.scene.destroy();
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+
+    harness.scene.keyDown(keydown('ArrowRight'));
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+  });
+
   it('moves the paddle with independent keyboard and gamepad holds', () => {
     const harness = createScene();
     harness.engine.currentStatus = 'running';
