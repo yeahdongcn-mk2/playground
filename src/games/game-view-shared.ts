@@ -79,25 +79,42 @@ export const syncDifficultySelector = (
   }
 };
 
+/** Options for {@link difficultyButtonsHtml}. */
+interface DifficultyButtonsOptions {
+  readonly testIds?: boolean;
+  readonly disabled?: boolean;
+}
+
 /**
  * Render the three shared difficulty-tier selector buttons.
  *
  * `active` marks the matching tier pressed, or `null` when no tier is active.
  * The shared contract keeps the button order and labels from
  * `DIFFICULTY_TIERS` / `DIFFICULTY_LABELS`, and every button carries
- * `data-difficulty`, `data-testid="difficulty-<tier>"` and `aria-pressed` so
- * {@link syncDifficultySelector} and the existing click handlers keep working.
- * `className` supplies the game's own button class list; it is inserted as a
- * literal class attribute and must be trusted static markup.
+ * `data-difficulty` and `aria-pressed` so {@link syncDifficultySelector} and
+ * the existing click handlers keep working. `className` supplies the game's
+ * own button class list; it is inserted as a literal class attribute and must
+ * be trusted static markup.
+ *
+ * By default every button also carries `data-testid="difficulty-<tier>"`.
+ * `options.testIds: false` omits that attribute for existing selectors that
+ * only query `data-difficulty` (2048 and Tetris), and `options.disabled: true`
+ * starts the buttons disabled (Tetris disables the selector until the scene is
+ * ready). The defaults keep the Breakout and Minesweeper DOM unchanged.
  */
 export const difficultyButtonsHtml = (
   active: string | null,
   className = 'button button--ghost',
-): string =>
-  DIFFICULTY_TIERS.map(
+  options: DifficultyButtonsOptions = {},
+): string => {
+  const { testIds = true, disabled = false } = options;
+  return DIFFICULTY_TIERS.map(
     (tier) =>
-      `<button class="${className}" type=button data-difficulty="${tier}" data-testid="difficulty-${tier}" aria-pressed="${tier === active}">${DIFFICULTY_LABELS[tier]}</button>`,
+      `<button class="${className}" type=button data-difficulty="${tier}"${
+        testIds ? ` data-testid="difficulty-${tier}"` : ''
+      } aria-pressed="${tier === active}"${disabled ? ' disabled' : ''}>${DIFFICULTY_LABELS[tier]}</button>`,
   ).join('');
+};
 
 /** One HUD stat shown in {@link gameHeadingHtml}. */
 interface GameHeadingStat {
@@ -151,6 +168,13 @@ interface PanelCardOptions {
   readonly body: string;
   readonly className?: string;
   readonly titleId?: string;
+  /**
+   * When `titleId` sets the heading id, also label the card with it (default
+   * `true`). Set `false` when another element (for example a panel `<aside>`)
+   * already owns `aria-labelledby` referencing that title, so the card itself
+   * keeps no extra accessibility attribute.
+   */
+  readonly titleLabelsCard?: boolean;
   readonly testId?: string;
   readonly role?: string;
 }
@@ -161,8 +185,10 @@ interface PanelCardOptions {
  *
  * `className` appends game-specific classes after `panel-card`. When
  * `titleId` is set it is put on the `h2` and referenced by the card's
- * `aria-labelledby`; `testId` and `role` add the optional attributes a panel
- * needs (for example a difficulty group or a scores region).
+ * `aria-labelledby`; `titleLabelsCard: false` keeps only the heading id when
+ * an outer container owns that reference. `testId` and `role` add the optional
+ * attributes a panel needs (for example a difficulty group or a scores
+ * region).
  */
 export const panelCardHtml = ({
   kicker,
@@ -170,13 +196,14 @@ export const panelCardHtml = ({
   body,
   className,
   titleId,
+  titleLabelsCard = true,
   testId,
   role,
 }: PanelCardOptions): string => {
   const attributes = `class="panel-card${className ? ` ${className}` : ''}"${
     testId ? ` data-testid="${testId}"` : ''
   }${role ? ` role="${role}"` : ''}${
-    titleId ? ` aria-labelledby="${titleId}"` : ''
+    titleId && titleLabelsCard ? ` aria-labelledby="${titleId}"` : ''
   }`;
   return `<div ${attributes}><p class=panel-kicker>${kicker}<h2${
     titleId ? ` id="${titleId}"` : ''
@@ -190,6 +217,12 @@ interface GameOverlayOptions {
   readonly title: string;
   readonly body: string;
   readonly actionsHtml: string;
+  /**
+   * Trusted static markup appended after the actions container inside the
+   * overlay card (for example Snake and Tetris's duel entry control). Empty by
+   * default so the Breakout and Minesweeper card DOM stays unchanged.
+   */
+  readonly afterActionsHtml?: string;
   readonly hidden?: boolean;
   readonly showScore?: boolean;
 }
@@ -203,7 +236,9 @@ interface GameOverlayOptions {
  * shared `overlay` / `overlay-kicker` / `overlay-title` / `overlay-body` /
  * `overlay-actions` test ids and DOM order. `hidden` starts a closed overlay
  * hidden (as Minesweeper's result overlay does); `showScore` includes the
- * initially hidden score line (as the engine games do).
+ * initially hidden score line (as the engine games do); `afterActionsHtml`
+ * appends static markup after the actions slot (as Snake and Tetris do for
+ * their duel entry).
  */
 export const gameOverlayHtml = ({
   prefix,
@@ -211,6 +246,7 @@ export const gameOverlayHtml = ({
   title,
   body,
   actionsHtml,
+  afterActionsHtml = '',
   hidden = false,
   showScore = true,
 }: GameOverlayOptions): string => {
@@ -220,7 +256,7 @@ export const gameOverlayHtml = ({
     : '';
   return `<div class="${prefix}-overlay" data-testid=overlay role=group aria-labelledby="${titleId}"${
     hidden ? ' hidden' : ''
-  }><div class="${prefix}-overlay-card"><p class=panel-kicker data-testid=overlay-kicker>${kicker}<h2 id="${titleId}" data-testid=overlay-title>${title}</h2><p class="${prefix}-overlay-body" data-testid=overlay-body>${body}${score}<div class="${prefix}-overlay-actions" data-testid=overlay-actions>${actionsHtml}</div></div></div>`;
+  }><div class="${prefix}-overlay-card"><p class=panel-kicker data-testid=overlay-kicker>${kicker}<h2 id="${titleId}" data-testid=overlay-title>${title}</h2><p class="${prefix}-overlay-body" data-testid=overlay-body>${body}${score}<div class="${prefix}-overlay-actions" data-testid=overlay-actions>${actionsHtml}</div>${afterActionsHtml}</div></div>`;
 }
 
 /** Render the shared visually-hidden live region every game view announces through. */
