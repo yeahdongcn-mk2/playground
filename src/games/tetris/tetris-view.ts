@@ -25,8 +25,6 @@ import {
 import { recordBestScore } from '../../share/best-score-lock';
 import {
   DEFAULT_DIFFICULTY,
-  DIFFICULTY_LABELS,
-  DIFFICULTY_TIERS,
   parseDifficulty,
   readDifficulty,
   writeDifficulty,
@@ -62,6 +60,14 @@ import {
 } from '../report-save-action';
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
+import {
+  announcerHtml,
+  difficultyButtonsHtml,
+  gameHeadingHtml,
+  gameOverlayHtml,
+  gamePageShellHtml,
+  panelCardHtml,
+} from '../game-view-shared';
 import {
   abortError,
   blurActiveElement,
@@ -130,50 +136,34 @@ const STATUS_LABELS: Readonly<Record<TetrisStatus, string>> = {
   gameover: '已结束',
 };
 
-const DIFFICULTY_SELECTOR_HTML = `
-        <div class="panel-card tetris-difficulty" aria-labelledby="tetris-difficulty-title">
-          <p class="panel-kicker">DIFFICULTY</p>
-          <h2 id="tetris-difficulty-title">难度</h2>
-          <div class="tetris-difficulty-selector" data-testid="difficulty-selector"
-            role="group" aria-label="难度">
-            ${DIFFICULTY_TIERS.map(
-              (tier) => `<button class="button button--ghost tetris-difficulty-button" type="button"
-              data-difficulty="${tier}" aria-pressed="false" disabled>${DIFFICULTY_LABELS[tier]}</button>`,
-            ).join('\n            ')}
-          </div>
-        </div>
-`;
-
-const VIEW_HTML = `
-  <section class="tetris-game" data-testid="tetris-game" data-status="loading">
-    <div class="game-heading">
-      <a class="back-link" href="#/">
-        <span aria-hidden="true">←</span> 返回大厅
-      </a>
-      <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
-        <h1>俄罗斯方块 <span>Tetris</span></h1>
-      </div>
-      <dl class="tetris-hud" aria-label="游戏数据">
-        <div class="tetris-stat">
-          <dt>得分</dt>
-          <dd data-testid="score">0</dd>
-        </div>
-        <div class="tetris-stat">
-          <dt>最高分</dt>
-          <dd data-testid="best">0</dd>
-        </div>
-        <div class="tetris-stat">
-          <dt>等级</dt>
-          <dd data-testid="level">1</dd>
-        </div>
-        <div class="tetris-stat">
-          <dt>消行</dt>
-          <dd data-testid="lines">0</dd>
-        </div>
-      </dl>
-    </div>
-
+/**
+ * Compose the Tetris page from the shared page-template helpers.
+ *
+ * The NEXT card keeps its own markup: it wraps the kicker and heading together
+ * with the preview in `.tetris-next-head`, a nesting `panelCardHtml` does not
+ * express without changing the DOM. The duel HUD and duel result overlay keep
+ * their own markup for the same reason: their class names, test ids,
+ * `aria-labelledby` and title/actions nesting differ from the shared heading
+ * and overlay skeleton.
+ */
+function tetrisViewHtml(): string {
+  return gamePageShellHtml({
+    className: 'tetris-game',
+    testId: 'tetris-game',
+    status: 'loading',
+    headingHtml: gameHeadingHtml({
+      prefix: 'tetris',
+      eyebrow: '2D · 街机 · Canvas 2D',
+      title: '俄罗斯方块',
+      englishTitle: 'Tetris',
+      stats: [
+        { label: '得分', value: '0', testId: 'score' },
+        { label: '最高分', value: '0', testId: 'best' },
+        { label: '等级', value: '1', testId: 'level' },
+        { label: '消行', value: '0', testId: 'lines' },
+      ],
+    }),
+    contentHtml: `
     <div class="tetris-layout">
       <div class="tetris-main">
         <div class="${DUEL_CLASS_NAMES.hud}" data-testid="${DUEL_TEST_IDS.hud}" hidden>
@@ -200,24 +190,15 @@ const VIEW_HTML = `
         </div>
         <div class="tetris-stage" data-testid="tetris-stage">
           <div class="tetris-board" data-testid="tetris-board"></div>
-          <div class="tetris-overlay" data-testid="overlay" role="group" aria-labelledby="tetris-overlay-title">
-            <div class="tetris-overlay-card">
-              <p class="panel-kicker" data-testid="overlay-kicker">LOADING</p>
-              <h2 id="tetris-overlay-title" data-testid="overlay-title">正在准备棋盘</h2>
-              <p class="tetris-overlay-body" data-testid="overlay-body">
-                引擎加载中，马上开始。
-              </p>
-              <p class="tetris-overlay-score" data-testid="overlay-score" hidden></p>
-              <div class="tetris-overlay-actions" data-testid="overlay-actions">
-                <button class="button button--primary" type="button" data-action="primary" disabled>
-                  开始游戏
-                </button>
-              </div>
-              <div class="${DUEL_CLASS_NAMES.entry}">
-                <button class="${DUEL_CLASS_NAMES.start}" type="button" data-testid="${DUEL_TEST_IDS.start}">${DUEL_ENTRY_LABEL}</button>
-              </div>
-            </div>
-          </div>
+          ${gameOverlayHtml({
+            prefix: 'tetris',
+            kicker: 'LOADING',
+            title: '正在准备棋盘',
+            body: '引擎加载中，马上开始。',
+            actionsHtml:
+              '<button class="button button--primary" type="button" data-action="primary" disabled>开始游戏</button>',
+            afterActionsHtml: `<div class="${DUEL_CLASS_NAMES.entry}"><button class="${DUEL_CLASS_NAMES.start}" type="button" data-testid="${DUEL_TEST_IDS.start}">${DUEL_ENTRY_LABEL}</button></div>`,
+          })}
           <div class="${DUEL_CLASS_NAMES.overlay}" data-testid="${DUEL_TEST_IDS.overlay}" role="group" aria-labelledby="duel-result-title" hidden>
             <div class="${DUEL_CLASS_NAMES.result}" data-testid="${DUEL_TEST_IDS.result}">
               <p class="panel-kicker">DUEL</p>
@@ -253,10 +234,10 @@ const VIEW_HTML = `
           </div>
         </div>
 
-        <div class="panel-card">
-          <p class="panel-kicker">CONTROLS</p>
-          <h2>操作</h2>
-          <dl class="control-list">
+        ${panelCardHtml({
+          kicker: 'CONTROLS',
+          title: '操作',
+          body: `<dl class="control-list">
             <div>
               <dt>
                 ${tetrisKeycap('ArrowLeft')}${tetrisKeycap('ArrowRight')}<span class="key-divider">/</span>${tetrisKeycap('KeyA')}${tetrisKeycap('KeyD')}
@@ -268,32 +249,42 @@ const VIEW_HTML = `
             <div><dt>${tetrisKeycap('Space')}</dt><dd>硬降到底</dd></div>
             <div><dt>${tetrisKeycap('KeyP')} / ${tetrisKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div>
             <div><dt>${tetrisKeycap('KeyR')}</dt><dd>重新开始</dd></div>
-          </dl>
-        </div>
+          </dl>`,
+        })}
 
-        <div class="panel-card">
-          <p class="panel-kicker">STATUS</p>
-          <h2>本局</h2>
-          <p class="tetris-row"><span>速度</span><strong data-testid="speed">1.00×</strong></p>
+        ${panelCardHtml({
+          kicker: 'STATUS',
+          title: '本局',
+          body: `<p class="tetris-row"><span>速度</span><strong data-testid="speed">1.00×</strong></p>
           <p class="tetris-row"><span>状态</span><strong data-testid="status">待开始</strong></p>
           <div class="panel-actions">
             <button class="button button--ghost" type="button" data-action="pause"
               data-testid="pause-button" disabled>暂停</button>
             <button class="button button--ghost" type="button" data-action="restart"
               data-testid="restart-button" disabled>重开</button>
-          </div>
-        </div>
+          </div>`,
+        })}
 
-        ${DIFFICULTY_SELECTOR_HTML}
+        ${panelCardHtml({
+          kicker: 'DIFFICULTY',
+          title: '难度',
+          className: 'tetris-difficulty',
+          titleId: 'tetris-difficulty-title',
+          body: `<div class="tetris-difficulty-selector" data-testid="difficulty-selector" role="group" aria-label="难度">${difficultyButtonsHtml(
+            null,
+            'button button--ghost tetris-difficulty-button',
+            { testIds: false, disabled: true },
+          )}</div>`,
+        })}
 
         <p class="tetris-hint">
           消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。
         </p>
-        <p class="sr-only" data-testid="announcer" aria-live="polite"></p>
+        ${announcerHtml()}
       </aside>
-    </div>
-  </section>
-`;
+    </div>`,
+  });
+}
 
 function isTetrisAction(value: string | undefined): value is TetrisAction {
   return value !== undefined && (TETRIS_ACTIONS as readonly string[]).includes(value);
@@ -361,7 +352,7 @@ export async function mountTetris(
   if (mountSignal.aborted) {
     throw abortError();
   }
-  root.innerHTML = VIEW_HTML;
+  root.innerHTML = tetrisViewHtml();
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="tetris-game"]');
   const boardElement = query<HTMLElement>(root, '[data-testid="tetris-board"]');

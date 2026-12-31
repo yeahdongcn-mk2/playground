@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { Canvas2DConfig, Canvas2DImage } from '../../engine/canvas2d';
@@ -76,6 +78,47 @@ vi.mock('../../engine/canvas2d', () => ({
     return runtime;
   },
 }));
+
+/**
+ * Runtime calls through the shared page-template helpers. Wrapping the real
+ * helpers records each mount's wiring without changing the rendered markup.
+ */
+const sharedTemplateCalls = vi.hoisted(() => ({
+  shell: [] as unknown[],
+  heading: [] as unknown[],
+  panel: [] as unknown[],
+  overlay: [] as unknown[],
+  announcer: 0,
+}));
+
+vi.mock('../game-view-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-shared')>();
+  return {
+    ...actual,
+    announcerHtml: () => {
+      sharedTemplateCalls.announcer += 1;
+      return actual.announcerHtml();
+    },
+    gameHeadingHtml: (options: Parameters<typeof actual.gameHeadingHtml>[0]) => {
+      sharedTemplateCalls.heading.push(options);
+      return actual.gameHeadingHtml(options);
+    },
+    gameOverlayHtml: (options: Parameters<typeof actual.gameOverlayHtml>[0]) => {
+      sharedTemplateCalls.overlay.push(options);
+      return actual.gameOverlayHtml(options);
+    },
+    gamePageShellHtml: (
+      options: Parameters<typeof actual.gamePageShellHtml>[0],
+    ) => {
+      sharedTemplateCalls.shell.push(options);
+      return actual.gamePageShellHtml(options);
+    },
+    panelCardHtml: (options: Parameters<typeof actual.panelCardHtml>[0]) => {
+      sharedTemplateCalls.panel.push(options);
+      return actual.panelCardHtml(options);
+    },
+  };
+});
 
 interface StartedMount {
   readonly root: HTMLElement;
@@ -162,6 +205,11 @@ afterEach(() => {
     handle.destroy();
   }
   activeHandles.length = 0;
+  sharedTemplateCalls.shell.length = 0;
+  sharedTemplateCalls.heading.length = 0;
+  sharedTemplateCalls.panel.length = 0;
+  sharedTemplateCalls.overlay.length = 0;
+  sharedTemplateCalls.announcer = 0;
   vi.restoreAllMocks();
   document.body.replaceChildren();
   Object.defineProperty(document, 'hidden', {
@@ -372,5 +420,151 @@ describe('teardown', () => {
     status!.textContent = 'untouched';
     button.click();
     expect(status?.textContent).toBe('untouched');
+  });
+});
+
+describe('blank shared page template wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', 'blank', 'view.ts'),
+    'utf8',
+  );
+
+  it('composes the page shell, heading, cards and announcer through the shared helpers', async () => {
+    await mountReady();
+
+    expect(sharedTemplateCalls.shell).toHaveLength(1);
+    expect(sharedTemplateCalls.shell[0]).toEqual(
+      expect.objectContaining({
+        className: 'blank-game',
+        testId: 'blank-game',
+        headingHtml: expect.stringContaining('空白画布'),
+        contentHtml: expect.stringContaining('data-testid="blank-stage"'),
+      }),
+    );
+    expect(
+      (sharedTemplateCalls.shell[0] as { status?: string }).status,
+    ).toBeUndefined();
+    expect(sharedTemplateCalls.heading).toEqual([
+      {
+        prefix: 'blank',
+        eyebrow: '2D · 框架演示',
+        title: '空白画布',
+        englishTitle: 'Blank Canvas',
+        trailingHtml:
+          '<p class="route-pill" aria-label="当前路由">#/games/blank</p>',
+      },
+    ]);
+    expect(sharedTemplateCalls.panel).toEqual([
+      expect.objectContaining({
+        kicker: 'CONTROLS',
+        title: '操作',
+        titleId: 'blank-controls-title',
+        titleLabelsCard: false,
+      }),
+      expect.objectContaining({ kicker: 'IN THIS DEMO', title: '本次演示' }),
+    ]);
+    // The loading overlay is a spinner status panel, not the shared
+    // settlement overlay skeleton, so it intentionally stays custom.
+    expect(sharedTemplateCalls.overlay).toEqual([]);
+    expect(sharedTemplateCalls.announcer).toBe(1);
+  });
+
+  it('keeps the rendered shell, heading, cards, custom loading overlay and announcer DOM contract', async () => {
+    const mounted = await mountReady();
+    const { root } = mounted;
+
+    const shell = root.querySelector<HTMLElement>('[data-testid="blank-game"]');
+    expect(shell?.tagName).toBe('SECTION');
+    expect(shell?.className).toBe('blank-game');
+    expect(shell?.hasAttribute('data-status')).toBe(false);
+    expect(
+      [...(shell?.children ?? [])].map((child) => child.className),
+    ).toEqual(['game-heading', 'blank-layout']);
+
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(
+      [...(heading?.children ?? [])].map((child) => child.className),
+    ).toEqual(['back-link', 'game-heading-copy', 'route-pill']);
+    expect(
+      heading?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('空白画布 Blank Canvas');
+    expect(
+      heading
+        ?.querySelector('.eyebrow')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('2D · 框架演示');
+    const route = heading?.querySelector<HTMLElement>('.route-pill');
+    expect(route?.getAttribute('aria-label')).toBe('当前路由');
+    expect(route?.textContent).toBe('#/games/blank');
+
+    const aside = root.querySelector<HTMLElement>('aside.blank-panel');
+    expect(aside?.getAttribute('aria-labelledby')).toBe(
+      'blank-controls-title',
+    );
+    const cards = [...(aside?.children ?? [])].filter((child) =>
+      child.classList.contains('panel-card'),
+    );
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.className).toBe('panel-card');
+    expect(cards[0]?.hasAttribute('aria-labelledby')).toBe(false);
+    expect(cards[0]?.querySelector('h2')?.id).toBe(
+      'blank-controls-title',
+    );
+    expect(
+      [...(cards[0]?.children ?? [])].map((child) => child.tagName),
+    ).toEqual(['P', 'H2', 'DL']);
+    expect(
+      [...(cards[1]?.children ?? [])].map((child) => child.tagName),
+    ).toEqual(['P', 'H2', 'UL', 'DIV']);
+
+    const loading = root.querySelector<HTMLElement>(
+      '[data-testid="blank-loading"]',
+    );
+    expect(loading?.className).toBe('blank-overlay');
+    expect(loading?.getAttribute('role')).toBe('status');
+    expect(
+      loading?.querySelector('.spinner')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(loading?.textContent?.trim()).toBe('正在准备画布…');
+
+    const announcer = root.querySelector<HTMLElement>(
+      '[data-testid="announcer"]',
+    );
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+    expect(announcer?.parentElement).toBe(aside);
+    expect(announcer?.previousElementSibling?.getAttribute('data-testid')).toBe(
+      'game-status',
+    );
+    expect(announcer?.nextElementSibling?.className).toBe('panel-footnote');
+  });
+
+  it('drops the local duplicate markup already owned by the shared module', () => {
+    for (const name of [
+      'announcerHtml',
+      'gameHeadingHtml',
+      'gamePageShellHtml',
+      'panelCardHtml',
+    ]) {
+      expect(viewSource).toMatch(
+        new RegExp(
+          `import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`,
+        ),
+      );
+    }
+    expect(viewSource).not.toContain('gameOverlayHtml');
+    for (const removed of [
+      'const VIEW_HTML',
+      '<section class="blank-game"',
+      '<div class="game-heading">',
+      '<div class="game-heading-copy">',
+      '<div class="panel-card">',
+      '<p class="panel-kicker">',
+      '<p class="sr-only" data-testid="announcer"',
+    ]) {
+      expect(viewSource).not.toContain(removed);
+    }
   });
 });

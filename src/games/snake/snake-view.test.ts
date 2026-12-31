@@ -90,6 +90,54 @@ const runtimeState = vi.hoisted(() => ({
   returnMissingRuntime: false,
 }));
 
+/**
+ * Runtime calls through the shared page-template helpers. Wrapping the real
+ * helpers records each mount's wiring without changing the rendered markup.
+ */
+const sharedTemplateCalls = vi.hoisted(() => ({
+  shell: [] as unknown[],
+  heading: [] as unknown[],
+  panel: [] as unknown[],
+  overlay: [] as unknown[],
+  difficulty: [] as unknown[],
+  announcer: 0,
+}));
+
+vi.mock('../game-view-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-shared')>();
+  return {
+    ...actual,
+    announcerHtml: () => {
+      sharedTemplateCalls.announcer += 1;
+      return actual.announcerHtml();
+    },
+    difficultyButtonsHtml: (
+      ...args: Parameters<typeof actual.difficultyButtonsHtml>
+    ) => {
+      sharedTemplateCalls.difficulty.push(args);
+      return actual.difficultyButtonsHtml(...args);
+    },
+    gameHeadingHtml: (options: Parameters<typeof actual.gameHeadingHtml>[0]) => {
+      sharedTemplateCalls.heading.push(options);
+      return actual.gameHeadingHtml(options);
+    },
+    gameOverlayHtml: (options: Parameters<typeof actual.gameOverlayHtml>[0]) => {
+      sharedTemplateCalls.overlay.push(options);
+      return actual.gameOverlayHtml(options);
+    },
+    gamePageShellHtml: (
+      options: Parameters<typeof actual.gamePageShellHtml>[0],
+    ) => {
+      sharedTemplateCalls.shell.push(options);
+      return actual.gamePageShellHtml(options);
+    },
+    panelCardHtml: (options: Parameters<typeof actual.panelCardHtml>[0]) => {
+      sharedTemplateCalls.panel.push(options);
+      return actual.panelCardHtml(options);
+    },
+  };
+});
+
 vi.mock('./scene', async () => {
   const actual = await vi.importActual<typeof import('./scene')>('./scene');
   return {
@@ -839,6 +887,12 @@ beforeEach(() => {
   runtimeState.createError = null;
   runtimeState.returnMissingRuntime = false;
   clickedAnchors = [];
+  sharedTemplateCalls.shell.length = 0;
+  sharedTemplateCalls.heading.length = 0;
+  sharedTemplateCalls.panel.length = 0;
+  sharedTemplateCalls.overlay.length = 0;
+  sharedTemplateCalls.difficulty.length = 0;
+  sharedTemplateCalls.announcer = 0;
   store = new MemoryStore();
   services = createServices();
   resetBestScoreLockStatus();
@@ -5960,5 +6014,302 @@ describe('snake gamepad input', () => {
     tapGamepadAction(gamepad, 0, 'restart');
     expect(duelState().player1.score).toBe(0);
     expect(duelState().status).toBe('running');
+  });
+});
+
+describe('snake shared page template wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', 'snake', 'snake-view.ts'),
+    'utf8',
+  );
+
+  it('composes the page shell, heading, cards, overlay, difficulty and announcer through the shared helpers', async () => {
+    await mount();
+
+    expect(sharedTemplateCalls.shell).toEqual([
+      expect.objectContaining({
+        className: 'snake-game',
+        testId: 'snake-game',
+        status: 'ready',
+        headingHtml: expect.stringContaining('贪食蛇'),
+        contentHtml: expect.stringContaining('data-testid="snake-board"'),
+      }),
+    ]);
+    expect(sharedTemplateCalls.heading).toEqual([
+      {
+        prefix: 'snake',
+        eyebrow: '2D · 街机 · Canvas 2D',
+        title: '贪食蛇',
+        englishTitle: 'Snake',
+        stats: [
+          { label: '得分', value: '0', testId: 'score' },
+          { label: '最高分', value: '0', testId: 'best' },
+          { label: '长度', value: '3', testId: 'length' },
+        ],
+      },
+    ]);
+    expect(sharedTemplateCalls.panel).toEqual([
+      expect.objectContaining({ kicker: 'CONTROLS', title: '操作' }),
+      expect.objectContaining({
+        kicker: 'DIFFICULTY',
+        title: '难度',
+        className: 'snake-difficulty',
+        titleId: 'snake-difficulty-title',
+      }),
+      expect.objectContaining({ kicker: 'STATUS', title: '本局' }),
+    ]);
+    expect(sharedTemplateCalls.overlay).toEqual([
+      expect.objectContaining({
+        prefix: 'snake',
+        kicker: 'LOADING',
+        title: '正在准备棋盘',
+        body: '引擎加载中，马上开始。',
+        actionsHtml: expect.stringContaining(
+          'data-action="primary" disabled>开始游戏</button>',
+        ),
+        afterActionsHtml: expect.stringContaining(
+          `data-testid="${DUEL_TEST_IDS.start}"`,
+        ),
+      }),
+    ]);
+    expect(sharedTemplateCalls.difficulty).toEqual([
+      ['normal', 'button button--ghost snake-difficulty__button'],
+    ]);
+    expect(sharedTemplateCalls.announcer).toBe(1);
+  });
+
+  it('keeps the rendered heading, cards, overlay, difficulty, announcer and retained duel markup contract', async () => {
+    const { root } = await mount();
+
+    const shell = root.querySelector<HTMLElement>('[data-testid="snake-game"]');
+    expect(shell?.tagName).toBe('SECTION');
+    expect(shell?.className).toBe('snake-game');
+    expect(shell?.dataset.status).toBe('ready');
+    expect(
+      [...(shell?.children ?? [])].map((child) => child.className),
+    ).toEqual(['game-heading', 'snake-layout']);
+
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(
+      [...(heading?.children ?? [])].map((child) => child.tagName),
+    ).toEqual(['A', 'DIV', 'DL']);
+    expect(
+      heading
+        ?.querySelector('.eyebrow')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('2D · 街机 · Canvas 2D');
+    expect(
+      heading?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('贪食蛇 Snake');
+    const hud = heading?.querySelector<HTMLElement>('.snake-hud');
+    expect(hud?.getAttribute('aria-label')).toBe('游戏数据');
+    expect(
+      [...(hud?.querySelectorAll<HTMLElement>('.snake-stat') ?? [])].map(
+        (stat) => ({
+          label: stat.querySelector('dt')?.textContent?.trim() ?? '',
+          testId: stat.querySelector('dd')?.dataset.testid ?? '',
+          value: stat.querySelector('dd')?.textContent?.trim() ?? '',
+        }),
+      ),
+    ).toEqual([
+      { label: '得分', testId: 'score', value: '0' },
+      { label: '最高分', testId: 'best', value: '0' },
+      { label: '长度', testId: 'length', value: '3' },
+    ]);
+
+    // The duel HUD and duel result overlay keep their own markup.
+    const duelHud = root.querySelector<HTMLElement>(
+      `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+    );
+    expect(duelHud?.className).toBe(DUEL_CLASS_NAMES.hud);
+    expect(duelHud?.hidden).toBe(true);
+    expect(
+      duelHud?.querySelector(`[data-testid="${DUEL_TEST_IDS.player1}"]`)
+        ?.className,
+    ).toBe(
+      `${DUEL_CLASS_NAMES.player} ${DUEL_CLASS_NAMES.player1}`,
+    );
+    expect(
+      duelHud?.querySelector(`[data-testid="${DUEL_TEST_IDS.pause}"]`)
+        ?.textContent,
+    ).toBe('暂停');
+    const duelOverlay = root.querySelector<HTMLElement>(
+      `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+    );
+    expect(duelOverlay?.className).toBe(DUEL_CLASS_NAMES.overlay);
+    expect(duelOverlay?.getAttribute('role')).toBe('group');
+    expect(duelOverlay?.getAttribute('aria-labelledby')).toBe(
+      'duel-result-title',
+    );
+    expect(duelOverlay?.hidden).toBe(true);
+    expect(
+      duelOverlay?.querySelector(`[data-testid="${DUEL_TEST_IDS.result}"]`)
+        ?.className,
+    ).toBe(DUEL_CLASS_NAMES.result);
+    expect(
+      duelOverlay?.querySelector(`[data-testid="${DUEL_TEST_IDS.resultTitle}"]`)
+        ?.id,
+    ).toBe('duel-result-title');
+    expect(
+      duelOverlay
+        ?.querySelector(`[data-testid="${DUEL_TEST_IDS.playAgain}"]`)
+        ?.textContent,
+    ).toBe(DUEL_ACTION_LABELS.playAgain);
+    expect(
+      duelOverlay
+        ?.querySelector(`[data-testid="${DUEL_TEST_IDS.backToLobby}"]`)
+        ?.textContent,
+    ).toBe(DUEL_ACTION_LABELS.backToLobby);
+
+    const overlay = root.querySelector<HTMLElement>(
+      '.snake-stage > [data-testid="overlay"]',
+    );
+    expect(overlay?.className).toBe('snake-overlay');
+    expect(overlay?.getAttribute('role')).toBe('group');
+    expect(overlay?.getAttribute('aria-labelledby')).toBe(
+      'snake-overlay-title',
+    );
+    expect(overlay?.querySelector('.snake-overlay-card')).not.toBeNull();
+    expect(
+      overlay?.querySelector('[data-testid="overlay-kicker"]')?.className,
+    ).toBe('panel-kicker');
+    expect(overlay?.querySelector('[data-testid="overlay-title"]')?.id).toBe(
+      'snake-overlay-title',
+    );
+    expect(
+      overlay?.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.className,
+    ).toBe('snake-overlay-body');
+    const overlayScore = overlay?.querySelector<HTMLElement>(
+      '[data-testid="overlay-score"]',
+    );
+    expect(overlayScore?.className).toBe('snake-overlay-score');
+    expect(overlayScore?.hidden).toBe(true);
+    const actions = overlay?.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    expect(actions?.className).toBe('snake-overlay-actions');
+    expect(
+      actions?.querySelector<HTMLButtonElement>('[data-action="primary"]')
+        ?.disabled,
+    ).toBe(false);
+    const entry = overlay?.querySelector<HTMLElement>(
+      `.${DUEL_CLASS_NAMES.entry}`,
+    );
+    expect(entry?.previousElementSibling).toBe(actions);
+    const start = entry?.querySelector<HTMLButtonElement>(
+      `[data-testid="${DUEL_TEST_IDS.start}"]`,
+    );
+    expect(start?.className).toBe(DUEL_CLASS_NAMES.start);
+    expect(start?.textContent).toBe(DUEL_ENTRY_LABEL);
+
+    const aside = root.querySelector<HTMLElement>('aside.snake-panel');
+    expect(aside?.getAttribute('aria-label')).toBe('操作与状态');
+    const cards = [...(aside?.children ?? [])].filter((child) =>
+      child.classList.contains('panel-card'),
+    );
+    expect(
+      cards.map((card) => ({
+        kicker: card.querySelector('.panel-kicker')?.textContent?.trim() ?? '',
+        title: card.querySelector('h2')?.textContent?.trim() ?? '',
+      })),
+    ).toEqual([
+      { kicker: 'CONTROLS', title: '操作' },
+      { kicker: 'DIFFICULTY', title: '难度' },
+      { kicker: 'STATUS', title: '本局' },
+    ]);
+    const difficulty = cards[1];
+    expect(difficulty?.className).toBe('panel-card snake-difficulty');
+    expect(difficulty?.getAttribute('aria-labelledby')).toBe(
+      'snake-difficulty-title',
+    );
+    expect(difficulty?.querySelector('h2')?.id).toBe(
+      'snake-difficulty-title',
+    );
+    const selector = difficulty?.querySelector<HTMLElement>(
+      '.snake-difficulty-selector',
+    );
+    expect(selector?.dataset.testid).toBe('difficulty-selector');
+    expect(selector?.getAttribute('role')).toBe('group');
+    expect(selector?.getAttribute('aria-label')).toBe('难度');
+    const buttons = [
+      ...(selector?.querySelectorAll<HTMLButtonElement>(
+        'button[data-difficulty]',
+      ) ?? []),
+    ];
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((button) => button.dataset.testid)).toEqual([
+      'difficulty-easy',
+      'difficulty-normal',
+      'difficulty-hard',
+    ]);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    expect(
+      buttons.map((button) => button.classList.contains('snake-difficulty__button')),
+    ).toEqual([true, true, true]);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+
+    const announcer = root.querySelector<HTMLElement>(
+      '[data-testid="announcer"]',
+    );
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+    expect(announcer?.parentElement).toBe(aside);
+    expect(aside?.lastElementChild).toBe(announcer);
+    expect(
+      announcer?.previousElementSibling?.classList.contains('snake-hint'),
+    ).toBe(true);
+  });
+
+  it('drops the local duplicate template markup and difficulty buttons helper', () => {
+    for (const name of [
+      'announcerHtml',
+      'difficultyButtonsHtml',
+      'gameHeadingHtml',
+      'gameOverlayHtml',
+      'gamePageShellHtml',
+      'panelCardHtml',
+    ]) {
+      expect(viewSource).toMatch(
+        new RegExp(
+          `import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`,
+        ),
+      );
+    }
+    for (const removed of [
+      'const VIEW_HTML',
+      'function difficultyButtonsHtml',
+      '<section class="snake-game"',
+      '<div class="game-heading">',
+      '<div class="game-heading-copy">',
+      '<dl class="snake-hud"',
+      '<div class="snake-stat"',
+      '<div class="panel-card',
+      '<p class="panel-kicker">CONTROLS</p>',
+      '<p class="panel-kicker">DIFFICULTY</p>',
+      '<p class="panel-kicker">STATUS</p>',
+      '<div class="snake-overlay"',
+      '<p class="snake-overlay-body"',
+      '<div class="snake-overlay-actions"',
+      '<p class="sr-only" data-testid="announcer"',
+      'DIFFICULTY_LABELS',
+      'DIFFICULTY_TIERS',
+    ]) {
+      expect(viewSource).not.toContain(removed);
+    }
   });
 });

@@ -125,6 +125,54 @@ const sceneState = vi.hoisted(() => ({
   autoReady: true,
 }));
 
+/**
+ * Runtime calls through the shared page-template helpers. Wrapping the real
+ * helpers records each mount's wiring without changing the rendered markup.
+ */
+const sharedTemplateCalls = vi.hoisted(() => ({
+  shell: [] as unknown[],
+  heading: [] as unknown[],
+  panel: [] as unknown[],
+  overlay: [] as unknown[],
+  difficulty: [] as unknown[],
+  announcer: 0,
+}));
+
+vi.mock('../game-view-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-shared')>();
+  return {
+    ...actual,
+    announcerHtml: () => {
+      sharedTemplateCalls.announcer += 1;
+      return actual.announcerHtml();
+    },
+    difficultyButtonsHtml: (
+      ...args: Parameters<typeof actual.difficultyButtonsHtml>
+    ) => {
+      sharedTemplateCalls.difficulty.push(args);
+      return actual.difficultyButtonsHtml(...args);
+    },
+    gameHeadingHtml: (options: Parameters<typeof actual.gameHeadingHtml>[0]) => {
+      sharedTemplateCalls.heading.push(options);
+      return actual.gameHeadingHtml(options);
+    },
+    gameOverlayHtml: (options: Parameters<typeof actual.gameOverlayHtml>[0]) => {
+      sharedTemplateCalls.overlay.push(options);
+      return actual.gameOverlayHtml(options);
+    },
+    gamePageShellHtml: (
+      options: Parameters<typeof actual.gamePageShellHtml>[0],
+    ) => {
+      sharedTemplateCalls.shell.push(options);
+      return actual.gamePageShellHtml(options);
+    },
+    panelCardHtml: (options: Parameters<typeof actual.panelCardHtml>[0]) => {
+      sharedTemplateCalls.panel.push(options);
+      return actual.panelCardHtml(options);
+    },
+  };
+});
+
 vi.mock('./scene', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./scene')>();
   return {
@@ -1085,6 +1133,12 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-04T02:09:00.000Z'));
   vi.mocked(toReportSummary).mockClear();
   vi.mocked(exportReportCardPng).mockClear();
+  sharedTemplateCalls.shell.length = 0;
+  sharedTemplateCalls.heading.length = 0;
+  sharedTemplateCalls.panel.length = 0;
+  sharedTemplateCalls.overlay.length = 0;
+  sharedTemplateCalls.difficulty.length = 0;
+  sharedTemplateCalls.announcer = 0;
   Object.defineProperty(URL, 'createObjectURL', {
     configurable: true,
     writable: true,
@@ -6467,5 +6521,316 @@ describe('tetris duel view', () => {
         `[data-testid="${DUEL_TEST_IDS.hud}"]`,
       )?.hidden,
     ).toBe(true);
+  });
+});
+
+describe('tetris shared page template wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', 'tetris', 'tetris-view.ts'),
+    'utf8',
+  );
+
+  it('composes the page shell, heading, cards, overlay, difficulty and announcer through the shared helpers', async () => {
+    await mountView(READY_HASH);
+
+    expect(sharedTemplateCalls.shell).toEqual([
+      expect.objectContaining({
+        className: 'tetris-game',
+        testId: 'tetris-game',
+        status: 'loading',
+        headingHtml: expect.stringContaining('俄罗斯方块'),
+        contentHtml: expect.stringContaining('data-testid="tetris-board"'),
+      }),
+    ]);
+    expect(sharedTemplateCalls.heading).toEqual([
+      {
+        prefix: 'tetris',
+        eyebrow: '2D · 街机 · Canvas 2D',
+        title: '俄罗斯方块',
+        englishTitle: 'Tetris',
+        stats: [
+          { label: '得分', value: '0', testId: 'score' },
+          { label: '最高分', value: '0', testId: 'best' },
+          { label: '等级', value: '1', testId: 'level' },
+          { label: '消行', value: '0', testId: 'lines' },
+        ],
+      },
+    ]);
+    expect(sharedTemplateCalls.panel).toEqual([
+      expect.objectContaining({ kicker: 'CONTROLS', title: '操作' }),
+      expect.objectContaining({ kicker: 'STATUS', title: '本局' }),
+      expect.objectContaining({
+        kicker: 'DIFFICULTY',
+        title: '难度',
+        className: 'tetris-difficulty',
+        titleId: 'tetris-difficulty-title',
+      }),
+    ]);
+    expect(sharedTemplateCalls.overlay).toEqual([
+      expect.objectContaining({
+        prefix: 'tetris',
+        kicker: 'LOADING',
+        title: '正在准备棋盘',
+        body: '引擎加载中，马上开始。',
+        actionsHtml: expect.stringContaining(
+          'data-action="primary" disabled>开始游戏</button>',
+        ),
+        afterActionsHtml: expect.stringContaining(
+          `data-testid="${DUEL_TEST_IDS.start}"`,
+        ),
+      }),
+    ]);
+    expect(sharedTemplateCalls.difficulty).toEqual([
+      [
+        null,
+        'button button--ghost tetris-difficulty-button',
+        { testIds: false, disabled: true },
+      ],
+    ]);
+    expect(sharedTemplateCalls.announcer).toBe(1);
+  });
+
+  it('keeps the rendered heading, cards, overlay, difficulty, announcer and retained custom markup contract', async () => {
+    const view = await mountView(READY_HASH);
+    const { root } = view;
+
+    const shell = root.querySelector<HTMLElement>('[data-testid="tetris-game"]');
+    expect(shell?.tagName).toBe('SECTION');
+    expect(shell?.className).toBe('tetris-game');
+    expect(shell?.dataset.status).toBe('ready');
+    expect(
+      [...(shell?.children ?? [])].map((child) => child.className),
+    ).toEqual(['game-heading', 'tetris-layout']);
+
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(
+      [...(heading?.children ?? [])].map((child) => child.tagName),
+    ).toEqual(['A', 'DIV', 'DL']);
+    expect(
+      heading
+        ?.querySelector('.eyebrow')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('2D · 街机 · Canvas 2D');
+    expect(
+      heading?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('俄罗斯方块 Tetris');
+    const hud = heading?.querySelector<HTMLElement>('.tetris-hud');
+    expect(hud?.getAttribute('aria-label')).toBe('游戏数据');
+    expect(
+      [...(hud?.querySelectorAll<HTMLElement>('.tetris-stat') ?? [])].map(
+        (stat) => ({
+          label: stat.querySelector('dt')?.textContent?.trim() ?? '',
+          testId: stat.querySelector('dd')?.dataset.testid ?? '',
+          value: stat.querySelector('dd')?.textContent?.trim() ?? '',
+        }),
+      ),
+    ).toEqual([
+      { label: '得分', testId: 'score', value: '0' },
+      { label: '最高分', testId: 'best', value: '0' },
+      { label: '等级', testId: 'level', value: '1' },
+      { label: '消行', testId: 'lines', value: '0' },
+    ]);
+
+    // The duel HUD and duel result overlay keep their own markup.
+    const duelHud = root.querySelector<HTMLElement>(
+      `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+    );
+    expect(duelHud?.className).toBe(DUEL_CLASS_NAMES.hud);
+    expect(duelHud?.hidden).toBe(true);
+    expect(
+      duelHud?.querySelector(`[data-testid="${DUEL_TEST_IDS.player1}"]`)
+        ?.className,
+    ).toBe(`${DUEL_CLASS_NAMES.player} ${DUEL_CLASS_NAMES.player1}`);
+    expect(
+      duelHud?.querySelector(`[data-testid="${DUEL_TEST_IDS.pause}"]`)
+        ?.textContent,
+    ).toBe('暂停');
+    const duelOverlay = root.querySelector<HTMLElement>(
+      `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+    );
+    expect(duelOverlay?.className).toBe(DUEL_CLASS_NAMES.overlay);
+    expect(duelOverlay?.getAttribute('role')).toBe('group');
+    expect(duelOverlay?.getAttribute('aria-labelledby')).toBe(
+      'duel-result-title',
+    );
+    expect(duelOverlay?.hidden).toBe(true);
+    expect(
+      duelOverlay?.querySelector(`[data-testid="${DUEL_TEST_IDS.result}"]`)
+        ?.className,
+    ).toBe(DUEL_CLASS_NAMES.result);
+    expect(
+      duelOverlay?.querySelector(`[data-testid="${DUEL_TEST_IDS.resultTitle}"]`)
+        ?.id,
+    ).toBe('duel-result-title');
+    expect(
+      duelOverlay
+        ?.querySelector(`[data-testid="${DUEL_TEST_IDS.playAgain}"]`)
+        ?.textContent,
+    ).toBe(DUEL_ACTION_LABELS.playAgain);
+    expect(
+      duelOverlay
+        ?.querySelector(`[data-testid="${DUEL_TEST_IDS.backToLobby}"]`)
+        ?.textContent,
+    ).toBe(DUEL_ACTION_LABELS.backToLobby);
+
+    const overlay = root.querySelector<HTMLElement>(
+      '.tetris-stage > [data-testid="overlay"]',
+    );
+    expect(overlay?.className).toBe('tetris-overlay');
+    expect(overlay?.getAttribute('role')).toBe('group');
+    expect(overlay?.getAttribute('aria-labelledby')).toBe(
+      'tetris-overlay-title',
+    );
+    expect(overlay?.querySelector('.tetris-overlay-card')).not.toBeNull();
+    expect(
+      overlay?.querySelector('[data-testid="overlay-kicker"]')?.className,
+    ).toBe('panel-kicker');
+    expect(overlay?.querySelector('[data-testid="overlay-title"]')?.id).toBe(
+      'tetris-overlay-title',
+    );
+    expect(
+      overlay?.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.className,
+    ).toBe('tetris-overlay-body');
+    const overlayScore = overlay?.querySelector<HTMLElement>(
+      '[data-testid="overlay-score"]',
+    );
+    expect(overlayScore?.className).toBe('tetris-overlay-score');
+    expect(overlayScore?.hidden).toBe(true);
+    const actions = overlay?.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    expect(actions?.className).toBe('tetris-overlay-actions');
+    const entry = overlay?.querySelector<HTMLElement>(
+      `.${DUEL_CLASS_NAMES.entry}`,
+    );
+    expect(entry?.previousElementSibling).toBe(actions);
+    const start = entry?.querySelector<HTMLButtonElement>(
+      `[data-testid="${DUEL_TEST_IDS.start}"]`,
+    );
+    expect(start?.className).toBe(DUEL_CLASS_NAMES.start);
+    expect(start?.textContent).toBe(DUEL_ENTRY_LABEL);
+
+    const aside = root.querySelector<HTMLElement>('aside.tetris-panel');
+    expect(aside?.getAttribute('aria-label')).toBe('操作与状态');
+    const cards = [...(aside?.children ?? [])].filter((child) =>
+      child.classList.contains('panel-card'),
+    );
+    expect(
+      cards.map((card) => ({
+        kicker: card.querySelector('.panel-kicker')?.textContent?.trim() ?? '',
+        title: card.querySelector('h2')?.textContent?.trim() ?? '',
+      })),
+    ).toEqual([
+      { kicker: 'NEXT', title: '下一块' },
+      { kicker: 'CONTROLS', title: '操作' },
+      { kicker: 'STATUS', title: '本局' },
+      { kicker: 'DIFFICULTY', title: '难度' },
+    ]);
+    // The NEXT card keeps its custom head nesting around the preview.
+    const nextHead = cards[0]?.querySelector<HTMLElement>('.tetris-next-head');
+    expect(nextHead?.parentElement).toBe(cards[0]);
+    const next = nextHead?.querySelector<HTMLElement>('[data-testid="next"]');
+    expect(next?.className).toBe('tetris-next');
+    expect(next?.getAttribute('aria-label')).toMatch(/^下一块/);
+
+    const difficulty = cards[3];
+    expect(difficulty?.className).toBe('panel-card tetris-difficulty');
+    expect(difficulty?.getAttribute('aria-labelledby')).toBe(
+      'tetris-difficulty-title',
+    );
+    expect(difficulty?.querySelector('h2')?.id).toBe(
+      'tetris-difficulty-title',
+    );
+    const selector = difficulty?.querySelector<HTMLElement>(
+      '.tetris-difficulty-selector',
+    );
+    expect(selector?.dataset.testid).toBe('difficulty-selector');
+    expect(selector?.getAttribute('role')).toBe('group');
+    expect(selector?.getAttribute('aria-label')).toBe('难度');
+    const buttons = [
+      ...(selector?.querySelectorAll<HTMLButtonElement>(
+        'button[data-difficulty]',
+      ) ?? []),
+    ];
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((button) => button.dataset.testid)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    expect(
+      buttons.map((button) =>
+        button.classList.contains('tetris-difficulty-button'),
+      ),
+    ).toEqual([true, true, true]);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+
+    const announcer = root.querySelector<HTMLElement>(
+      '[data-testid="announcer"]',
+    );
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+    expect(announcer?.parentElement).toBe(aside);
+    expect(aside?.lastElementChild).toBe(announcer);
+    expect(
+      announcer?.previousElementSibling?.classList.contains('tetris-hint'),
+    ).toBe(true);
+  });
+
+  it('drops the local duplicate template markup and keeps the custom NEXT card', () => {
+    for (const name of [
+      'announcerHtml',
+      'difficultyButtonsHtml',
+      'gameHeadingHtml',
+      'gameOverlayHtml',
+      'gamePageShellHtml',
+      'panelCardHtml',
+    ]) {
+      expect(viewSource).toMatch(
+        new RegExp(
+          `import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`,
+        ),
+      );
+    }
+    for (const removed of [
+      'const VIEW_HTML',
+      'const DIFFICULTY_SELECTOR_HTML',
+      '<section class="tetris-game"',
+      '<div class="game-heading">',
+      '<div class="game-heading-copy">',
+      '<dl class="tetris-hud"',
+      '<div class="tetris-stat"',
+      '<div class="tetris-overlay"',
+      '<p class="tetris-overlay-body"',
+      '<div class="tetris-overlay-actions"',
+      '<p class="panel-kicker">CONTROLS</p>',
+      '<p class="panel-kicker">STATUS</p>',
+      '<p class="panel-kicker">DIFFICULTY</p>',
+      '<h2>操作</h2>',
+      '<h2>本局</h2>',
+      '<h2 id="tetris-difficulty-title">',
+      '<p class="sr-only" data-testid="announcer"',
+      'DIFFICULTY_LABELS',
+      'DIFFICULTY_TIERS',
+    ]) {
+      expect(viewSource).not.toContain(removed);
+    }
+    expect(viewSource).toContain('<div class="tetris-next-head">');
   });
 });

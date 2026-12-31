@@ -99,6 +99,54 @@ const renderer = vi.hoisted(() => ({
   cards: [] as ReportCard[],
 }));
 
+/**
+ * Runtime calls through the shared page-template helpers. Wrapping the real
+ * helpers records each mount's wiring without changing the rendered markup.
+ */
+const sharedTemplateCalls = vi.hoisted(() => ({
+  shell: [] as unknown[],
+  heading: [] as unknown[],
+  panel: [] as unknown[],
+  overlay: [] as unknown[],
+  difficulty: [] as unknown[],
+  announcer: 0,
+}));
+
+vi.mock('../game-view-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../game-view-shared')>();
+  return {
+    ...actual,
+    announcerHtml: () => {
+      sharedTemplateCalls.announcer += 1;
+      return actual.announcerHtml();
+    },
+    difficultyButtonsHtml: (
+      ...args: Parameters<typeof actual.difficultyButtonsHtml>
+    ) => {
+      sharedTemplateCalls.difficulty.push(args);
+      return actual.difficultyButtonsHtml(...args);
+    },
+    gameHeadingHtml: (options: Parameters<typeof actual.gameHeadingHtml>[0]) => {
+      sharedTemplateCalls.heading.push(options);
+      return actual.gameHeadingHtml(options);
+    },
+    gameOverlayHtml: (options: Parameters<typeof actual.gameOverlayHtml>[0]) => {
+      sharedTemplateCalls.overlay.push(options);
+      return actual.gameOverlayHtml(options);
+    },
+    gamePageShellHtml: (
+      options: Parameters<typeof actual.gamePageShellHtml>[0],
+    ) => {
+      sharedTemplateCalls.shell.push(options);
+      return actual.gamePageShellHtml(options);
+    },
+    panelCardHtml: (options: Parameters<typeof actual.panelCardHtml>[0]) => {
+      sharedTemplateCalls.panel.push(options);
+      return actual.panelCardHtml(options);
+    },
+  };
+});
+
 vi.mock('../../share/report-card-renderer', () => ({
   exportReportCardPng: async (card: ReportCard): Promise<Blob> => {
     renderer.cards.push(card);
@@ -880,6 +928,12 @@ beforeEach(() => {
   viewHarness.runtimes.length = 0;
   viewHarness.rendered.length = 0;
   clickedAnchors = [];
+  sharedTemplateCalls.shell.length = 0;
+  sharedTemplateCalls.heading.length = 0;
+  sharedTemplateCalls.panel.length = 0;
+  sharedTemplateCalls.overlay.length = 0;
+  sharedTemplateCalls.difficulty.length = 0;
+  sharedTemplateCalls.announcer = 0;
   resetBestScoreLockStatus();
 
   createObjectURL = vi.fn(() => 'blob:2048-report');
@@ -5406,5 +5460,261 @@ describe('2048 shared view skeleton integration', () => {
       root.querySelector<HTMLElement>('[data-testid="2048-game"]')?.dataset
         .runSave,
     ).toBeUndefined();
+  });
+});
+
+describe('2048 shared page template wiring', () => {
+  const viewSource = readFileSync(
+    join(process.cwd(), 'src', 'games', '2048', 'view.ts'),
+    'utf8',
+  );
+
+  it('composes the page shell, heading, cards, overlay, difficulty and announcer through the shared helpers', async () => {
+    await mount(MERGE_BOARD);
+
+    expect(sharedTemplateCalls.shell).toEqual([
+      expect.objectContaining({
+        className: 'game-2048',
+        testId: '2048-game',
+        status: 'loading',
+        headingHtml: expect.stringContaining('2048'),
+        contentHtml: expect.stringContaining('data-testid="2048-stage"'),
+      }),
+    ]);
+    expect(sharedTemplateCalls.heading).toEqual([
+      {
+        prefix: 'game-2048',
+        eyebrow: '2D · 益智 · Canvas 2D',
+        title: '2048',
+        englishTitle: 'Twenty Forty-Eight',
+        stats: [
+          { label: '得分', value: '0', testId: 'score' },
+          { label: '最高分', value: '0', testId: 'best' },
+          { label: '状态', value: '准备开始', testId: 'status' },
+        ],
+      },
+    ]);
+    expect(sharedTemplateCalls.panel).toEqual([
+      expect.objectContaining({ kicker: 'CONTROLS', title: '操作' }),
+      expect.objectContaining({ kicker: 'STATUS', title: '本局' }),
+      expect.objectContaining({
+        kicker: 'DIFFICULTY',
+        title: '难度',
+        className: 'game-2048-difficulty',
+        titleId: 'game-2048-difficulty-title',
+        testId: 'difficulty-selector',
+        role: 'group',
+      }),
+    ]);
+    expect(sharedTemplateCalls.overlay).toEqual([
+      expect.objectContaining({
+        prefix: 'game-2048',
+        kicker: 'LOADING',
+        title: '正在准备棋盘',
+        body: '引擎加载中，马上开始。',
+        actionsHtml: expect.stringContaining(
+          'data-action="primary" disabled>开始游戏</button>',
+        ),
+      }),
+    ]);
+    expect(
+      (sharedTemplateCalls.overlay[0] as { actionsHtml?: string })
+        .actionsHtml,
+    ).toContain('data-testid="run-discard" hidden>重新开始</button>');
+    expect(sharedTemplateCalls.difficulty).toEqual([
+      [null, 'button button--ghost game-2048-difficulty-button', { testIds: false }],
+    ]);
+    expect(sharedTemplateCalls.announcer).toBe(1);
+  });
+
+  it('keeps the rendered heading, cards, overlay, difficulty and announcer DOM contract', async () => {
+    const root = await mount(MERGE_BOARD);
+
+    const shell = root.querySelector<HTMLElement>('[data-testid="2048-game"]');
+    expect(shell?.tagName).toBe('SECTION');
+    expect(shell?.className).toBe('game-2048');
+    expect(shell?.dataset.status).toBe('ready');
+    expect(
+      [...(shell?.children ?? [])].map((child) => child.className),
+    ).toEqual(['game-heading', 'game-2048-layout']);
+
+    const heading = root.querySelector<HTMLElement>('.game-heading');
+    expect(
+      [...(heading?.children ?? [])].map((child) => child.tagName),
+    ).toEqual(['A', 'DIV', 'DL']);
+    expect(
+      heading?.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute(
+        'href',
+      ),
+    ).toBe('#/');
+    expect(
+      heading
+        ?.querySelector('.eyebrow')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('2D · 益智 · Canvas 2D');
+    expect(
+      heading?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('2048 Twenty Forty-Eight');
+    const hud = heading?.querySelector<HTMLElement>('.game-2048-hud');
+    expect(hud?.getAttribute('aria-label')).toBe('游戏数据');
+    expect(
+      [...(hud?.querySelectorAll<HTMLElement>('.game-2048-stat') ?? [])].map(
+        (stat) => ({
+          label: stat.querySelector('dt')?.textContent?.trim() ?? '',
+          testId: stat.querySelector('dd')?.dataset.testid ?? '',
+          value: stat.querySelector('dd')?.textContent?.trim() ?? '',
+        }),
+      ),
+    ).toEqual([
+      { label: '得分', testId: 'score', value: '0' },
+      { label: '最高分', testId: 'best', value: '0' },
+      { label: '状态', testId: 'status', value: '准备开始' },
+    ]);
+
+    const aside = root.querySelector<HTMLElement>('aside.game-2048-panel');
+    expect(aside?.getAttribute('aria-label')).toBe('操作与状态');
+    const cards = [...(aside?.children ?? [])].filter((child) =>
+      child.classList.contains('panel-card'),
+    );
+    expect(
+      cards.map((card) => ({
+        kicker: card.querySelector('.panel-kicker')?.textContent?.trim() ?? '',
+        title: card.querySelector('h2')?.textContent?.trim() ?? '',
+      })),
+    ).toEqual([
+      { kicker: 'CONTROLS', title: '操作' },
+      { kicker: 'STATUS', title: '本局' },
+      { kicker: 'DIFFICULTY', title: '难度' },
+    ]);
+    const difficulty = cards[2];
+    expect(difficulty?.className).toBe('panel-card game-2048-difficulty');
+    expect(difficulty?.getAttribute('data-testid')).toBe(
+      'difficulty-selector',
+    );
+    expect(difficulty?.getAttribute('role')).toBe('group');
+    expect(difficulty?.getAttribute('aria-labelledby')).toBe(
+      'game-2048-difficulty-title',
+    );
+    expect(difficulty?.querySelector('h2')?.id).toBe(
+      'game-2048-difficulty-title',
+    );
+    const buttons = [
+      ...(difficulty?.querySelectorAll<HTMLButtonElement>(
+        'button[data-difficulty]',
+      ) ?? []),
+    ];
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    expect(buttons.map((button) => button.dataset.testid)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(buttons.map((button) => button.type)).toEqual([
+      'button',
+      'button',
+      'button',
+    ]);
+    expect(
+      buttons.every((button) =>
+        button.classList.contains('game-2048-difficulty-button'),
+      ),
+    ).toBe(true);
+
+    const overlay = root.querySelector<HTMLElement>(
+      '.game-2048-stage > [data-testid="overlay"]',
+    );
+    expect(overlay?.className).toBe('game-2048-overlay');
+    expect(overlay?.getAttribute('role')).toBe('group');
+    expect(overlay?.getAttribute('aria-labelledby')).toBe(
+      'game-2048-overlay-title',
+    );
+    expect(overlay?.querySelector('.game-2048-overlay-card')).not.toBeNull();
+    expect(
+      overlay?.querySelector('[data-testid="overlay-title"]')?.id,
+    ).toBe('game-2048-overlay-title');
+    expect(
+      overlay?.querySelector('[data-testid="overlay-kicker"]')?.className,
+    ).toBe('panel-kicker');
+    expect(
+      overlay?.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.className,
+    ).toBe('game-2048-overlay-body');
+    const overlayScore = overlay?.querySelector<HTMLElement>(
+      '[data-testid="overlay-score"]',
+    );
+    expect(overlayScore?.className).toBe('game-2048-overlay-score');
+    expect(overlayScore?.hidden).toBe(true);
+    const actionButtons = [
+      ...(overlay?.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="overlay-actions"] > button',
+      ) ?? []),
+    ];
+    expect(actionButtons.map((button) => button.dataset.action)).toEqual([
+      'primary',
+      'run-discard',
+    ]);
+    expect(actionButtons.map((button) => button.textContent?.trim())).toEqual([
+      '开始游戏',
+      '重新开始',
+    ]);
+    expect(actionButtons[1]?.hidden).toBe(true);
+
+    const announcer = root.querySelector<HTMLElement>(
+      '[data-testid="announcer"]',
+    );
+    expect(announcer?.tagName).toBe('P');
+    expect(announcer?.className).toBe('sr-only');
+    expect(announcer?.getAttribute('aria-live')).toBe('polite');
+    expect(announcer?.parentElement).toBe(aside);
+    expect(aside?.lastElementChild).toBe(announcer);
+    expect(
+      announcer?.previousElementSibling?.classList.contains('game-2048-hint'),
+    ).toBe(true);
+  });
+
+  it('drops the local duplicate markup and wires the shared helpers', () => {
+    for (const name of [
+      'announcerHtml',
+      'difficultyButtonsHtml',
+      'gameHeadingHtml',
+      'gameOverlayHtml',
+      'gamePageShellHtml',
+      'panelCardHtml',
+    ]) {
+      expect(viewSource).toMatch(
+        new RegExp(
+          `import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./game-view-shared';`,
+        ),
+      );
+    }
+    for (const removed of [
+      'const VIEW_HTML',
+      'const DIFFICULTY_SELECTOR_HTML',
+      '<section class="game-2048"',
+      '<div class="game-heading">',
+      '<div class="game-heading-copy">',
+      '<dl class="game-2048-hud"',
+      '<div class="game-2048-stat"',
+      '<div class="panel-card',
+      '<p class="panel-kicker">',
+      '<div class="game-2048-overlay"',
+      '<div class="game-2048-overlay-card">',
+      '<p class="game-2048-overlay-body"',
+      '<div class="game-2048-overlay-actions"',
+      '<p class="sr-only" data-testid="announcer"',
+      'DIFFICULTY_LABELS',
+    ]) {
+      expect(viewSource).not.toContain(removed);
+    }
   });
 });
