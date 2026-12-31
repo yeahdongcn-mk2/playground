@@ -650,6 +650,169 @@ function scanConnectGamepadView(source: string): {
   return { referenced, gameIds };
 }
 
+/** Remove comments outside quoted literals from a source slice. */
+function stripSourceComments(source: string): string {
+  let result = '';
+  let cursor = 0;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '/' && source[cursor + 1] === '/') {
+      const newline = source.indexOf('\n', cursor + 2);
+      if (newline === -1) break;
+      result += '\n';
+      cursor = newline + 1;
+      continue;
+    }
+    if (char === '/' && source[cursor + 1] === '*') {
+      const end = source.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      const end = skipQuotedLiteral(source, cursor);
+      result += source.slice(cursor, end);
+      cursor = end;
+      continue;
+    }
+    result += char;
+    cursor += 1;
+  }
+  return result;
+}
+
+/** Extract the `gameId` value from a subscription options object literal. */
+function gameIdFromOptions(options: string | undefined): string | undefined {
+  if (options === undefined) return undefined;
+  const trimmed = options.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return undefined;
+  const body = trimmed.slice(1, -1);
+  let cursor = 0;
+  while (cursor < body.length) {
+    while (cursor < body.length && /[\s,]/u.test(body[cursor] ?? '')) cursor += 1;
+    if (cursor >= body.length) break;
+    const char = body[cursor];
+    if (char === '/' && body[cursor + 1] === '/') {
+      const newline = body.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? body.length : newline + 1;
+      continue;
+    }
+    if (char === '/' && body[cursor + 1] === '*') {
+      const end = body.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? body.length : end + 2;
+      continue;
+    }
+    let key: string;
+    if (char === "'" || char === '"') {
+      const end = skipQuotedLiteral(body, cursor);
+      key = body.slice(cursor + 1, end - 1);
+      cursor = end;
+    } else {
+      const match = /^[A-Za-z_$][\w$]*/u.exec(body.slice(cursor));
+      if (match === null) {
+        cursor += 1;
+        continue;
+      }
+      key = match[0];
+      cursor += key.length;
+    }
+    while (cursor < body.length && /\s/u.test(body[cursor] ?? '')) cursor += 1;
+    const hasColon = body[cursor] === ':';
+    if (hasColon) cursor += 1;
+    const valueStart = cursor;
+    let valueEnd = body.length;
+    let depth = 0;
+    while (cursor < body.length) {
+      const current = body[cursor];
+      if (current === '/' && body[cursor + 1] === '/') {
+        const newline = body.indexOf('\n', cursor + 2);
+        cursor = newline === -1 ? body.length : newline + 1;
+        continue;
+      }
+      if (current === '/' && body[cursor + 1] === '*') {
+        const end = body.indexOf('*/', cursor + 2);
+        cursor = end === -1 ? body.length : end + 2;
+        continue;
+      }
+      if (current === "'" || current === '"' || current === '`') {
+        cursor = skipQuotedLiteral(body, cursor);
+        continue;
+      }
+      if (current === '(' || current === '[' || current === '{') {
+        depth += 1;
+        cursor += 1;
+        continue;
+      }
+      if (current === ')' || current === ']' || current === '}') {
+        depth -= 1;
+        cursor += 1;
+        continue;
+      }
+      if (current === ',' && depth === 0) {
+        valueEnd = cursor;
+        cursor += 1;
+        break;
+      }
+      cursor += 1;
+    }
+    if (key === 'gameId') {
+      if (!hasColon) return key;
+      const value = stripSourceComments(body.slice(valueStart, valueEnd)).trim();
+      return value.length > 0 ? value : undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Find direct `.subscribe(...)` calls in code (not comments or string
+ * literals) and extract the `gameId` option from each second argument.
+ */
+function scanDirectSubscriptions(source: string): {
+  readonly calls: number;
+  readonly gameIds: readonly (string | undefined)[];
+} {
+  const gameIds: (string | undefined)[] = [];
+  let calls = 0;
+  let cursor = 0;
+  while (cursor < source.length) {
+    const char = source[cursor];
+    if (char === '/' && source[cursor + 1] === '/') {
+      const newline = source.indexOf('\n', cursor + 2);
+      cursor = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+    if (char === '/' && source[cursor + 1] === '*') {
+      const end = source.indexOf('*/', cursor + 2);
+      cursor = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      cursor = skipQuotedLiteral(source, cursor);
+      continue;
+    }
+    if (char !== '.' || !source.startsWith('subscribe', cursor + 1)) {
+      cursor += 1;
+      continue;
+    }
+    const after = source[cursor + 1 + 'subscribe'.length];
+    if (after !== undefined && /[\w$]/u.test(after)) {
+      cursor += 1;
+      continue;
+    }
+    let open = cursor + 1 + 'subscribe'.length;
+    while (open < source.length && /\s/u.test(source[open] ?? '')) open += 1;
+    if (source[open] !== '(') {
+      cursor += 1;
+      continue;
+    }
+    calls += 1;
+    const args = callArguments(source, open);
+    gameIds.push(gameIdFromOptions(args?.[1]));
+    cursor = open + 1;
+  }
+  return { calls, gameIds };
+}
+
 /** Collect every problem where the documented wiring drifted from the source. */
 function collectWiringProblems(
   readSource: SourceReader = readSourceFile,
@@ -685,11 +848,23 @@ function collectWiringProblems(
         }
       }
     } else {
-      if (!source.includes('.subscribe(')) {
+      const { calls, gameIds: directGameIds } = scanDirectSubscriptions(source);
+      if (calls === 0) {
         problems.push(`${path} 不再订阅共享手柄事件`);
-      }
-      if (!source.includes(gameIdToken)) {
-        problems.push(`${path} 的手柄订阅不再按 gameId=${id} 过滤`);
+        problems.push(
+          `${path} 的手柄订阅不再按 gameId=${id} 过滤：期望 ${expectedSharedGameId}，实际 <缺失>`,
+        );
+      } else {
+        const wrongGameIds = directGameIds.filter(
+          (gameId) => gameId !== expectedSharedGameId,
+        );
+        if (wrongGameIds.length > 0) {
+          problems.push(
+            `${path} 的手柄订阅不再按 gameId=${id} 过滤：期望 ${expectedSharedGameId}，实际 ${wrongGameIds
+              .map((gameId) => gameId ?? '<缺失>')
+              .join('、')}`,
+          );
+        }
       }
     }
     if (!source.includes('gamepadHintFor(')) {
@@ -1122,23 +1297,57 @@ describe('docs/framework.md gamepad contract', () => {
   });
 
   it('keeps checking direct subscribe wiring on views not migrated to connectGamepadView', () => {
-    const snakePath = 'src/games/snake/snake-view.ts';
-    const snake = readSourceFile(snakePath);
-    const wrongFilter = snake
-      .split("gameId: 'snake'")
-      .join("gameId: 'tetris'");
-    expect(wrongFilter).not.toBe(snake);
-    expect(
-      collectWiringProblems((relativePath) =>
-        relativePath === snakePath ? wrongFilter : readSourceFile(relativePath),
-      ),
-    ).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining(
-          `${snakePath} 的手柄订阅不再按 gameId=snake 过滤`,
-        ),
-      ]),
-    );
+    const cases = [
+      {
+        id: 'snake',
+        path: 'src/games/snake/snake-view.ts',
+        expectedGameId: "'snake'",
+        wrongGameId: "'tetris'",
+      },
+      {
+        id: 'tetris',
+        path: 'src/games/tetris/tetris-view.ts',
+        expectedGameId: "'tetris'",
+        wrongGameId: "'snake'",
+      },
+      {
+        id: '2048',
+        path: 'src/games/2048/view.ts',
+        expectedGameId: "'2048'",
+        wrongGameId: "'snake'",
+      },
+      {
+        id: 'zhen-sha',
+        path: 'src/games/zhen-sha/zhen-sha-view.ts',
+        expectedGameId: 'GAMEPAD_GAME_ID',
+        wrongGameId: "'snake'",
+      },
+    ] as const;
+    const subscribeGameIdPattern =
+      /(\.subscribe\([\s\S]*?gameId:\s*)([^,\n}]+)/u;
+    for (const { id, path, expectedGameId, wrongGameId } of cases) {
+      const source = readSourceFile(path);
+      const readWith = (text: string): SourceReader => (relativePath) =>
+        relativePath === path ? text : readSourceFile(relativePath);
+      expect(collectWiringProblems(readWith(source))).toEqual([]);
+      expect(subscribeGameIdPattern.test(source)).toBe(true);
+      const wrongFilter = source.replace(
+        subscribeGameIdPattern,
+        (_match: string, prefix: string) => `${prefix}${wrongGameId}`,
+      );
+      expect(wrongFilter).not.toBe(source);
+      // Other `gameId` occurrences and the hint lookup stay intact, so a
+      // file-wide substring check would miss this subscription mutation.
+      expect(wrongFilter).toContain(`gameId: ${expectedGameId}`);
+      expect(wrongFilter).toContain('gamepadHintFor(');
+      expect(collectWiringProblems(readWith(wrongFilter))).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(
+            `${path} 的手柄订阅不再按 gameId=${id} 过滤`,
+          ),
+        ]),
+      );
+    }
   });
 });
 
