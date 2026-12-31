@@ -21,6 +21,7 @@ import {
 } from '../../src/share/ghost-ledger';
 import { ghostReplayHref } from '../../src/share/ghost-link';
 import { formatReportTimeLabel } from '../../src/share/report-time';
+import { importsFrom } from './import-helpers';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, '..', '..');
@@ -33,26 +34,6 @@ const PAGE_CSS = readFileSync(
   join(REPO_ROOT, 'src', 'app', 'ghosts-page.css'),
   'utf8',
 );
-
-/** Named bindings imported from `./page-shared`, ignoring `type` and aliases. */
-function sharedPageImports(source: string): string[] {
-  const names: string[] = [];
-  for (const match of source.matchAll(
-    /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared'/g,
-  )) {
-    for (const entry of match[1]?.split(',') ?? []) {
-      const name = entry
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-        ?.trim();
-      if (name !== undefined && name.length > 0) {
-        names.push(name);
-      }
-    }
-  }
-  return names;
-}
 
 const NAMESPACE = 'playground:v1';
 const LEDGER_KEY = `${NAMESPACE}:${GHOST_LEDGER_STORAGE_KEY}`;
@@ -769,7 +750,7 @@ describe('ghost wall route lifetime', () => {
 
 describe('ghost wall shared page helpers', () => {
   it('imports the shared page helpers instead of keeping local copies', () => {
-    const imports = sharedPageImports(PAGE_SOURCE);
+    const imports = importsFrom(PAGE_SOURCE, './page-shared');
     for (const helper of [
       'requireDocument',
       'sortedEntries',
