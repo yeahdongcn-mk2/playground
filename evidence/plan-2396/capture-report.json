@@ -1,0 +1,89 @@
+{
+  "script": "evidence/plan-2396/capture.mjs",
+  "scenario": "localStorage settings.textScale=large before boot, same viewport/theme/state for both revisions",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "theme": "dark",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "dpr": 1,
+  "reducedMotion": "reduce",
+  "before": {
+    "commit": "e19ec7b47f88469db7aab93b812c864f5dc37e85",
+    "title": "main e19ec7b4: no html[data-text-scale], 16px root"
+  },
+  "after": {
+    "commit": "525bf224e9fd32c3114a3c3f83a4cfb94effe3c3",
+    "branch": "agent/plan-2396-t0 (PR #2404 head)",
+    "title": "PR #2404: html[data-text-scale=\"large\"], 20px root"
+  },
+  "scenarios": [
+    {
+      "id": "hub",
+      "route": "#/",
+      "before": {
+        "id": "hub",
+        "route": "#/",
+        "screenshot": "before-hub-1440x1000-large.png",
+        "bytes": 380853,
+        "sha256": "291c1269f637ad59a13881e6167839f14841d1b6e193932552e3284778ebb1ee",
+        "state": {
+          "datasetTextScale": null,
+          "rootFontSizePx": "16px",
+          "bodyFontSizePx": "16px",
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "after": {
+        "id": "hub",
+        "route": "#/",
+        "screenshot": "after-hub-1440x1000-large.png",
+        "bytes": 413408,
+        "sha256": "4c584edc89a80244009049dc4e12ff6acc433415c7b5b7b3670bcfc9cfa69faf",
+        "state": {
+          "datasetTextScale": "large",
+          "rootFontSizePx": "20px",
+          "bodyFontSizePx": "16px",
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "route": "#/settings",
+      "before": {
+        "id": "settings",
+        "route": "#/settings",
+        "screenshot": "before-settings-1440x1000-large.png",
+        "bytes": 214293,
+        "sha256": "f9df14f13bdeae8eb06cd4b22193ff305cd32e789be187c1df07049c8ee4607e",
+        "state": {
+          "datasetTextScale": null,
+          "rootFontSizePx": "16px",
+          "bodyFontSizePx": "16px",
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "after": {
+        "id": "settings",
+        "route": "#/settings",
+        "screenshot": "after-settings-1440x1000-large.png",
+        "bytes": 270360,
+        "sha256": "b2fa28ccc74e42f83aeef0185d0e6b1a3de9836350e9a964cf2740215761a9f2",
+        "state": {
+          "datasetTextScale": "large",
+          "rootFontSizePx": "20px",
+          "bodyFontSizePx": "16px",
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      }
+    }
+  ],
+  "problems": []
+}
