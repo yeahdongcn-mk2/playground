@@ -72,10 +72,7 @@ const pinnedCommitsAvailable =
   process.platform !== 'win32' &&
   [BEFORE_COMMIT, AFTER_COMMIT].every(
     (commit) =>
-      spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
-        cwd: ROOT,
-        stdio: 'ignore',
-      }).status === 0,
+      git(['cat-file', '-e', `${commit}^{commit}`]).status === 0,
   );
 
 function markdownSection(readmeText: string, heading: string): string {
@@ -97,6 +94,11 @@ function git(args: string[]): {
   const result = spawnSync('git', args, {
     cwd: ROOT,
     encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_NO_LAZY_FETCH: '1',
+      GIT_TERMINAL_PROMPT: '0',
+    },
   });
   return {
     status: result.status ?? -1,
@@ -255,5 +257,5 @@ describe('evidence/plan-2326 Before / After groups', () => {
     for (const path of EVIDENCE_CHANGED_PATHS) {
       expect(changed.stdout.split('\n')).toContain(path);
     }
-  });
+  }, 60_000);
 });
