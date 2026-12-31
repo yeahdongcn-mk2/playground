@@ -1072,6 +1072,44 @@ describe('settlement actions', () => {
     expect(overlayActions.children).toHaveLength(0);
   });
 
+  it('dedupes repeated action-order slots and appends omitted defaults once', () => {
+    const store = new MemoryStore();
+    seedAchievements(store);
+    const storage = service(store);
+    const overlayActions = document.createElement('div');
+    const announcer = document.createElement('div');
+    document.body.append(overlayActions, announcer);
+    const [ensure, clear] = createSettlementActions<Game2048Snapshot>(
+      '2048',
+      storage,
+      overlayActions,
+      announcer,
+      null,
+      null,
+      {
+        createExtraActions: () => {
+          const extra = document.createElement('div');
+          extra.className = 'custom-extra';
+          return extra;
+        },
+        actionOrder: ['challenge', 'challenge', 'save'],
+      },
+    );
+
+    ensure(SETTLED_STATE, 1, { difficulty: 'normal' });
+
+    expect(
+      Array.from(overlayActions.children).map((child) => child.className),
+    ).toEqual([
+      'challenge-settlement',
+      'report-save-action',
+      'custom-extra',
+      'achievement-settlement',
+    ]);
+    clear();
+    expect(overlayActions.children).toHaveLength(0);
+  });
+
   it('renders only save and challenge for a non-terminal settlement and writes nothing', () => {
     const store = new MemoryStore();
     seedAchievements(store);

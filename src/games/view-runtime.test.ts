@@ -41,10 +41,12 @@ describe('waitForReady', () => {
   it('rejects immediately when the mount signal is already aborted', async () => {
     const controller = new AbortController();
     controller.abort();
+    const addSpy = vi.spyOn(controller.signal, 'addEventListener');
 
     await expect(waitForReady(Promise.resolve(), controller.signal)).rejects.toMatchObject({
       name: 'AbortError',
     });
+    expect(addSpy).not.toHaveBeenCalled();
   });
 
   it('resolves with the ready promise and removes the abort listener', async () => {
