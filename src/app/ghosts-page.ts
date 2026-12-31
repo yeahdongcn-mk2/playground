@@ -47,8 +47,10 @@ import {
   emptyMarkup,
   entryMarkup,
   formatDuration,
+  homeButtonMarkup,
   liveRegionMarkup,
   listMarkup,
+  pageElement,
   requireDocument,
   resultLabel,
   sortedEntries,
@@ -75,6 +77,13 @@ const CLEAR_CONFIRM_TEXT =
 
 /** Shown when a recorded run cannot be encoded into a replay link. */
 const UNPLAYABLE_TEXT = '这条幽灵无法生成回放链接。';
+
+/** Page header copy. */
+const GHOSTS_HEADER = {
+  kicker: 'ECHOES · 幽灵墙',
+  title: GHOSTS_PAGE_TITLE,
+  intro: INTRO_TEXT,
+};
 
 /**
  * Data seam the page needs; a real {@link GhostLedger} satisfies it.
@@ -247,12 +256,7 @@ function rowMarkup(view: GhostView): string {
 
 /** Shared home link used by both the list actions and the empty state. */
 function homeActionMarkup(): string {
-  return buttonMarkup({
-    content: '返回大厅',
-    variant: 'ghost',
-    href: '#/',
-    testId: 'ghosts-home',
-  });
+  return homeButtonMarkup({ testId: 'ghosts-home' });
 }
 
 function pageListMarkup(
@@ -356,27 +360,25 @@ export function renderGhostsPage(
     confirmationCount: 0,
   };
 
-  const section = doc.createElement('section');
-  section.className = 'ghosts-page';
-  section.setAttribute('aria-labelledby', 'ghosts-title');
-  section.setAttribute('data-testid', 'ghosts-page');
   const statusMarkup = liveRegionMarkup({
     role: 'status',
     className: 'ghosts-page__status',
     testId: 'ghosts-status',
     live: 'polite',
   });
-  section.innerHTML = `
-    <header class="ghosts-page__header">
-      <p class="panel-kicker">ECHOES · 幽灵墙</p>
-      <h1 id="ghosts-title">${escapeHtml(GHOSTS_PAGE_TITLE)}</h1>
-      <p class="ghosts-page__intro">${escapeHtml(INTRO_TEXT)}</p>
-    </header>
+  const section = pageElement(
+    doc,
+    'ghosts-page',
+    'ghosts-title',
+    GHOSTS_HEADER,
+    `
     <div class="ghosts-page__body" data-testid="ghosts-body">
       <div class="ghosts-page__content" data-testid="ghosts-content"></div>
       ${statusMarkup}
     </div>
-  `;
+  `,
+    'ghosts-page',
+  );
 
   const content = requireElement<HTMLElement>(
     section,

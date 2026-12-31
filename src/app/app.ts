@@ -43,6 +43,7 @@ import {
   cardMarkup,
   elementFromMarkup,
   FRAMEWORK_DOC_URL,
+  homeButtonMarkup,
   loadingStatusMarkup,
   noticeMarkup,
   REPO_URL,
@@ -58,6 +59,16 @@ import {
 import { gameHref, parseRoute, settingsHref } from './router';
 
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+/** Route-loading metadata shared by every lazily loaded page. */
+function pageRoute(id: string, label: string) {
+  return {
+    id,
+    label,
+    viewClass: `view view--${id}`,
+    loading: `正在加载${label}…`,
+  };
+}
 
 const SOUND_ICON = `
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -431,12 +442,7 @@ export class App {
     if (route.kind === 'daily') {
       await this.loadPageRoute(
         token,
-        {
-          id: 'daily',
-          label: '每日一局',
-          viewClass: 'view view--daily',
-          loading: '正在加载每日一局…',
-        },
+        pageRoute('daily', '每日一局'),
         () => import('./daily-page'),
         (dailyModule) => {
           const dateKey = formatDailyDateKey(this.now());
@@ -454,12 +460,7 @@ export class App {
     if (route.kind === 'achievements') {
       await this.loadPageRoute(
         token,
-        {
-          id: 'achievements',
-          label: '成就墙',
-          viewClass: 'view view--achievements',
-          loading: '正在加载成就墙…',
-        },
+        pageRoute('achievements', '成就墙'),
         () => import('./achievements-page'),
         (achievementsModule) => {
           // The wall is a read-only projection: read the stored progress once,
@@ -474,12 +475,7 @@ export class App {
     if (route.kind === 'about') {
       await this.loadPageRoute(
         token,
-        {
-          id: 'about',
-          label: '关于页',
-          viewClass: 'view view--about',
-          loading: '正在加载关于页…',
-        },
+        pageRoute('about', '关于页'),
         () => import('./about-page'),
         (aboutModule) => aboutModule.renderAboutPage(),
       );
@@ -489,12 +485,7 @@ export class App {
     if (route.kind === 'settings') {
       await this.loadPageRoute(
         token,
-        {
-          id: 'settings',
-          label: '设置页',
-          viewClass: 'view view--settings',
-          loading: '正在加载设置页…',
-        },
+        pageRoute('settings', '设置页'),
         () => import('./settings-page'),
         (settingsModule) =>
           settingsModule.renderSettingsPage({
@@ -527,12 +518,7 @@ export class App {
       let controller: AbortController | null = null;
       await this.loadPageRoute(
         token,
-        {
-          id: 'records',
-          label: '战绩册',
-          viewClass: 'view view--records',
-          loading: '正在加载战绩册…',
-        },
+        pageRoute('records', '战绩册'),
         async () => await import('./records-page'),
         (recordsModule) =>
           recordsModule.renderRecordsPage({
@@ -571,12 +557,7 @@ export class App {
       let controller: AbortController | null = null;
       await this.loadPageRoute(
         token,
-        {
-          id: 'ghosts',
-          label: '幽灵墙',
-          viewClass: 'view view--ghosts',
-          loading: '正在加载幽灵墙…',
-        },
+        pageRoute('ghosts', '幽灵墙'),
         async () => await import('./ghosts-page'),
         (ghostsModule) =>
           ghostsModule.renderGhostsPage({ signal: controller!.signal }),
@@ -795,11 +776,7 @@ export class App {
       ${actionsMarkup({
         className: 'route-error-actions',
         items: [
-          buttonMarkup({
-            content: '返回大厅',
-            variant: 'primary',
-            href: '#/',
-          }),
+          homeButtonMarkup({ variant: 'primary' }),
           retry
             ? buttonMarkup({
                 content: '重试',

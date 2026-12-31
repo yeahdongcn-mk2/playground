@@ -10,13 +10,23 @@ import {
   announceStatus,
   buttonMarkup,
   cardMarkup,
-  liveRegionMarkup,
+  feedbackRegionsMarkup,
+  homeButtonMarkup,
+  pageElement,
   requireDocument,
 } from './page-shared';
 import './settings-page.css';
 
 /** Page heading and document-title fragment for the settings route. */
 export const SETTINGS_PAGE_TITLE = '设置';
+
+/** Page header copy. */
+const SETTINGS_HEADER = {
+  kicker: 'SETTINGS · 设置',
+  title: SETTINGS_PAGE_TITLE,
+  introClassName: 'settings-page__lede',
+  intro: '音量、动画与音效的改动立即生效，并保存在本机。',
+};
 
 /** Dependencies the shell hands to the lazily loaded settings page. */
 export interface SettingsPageOptions {
@@ -60,10 +70,6 @@ export function renderSettingsPage(
 ): RenderedSettingsPage {
   const { settings, audio } = options;
   const doc = requireDocument(undefined, '设置页');
-  const element = doc.createElement('section');
-  element.className = 'settings-page';
-  element.dataset.testid = 'settings-page';
-  element.setAttribute('aria-labelledby', 'settings-title');
   const soundCard = cardMarkup({
     tag: 'section',
     className: 'settings-card',
@@ -156,15 +162,14 @@ export function renderSettingsPage(
             testId: 'settings-reset-cancel',
           })}
         </div>
-        ${liveRegionMarkup({ role: 'status', testId: 'settings-reset-status' })}
-        ${liveRegionMarkup({ role: 'alert', testId: 'settings-reset-alert' })}`,
+        ${feedbackRegionsMarkup({ testIdPrefix: 'settings-reset' })}`,
   });
-  element.innerHTML = `
-    <header class="settings-page__header">
-      <p class="panel-kicker">SETTINGS · 设置</p>
-      <h1 id="settings-title">${SETTINGS_PAGE_TITLE}</h1>
-      <p class="settings-page__lede">音量、动画与音效的改动立即生效，并保存在本机。</p>
-    </header>
+  const element = pageElement(
+    doc,
+    'settings-page',
+    'settings-title',
+    SETTINGS_HEADER,
+    `
     <div class="settings-page__groups">
       ${soundCard}
       ${volumeCard}
@@ -172,25 +177,15 @@ export function renderSettingsPage(
       ${resetCard}
     </div>
     <footer class="settings-page__footer">
-      ${buttonMarkup({
-        content: '返回大厅',
-        className: 'settings-page__home',
-        href: '#/',
+      ${homeButtonMarkup({
         testId: 'settings-home',
+        className: 'settings-page__home',
       })}
     </footer>
-  `;
-
-  const soundInput = requiredInput(element, 'settings-sound');
-  const volumeInput = requiredInput(element, 'settings-volume');
-  const volumeValue = element.querySelector<HTMLOutputElement>(
-    '[data-testid="settings-volume-value"]',
+  `,
+    'settings-page',
   );
-  const motionSystem = requiredInput(element, 'settings-motion-system');
-  const motionReduce = requiredInput(element, 'settings-motion-reduce');
-  if (volumeValue === null) {
-    throw new Error('settings page is missing the volume value output');
-  }
+
   const byId = <T extends HTMLElement = HTMLElement>(testId: string): T => {
     const control = element.querySelector<T>(`[data-testid="${testId}"]`);
     if (control === null) {
@@ -198,6 +193,11 @@ export function renderSettingsPage(
     }
     return control;
   };
+  const soundInput = byId<HTMLInputElement>('settings-sound');
+  const volumeInput = byId<HTMLInputElement>('settings-volume');
+  const volumeValue = byId<HTMLOutputElement>('settings-volume-value');
+  const motionSystem = byId<HTMLInputElement>('settings-motion-system');
+  const motionReduce = byId<HTMLInputElement>('settings-motion-reduce');
   const resetButton = byId<HTMLButtonElement>('settings-reset');
   const resetConfirm = byId('settings-reset-confirm');
   const resetYes = byId<HTMLButtonElement>('settings-reset-confirm-yes');
@@ -335,18 +335,4 @@ export function renderSettingsPage(
       unsubscribe();
     },
   };
-}
-
-/** Look up one required control by `data-testid`. */
-function requiredInput(
-  root: ParentNode,
-  testId: string,
-): HTMLInputElement {
-  const input = root.querySelector<HTMLInputElement>(
-    `input[data-testid="${testId}"]`,
-  );
-  if (input === null) {
-    throw new Error(`settings page is missing input [data-testid="${testId}"]`);
-  }
-  return input;
 }

@@ -802,7 +802,9 @@ describe('settings page boundaries', () => {
       'requireDocument',
       'cardMarkup',
       'buttonMarkup',
-      'liveRegionMarkup',
+      'feedbackRegionsMarkup',
+      'homeButtonMarkup',
+      'pageElement',
       'announceStatus',
     ]) {
       expect(

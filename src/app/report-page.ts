@@ -32,6 +32,8 @@ import {
   canvasTextAlternative,
   cardMarkup,
   elementFromMarkup,
+  homeButtonMarkup,
+  pageElement,
   requireDocument,
   resultLabel,
 } from './page-shared';
@@ -158,12 +160,7 @@ function buildErrorElement(doc: Document, message: string): HTMLElement {
   const actions = actionsMarkup({
     className: 'report-page__actions',
     items: [
-      buttonMarkup({
-        content: '返回大厅',
-        variant: 'primary',
-        href: '#/',
-        testId: 'report-home',
-      }),
+      homeButtonMarkup({ testId: 'report-home', variant: 'primary' }),
     ],
   });
   const content = `
@@ -173,15 +170,12 @@ function buildErrorElement(doc: Document, message: string): HTMLElement {
     ${actions}
     <p class="report-page__meta">战报只读取链接本身，不会读取或修改你的存档。</p>
   `;
-  return elementFromMarkup(
+  return pageElement(
     doc,
-    cardMarkup({
-      content,
-      tag: 'section',
-      className: 'report-page report-page--error',
-      ariaLabelledBy: 'report-title',
-    }),
-    EMPTY_TEMPLATE_MESSAGE,
+    'report-page report-page--error',
+    'report-title',
+    undefined,
+    content,
   );
 }
 
@@ -195,12 +189,7 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
         href: gameHref(card.gameId),
         testId: 'report-play-again',
       }),
-      buttonMarkup({
-        content: '返回大厅',
-        variant: 'ghost',
-        href: '#/',
-        testId: 'report-home',
-      }),
+      homeButtonMarkup({ testId: 'report-home' }),
     ],
   });
   const content = `
@@ -215,15 +204,12 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
     ${actions}
     <p class="report-page__meta">分享时间：${escapeHtml(card.timeLabel)}</p>
   `;
-  return elementFromMarkup(
+  return pageElement(
     doc,
-    cardMarkup({
-      content,
-      tag: 'section',
-      className: 'report-page',
-      ariaLabelledBy: 'report-title',
-    }),
-    EMPTY_TEMPLATE_MESSAGE,
+    'report-page',
+    'report-title',
+    undefined,
+    content,
   );
 }
 

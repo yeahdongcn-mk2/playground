@@ -480,7 +480,8 @@ describe('achievements page shared page helpers', () => {
       'requireDocument',
       'cardMarkup',
       'listMarkup',
-      'buttonMarkup',
+      'homeButtonMarkup',
+      'pageElement',
     ]) {
       expect(imports, `achievements-page should import shared ${helper}`).toContain(
         helper,

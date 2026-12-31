@@ -504,26 +504,17 @@ type CardArt = 'snake' | 'tetris' | '2048' | 'breakout' | 'minesweeper' | 'zhen-
 // 镇煞的专属卡面由这里的 renderCardArt 内联 SVG 绘制（水墨圆环 + 金色棍弧），
 // app.css 只用 `.game-card-art--zhen-sha` 负责背景、尺寸与描边。它不再放在大厅
 // 网格里：renderHub 会把它提升到 hero 视觉区，网格只渲染其余游戏。
+const CARD_ART_GAMES = new Set<string>([
+  'snake',
+  'tetris',
+  '2048',
+  'breakout',
+  'minesweeper',
+  'zhen-sha',
+]);
+
 function cardArtFor(gameId: string): CardArt {
-  if (gameId === 'snake') {
-    return 'snake';
-  }
-  if (gameId === 'tetris') {
-    return 'tetris';
-  }
-  if (gameId === '2048') {
-    return '2048';
-  }
-  if (gameId === 'breakout') {
-    return 'breakout';
-  }
-  if (gameId === 'minesweeper') {
-    return 'minesweeper';
-  }
-  if (gameId === 'zhen-sha') {
-    return 'zhen-sha';
-  }
-  return 'default';
+  return CARD_ART_GAMES.has(gameId) ? (gameId as CardArt) : 'default';
 }
 
 function renderCardArt(art: CardArt): string {

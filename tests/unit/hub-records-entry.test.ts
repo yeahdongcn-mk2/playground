@@ -189,7 +189,7 @@ describe('hub records entry', () => {
     expect(APP_SOURCE).not.toMatch(
       /(?:^|\n)\s*import\s[^;\n]*['"][^'"]*records-page/,
     );
-    expect(APP_SOURCE).toMatch(/view view--records/);
+    expect(APP_SOURCE).toMatch(/pageRoute\('records', '战绩册'\)/);
   });
 
   it('reads the record count in the shell, not the hub', () => {

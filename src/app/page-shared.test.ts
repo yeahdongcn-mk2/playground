@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pageShared from './page-shared';
 import { failure as sharedFailure } from '../share/failure';
-import { formatNumber as sharedFormatNumber } from '../share/format';
+import { formatNumber } from '../share/format';
 import {
   actionsMarkup,
   announceStatus,
@@ -16,17 +16,20 @@ import {
   emptyMarkup,
   entryMarkup,
   failure,
+  feedbackRegionsMarkup,
   formatCount,
   formatDuration,
-  formatNumber,
   FRAMEWORK_DOC_URL,
+  homeButtonMarkup,
   isRenderableEntry,
   listMarkup,
   liveRegionMarkup,
   loadingStatusMarkup,
   localDateTimeParts,
   noticeMarkup,
+  pageElement,
   REPO_URL,
+  reportNumberParts,
   requireDocument,
   resultLabel,
   sortedEntries,
@@ -555,6 +558,99 @@ describe('elementFromMarkup', () => {
       );
     expect(match, 'elementFromMarkup must be exported').not.toBeNull();
     expect(match?.[0] ?? '').not.toMatch(/\bdocument\./);
+  });
+});
+
+describe('homeButtonMarkup', () => {
+  it('builds the standard home link in ghost and primary variants', () => {
+    expect(homeButtonMarkup({ testId: 'sample-home' })).toBe(
+      '<a class="button button--ghost" href="#/" data-testid="sample-home">返回大厅</a>',
+    );
+    expect(
+      homeButtonMarkup({
+        testId: 'sample-home',
+        variant: 'primary',
+        className: 'sample-page__home',
+      }),
+    ).toBe(
+      '<a class="button button--primary sample-page__home" href="#/" data-testid="sample-home">返回大厅</a>',
+    );
+    expect(
+      homeButtonMarkup({ testId: 'sample-home', variant: 'ghost' }),
+    ).toBe(
+      '<a class="button button--ghost" href="#/" data-testid="sample-home">返回大厅</a>',
+    );
+  });
+});
+
+describe('pageElement', () => {
+  it('builds a page section with the shared header skeleton', () => {
+    const element = pageElement(
+      document,
+      'sample-page',
+      'sample-title',
+      {
+        kicker: 'SAMPLE · 示例',
+        title: '示例<页>',
+        intro: '说明"文本"',
+        introClassName: 'sample-page__lede',
+        summary: {
+          className: 'sample-page__summary',
+          testId: 'sample-summary',
+          content: '1 / 2',
+        },
+      },
+      '<div data-testid="sample-body"></div>',
+      'sample-page',
+    );
+    expect(element.tagName).toBe('SECTION');
+    expect(element.className).toBe('sample-page');
+    expect(element.getAttribute('aria-labelledby')).toBe('sample-title');
+    expect(element.getAttribute('data-testid')).toBe('sample-page');
+    expect(element.querySelector('header')?.className).toBe(
+      'sample-page__header',
+    );
+    expect(element.querySelector('.panel-kicker')?.textContent).toBe(
+      'SAMPLE · 示例',
+    );
+    expect(element.querySelector('h1')?.id).toBe('sample-title');
+    expect(element.querySelector('h1')?.textContent).toBe('示例<页>');
+    expect(element.querySelector('.sample-page__summary')?.textContent).toBe(
+      '1 / 2',
+    );
+    expect(element.querySelector('.sample-page__lede')?.textContent).toBe(
+      '说明"文本"',
+    );
+    expect(element.querySelector('[data-testid="sample-body"]')).not.toBeNull();
+  });
+
+  it('omits the header and test id when they are not requested', () => {
+    const element = pageElement(
+      document,
+      'report-page report-page--error',
+      'report-title',
+      undefined,
+      '<p id="report-title">报告</p>',
+    );
+    expect(element.className).toBe('report-page report-page--error');
+    expect(element.hasAttribute('data-testid')).toBe(false);
+    expect(element.querySelector('header')).toBeNull();
+    expect(element.querySelector('h1')).toBeNull();
+  });
+
+  it('accepts a class-only page without optional header fields', () => {
+    const element = pageElement(
+      document,
+      'minimal-page',
+      'minimal-title',
+      undefined,
+      '<p>body</p>',
+    );
+    expect(element.className).toBe('minimal-page');
+    expect(element.getAttribute('aria-labelledby')).toBe('minimal-title');
+    expect(element.hasAttribute('data-testid')).toBe(false);
+    expect(element.querySelector('header')).toBeNull();
+    expect(element.innerHTML).toBe('<p>body</p>');
   });
 });
 
@@ -1242,7 +1338,6 @@ describe('formatNumber', () => {
     expect(formatNumber(42.5)).toBe('42.5');
     expect(formatNumber(1.2345)).toBe('1.235');
     expect(formatNumber(1.2344)).toBe('1.234');
-    expect(formatNumber).toBe(sharedFormatNumber);
   });
 
   it('handles boundary values', () => {
@@ -1384,6 +1479,45 @@ describe('formatDuration', () => {
     ]) {
       expect(formatDuration(value), String(value)).toBe('用时未知');
     }
+  });
+});
+
+describe('reportNumberParts', () => {
+  it('formats primary and supporting numbers with the shared rules', () => {
+    expect(
+      reportNumberParts({
+        gameTitle: '贪吃蛇',
+        result: 'won',
+        primaryNumber: 42.5,
+        secondaryNumbers: [1.2345, -3, 'not-a-number'],
+        timeLabel: '2026-01-01 00:00',
+      }),
+    ).toEqual({
+      primary: '42.5',
+      secondary: ['1.235', '-3', '0'],
+    });
+  });
+
+  it('treats missing, malformed and empty supporting lists as empty', () => {
+    for (const secondaryNumbers of [undefined, null, 'x', { 0: 1 }]) {
+      expect(
+        reportNumberParts({
+          gameTitle: '贪吃蛇',
+          result: 'won',
+          primaryNumber: 7,
+          secondaryNumbers,
+          timeLabel: '时间未知',
+        }),
+      ).toEqual({ primary: '7', secondary: [] });
+    }
+  });
+
+  it('defaults missing card fields and rejects null cards', () => {
+    expect(reportNumberParts({} as never)).toEqual({
+      primary: '0',
+      secondary: [],
+    });
+    expect(() => reportNumberParts(null as never)).toThrow(TypeError);
   });
 });
 
@@ -1539,6 +1673,28 @@ describe('liveRegionMarkup', () => {
   });
 });
 
+describe('feedbackRegionsMarkup', () => {
+  it('builds paired status and alert regions from shared prefixes', () => {
+    expect(
+      feedbackRegionsMarkup({
+        testIdPrefix: 'save-import',
+        idPrefix: 'records-import',
+        classNamePrefix: 'records-page__import',
+      }),
+    ).toBe(
+      '<p class="records-page__import-status" id="records-import-status" data-testid="save-import-status" role="status"></p>' +
+        '<p class="records-page__import-alert" id="records-import-alert" data-testid="save-import-alert" role="alert"></p>',
+    );
+  });
+
+  it('keeps optional class and id attributes omitted', () => {
+    expect(feedbackRegionsMarkup({ testIdPrefix: 'settings-reset' })).toBe(
+      '<p data-testid="settings-reset-status" role="status"></p>' +
+        '<p data-testid="settings-reset-alert" role="alert"></p>',
+    );
+  });
+});
+
 describe('announceStatus', () => {
   it('sets and clears a single status region', () => {
     const status = document.createElement('p');
@@ -1679,15 +1835,18 @@ describe('export surface', () => {
       'emptyMarkup',
       'entryMarkup',
       'failure',
+      'feedbackRegionsMarkup',
       'formatCount',
       'formatDuration',
-      'formatNumber',
+      'homeButtonMarkup',
       'isRenderableEntry',
       'listMarkup',
       'liveRegionMarkup',
       'loadingStatusMarkup',
       'localDateTimeParts',
       'noticeMarkup',
+      'pageElement',
+      'reportNumberParts',
       'requireDocument',
       'resultLabel',
       'sortedEntries',
@@ -1706,7 +1865,6 @@ describe('export surface', () => {
     expect(exported.filter((name) => !imported.has(name))).toEqual([]);
 
     expect(pageShared.failure).toBe(sharedFailure);
-    expect(pageShared.formatNumber).toBe(sharedFormatNumber);
     const specifiers = [...PAGE_SHARED_SOURCE.matchAll(/\bfrom\s+'([^']+)'/g)].map(
       (match) => match[1] ?? '',
     );

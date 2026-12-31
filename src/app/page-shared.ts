@@ -25,10 +25,9 @@ import {
 } from '../core/dom';
 import { isRecord, isUsableTime } from '../core/validation';
 import { failure as sharedFailure } from '../share/failure';
-import { formatNumber as sharedFormatNumber } from '../share/format';
+import { formatNumber } from '../share/format';
+import { padDecimal } from '../share/report-card';
 
-/** Format one card number with the shared deterministic formatter. */
-export const formatNumber = sharedFormatNumber;
 
 /** Public repository URL shared by the shell, lobby and about page. */
 export const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
@@ -192,6 +191,56 @@ export function elementFromMarkup(
   return element as HTMLElement;
 }
 
+/** Optional summary line shown between the page title and intro. */
+interface PageHeaderSummary {
+  readonly className: string;
+  readonly content: string;
+  readonly testId?: string;
+}
+
+/** Header copy and class names for {@link pageElement}. */
+interface PageHeaderOptions {
+  readonly kicker: string;
+  readonly title: string;
+  readonly intro: string;
+  readonly introClassName?: string;
+  readonly summary?: PageHeaderSummary;
+}
+
+/**
+ * Build one page root section with its optional header skeleton.
+ *
+ * Every lazy page uses the same root `<section>` / `<header>` structure, so
+ * this helper owns the class naming, the `aria-labelledby` link to the page
+ * title and the `panel-kicker` / `h1` / intro order. Pages keep their own
+ * class names, copy and body markup; pass no header for pages that render
+ * their own heading.
+ */
+export function pageElement(
+  doc: Document,
+  className: string,
+  titleId: string,
+  header: PageHeaderOptions | undefined,
+  content: string,
+  testId?: string,
+): HTMLElement {
+  const headerMarkup =
+    header === undefined
+      ? ''
+      : `<header class="${escapeHtml(className)}__header"><p class="panel-kicker">${escapeHtml(header.kicker)}</p><h1 id="${escapeHtml(titleId)}">${escapeHtml(header.title)}</h1>${headerSummaryMarkup(header.summary)}<p class="${escapeHtml(header.introClassName ?? `${className}__intro`)}">${escapeHtml(header.intro)}</p></header>`;
+  return elementFromMarkup(
+    doc,
+    `<section class="${escapeHtml(className)}" aria-labelledby="${escapeHtml(titleId)}"${attr('data-testid', testId)}>${headerMarkup}${content}</section>`,
+  );
+}
+
+function headerSummaryMarkup(summary: PageHeaderSummary | undefined): string {
+  if (summary === undefined) {
+    return '';
+  }
+  return `<p class="${escapeHtml(summary.className)}"${attr('data-testid', summary.testId)}>${escapeHtml(summary.content)}</p>`;
+}
+
 /* --------------------------------------------------------------------------
  * Page skeletons: buttons, cards, actions, lists, empty states and rows
  * ------------------------------------------------------------------------ */
@@ -246,6 +295,24 @@ export function buttonMarkup(options: ButtonMarkupOptions): string {
     return `<a class="${escapeHtml(className)}" href="${escapeHtml(href)}"${testIdAttr}${trailing}>${content}</a>`;
   }
   return `<button class="${escapeHtml(className)}" type="button"${testIdAttr}${disabled === true ? ' disabled' : ''}${trailing}>${content}</button>`;
+}
+
+/** Options for {@link homeButtonMarkup}. */
+interface HomeButtonOptions {
+  readonly testId?: string;
+  readonly variant?: 'primary' | 'ghost';
+  readonly className?: string;
+}
+
+/** Build the standard "返回大厅" link button shared by every page. */
+export function homeButtonMarkup(options: HomeButtonOptions): string {
+  return buttonMarkup({
+    content: '返回大厅',
+    variant: options.variant ?? 'ghost',
+    className: options.className,
+    href: '#/',
+    testId: options.testId,
+  });
 }
 
 /** Tags a {@link cardMarkup} skeleton may use. */
@@ -563,10 +630,6 @@ export interface LocalDateTimeParts {
   readonly seconds: string;
 }
 
-function padLocalField(value: number, width = 2): string {
-  return String(value).padStart(width, '0');
-}
-
 /**
  * Read the local calendar and clock fields of one valid {@link Date}.
  *
@@ -580,12 +643,12 @@ export function localDateTimeParts(date: Date): LocalDateTimeParts {
     throw new TypeError('Expected a valid Date.');
   }
   return {
-    year: padLocalField(date.getFullYear(), 4),
-    month: padLocalField(date.getMonth() + 1),
-    day: padLocalField(date.getDate()),
-    hours: padLocalField(date.getHours()),
-    minutes: padLocalField(date.getMinutes()),
-    seconds: padLocalField(date.getSeconds()),
+    year: padDecimal(date.getFullYear(), 4),
+    month: padDecimal(date.getMonth() + 1, 2),
+    day: padDecimal(date.getDate(), 2),
+    hours: padDecimal(date.getHours(), 2),
+    minutes: padDecimal(date.getMinutes(), 2),
+    seconds: padDecimal(date.getSeconds(), 2),
   };
 }
 
@@ -659,6 +722,30 @@ interface ReportCardTextSource {
   readonly timeLabel: string;
 }
 
+/** Formatted primary and secondary numbers of one report card summary. */
+export interface ReportNumberParts {
+  readonly primary: string;
+  readonly secondary: readonly string[];
+}
+
+/**
+ * Format a report card's visible numbers once for every page summary.
+ *
+ * A missing or non-array supporting list is treated as empty, matching the
+ * pages' existing tolerance for stored or injected cards.
+ */
+export function reportNumberParts(
+  card: ReportCardTextSource,
+): ReportNumberParts {
+  const secondary: readonly unknown[] = Array.isArray(card.secondaryNumbers)
+    ? (card.secondaryNumbers as readonly unknown[])
+    : [];
+  return {
+    primary: formatNumber(card.primaryNumber),
+    secondary: secondary.map((value) => formatNumber(value)),
+  };
+}
+
 /**
  * Text alternative for a report card canvas, repeating every visible value.
  *
@@ -674,16 +761,14 @@ export function canvasTextAlternative(card: ReportCardTextSource): string {
   if (typeof card.timeLabel !== 'string') {
     throw new TypeError('Expected a string.');
   }
-  const secondary: readonly unknown[] = Array.isArray(card.secondaryNumbers)
-    ? (card.secondaryNumbers as readonly unknown[])
-    : [];
+  const numbers = reportNumberParts(card);
   const secondaryText =
-    secondary.length === 0
+    numbers.secondary.length === 0
       ? ''
-      : `，附加数字 ${secondary.map((value) => formatNumber(value)).join('、')}`;
+      : `，附加数字 ${numbers.secondary.join('、')}`;
   return [
     `${card.gameTitle}战报：结果${resultLabel(card.result)}`,
-    `主数字 ${formatNumber(card.primaryNumber)}${secondaryText}`,
+    `主数字 ${numbers.primary}${secondaryText}`,
     `时间 ${card.timeLabel}`,
   ].join('，');
 }
@@ -719,6 +804,33 @@ export function liveRegionMarkup(options: LiveRegionMarkupOptions): string {
       : oneOf(options.live, ['polite', 'assertive', 'off'] as const);
   const content = optionalString(options.content) ?? '';
   return `<p${attr('class', className)}${attr('id', id)}${attr('data-testid', testId)} role="${role}"${attr('aria-live', live)}>${content}</p>`;
+}
+
+/** Options for {@link feedbackRegionsMarkup}. */
+interface FeedbackRegionsOptions {
+  /** Prefix of both `data-testid` values, suffixed with `-status` / `-alert`. */
+  readonly testIdPrefix: string;
+  /** Optional id prefix, suffixed with `-status` / `-alert`. */
+  readonly idPrefix?: string;
+  /** Optional class prefix, suffixed with `-status` / `-alert`. */
+  readonly classNamePrefix?: string;
+}
+
+/** Build the paired polite status and assertive alert live regions. */
+export function feedbackRegionsMarkup(
+  options: FeedbackRegionsOptions,
+): string {
+  const region = (kind: 'status' | 'alert'): string =>
+    liveRegionMarkup({
+      role: kind,
+      className:
+        options.classNamePrefix === undefined
+          ? undefined
+          : `${options.classNamePrefix}-${kind}`,
+      id: options.idPrefix === undefined ? undefined : `${options.idPrefix}-${kind}`,
+      testId: `${options.testIdPrefix}-${kind}`,
+    });
+  return `${region('status')}${region('alert')}`;
 }
 
 /** Options for {@link noticeMarkup}. */

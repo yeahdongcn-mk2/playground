@@ -781,7 +781,9 @@ describe('ghost wall shared page helpers', () => {
       'actionsMarkup',
       'buttonMarkup',
       'cardMarkup',
+      'homeButtonMarkup',
       'liveRegionMarkup',
+      'pageElement',
       'announceStatus',
     ]) {
       expect(imports, `ghosts-page should import shared ${helper}`).toContain(

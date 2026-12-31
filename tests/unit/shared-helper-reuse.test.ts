@@ -181,7 +181,10 @@ describe('shared app and scene reuse', () => {
       [
         'src/app/records-page.ts',
         [
-          'formatNumber',
+          'feedbackRegionsMarkup',
+          'homeButtonMarkup',
+          'pageElement',
+          'reportNumberParts',
           'requireDocument',
           'resultLabel',
           'sortedEntries',

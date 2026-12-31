@@ -94,10 +94,12 @@ import {
   cardMarkup,
   emptyMarkup,
   entryMarkup,
-  formatNumber,
+  feedbackRegionsMarkup,
+  homeButtonMarkup,
   isRenderableEntry,
   listMarkup,
-  liveRegionMarkup,
+  pageElement,
+  reportNumberParts,
   requireDocument,
   resultLabel,
   sortedEntries,
@@ -121,6 +123,13 @@ import './records-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link RenderedRecordsPage.title}. */
 export const RECORDS_PAGE_TITLE = '战绩册';
+
+/** Page header copy. */
+const RECORDS_HEADER = {
+  kicker: 'ARCHIVE · 战绩册',
+  title: RECORDS_PAGE_TITLE,
+  intro: '最近保存的战绩，最新在前。点一条即可重看战报。',
+};
 
 /** Games that can render a report deep link (the blank example has no result). */
 const REPORTABLE_GAMES: ReadonlySet<string> = new Set(REPORT_SUMMARY_GAME_IDS);
@@ -266,16 +275,14 @@ function reportHrefForEntry(entry: ReportHistoryEntry): string | null {
 }
 
 function numbersMarkup(card: ReportCard): string {
+  const numbers = reportNumberParts(card);
   const primary = `<span class="records-page__number"><span class="records-page__number-label">主数字</span><strong>${escapeHtml(
-    formatNumber(card.primaryNumber),
+    numbers.primary,
   )}</strong></span>`;
-  const secondary = Array.isArray(card.secondaryNumbers)
-    ? card.secondaryNumbers
-    : [];
-  if (secondary.length === 0) {
+  if (numbers.secondary.length === 0) {
     return primary;
   }
-  const values = secondary.map((value) => escapeHtml(formatNumber(value))).join('、');
+  const values = numbers.secondary.map(escapeHtml).join('、');
   return `${primary}<span class="records-page__number"><span class="records-page__number-label">附加数字</span><span>${values}</span></span>`;
 }
 
@@ -342,10 +349,8 @@ function entryRowMarkup(entry: ReportHistoryEntry): string {
   });
 }
 
-/** Ids shared by the export button, its disabled reason and its live regions. */
+/** Id shared by the export button, its disabled reason and its live regions. */
 const EXPORT_REASON_ID = 'records-export-reason';
-const EXPORT_STATUS_ID = 'records-export-status';
-const EXPORT_ALERT_ID = 'records-export-alert';
 
 /**
  * The export button, shared by the empty and the non-empty action areas.
@@ -377,25 +382,15 @@ function exportFeedbackMarkup(probe: SaveStorageProbe): string {
     : `<p class="records-page__export-reason" id="${EXPORT_REASON_ID}" data-testid="save-export-reason">${escapeHtml(
         probe.reason,
       )}</p>`;
-  const status = liveRegionMarkup({
-    role: 'status',
-    className: 'records-page__export-status',
-    id: EXPORT_STATUS_ID,
-    testId: 'save-export-status',
-  });
-  const alert = liveRegionMarkup({
-    role: 'alert',
-    className: 'records-page__export-alert',
-    id: EXPORT_ALERT_ID,
-    testId: 'save-export-alert',
-  });
-  return `${reason}${status}${alert}`;
+  return `${reason}${feedbackRegionsMarkup({
+    classNamePrefix: 'records-page__export',
+    idPrefix: 'records-export',
+    testIdPrefix: 'save-export',
+  })}`;
 }
 
-/** Ids shared by the import button, its disabled reason and its live regions. */
+/** Id shared by the import button, its disabled reason and its live regions. */
 const IMPORT_REASON_ID = 'records-import-reason';
-const IMPORT_STATUS_ID = 'records-import-status';
-const IMPORT_ALERT_ID = 'records-import-alert';
 
 /**
  * Import-unavailable copy derived from the shared storage probe.
@@ -458,19 +453,11 @@ function importReasonMarkup(probe: SaveStorageProbe): string {
  * an export never repaints the page.
  */
 function importLiveRegionMarkup(): string {
-  const status = liveRegionMarkup({
-    role: 'status',
-    className: 'records-page__import-status',
-    id: IMPORT_STATUS_ID,
-    testId: 'save-import-status',
+  return feedbackRegionsMarkup({
+    classNamePrefix: 'records-page__import',
+    idPrefix: 'records-import',
+    testIdPrefix: 'save-import',
   });
-  const alert = liveRegionMarkup({
-    role: 'alert',
-    className: 'records-page__import-alert',
-    id: IMPORT_ALERT_ID,
-    testId: 'save-import-alert',
-  });
-  return `${status}${alert}`;
 }
 
 /**
@@ -566,11 +553,9 @@ function actionAreaMarkup(
         testId: 'records-clear',
       })
     : null;
-  const home = buttonMarkup({
-    content: '返回大厅',
-    variant: hasEntries ? 'ghost' : 'primary',
-    href: '#/',
+  const home = homeButtonMarkup({
     testId: 'records-home',
+    variant: hasEntries ? 'ghost' : 'primary',
   });
   return actionsMarkup({
     className: 'records-page__actions',
@@ -965,21 +950,19 @@ export function renderRecordsPage(
     importSignal: options.signal,
   };
 
-  const section = doc.createElement('section');
-  section.className = 'records-page';
-  section.setAttribute('aria-labelledby', 'records-title');
-  section.setAttribute('data-testid', 'records-page');
-  section.innerHTML = `
-    <header class="records-page__header">
-      <p class="panel-kicker">ARCHIVE · 战绩册</p>
-      <h1 id="records-title">${RECORDS_PAGE_TITLE}</h1>
-      <p class="records-page__intro">最近保存的战绩，最新在前。点一条即可重看战报。</p>
-    </header>
+  const section = pageElement(
+    doc,
+    'records-page',
+    'records-title',
+    RECORDS_HEADER,
+    `
     <div class="records-page__body" data-testid="records-body">
       <div class="records-page__content" data-testid="records-content"></div>
       ${importLiveRegionMarkup()}
     </div>
-  `;
+  `,
+    'records-page',
+  );
 
   const body = section.querySelector<HTMLElement>('[data-testid="records-body"]');
   if (body === null) {

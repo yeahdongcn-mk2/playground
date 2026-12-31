@@ -44,10 +44,10 @@ import {
 } from '../share/achievements';
 import { GAME_TITLES } from '../share/game-titles';
 import {
-  buttonMarkup,
   cardMarkup,
-  elementFromMarkup,
+  homeButtonMarkup,
   listMarkup,
+  pageElement,
   requireDocument,
 } from './page-shared';
 import './achievements-page.css';
@@ -66,6 +66,13 @@ const NEXT_BADGE_KICKER = '下一枚徽章';
 
 /** Message shown once every catalogue badge is unlocked. */
 const NEXT_BADGE_COMPLETE_TEXT = '18 枚徽章已全部解锁';
+
+/** Header copy shared by the wall. */
+const ACHIEVEMENTS_HEADER = {
+  kicker: 'ACHIEVEMENTS · 成就墙',
+  title: ACHIEVEMENTS_PAGE_TITLE,
+  intro: INTRO_TEXT,
+};
 
 /** Options for {@link renderAchievementsPage}. */
 export interface AchievementsPageOptions {
@@ -269,38 +276,31 @@ export function renderAchievementsPage(
   const groups = badgeGroups(views);
   const summary = `已解锁 ${unlockedAchievementCount(options.progress)} / ${ACHIEVEMENT_TOTAL}`;
 
-  const section = elementFromMarkup(
+  const section = pageElement(
     doc,
-    cardMarkup({
-      tag: 'section',
-      className: 'achievements-page',
-      testId: 'achievements-page',
-      ariaLabelledBy: 'achievements-title',
-      content: `
-    <header class="achievements-page__header">
-      <p class="panel-kicker">ACHIEVEMENTS · 成就墙</p>
-      <h1 id="achievements-title">${escapeHtml(ACHIEVEMENTS_PAGE_TITLE)}</h1>
-      <p class="achievements-page__summary" data-testid="achievements-summary">${escapeHtml(
-        summary,
-      )}</p>
-      <p class="achievements-page__intro">${escapeHtml(INTRO_TEXT)}</p>
-    </header>
+    'achievements-page',
+    'achievements-title',
+    {
+      ...ACHIEVEMENTS_HEADER,
+      summary: {
+        className: 'achievements-page__summary',
+        testId: 'achievements-summary',
+        content: summary,
+      },
+    },
+    `
     ${nextBadgeMarkup(options.progress)}
     <div class="achievements-page__groups">
       ${groups.map(groupMarkup).join('')}
     </div>
     <footer class="achievements-page__footer">
-      ${buttonMarkup({
-        content: '返回大厅',
-        variant: 'ghost',
-        className: 'achievements-page__home',
-        href: '#/',
+      ${homeButtonMarkup({
         testId: 'achievements-home',
+        className: 'achievements-page__home',
       })}
     </footer>
   `,
-    }),
-    '成就墙页面模板为空',
+    'achievements-page',
   );
 
   return { element: section, title: ACHIEVEMENTS_PAGE_TITLE };
