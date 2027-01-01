@@ -83,16 +83,19 @@ export function measureChunk(source) {
  * every chunk's gzip size, which is the `totalJsGzipBytes` value printed in
  * the `BUDGET_METRICS` line.
  *
- * @param {{ entry: { file: string, bytes: number, gzipBytes: number }, chunks: Array<{ file: string, bytes: number, gzipBytes: number }> }} input
- * @returns {{ entry: { file: string, bytes: number, gzipBytes: number }, chunks: Array<{ file: string, bytes: number, gzipBytes: number }>, entryGzipBytes: number, totalJsGzipBytes: number }}
+ * @param {{ entry: { file: string, bytes: number, gzipBytes: number }, chunks: Array<{ file: string, bytes: number, gzipBytes: number }>, eagerGzipBytes: number }} input
+ * @returns {{ entry: { file: string, bytes: number, gzipBytes: number }, chunks: Array<{ file: string, bytes: number, gzipBytes: number }>, entryGzipBytes: number, totalJsGzipBytes: number, eagerGzipBytes: number }}
  */
 export function buildBundleLedger(input) {
   if (input === null || typeof input !== 'object') {
     throw new ReportBundleError('bundle ledger input must be an object');
   }
-  const { entry, chunks } = input;
+  const { entry, chunks, eagerGzipBytes } = input;
   if (!Array.isArray(chunks)) {
     throw new ReportBundleError('bundle chunks must be an array');
+  }
+  if (!isNonNegativeInteger(eagerGzipBytes)) {
+    throw new ReportBundleError('eager gzip byte count must be a non-negative integer');
   }
 
   const measuredEntry = validateMeasuredChunk(entry);
@@ -117,6 +120,7 @@ export function buildBundleLedger(input) {
     chunks: measuredChunks,
     entryGzipBytes: measuredEntry.gzipBytes,
     totalJsGzipBytes,
+    eagerGzipBytes,
   };
 }
 
@@ -124,17 +128,18 @@ export function buildBundleLedger(input) {
  * Render the ledger as stable plain text, ending with the exact-byte
  * `BUDGET_METRICS` contract line shared with `check:budget`.
  *
- * @param {{ entry: { file: string, bytes: number, gzipBytes: number }, chunks: Array<{ file: string, bytes: number, gzipBytes: number }>, entryGzipBytes: number, totalJsGzipBytes: number }} ledger
+ * @param {{ entry: { file: string, bytes: number, gzipBytes: number }, chunks: Array<{ file: string, bytes: number, gzipBytes: number }>, entryGzipBytes: number, totalJsGzipBytes: number, eagerGzipBytes: number }} ledger
  * @returns {string}
  */
 export function formatBundleReport(ledger) {
   if (ledger === null || typeof ledger !== 'object') {
     throw new ReportBundleError('bundle ledger must be an object');
   }
-  const { entry, chunks, entryGzipBytes, totalJsGzipBytes } = ledger;
+  const { entry, chunks, entryGzipBytes, totalJsGzipBytes, eagerGzipBytes } = ledger;
 
   const lines = [
     `Entry JS: ${entry.file} ${entryGzipBytes} gzip bytes`,
+    `Eager JS: ${eagerGzipBytes} gzip bytes`,
     'JS chunks (gzip bytes):',
   ];
   for (const chunk of chunks) {
@@ -145,6 +150,7 @@ export function formatBundleReport(ledger) {
     formatBudgetMetricsLine({
       entryGzipBytes,
       totalJsGzipBytes,
+      eagerGzipBytes,
     }),
   );
   return `${lines.join('\n')}\n`;

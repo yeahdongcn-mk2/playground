@@ -63,6 +63,7 @@ interface FixtureOptions {
   entry?: Buffer | string;
   chunks?: FixtureFile[];
   css?: FixtureFile[];
+  links?: string[];
 }
 
 /**
@@ -114,11 +115,19 @@ function bytesWithGzipLength(targetGzipBytes: number): Buffer {
 }
 
 /** Create a minimal `dist/` fixture that the real CLI can measure from its cwd. */
-function makeDist({ entry = 'console.log("shell");', chunks = [], css = [] }: FixtureOptions) {
+function makeDist({
+  entry = 'console.log("shell");',
+  chunks = [],
+  css = [],
+  links = [],
+}: FixtureOptions) {
   const dir = makeTempDir();
   const assets = join(dir, 'dist', 'assets');
   mkdirSync(assets, { recursive: true });
-  writeFileSync(join(dir, 'dist', 'index.html'), `<!doctype html>${ENTRY_HTML}`);
+  writeFileSync(
+    join(dir, 'dist', 'index.html'),
+    `<!doctype html>${links.join('')}${ENTRY_HTML}`,
+  );
   writeFileSync(join(assets, ENTRY_FILE), entry);
   for (const chunk of [...css, ...chunks]) {
     writeFileSync(join(assets, chunk.name), chunk.contents);
@@ -312,6 +321,149 @@ describe('zhen-sha view gzip budget', () => {
       expect(() => evaluateZhenShaViewChunks(chunks)).toThrowError(BudgetError);
       expect(() => evaluateZhenShaViewChunks(chunks)).toThrow(/must be an array/);
     }
+  });
+});
+
+describe('eager JS budget', () => {
+  it('counts every modulepreload JS chunk in eager and keeps entry/allJs semantics unchanged', () => {
+    const entryContents = compressibleRecords(8 * KB);
+    const first: FixtureFile = {
+      name: 'shared-first.js',
+      contents: incompressibleBytes(3 * KB),
+    };
+    const second: FixtureFile = {
+      name: 'shared-second.js',
+      contents: incompressibleBytes(2 * KB),
+    };
+    const lazy: FixtureFile = {
+      name: 'lazy-game.js',
+      contents: incompressibleBytes(4 * KB),
+    };
+    const zhenSha = zhenShaChunk(KB, 'eager');
+    const links = [
+      `<link href="/assets/${first.name}" rel="modulepreload">`,
+      `<link rel="modulepreload" crossorigin href="/assets/${first.name}">`,
+      `<link rel="modulepreload" href="/assets/${ENTRY_FILE}">`,
+      `<link rel="stylesheet" href="/assets/styles.css">`,
+      `<link rel="modulepreload" href="/assets/styles.css">`,
+      `<link rel="modulepreload" href='/assets/${second.name}'>`,
+    ];
+    const dir = makeDist({
+      entry: entryContents,
+      chunks: [first, second, lazy, zhenSha],
+      css: [{ name: 'styles.css', contents: 'body { margin: 0; }' }],
+      links,
+    });
+    const report = measureBudget(join(dir, 'dist'));
+
+    const firstGzip = gzipSync(first.contents).length;
+    const secondGzip = gzipSync(second.contents).length;
+    const entryGzip = gzipSync(entryContents).length;
+    expect(report.entry).toEqual({
+      file: `/assets/${ENTRY_FILE}`,
+      bytes: entryContents.length,
+      gzipBytes: entryGzip,
+    });
+    expect(report.eager.files).toEqual([
+      `/assets/${ENTRY_FILE}`,
+      `/assets/${first.name}`,
+      `/assets/${second.name}`,
+    ]);
+    expect(report.eager.gzipBytes).toBe(entryGzip + firstGzip + secondGzip);
+    expect(report.allJs.gzipBytes).toBe(
+      entryGzip +
+        firstGzip +
+        secondGzip +
+        gzipSync(lazy.contents).length +
+        gzipSync(zhenSha.contents).length,
+    );
+    expect(report.failures).toEqual([]);
+
+    const result = runCli(dir);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `Eager JS: ${formatGzipKb(report.eager.gzipBytes)} gzip (entry + modulepreload, 50 KB budget)`,
+    );
+    expect(parseBudgetMetrics(result.stdout)).toEqual({
+      entryGzipBytes: report.entry.gzipBytes,
+      totalJsGzipBytes: report.allJs.gzipBytes,
+      eagerGzipBytes: report.eager.gzipBytes,
+    });
+  });
+
+  it('adds a single modulepreload chunk to the entry gzip bytes exactly once', () => {
+    const entry = 'console.log("shell");';
+    const preload: FixtureFile = {
+      name: 'storage-abc.js',
+      contents: compressibleRecords(4 * KB),
+    };
+    const dir = makeDist({
+      entry,
+      chunks: [preload, zhenShaChunk(KB, 'single')],
+      links: [`<link rel="modulepreload" href="/assets/${preload.name}">`],
+    });
+    const report = measureBudget(join(dir, 'dist'));
+
+    expect(report.eager.files).toEqual([
+      `/assets/${ENTRY_FILE}`,
+      `/assets/${preload.name}`,
+    ]);
+    expect(report.eager.gzipBytes).toBe(
+      gzipBytes(entry) + gzipSync(preload.contents).length,
+    );
+    expect(report.eager.gzipBytes).toBeGreaterThan(report.entry.gzipBytes);
+  });
+
+  it('judges the 50 KB gate by eager bytes, including the exact boundary', () => {
+    const entryGzipTarget = 10 * KB;
+    const entry = bytesWithGzipLength(entryGzipTarget);
+    const preloadGzipTarget = ENTRY_LIMIT - entryGzipTarget;
+
+    const atLimitPreload: FixtureFile = {
+      name: 'shared-at-limit.js',
+      contents: bytesWithGzipLength(preloadGzipTarget),
+    };
+    const atLimit = makeDist({
+      entry,
+      chunks: [atLimitPreload, zhenShaChunk(KB, 'eager-limit')],
+      links: [`<link rel="modulepreload" href="/assets/${atLimitPreload.name}">`],
+    });
+    const atLimitReport = measureBudget(join(atLimit, 'dist'));
+    expect(atLimitReport.entry.gzipBytes).toBe(entryGzipTarget);
+    expect(atLimitReport.eager.gzipBytes).toBe(ENTRY_LIMIT);
+    expect(atLimitReport.failures).toEqual([]);
+
+    const overPreload: FixtureFile = {
+      name: 'shared-over.js',
+      contents: bytesWithGzipLength(preloadGzipTarget + 1),
+    };
+    const over = makeDist({
+      entry,
+      chunks: [overPreload, zhenShaChunk(KB, 'eager-over')],
+      links: [`<link rel="modulepreload" href="/assets/${overPreload.name}">`],
+    });
+    const overReport = measureBudget(join(over, 'dist'));
+    expect(overReport.entry.gzipBytes).toBeLessThan(ENTRY_LIMIT);
+    expect(overReport.eager.gzipBytes).toBe(ENTRY_LIMIT + 1);
+    expect(overReport.failures).toEqual([
+      `eager JS is ${formatGzipKb(ENTRY_LIMIT + 1)} gzip, over the 50 KB budget`,
+    ]);
+
+    const cliResult = runCli(over);
+    expect(cliResult.status).toBe(1);
+    expect(cliResult.stderr).toContain('over the 50 KB budget');
+  });
+
+  it('fails with a BudgetError when a modulepreload JS chunk is missing', () => {
+    const dir = makeDist({
+      chunks: [zhenShaChunk(KB, 'missing-preload')],
+      links: ['<link rel="modulepreload" href="/assets/missing-shared.js">'],
+    });
+
+    expect(() => measureBudget(join(dir, 'dist'))).toThrowError(BudgetError);
+    expect(() => measureBudget(join(dir, 'dist'))).toThrow(
+      /Modulepreload chunk \/assets\/missing-shared\.js is missing/,
+    );
   });
 });
 
@@ -517,6 +669,7 @@ describe('machine-readable budget metrics', () => {
     return {
       entryGzipBytes: report.entry.gzipBytes,
       totalJsGzipBytes: report.allJs.gzipBytes,
+      eagerGzipBytes: report.eager.gzipBytes,
     };
   }
 
@@ -531,15 +684,16 @@ describe('machine-readable budget metrics', () => {
     expect(parseBudgetMetrics(result.stdout)).toEqual(expected);
 
     const lines = result.stdout.trimEnd().split('\n');
-    expect(lines).toHaveLength(6);
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines).toHaveLength(7);
+    expect(lines.slice(0, 5)).toEqual([
       `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
+      `Eager JS: ${formatGzipKb(report.eager.gzipBytes)} gzip (entry + modulepreload, 50 KB budget)`,
       `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 180 KB)`,
       `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
       `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
     ]);
-    expect(lines[4]).toBe(formatBudgetMetricsLine(expected));
-    expect(lines[5]).toBe(
+    expect(lines[5]).toBe(formatBudgetMetricsLine(expected));
+    expect(lines[6]).toBe(
       'Budget check OK: shell is engine-free and within the 2D download budget.',
     );
   });
@@ -556,14 +710,15 @@ describe('machine-readable budget metrics', () => {
     expect(parseBudgetMetrics(result.stdout)).toEqual(expected);
 
     const lines = result.stdout.trimEnd().split('\n');
-    expect(lines).toHaveLength(5);
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines).toHaveLength(6);
+    expect(lines.slice(0, 5)).toEqual([
       `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
+      `Eager JS: ${formatGzipKb(report.eager.gzipBytes)} gzip (entry + modulepreload, 50 KB budget)`,
       `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 180 KB)`,
       `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
       `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
     ]);
-    expect(lines[4]).toBe(formatBudgetMetricsLine(expected));
+    expect(lines[5]).toBe(formatBudgetMetricsLine(expected));
     expect(result.stderr).toContain('Budget check failed:');
     expect(result.stdout).not.toContain('Budget check OK');
   });

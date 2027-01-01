@@ -12,12 +12,14 @@ export interface BundleLedger {
   chunks: GzipEntry[];
   entryGzipBytes: number;
   totalJsGzipBytes: number;
+  eagerGzipBytes: number;
 }
 
 /** Input records already measured with `measureChunk()` or `measureBudget()`. */
 export interface BundleLedgerInput {
   entry: GzipEntry;
   chunks: GzipEntry[];
+  eagerGzipBytes: number;
 }
 
 /** Raised when bundle ledger input cannot be measured or summarized. */
@@ -34,8 +36,9 @@ export function measureChunk(source: BundleChunkSource): GzipEntry;
 /**
  * Build a deterministic ledger from already measured entry and chunk records.
  *
- * Chunks are sorted by file name and `totalJsGzipBytes` is the exact sum of
- * every chunk's `gzipBytes`.
+ * Chunks are sorted by file name, `totalJsGzipBytes` is the exact sum of every
+ * chunk's `gzipBytes`, and `eagerGzipBytes` is the measured eager aggregate
+ * (entry plus modulepreload chunks) passed by the caller.
  */
 export function buildBundleLedger(input: BundleLedgerInput): BundleLedger;
 
