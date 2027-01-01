@@ -31,11 +31,11 @@ const RULES = readRules(
   'src/games/report-save-action.css',
   'src/games/zhen-sha/zhen-sha.css',
 );
-const ZEHN_SHA_CSS = readFileSync(
+const ZHEN_SHA_CSS = readFileSync(
   join(REPO_ROOT, 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
   'utf8',
 );
-const ZEHN_SHA_CSS_WITHOUT_COMMENTS = ZEHN_SHA_CSS.replace(
+const ZHEN_SHA_CSS_WITHOUT_COMMENTS = ZHEN_SHA_CSS.replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 );
@@ -60,6 +60,89 @@ const SHORT_DESKTOP: MediaContext = {
 };
 const SCALES = ['large', 'xlarge'] as const;
 const ALL_SCALES = ['normal', ...SCALES] as const;
+
+const ADAPTATION_SELECTOR_PATTERN =
+  /^html\[data-text-scale="(?:large|xlarge)"\] (.+)$/;
+
+const EXPECTED_ADAPTATION_DECLARATIONS: readonly (readonly [string, string])[] = [
+  ['base | .zhen-sha-game, .zhen-sha-layout, .zhen-sha-main, .zhen-sha-panel, .zhen-sha-stage',
+   'min-width: 0; max-width: 100%'],
+  ['@media (min-width: 901px) | .zhen-sha-layout',
+   'grid-template-columns: minmax(0, 1fr) minmax(0, 20rem)'],
+  ['base | .zhen-sha-hud',
+   'flex-wrap: wrap; min-width: 0; max-width: 100%'],
+  ['base | .zhen-sha-stat',
+   'min-width: 0; max-width: 100%'],
+  ['base | .zhen-sha-stat dt, .zhen-sha-stat dd, .zhen-sha-momentum',
+   'min-width: 0; max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-momentum',
+   'flex-wrap: wrap'],
+  ['base | .zhen-sha-hints, .zhen-sha-gesture-note',
+   'min-width: 0; max-width: 100%'],
+  ['base | .zhen-sha-hints li, .zhen-sha-hints span, .zhen-sha-gesture-note',
+   'min-width: 0; max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-row, .zhen-sha-row strong, .zhen-sha-note, .zhen-sha-ghost-compare',
+   'min-width: 0; max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-row',
+   'flex-wrap: wrap; gap: 4px 8px'],
+  ['base | .zhen-sha-tutorial',
+   'min-width: 0; max-width: 100%; padding-inline: 8px'],
+  ['base | .zhen-sha-tutorial-copy',
+   'max-width: 100%; overflow-wrap: anywhere; line-height: 1.4; letter-spacing: 0.08em'],
+  ['base | .zhen-sha-overlay',
+   'min-width: 0; max-width: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain'],
+  ['base | .zhen-sha-overlay-card',
+   'width: 100%; min-width: 0; max-width: min(100%, 20rem); gap: 5px; margin-block: auto; padding: 12px; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-overlay-card h2, .zhen-sha-overlay-body',
+   'max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-overlay-card h2',
+   'line-height: 1.2'],
+  ['base | .zhen-sha-settlement',
+   'gap: 5px; padding: 10px'],
+  ['base | .zhen-sha-settlement-canvas',
+   'max-width: 120px; height: auto'],
+  ['base | .zhen-sha-settlement-stats',
+   'grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; min-width: 0; max-width: 100%'],
+  ['base | .zhen-sha-settlement-stats div',
+   'flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; min-width: 0; max-width: 100%; padding: 3px 6px'],
+  ['base | .zhen-sha-settlement-stats dt, .zhen-sha-settlement-stats dd',
+   'min-width: 0; max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-overlay-actions',
+   'gap: 5px; min-width: 0; max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-overlay-actions .button, .zhen-sha-resume-actions .button',
+   'min-width: 44px; min-height: 44px; max-width: 100%; overflow-wrap: anywhere'],
+  ['base | .zhen-sha-overlay-actions .ghost-link-action .button',
+   'flex: 1 1 0; min-width: 44px'],
+  ['@media (max-width: 560px) | .zhen-sha-hints',
+   'order: 0; margin: 12px auto 0; grid-template-columns: minmax(0, 1fr); gap: 6px'],
+  ['@media (max-width: 560px) | .zhen-sha-hints li',
+   'padding: 7px 8px; font-size: 0.76rem'],
+  ['@media (max-width: 560px) | .zhen-sha-settlement-canvas',
+   'max-width: 96px'],
+  ['@media (max-width: 860px), (max-height: 720px) | .zhen-sha-overlay',
+   'position: fixed; inset: 0; z-index: 40; padding: 10px'],
+  ['@media (max-width: 860px), (max-height: 720px) | .zhen-sha-game[data-status="won"] .zhen-sha-stage, .zhen-sha-game[data-status="lost"] .zhen-sha-stage, .zhen-sha-stage:has(> .zhen-sha-overlay:not([hidden]))',
+   'z-index: 30'],
+];
+
+function adaptationTails(
+  rule: ReturnType<typeof readRules>[number],
+): string[] {
+  const tails = rule.selectors.map((selector) => {
+    const match = ADAPTATION_SELECTOR_PATTERN.exec(selector);
+    if (match === null || match[1] === undefined) {
+      throw new Error(`unexpected adaptation selector: ${selector}`);
+    }
+    return match[1];
+  });
+  const unique = [...new Set(tails)];
+  const expected = unique.flatMap((tail) => [
+    `html[data-text-scale="large"] ${tail}`,
+    `html[data-text-scale="xlarge"] ${tail}`,
+  ]);
+  expect([...rule.selectors].sort()).toEqual([...expected].sort());
+  return unique;
+}
 
 function chain(
   scale: string,
@@ -177,6 +260,32 @@ function panelActionButton(scale: string) {
 }
 
 describe('Zhen-Sha large-text CSS contract', () => {
+  it('pins every declaration in the large / xlarge adaptation block so deletion or tampering fails', () => {
+    const adaptationRules = readRules('src/games/zhen-sha/zhen-sha.css').filter(
+      (rule) =>
+        rule.selectors.some((selector) =>
+          selector.startsWith('html[data-text-scale='),
+        ),
+    );
+    const entries = adaptationRules.map((rule) => {
+      const media = rule.media === null ? 'base' : `@media ${rule.media}`;
+      const declarations = rule.declarations
+        .map(([property, value]) => `${property}: ${value}`)
+        .join('; ');
+      return [
+        `${media} | ${adaptationTails(rule).join(', ')}`,
+        declarations,
+      ] as const;
+    });
+    expect(entries).toEqual(EXPECTED_ADAPTATION_DECLARATIONS);
+    expect(
+      adaptationRules.reduce(
+        (count, rule) => count + rule.declarations.length,
+        0,
+      ),
+    ).toBe(85);
+  });
+
   it('leaves the normal 16px layout, overlay and action rules unchanged', () => {
     for (const context of [PHONE_320, DESKTOP_1440]) {
       const layoutElement = chain('normal', [layout]);
@@ -256,7 +365,7 @@ describe('Zhen-Sha large-text CSS contract', () => {
 
   it('keeps the px clamp-free scalable font sizes in zhen-sha.css', () => {
     const fontSizes = [
-      ...ZEHN_SHA_CSS_WITHOUT_COMMENTS.matchAll(
+      ...ZHEN_SHA_CSS_WITHOUT_COMMENTS.matchAll(
         /font-size\s*:\s*([^;]+);/g,
       ),
     ].map((match) => (match[1] ?? '').trim());
@@ -268,19 +377,19 @@ describe('Zhen-Sha large-text CSS contract', () => {
       );
     }
 
-    const seal = /\.zhen-sha-seal\s*\{([^}]*)\}/.exec(ZEHN_SHA_CSS_WITHOUT_COMMENTS)?.[1] ?? '';
+    const seal = /\.zhen-sha-seal\s*\{([^}]*)\}/.exec(ZHEN_SHA_CSS_WITHOUT_COMMENTS)?.[1] ?? '';
     const wordmark =
-      /\.zhen-sha-wordmark\s*\{([^}]*)\}/.exec(ZEHN_SHA_CSS_WITHOUT_COMMENTS)?.[1] ?? '';
+      /\.zhen-sha-wordmark\s*\{([^}]*)\}/.exec(ZHEN_SHA_CSS_WITHOUT_COMMENTS)?.[1] ?? '';
     expect(seal).toContain('font-size: clamp(0.9375rem, 3.6vw, 1.1875rem)');
     expect(wordmark).toContain(
       'font-size: clamp(1.3125rem, 5.2vw, 1.75rem)',
     );
     // The large-text block itself never introduces a fixed px font size.
-    const adaptationStart = ZEHN_SHA_CSS_WITHOUT_COMMENTS.indexOf(
+    const adaptationStart = ZHEN_SHA_CSS_WITHOUT_COMMENTS.indexOf(
       'html[data-text-scale="large"] .zhen-sha-game',
     );
     expect(adaptationStart).toBeGreaterThanOrEqual(0);
-    const adaptation = ZEHN_SHA_CSS_WITHOUT_COMMENTS.slice(adaptationStart);
+    const adaptation = ZHEN_SHA_CSS_WITHOUT_COMMENTS.slice(adaptationStart);
     expect(adaptation).not.toMatch(/font-size\s*:\s*[^;]*\dpx\b/);
     expect(adaptation).toMatch(/@media \(min-width: 901px\)/);
     expect(adaptation).toMatch(/@media \(max-width: 560px\)/);
@@ -769,19 +878,25 @@ describe('Zhen-Sha large-text CSS contract', () => {
       expect(declaration(RULES, box, PHONE_320, 'display')).toBe('flex');
       expect(declaration(RULES, box, DESKTOP_1440, 'position')).toBe('absolute');
       expect(declaration(RULES, box, DESKTOP_1440, 'z-index')).toBe('4');
-      expect(declaration(RULES, box, SHORT_DESKTOP, 'position')).toBe('fixed');
-
-      expect(
-        declaration(RULES, stageElement(scale, 'won'), PHONE_320, 'z-index'),
-      ).toBe('30');
-      expect(
-        declaration(RULES, stageElement(scale, 'lost'), PHONE_320, 'z-index'),
-      ).toBe('30');
-      expect(
-        declaration(RULES, stageElement(scale, 'playing'), PHONE_320, 'z-index'),
-      ).toBeUndefined();
 
       for (const context of [PHONE_320, SHORT_DESKTOP]) {
+        expect(declaration(RULES, box, context, 'position')).toBe('fixed');
+        expect(declaration(RULES, box, context, 'inset')).toBe('0');
+        expect(declaration(RULES, box, context, 'z-index')).toBe('40');
+        expect(declaration(RULES, box, context, 'padding')).toBe('10px');
+      }
+
+      for (const context of [PHONE_320, SHORT_DESKTOP]) {
+        expect(
+          declaration(RULES, stageElement(scale, 'won'), context, 'z-index'),
+        ).toBe('30');
+        expect(
+          declaration(RULES, stageElement(scale, 'lost'), context, 'z-index'),
+        ).toBe('30');
+        expect(
+          declaration(RULES, stageElement(scale, 'playing'), context, 'z-index'),
+        ).toBeUndefined();
+
         const stageWithVisibleOverlay = stageWithOverlay(scale);
         expect(
           declaration(RULES, stageWithVisibleOverlay, context, 'z-index'),
@@ -789,6 +904,21 @@ describe('Zhen-Sha large-text CSS contract', () => {
         const stageWithHiddenOverlay = stageWithOverlay(scale, { hidden: '' });
         expect(
           declaration(RULES, stageWithHiddenOverlay, context, 'z-index'),
+        ).toBeUndefined();
+
+        // The `:has(> ...)` rule is direct-child: an overlay below a wrapper
+        // must not promote the stage.
+        const nestedOverlay = chain(
+          scale,
+          [stage, ['div', ['zhen-sha-overlay-wrapper']], overlay],
+          'playing',
+        );
+        const nestedStage = nestedOverlay.parent?.parent;
+        if (nestedStage === null || nestedStage === undefined) {
+          throw new Error('expected a nested stage ancestor');
+        }
+        expect(
+          declaration(RULES, nestedStage, context, 'z-index'),
         ).toBeUndefined();
       }
       expect(
