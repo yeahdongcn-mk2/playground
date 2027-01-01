@@ -17,6 +17,9 @@
   margin: 0 auto;
   padding: clamp(24px, 5vw, 48px) 0 0;
   min-width: 0;
+  /* Inherit the 16 / 20 / 24px root text scale for labels that do not set
+     their own size; normal still resolves to the previous 16px body text. */
+  font-size: 1rem;
 }
 
 .settings-page__header {
@@ -360,4 +363,85 @@
   [data-testid="settings-reset-confirm"] {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/*
+ * Large text scale (Issue #2398): large (20px root) and xlarge (24px root)
+ * need the switch / radio labels, hints and confirmation copy to wrap, and the
+ * volume row and reset confirmation to reflow instead of overlapping. Rules
+ * stay under the two larger tiers so normal keeps its current layout, copy,
+ * controls and 44px touch targets unchanged; every scoped control restates the
+ * 44px minimum so bigger text cannot shrink a target.
+ */
+html[data-text-scale="large"] .settings-page,
+html[data-text-scale="xlarge"] .settings-page {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .settings-switch__label,
+html[data-text-scale="xlarge"] .settings-switch__label,
+html[data-text-scale="large"] .settings-choice__text,
+html[data-text-scale="xlarge"] .settings-choice__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Let the volume row wrap when the scaled value / unit no longer fit next to
+   the range input, while keeping the input flexible and the readout intact. */
+html[data-text-scale="large"] .settings-volume__row,
+html[data-text-scale="xlarge"] .settings-volume__row {
+  flex-wrap: wrap;
+}
+
+html[data-text-scale="large"] .settings-volume__input,
+html[data-text-scale="xlarge"] .settings-volume__input {
+  flex: 1 1 6rem;
+  min-width: 0;
+  min-height: 44px;
+}
+
+html[data-text-scale="large"] .settings-volume__value,
+html[data-text-scale="xlarge"] .settings-volume__value,
+html[data-text-scale="large"] .settings-volume__unit,
+html[data-text-scale="xlarge"] .settings-volume__unit {
+  flex: none;
+}
+
+/* Keep the confirmation panel inside its card; the base narrow-screen rule
+   still stacks the two buttons into one full-width column at 320px. */
+html[data-text-scale="large"] [data-testid="settings-reset-confirm"],
+html[data-text-scale="xlarge"] [data-testid="settings-reset-confirm"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] [data-testid="settings-reset-confirm"] .button,
+html[data-text-scale="xlarge"] [data-testid="settings-reset-confirm"] .button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .settings-switch,
+html[data-text-scale="xlarge"] .settings-switch,
+html[data-text-scale="large"] .settings-choice,
+html[data-text-scale="xlarge"] .settings-choice {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .settings-card > [data-testid="settings-reset"],
+html[data-text-scale="xlarge"] .settings-card > [data-testid="settings-reset"] {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .settings-page__home,
+html[data-text-scale="xlarge"] .settings-page__home {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
 }
