@@ -610,3 +610,143 @@ a.records-page__entry:hover {
     flex: 1 1 100%;
   }
 }
+
+/* ---------- large / xlarge text-scale adaptation (#2398) ---------- */
+
+/*
+ * `html[data-text-scale="large" | "xlarge"]` raises the root to 20 / 24px, so
+ * every rem-sized title, number and date on the records page grows while the
+ * shell width stays fixed. Every rule below is scoped to those two tiers:
+ * normal keeps the existing 16px layout, copy and visuals. Long stored text
+ * may wrap anywhere, the action CTAs and the inline home link keep a >=44px
+ * touch target, and the narrow best-scores board reflows from four compact
+ * columns to two columns with the tier stacked above its value.
+ */
+html[data-text-scale="large"] .records-page,
+html[data-text-scale="xlarge"] .records-page {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .records-page h1,
+html[data-text-scale="xlarge"] .records-page h1,
+html[data-text-scale="large"] .records-page__intro,
+html[data-text-scale="xlarge"] .records-page__intro,
+html[data-text-scale="large"] .records-page__title,
+html[data-text-scale="xlarge"] .records-page__title,
+html[data-text-scale="large"] .records-page__time,
+html[data-text-scale="xlarge"] .records-page__time,
+html[data-text-scale="large"] .records-page__unavailable,
+html[data-text-scale="xlarge"] .records-page__unavailable,
+html[data-text-scale="large"] .records-page__best-title,
+html[data-text-scale="xlarge"] .records-page__best-title,
+html[data-text-scale="large"] .records-page__best-note,
+html[data-text-scale="xlarge"] .records-page__best-note,
+html[data-text-scale="large"] .records-page__best-game-title,
+html[data-text-scale="xlarge"] .records-page__best-game-title,
+html[data-text-scale="large"] .records-page__best-tier,
+html[data-text-scale="xlarge"] .records-page__best-tier,
+html[data-text-scale="large"] .records-page__best-value,
+html[data-text-scale="xlarge"] .records-page__best-value,
+html[data-text-scale="large"] .records-page__export-reason,
+html[data-text-scale="xlarge"] .records-page__export-reason,
+html[data-text-scale="large"] .records-page__export-status,
+html[data-text-scale="xlarge"] .records-page__export-status,
+html[data-text-scale="large"] .records-page__export-alert,
+html[data-text-scale="xlarge"] .records-page__export-alert,
+html[data-text-scale="large"] .records-page__import-reason,
+html[data-text-scale="xlarge"] .records-page__import-reason,
+html[data-text-scale="large"] .records-page__import-status,
+html[data-text-scale="xlarge"] .records-page__import-status,
+html[data-text-scale="large"] .records-page__import-alert,
+html[data-text-scale="xlarge"] .records-page__import-alert,
+html[data-text-scale="large"] .save-import-dialog h2,
+html[data-text-scale="xlarge"] .save-import-dialog h2,
+html[data-text-scale="large"] .save-import-message,
+html[data-text-scale="xlarge"] .save-import-message,
+html[data-text-scale="large"] .save-import-warning,
+html[data-text-scale="xlarge"] .save-import-warning {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .records-page__entry,
+html[data-text-scale="xlarge"] .records-page__entry {
+  min-width: 0;
+  min-height: 44px;
+}
+
+html[data-text-scale="large"] .records-page__entry-main,
+html[data-text-scale="xlarge"] .records-page__entry-main,
+html[data-text-scale="large"] .records-page__numbers,
+html[data-text-scale="xlarge"] .records-page__numbers {
+  align-items: flex-start;
+}
+
+html[data-text-scale="large"] .records-page__result,
+html[data-text-scale="xlarge"] .records-page__result,
+html[data-text-scale="large"] .records-page__open,
+html[data-text-scale="xlarge"] .records-page__open {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .records-page__number,
+html[data-text-scale="xlarge"] .records-page__number {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .records-page__actions .button,
+html[data-text-scale="xlarge"] .records-page__actions .button,
+html[data-text-scale="large"] .save-import-actions .button,
+html[data-text-scale="xlarge"] .save-import-actions .button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .records-page__home-inline,
+html[data-text-scale="xlarge"] .records-page__home-inline {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  html[data-text-scale="large"] .records-page__best-list,
+  html[data-text-scale="xlarge"] .records-page__best-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  html[data-text-scale="large"] .records-page__best-game,
+  html[data-text-scale="xlarge"] .records-page__best-game,
+  html[data-text-scale="large"] .records-page__best-game:first-child,
+  html[data-text-scale="xlarge"] .records-page__best-game:first-child {
+    padding: 6px;
+  }
+
+  html[data-text-scale="large"] .records-page__best-row,
+  html[data-text-scale="xlarge"] .records-page__best-row {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 2px 4px;
+  }
+
+  html[data-text-scale="large"] .records-page__best-value,
+  html[data-text-scale="xlarge"] .records-page__best-value {
+    width: 100%;
+  }
+}
