@@ -20,7 +20,7 @@
     },
     {
       "file": "engine.ts",
-      "lines": 1196
+      "lines": 1185
     },
     {
       "file": "ghost-session.ts",
@@ -63,5 +63,5 @@
       "lines": 989
     }
   ],
-  "total": 6234
+  "total": 6223
 }

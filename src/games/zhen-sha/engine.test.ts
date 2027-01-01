@@ -2451,12 +2451,16 @@ describe('engine source constraints', () => {
       'utf8',
     );
 
-    // The chart contract is the engine's only import; everything else stays
-    // out so the rules keep running in plain Node and in a fixed tick loop.
+    // The chart contract and the shared pure validation helpers are the
+    // engine's only imports; everything else stays out so the rules keep
+    // running in plain Node and in a fixed tick loop.
     const importSpecifiers = [
       ...source.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g),
     ].map((match) => match[1]);
-    expect(importSpecifiers).toEqual(['./boss-chart']);
+    expect(importSpecifiers).toEqual([
+      '../../core/validation',
+      './boss-chart',
+    ]);
     // Side-effect and dynamic imports have no `from` clause; reject them too.
     expect(source).not.toMatch(/(?:^|\n)\s*import\s*['"]/);
     expect(source).not.toMatch(/\bimport\s*\(/);
