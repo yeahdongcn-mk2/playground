@@ -1,6 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -454,23 +462,184 @@ function pngHeader(bytes: Buffer): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-function git(args: readonly string[]): number {
-  return (
-    spawnSync('git', [...args], {
-      cwd: ROOT,
-      stdio: 'ignore',
-      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
-      timeout: 5_000,
-    }).status ?? 1
-  );
+function gitAt(
+  root: string,
+  args: readonly string[],
+): { readonly status: number | null; readonly stdout: string } {
+  const result = spawnSync('git', [...args], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    timeout: 5_000,
+  });
+  return { status: result.status, stdout: result.stdout ?? '' };
 }
 
-function commitExists(commit: string): boolean {
-  return git(['cat-file', '-e', `${commit}^{commit}`]) === 0;
+type CommitPresence = 'present' | 'missing' | 'git-error';
+
+function commitPresence(root: string, commit: string): CommitPresence {
+  const result = gitAt(root, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `${commit}^{commit}`,
+  ]);
+  if (result.status === 0) {
+    return 'present';
+  }
+  if (result.status === 1) {
+    return 'missing';
+  }
+  return 'git-error';
 }
 
 function isAncestor(ancestor: string, descendant: string): boolean {
-  return git(['merge-base', '--is-ancestor', ancestor, descendant]) === 0;
+  return (
+    gitAt(ROOT, ['merge-base', '--is-ancestor', ancestor, descendant]).status ===
+    0
+  );
+}
+
+type CommitReachability =
+  | 'object-missing'
+  | 'not-referenced-by-origin'
+  | 'reachable'
+  | 'unreachable'
+  | 'unknown-shallow'
+  | 'unknown-missing-origin-main'
+  | 'git-error';
+
+/**
+ * Classify whether a fixed commit can be proven reachable from this clone.
+ *
+ * A commit object that only survives in a stale local object store or a
+ * deleted PR branch (no `refs/remotes/origin/*` ref contains it) carries no
+ * reachability proof, so the guard skips the ancestry assertion. Once a
+ * remote-tracking origin ref contains the commit, it must be an ancestor of
+ * `HEAD` or `origin/main`; a still-referenced commit that is not reachable must
+ * keep failing the guard (#2425). A shallow clone or a missing `origin/main`
+ * cannot prove the negative answer, so those cases are reported separately and
+ * skipped instead of failing.
+ */
+function commitReachability(
+  root: string,
+  commit: string,
+): CommitReachability {
+  const presence = commitPresence(root, commit);
+  if (presence === 'git-error') {
+    return 'git-error';
+  }
+  if (presence === 'missing') {
+    return 'object-missing';
+  }
+  const remoteRefs = gitAt(root, [
+    'for-each-ref',
+    '--contains',
+    commit,
+    '--format=%(refname)',
+    'refs/remotes/origin/',
+  ]);
+  if (remoteRefs.status !== 0) {
+    return 'git-error';
+  }
+  if (remoteRefs.stdout.trim() === '') {
+    return 'not-referenced-by-origin';
+  }
+  const head = gitAt(root, ['merge-base', '--is-ancestor', commit, 'HEAD']);
+  if (head.status === 0) {
+    return 'reachable';
+  }
+  if (head.status !== 1) {
+    return 'git-error';
+  }
+  const originMain = gitAt(root, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    'origin/main',
+  ]);
+  if (originMain.status === 1) {
+    return 'unknown-missing-origin-main';
+  }
+  if (originMain.status !== 0) {
+    return 'git-error';
+  }
+  const main = gitAt(root, [
+    'merge-base',
+    '--is-ancestor',
+    commit,
+    'origin/main',
+  ]);
+  if (main.status === 0) {
+    return 'reachable';
+  }
+  if (main.status !== 1) {
+    return 'git-error';
+  }
+  const shallow = gitAt(root, ['rev-parse', '--is-shallow-repository']);
+  if (shallow.status !== 0) {
+    return 'git-error';
+  }
+  return shallow.stdout.trim() === 'true' ? 'unknown-shallow' : 'unreachable';
+}
+
+/**
+ * Assert an ancestry edge only where the clone has enough history to prove it.
+ * A shallow repository cannot prove a missing edge, matching the shared
+ * evidence pin contract in `scripts/lib/evidence-provenance-pin.mjs`.
+ */
+function expectAncestorOrShallow(
+  ancestor: string,
+  descendant: string,
+  label: string,
+): void {
+  if (isAncestor(ancestor, descendant)) {
+    return;
+  }
+  const shallow = gitAt(ROOT, ['rev-parse', '--is-shallow-repository']);
+  expect(
+    shallow.status === 0 && shallow.stdout.trim() === 'true',
+    `${label}: ${ancestor} must be an ancestor of ${descendant}`,
+  ).toBe(true);
+}
+
+/**
+ * Run git inside a temporary fixture with host git config and every inherited
+ * GIT_* environment variable removed so the fixture cannot depend on or leak
+ * into the caller's repository state.
+ */
+function runTempGit(cwd: string, args: readonly string[]): string {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (
+      value !== undefined &&
+      !key.startsWith('GIT_') &&
+      key !== 'XDG_CONFIG_HOME'
+    ) {
+      env[key] = value;
+    }
+  }
+  const result = spawnSync('git', ['-c', 'commit.gpgsign=false', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_AUTHOR_NAME: 'Plan Test',
+      GIT_AUTHOR_EMAIL: 'plan-test@example.com',
+      GIT_COMMITTER_NAME: 'Plan Test',
+      GIT_COMMITTER_EMAIL: 'plan-test@example.com',
+      GIT_TERMINAL_PROMPT: '0',
+    },
+    timeout: 15_000,
+  });
+  expect(
+    result.status,
+    `git ${args.join(' ')} failed: ${result.stderr ?? ''}`,
+  ).toBe(0);
+  return (result.stdout ?? '').trim();
 }
 
 function findShot(
@@ -582,6 +751,8 @@ describe('evidence/plan-2398-t2 structure', () => {
       'pixelDifference',
       'capture-report.json',
       'c20b5e74',
+      '归档提交可达性限制',
+      'refs/remotes/origin/*',
     ]) {
       expect(readme).toContain(marker);
     }
@@ -661,28 +832,120 @@ describe('evidence/plan-2398-t2 structure', () => {
   it('records commits that are reachable where this branch can prove it', () => {
     // Shallow clones may lack either fixed object; check each commit that is
     // actually present so a squash / rebase merge cannot hide the Before pin.
-    if (!commitExists(BEFORE_COMMIT)) {
+    const before = commitPresence(ROOT, BEFORE_COMMIT);
+    expect(
+      before,
+      `git failed while checking ${BEFORE_SHORT} presence`,
+    ).not.toBe('git-error');
+    const beforeExists = before === 'present';
+    if (
+      beforeExists &&
+      gitAt(ROOT, ['rev-parse', '--verify', '--quiet', 'origin/main'])
+        .status === 0
+    ) {
+      expectAncestorOrShallow(
+        BEFORE_COMMIT,
+        'origin/main',
+        `${BEFORE_SHORT} must be reachable from origin/main`,
+      );
+    }
+    const after = commitPresence(ROOT, AFTER_PRODUCT_COMMIT);
+    expect(
+      after,
+      `git failed while checking ${AFTER_PRODUCT_SHORT} presence`,
+    ).not.toBe('git-error');
+    if (after === 'missing') {
       return;
     }
-    if (git(['rev-parse', '--verify', 'origin/main']) === 0) {
-      expect(isAncestor(BEFORE_COMMIT, 'origin/main')).toBe(true);
+    if (beforeExists) {
+      expectAncestorOrShallow(
+        BEFORE_COMMIT,
+        AFTER_PRODUCT_COMMIT,
+        `${BEFORE_SHORT} must be an ancestor of ${AFTER_PRODUCT_SHORT}`,
+      );
     }
-    if (!commitExists(AFTER_PRODUCT_COMMIT)) {
-      return;
-    }
-    expect(isAncestor(BEFORE_COMMIT, AFTER_PRODUCT_COMMIT)).toBe(true);
-    const afterReachable =
-      isAncestor(AFTER_PRODUCT_COMMIT, 'HEAD') ||
-      (git(['rev-parse', '--verify', 'origin/main']) === 0 &&
-        isAncestor(AFTER_PRODUCT_COMMIT, 'origin/main'));
-    if (!afterReachable) {
-      // PR #2414 may be squash-merged, leaving the After branch commit
-      // reachable only from deleted PR refs or a stale local clone. The README
-      // documents that limitation; a full local object store must not turn the
-      // documented squash case into a failure.
-      expect(readme).toContain('归档提交可达性限制');
-    }
+    // PR #2414 was squash-merged, so `a5746d64` may survive only as a stale
+    // local object with no remote-tracking origin ref containing it. Only a
+    // commit still referenced by origin must be reachable from HEAD / main;
+    // a referenced-but-unreachable commit keeps failing the guard (#2425).
+    const state = commitReachability(ROOT, AFTER_PRODUCT_COMMIT);
+    expect(
+      state,
+      `${AFTER_PRODUCT_SHORT} is still referenced by origin but is not reachable from HEAD or origin/main`,
+    ).not.toBe('unreachable');
+    expect(
+      state,
+      `git failed while proving ${AFTER_PRODUCT_SHORT} reachability`,
+    ).not.toBe('git-error');
   });
+
+  it('classifies commit proof by remote-tracking refs so a stale local object cannot weaken the guard', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-2398-t2-reachability-'));
+    try {
+      runTempGit(sandbox, ['init', '-q', '-b', 'main']);
+      runTempGit(sandbox, ['commit', '--allow-empty', '-m', 'before']);
+      const before = runTempGit(sandbox, ['rev-parse', 'HEAD']);
+      runTempGit(sandbox, ['checkout', '-q', '-b', 'after']);
+      runTempGit(sandbox, ['commit', '--allow-empty', '-m', 'after']);
+      const after = runTempGit(sandbox, ['rev-parse', 'HEAD']);
+      runTempGit(sandbox, ['checkout', '-q', 'main']);
+      runTempGit(sandbox, ['update-ref', 'refs/remotes/origin/main', before]);
+
+      // The object exists locally, but no remote-tracking origin ref contains
+      // it (the squash-merged PR branch is deleted): no proof, so it is skipped.
+      expect(commitReachability(sandbox, after)).toBe('not-referenced-by-origin');
+      // Once an origin ref contains the commit, it must be reachable from
+      // HEAD or origin/main; an unreachable referenced commit still fails.
+      runTempGit(sandbox, ['update-ref', 'refs/remotes/origin/after', after]);
+      expect(commitReachability(sandbox, after)).toBe('unreachable');
+      // Without origin/main there is no base to prove reachability against.
+      runTempGit(sandbox, ['update-ref', '-d', 'refs/remotes/origin/main']);
+      expect(commitReachability(sandbox, after)).toBe(
+        'unknown-missing-origin-main',
+      );
+      // A reachable commit (its own HEAD or origin/main ancestry) passes.
+      runTempGit(sandbox, ['update-ref', 'refs/remotes/origin/main', after]);
+      expect(commitReachability(sandbox, after)).toBe('reachable');
+      expect(commitReachability(sandbox, '0'.repeat(40))).toBe('object-missing');
+      // A git failure must be surfaced instead of looking like a missing
+      // object or an unreachable commit.
+      writeFileSync(join(sandbox, '.git', 'HEAD'), 'not-a-valid-head\n');
+      expect(commitReachability(sandbox, after)).toBe('git-error');
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it('treats a shallow clone as unprovable rather than unreachable', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-2398-t2-shallow-'));
+    const source = join(root, 'source');
+    const clone = join(root, 'clone');
+    try {
+      runTempGit(root, ['init', '-q', '-b', 'main', source]);
+      runTempGit(source, ['commit', '--allow-empty', '-m', 'base']);
+      runTempGit(source, ['checkout', '-q', '-b', 'after']);
+      runTempGit(source, ['commit', '--allow-empty', '-m', 'after']);
+      const after = runTempGit(source, ['rev-parse', 'HEAD']);
+      runTempGit(source, ['checkout', '-q', 'main']);
+      runTempGit(root, [
+        'clone',
+        '-q',
+        '--depth',
+        '1',
+        '--no-single-branch',
+        `file://${source}`,
+        clone,
+      ]);
+      expect(runTempGit(clone, ['rev-parse', '--is-shallow-repository'])).toBe(
+        'true',
+      );
+      // HEAD is main's base commit and After is only a shallow origin/after
+      // tip, so the missing ancestry edge cannot be proven either way.
+      expect(commitReachability(clone, after)).toBe('unknown-shallow');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it('captures both phases, all seven scenes, both text scales and both viewports in the fixed container', () => {
     expect(report.scenes).toEqual(SCENES);

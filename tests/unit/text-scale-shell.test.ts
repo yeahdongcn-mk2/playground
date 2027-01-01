@@ -5,12 +5,13 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Static guard for the shell / lobby / report / route-state large-text
- * adaptation (Issue #2398 t1).
+ * adaptation (Issue #2398 t1) and the shared game-shell adaptation rules
+ * (Issue #2399) in app.css.
  *
  * The contract has three parts:
  * 1. `html[data-text-scale="large" | "xlarge"]` rules reflow the shell, lobby,
- *    report deep links and route states at 320px without introducing horizontal
- *    overflow or shrinking any font size back down;
+ *    report deep links, route states and shared game shell at 320px without
+ *    introducing horizontal overflow or shrinking any font size back down;
  * 2. the `normal` tier keeps its root size and the existing layout rules
  *    untouched, with `body` scaling through `1rem` instead of a fixed 16px;
  * 3. no stylesheet keeps a `px` font size except the three root-size contract
@@ -256,6 +257,143 @@ const SCOPED_ADAPTATION_BLOCKS: readonly AdaptationBlock[] = [
     selectors: ['.hero-actions .button'],
     declarations: { flex: '1 1 100%' },
   },
+  // Shared game shell adaptation (Issue #2399). Every `.view--game` scoped
+  // rule is listed here too, so adding, removing or changing one of these
+  // rules/selectors/declarations/media conditions still fails the exact
+  // signature comparison instead of being skipped by a prefix filter (#2430).
+  {
+    selectors: ['.view--game .game-heading'],
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      gap: '12px',
+    },
+  },
+  {
+    selectors: ['.view--game .game-heading > *', '.view--game .game-heading-copy'],
+    declarations: { 'min-width': '0', 'max-width': '100%' },
+  },
+  {
+    selectors: [
+      '.view--game .game-heading-copy h1',
+      '.view--game .game-heading-copy h1 span',
+    ],
+    declarations: { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.view--game .eyebrow'],
+    declarations: {
+      'flex-wrap': 'wrap',
+      'min-width': '0',
+      'max-width': '100%',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.view--game .back-link'],
+    declarations: {
+      'justify-content': 'center',
+      'min-width': '44px',
+      'min-height': '44px',
+      'max-width': '100%',
+      'padding-block': '10px',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+      'text-align': 'center',
+    },
+  },
+  {
+    selectors: ['.view--game .route-pill'],
+    declarations: {
+      'min-width': '44px',
+      'min-height': '44px',
+      'max-width': '100%',
+      'padding-block': '8px',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+      'text-align': 'center',
+    },
+  },
+  {
+    media: '@media (min-width: 861px)',
+    selectors: ['.view--game .route-pill'],
+    declarations: {
+      display: 'inline-flex',
+      'align-items': 'center',
+      'justify-content': 'center',
+    },
+  },
+  {
+    selectors: ['.view--game .challenge-notice'],
+    declarations: { 'align-items': 'flex-start' },
+  },
+  {
+    selectors: ['.view--game .panel-card'],
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'overflow-x': 'auto',
+      'overflow-wrap': 'anywhere',
+      'overscroll-behavior': 'contain',
+    },
+  },
+  {
+    selectors: ['.view--game .panel-card h2', '.view--game .panel-kicker'],
+    declarations: { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.view--game .control-list', '.view--game .control-list > div'],
+    declarations: { 'min-width': '0', 'max-width': '100%' },
+  },
+  {
+    selectors: ['.view--game .control-list dt', '.view--game .control-list dd'],
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+      'line-height': '1.5',
+    },
+  },
+  {
+    selectors: ['.view--game .control-list kbd'],
+    declarations: {
+      height: 'auto',
+      'min-height': '1.5rem',
+      'max-width': '100%',
+      'white-space': 'normal',
+    },
+  },
+  {
+    selectors: ['.view--game .panel-actions'],
+    declarations: {
+      'grid-template-columns': 'minmax(0, 1fr)',
+      'justify-items': 'stretch',
+      'align-items': 'stretch',
+      'min-width': '0',
+      'max-width': '100%',
+    },
+  },
+  {
+    selectors: ['.view--game .button'],
+    declarations: {
+      'min-width': '44px',
+      'max-width': '100%',
+      height: 'auto',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+      'line-height': '1.3',
+      'text-align': 'center',
+    },
+  },
+  {
+    media: '@media (max-width: 720px)',
+    selectors: ['.view--game .game-heading'],
+    declarations: {
+      'grid-template-columns': 'minmax(0, 1fr)',
+      'justify-items': 'stretch',
+    },
+  },
 ];
 
 /** Remove comments so braces and declarations inside them cannot be parsed. */
@@ -390,22 +528,13 @@ function expectedScopedSignatures(): Map<string, Set<string>> {
 }
 
 /**
- * Rules owned by the Issue #2399 shared game shell guard
- * (`tests/unit/text-scale-shell-css.test.ts`). They are scoped to `.view--game`
- * and checked there through resolved winning declarations, so this table only
- * covers the Issue #2398 t1 shell / lobby / report / route-state rules.
+ * Actual selector/media -> declaration signature from every scoped rule,
+ * including the `.view--game` rules, so none of them can be added, removed or
+ * edited without updating the fixed block table (#2430).
  */
-function isGameShellRule(rule: CssRule): boolean {
-  return rule.selectors.every((selector) => selector.includes('.view--game'));
-}
-
-/** Actual selector/media -> declaration signature from every scoped rule. */
 function actualScopedSignatures(): Map<string, Set<string>> {
   const actual = new Map<string, Set<string>>();
   for (const rule of SCOPED_RULES) {
-    if (isGameShellRule(rule)) {
-      continue;
-    }
     const values = canonicalDeclarations(rule.body);
     for (const selector of rule.selectors) {
       addSignature(actual, rule.media, selector, values);
