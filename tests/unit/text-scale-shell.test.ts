@@ -20,8 +20,10 @@ import { describe, expect, it } from 'vitest';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP_CSS_PATH = join(ROOT, 'src', 'styles', 'app.css');
 const ZHEN_SHA_CSS_PATH = join(ROOT, 'src', 'games', 'zhen-sha', 'zhen-sha.css');
+const GAME_2048_CSS_PATH = join(ROOT, 'src', 'games', '2048', '2048.css');
 const APP_CSS = stripComments(readFileSync(APP_CSS_PATH, 'utf8'));
 const ZHEN_SHA_CSS = stripComments(readFileSync(ZHEN_SHA_CSS_PATH, 'utf8'));
+const GAME_2048_CSS = stripComments(readFileSync(GAME_2048_CSS_PATH, 'utf8'));
 
 const APP_RULES = parseRules(APP_CSS);
 const SCOPED_SELECTOR = /^html\[data-text-scale="(?:large|xlarge)"\]\s+\S/;
@@ -39,6 +41,222 @@ interface CssRule {
   readonly selectors: readonly string[];
   readonly body: string;
 }
+
+interface AdaptationBlock {
+  readonly media?: string;
+  readonly selectors: readonly string[];
+  readonly declarations: Readonly<Record<string, string>>;
+}
+
+/**
+ * Every large / xlarge adaptation rule block added to app.css, in source
+ * order. The exact block table is the falsifiable contract: removing a rule,
+ * one of its selectors, one declaration or its `@media` wrapper makes the
+ * signature comparison below fail. When adding a new adaptation rule, add its
+ * block here too.
+ */
+const SCOPED_ADAPTATION_BLOCKS: readonly AdaptationBlock[] = [
+  // Shell header / footer.
+  {
+    selectors: ['.site-header'],
+    declarations: { 'flex-wrap': 'wrap', 'row-gap': '8px' },
+  },
+  {
+    selectors: ['.brand', '.brand-text'],
+    declarations: { 'min-width': '0' },
+  },
+  {
+    selectors: ['.brand-text strong', '.brand-text span'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.site-nav'],
+    declarations: {
+      'flex-wrap': 'wrap',
+      'justify-content': 'flex-end',
+      'min-width': '0',
+    },
+  },
+  {
+    selectors: ['.site-footer'],
+    declarations: { 'flex-wrap': 'wrap', 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.footer-brand', '.footer-links'],
+    declarations: { 'flex-wrap': 'wrap', 'min-width': '0' },
+  },
+  {
+    selectors: ['.pwa-update__text'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  // Shared atoms.
+  {
+    selectors: ['.button'],
+    declarations: {
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.eyebrow', '.panel-kicker'],
+    declarations: {
+      'flex-wrap': 'wrap',
+      'min-width': '0',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  // Lobby hero, today entry, cards and ghost strip.
+  {
+    selectors: ['.hero', '.hero-copy', '.hero-actions'],
+    declarations: { 'min-width': '0' },
+  },
+  {
+    selectors: ['.hero-copy h1', '.lede', '.hero-made'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.hero-secondary-entries'],
+    declarations: { 'flex-wrap': 'wrap', 'min-width': '0' },
+  },
+  {
+    selectors: ['.hero-secondary-entries .hero-records-entry'],
+    declarations: {
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.section-heading'],
+    declarations: { 'flex-wrap': 'wrap', 'min-width': '0' },
+  },
+  {
+    selectors: ['.section-note'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.section-note .button'],
+    declarations: {
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.hub-ghost', '.hub-ghost__copy'],
+    declarations: { 'min-width': '0' },
+  },
+  {
+    selectors: ['.hub-ghost h2', '.hub-ghost__meta'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.hub-ghost__replay'],
+    declarations: {
+      flex: '0 1 auto',
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.game-grid'],
+    declarations: {
+      'grid-template-columns': 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))',
+    },
+  },
+  {
+    selectors: ['.game-card', '.game-card-body'],
+    declarations: { 'min-width': '0' },
+  },
+  {
+    selectors: ['.game-card-body'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.game-card-engine'],
+    declarations: { 'max-width': 'calc(100% - 28px)', 'white-space': 'normal' },
+  },
+  // Report deep link: valid card, fallback and unusable-link states.
+  {
+    selectors: ['.report-page', '.report-page > *'],
+    declarations: { 'min-width': '0', 'max-width': '100%' },
+  },
+  {
+    selectors: ['.report-page h1', '.report-page__result', '.report-page__fallback'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.report-page__card', '.report-page__canvas'],
+    declarations: { 'min-width': '0', 'max-width': '100%' },
+  },
+  {
+    selectors: ['.report-page__canvas'],
+    declarations: { height: 'auto' },
+  },
+  {
+    selectors: ['.report-page__actions'],
+    declarations: { 'min-width': '0', 'max-width': '100%' },
+  },
+  {
+    selectors: ['.report-page__actions .button'],
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.report-page__meta', '.report-page__error-detail'],
+    declarations: { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
+  },
+  // Unknown route and route loading state.
+  {
+    selectors: ['.route-loading'],
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'padding-inline': '12px',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    selectors: ['.route-loading p'],
+    declarations: {
+      'max-width': '100%',
+      'overflow-wrap': 'anywhere',
+      'text-align': 'center',
+    },
+  },
+  {
+    selectors: ['.route-error'],
+    declarations: { 'min-width': '0', 'max-width': 'min(560px, 100%)' },
+  },
+  {
+    selectors: ['.route-error h1', '.route-error > p', '.route-error-hint'],
+    declarations: { 'overflow-wrap': 'anywhere' },
+  },
+  {
+    selectors: ['.route-error-actions'],
+    declarations: { 'min-width': '0', 'max-width': '100%' },
+  },
+  {
+    selectors: ['.route-error-actions .button'],
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    media: '@media (max-width: 560px)',
+    selectors: ['.hero-actions .button'],
+    declarations: { flex: '1 1 100%' },
+  },
+];
 
 /** Remove comments so braces and declarations inside them cannot be parsed. */
 function stripComments(css: string): string {
@@ -127,8 +345,60 @@ function baseRule(selector: string): Map<string, string> {
   );
 }
 
-function scopedRule(tier: 'large' | 'xlarge', selector: string): Map<string, string> {
-  return declarationMap(APP_RULES, `html[data-text-scale="${tier}"] ${selector}`);
+/** Rules matching one tier-scoped selector in any media context. */
+function scopedRules(tier: 'large' | 'xlarge', selector: string): CssRule[] {
+  const wanted = `html[data-text-scale="${tier}"] ${selector}`;
+  return APP_RULES.filter((rule) => rule.selectors.includes(wanted));
+}
+
+/** Sorted `property: value` entries for one rule body. */
+function canonicalDeclarations(body: string): string[] {
+  return declarations(body)
+    .map(({ property, value }) => `${property}: ${value}`)
+    .sort();
+}
+
+function addSignature(
+  signatures: Map<string, Set<string>>,
+  media: readonly string[],
+  selector: string,
+  values: readonly string[],
+): void {
+  const key = `${media.join(' | ')}::${selector}`;
+  const existing = signatures.get(key) ?? new Set<string>();
+  for (const value of values) {
+    existing.add(value);
+  }
+  signatures.set(key, existing);
+}
+
+/** Expected selector/media -> declaration signature from the block table. */
+function expectedScopedSignatures(): Map<string, Set<string>> {
+  const expected = new Map<string, Set<string>>();
+  for (const block of SCOPED_ADAPTATION_BLOCKS) {
+    const media = block.media === undefined ? [] : [block.media];
+    const values = Object.entries(block.declarations)
+      .map(([property, value]) => `${property}: ${value}`)
+      .sort();
+    for (const tier of ['large', 'xlarge'] as const) {
+      for (const selector of block.selectors) {
+        addSignature(expected, media, `html[data-text-scale="${tier}"] ${selector}`, values);
+      }
+    }
+  }
+  return expected;
+}
+
+/** Actual selector/media -> declaration signature from every scoped rule. */
+function actualScopedSignatures(): Map<string, Set<string>> {
+  const actual = new Map<string, Set<string>>();
+  for (const rule of SCOPED_RULES) {
+    const values = canonicalDeclarations(rule.body);
+    for (const selector of rule.selectors) {
+      addSignature(actual, rule.media, selector, values);
+    }
+  }
+  return actual;
 }
 
 /** Every `.css` file under `src`, in a stable relative-path order. */
@@ -145,56 +415,56 @@ function listCssFiles(directory: string): string[] {
     .sort();
 }
 
-const REQUIRED_RULES: Readonly<
-  Record<string, Readonly<Record<string, string>>>
-> = {
-  // Shell header / footer.
-  '.site-header': { 'flex-wrap': 'wrap' },
-  '.site-nav': { 'flex-wrap': 'wrap' },
-  '.site-footer': { 'flex-wrap': 'wrap' },
-  '.footer-links': { 'flex-wrap': 'wrap' },
-  '.brand-text strong': { 'overflow-wrap': 'anywhere' },
-  // Shared atoms.
-  '.button': { 'max-width': '100%', 'white-space': 'normal', 'overflow-wrap': 'anywhere' },
-  '.eyebrow': { 'flex-wrap': 'wrap' },
-  // Lobby hero, daily entry, cards and ghost strip.
-  '.hero-copy h1': { 'overflow-wrap': 'anywhere' },
-  '.lede': { 'overflow-wrap': 'anywhere' },
-  '.hero-made': { 'overflow-wrap': 'anywhere' },
-  '.hero-actions .button': { flex: '1 1 100%' },
-  '.hero-secondary-entries .hero-records-entry': {
-    'max-width': '100%',
-    'white-space': 'normal',
-    'overflow-wrap': 'anywhere',
-  },
-  '.section-note': { 'overflow-wrap': 'anywhere' },
-  '.section-note .button': { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
-  '.game-grid': { 'grid-template-columns': 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))' },
-  '.game-card': { 'min-width': '0' },
-  '.game-card-body': { 'min-width': '0', 'overflow-wrap': 'anywhere' },
-  '.hub-ghost__replay': { 'max-width': '100%', 'white-space': 'normal' },
-  '.hub-ghost__meta': { 'overflow-wrap': 'anywhere' },
-  // Report deep link: valid, fallback and unusable states.
-  '.report-page > *': { 'min-width': '0', 'max-width': '100%' },
-  '.report-page h1': { 'overflow-wrap': 'anywhere' },
-  '.report-page__canvas': { 'max-width': '100%', height: 'auto' },
-  '.report-page__actions .button': {
-    'min-width': '0',
-    'max-width': '100%',
-    'overflow-wrap': 'anywhere',
-  },
-  '.report-page__error-detail': { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
-  // Unknown route and route loading states.
-  '.route-loading p': { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
-  '.route-error h1': { 'overflow-wrap': 'anywhere' },
-  '.route-error > p': { 'overflow-wrap': 'anywhere' },
-  '.route-error-actions .button': {
-    'min-width': '0',
-    'max-width': '100%',
-    'overflow-wrap': 'anywhere',
-  },
-  '.route-error-hint': { 'overflow-wrap': 'anywhere' },
-};
+interface ClampParts {
+  readonly min: string;
+  readonly middle: string;
+  readonly max: string;
+}
+
+function clampParts(value: string | undefined, label: string): ClampParts {
+  const match = /^clamp\(([^,]+),\s*([^,]+),\s*([^)]+)\)$/.exec(value ?? '');
+  if (match === null) {
+    throw new Error(`${label} 的 font-size 不是 clamp()：${String(value)}`);
+  }
+  const min = match[1];
+  const middle = match[2];
+  const max = match[3];
+  if (min === undefined || middle === undefined || max === undefined) {
+    throw new Error(`${label} 的 clamp() 无法解析：${String(value)}`);
+  }
+  return { min: min.trim(), middle: middle.trim(), max: max.trim() };
+}
+
+function remPx(rem: string, label: string): number {
+  const match = /^([0-9]+(?:\.[0-9]+)?)rem$/.exec(rem);
+  const amount = match?.[1];
+  if (amount === undefined) {
+    throw new Error(`${label} 不是 rem 数值：${rem}`);
+  }
+  return Number(amount) * 16;
+}
+
+function specificity(selector: string): readonly [number, number, number] {
+  const ids = (selector.match(/#[\w-]+/g) ?? []).length;
+  const classes = (
+    selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+(?:\([^)]*\))?/g) ?? []
+  ).length;
+  const elements = (selector.match(/(?:^|[\s>+~])[a-zA-Z][\w-]*/g) ?? []).length;
+  return [ids, classes, elements];
+}
+
+function outranks(
+  left: readonly [number, number, number],
+  right: readonly [number, number, number],
+): boolean {
+  if (left[0] !== right[0]) {
+    return left[0] > right[0];
+  }
+  if (left[1] !== right[1]) {
+    return left[1] > right[1];
+  }
+  return left[2] > right[2];
+}
 
 describe('large / xlarge text scale adaptation', () => {
   it.each(['large', 'xlarge'] as const)('scopes the %s tier adaptation rules', (tier) => {
@@ -240,19 +510,65 @@ describe('large / xlarge text scale adaptation', () => {
   });
 
   it.each(['large', 'xlarge'] as const)(
-    'covers shell, lobby, report and route states for %s',
+    'covers every scoped adaptation rule, media condition and declaration for %s',
     (tier) => {
-      for (const [selector, expected] of Object.entries(REQUIRED_RULES)) {
-        const actual = scopedRule(tier, selector);
-        for (const [property, value] of Object.entries(expected)) {
-          expect(
-            actual.get(property),
-            `${tier} 档缺少 ${selector} { ${property}: ${value}; }`,
-          ).toBe(value);
-        }
+      const expected = expectedScopedSignatures();
+      const actual = actualScopedSignatures();
+      const tierPrefix = `::html[data-text-scale="${tier}"] `;
+      const expectedKeys = [...expected.keys()]
+        .filter((key) => key.includes(tierPrefix))
+        .sort();
+      const actualKeys = [...actual.keys()]
+        .filter((key) => key.includes(tierPrefix))
+        .sort();
+
+      expect(actualKeys).toEqual(expectedKeys);
+      for (const key of expectedKeys) {
+        expect(
+          [...(actual.get(key) ?? [])].sort(),
+          `${tier} 档规则声明漂移：${key}`,
+        ).toEqual([...(expected.get(key) ?? [])].sort());
       }
     },
   );
+
+  it.each(['large', 'xlarge'] as const)(
+    'keeps the %s hero CTA stacking rule inside the phone-only media query',
+    (tier) => {
+      const selector = `html[data-text-scale="${tier}"] .hero-actions .button`;
+      const rules = scopedRules(tier, '.hero-actions .button');
+      expect(rules).toHaveLength(1);
+      expect(rules[0]?.media).toEqual(['@media (max-width: 560px)']);
+      expect(declarationMap(rules, selector).get('flex')).toBe('1 1 100%');
+    },
+  );
+
+  it('documents the shared .button wrapping override over the 2048 overlay nowrap', () => {
+    const gameRules = parseRules(GAME_2048_CSS);
+    const gameBaseRule = declarationMap(
+      gameRules.filter((rule) => rule.media.length === 0),
+      '.game-2048-overlay-actions .button',
+    );
+    expect(gameBaseRule.get('white-space')).toBe('nowrap');
+
+    for (const tier of ['large', 'xlarge'] as const) {
+      const selector = `html[data-text-scale="${tier}"] .button`;
+      const rules = APP_RULES.filter(
+        (rule) => rule.media.length === 0 && rule.selectors.includes(selector),
+      );
+      expect(rules).toHaveLength(1);
+      const declarations = declarationMap(rules, selector);
+      expect(declarations.get('white-space')).toBe('normal');
+      expect(declarations.get('overflow-wrap')).toBe('anywhere');
+      expect(specificity(selector)).toEqual([0, 2, 1]);
+      expect(
+        outranks(
+          specificity(selector),
+          specificity('.game-2048-overlay-actions .button'),
+        ),
+      ).toBe(true);
+    }
+  });
 });
 
 describe('normal tier stays untouched', () => {
@@ -324,17 +640,25 @@ describe('font-size residue', () => {
 
   it('keeps the Zhen Sha clamp font sizes in their equivalent rem form', () => {
     const rules = parseRules(ZHEN_SHA_CSS);
-    expect(declarationMap(rules, '.zhen-sha-seal').get('font-size')).toBe(
-      'clamp(0.9375rem, 3.6vw, 1.1875rem)',
+    const seal = clampParts(
+      declarationMap(rules, '.zhen-sha-seal').get('font-size'),
+      '.zhen-sha-seal',
     );
-    expect(declarationMap(rules, '.zhen-sha-wordmark').get('font-size')).toBe(
-      'clamp(1.3125rem, 5.2vw, 1.75rem)',
+    const wordmark = clampParts(
+      declarationMap(rules, '.zhen-sha-wordmark').get('font-size'),
+      '.zhen-sha-wordmark',
     );
-    // At the normal 16px root the rem bounds equal the previous 15/19px and
-    // 21/28px bounds; the vw middle term is unchanged.
-    expect(15 / 16).toBe(0.9375);
-    expect(19 / 16).toBe(1.1875);
-    expect(21 / 16).toBe(1.3125);
-    expect(28 / 16).toBe(1.75);
+    expect(seal).toEqual({ min: '0.9375rem', middle: '3.6vw', max: '1.1875rem' });
+    expect(wordmark).toEqual({
+      min: '1.3125rem',
+      middle: '5.2vw',
+      max: '1.75rem',
+    });
+    // At the normal 16px root the rem bounds must equal the previous 15/19px
+    // and 21/28px bounds while the vw middle term stays unchanged.
+    expect(remPx(seal.min, '.zhen-sha-seal')).toBe(15);
+    expect(remPx(seal.max, '.zhen-sha-seal')).toBe(19);
+    expect(remPx(wordmark.min, '.zhen-sha-wordmark')).toBe(21);
+    expect(remPx(wordmark.max, '.zhen-sha-wordmark')).toBe(28);
   });
 });

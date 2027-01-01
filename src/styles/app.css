@@ -1835,7 +1835,11 @@ html[data-text-scale="xlarge"] .pwa-update__text {
   overflow-wrap: anywhere;
 }
 
-/* Shared atoms: buttons and kickers wrap inside the 320px shell. */
+/* Shared atoms: buttons and kickers wrap inside the 320px shell. The `.button`
+   rule intentionally applies across page and game containers, including
+   `.game-2048-overlay-actions .button`; its specificity (0,2,1) outranks that
+   desktop `white-space: nowrap` (0,2,0) so labels cannot overflow at the
+   large/xlarge tiers. `text-scale-shell.test.ts` pins this override contract. */
 html[data-text-scale="large"] .button,
 html[data-text-scale="xlarge"] .button {
   max-width: 100%;
