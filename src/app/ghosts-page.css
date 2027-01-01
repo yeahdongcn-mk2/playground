@@ -334,3 +334,126 @@ html[data-motion="reduce"] .ghosts-page *::after {
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* ---------- large / xlarge text-scale adaptation (#2398) ---------- */
+
+/*
+ * `html[data-text-scale="large" | "xlarge"]` raises the root to 20 / 24px, so
+ * every rem-sized heading, date, duration and confirmation title on the ghost
+ * wall grows while the shell width stays fixed. Every rule below is scoped to
+ * those two tiers: normal keeps the existing 16px layout, copy and visuals.
+ * Long dates, durations and titles wrap anywhere, the result chip and replay
+ * hint stop forcing single lines, the row / confirmation / action groups
+ * reflow on narrow screens, and every action keeps a >=44px touch target.
+ */
+
+html[data-text-scale="large"] .ghosts-page,
+html[data-text-scale="xlarge"] .ghosts-page {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .ghosts-page h1,
+html[data-text-scale="xlarge"] .ghosts-page h1,
+html[data-text-scale="large"] .ghosts-page__intro,
+html[data-text-scale="xlarge"] .ghosts-page__intro,
+html[data-text-scale="large"] .ghosts-page__time,
+html[data-text-scale="xlarge"] .ghosts-page__time,
+html[data-text-scale="large"] .ghosts-page__duration,
+html[data-text-scale="xlarge"] .ghosts-page__duration,
+html[data-text-scale="large"] .ghosts-page__unavailable,
+html[data-text-scale="xlarge"] .ghosts-page__unavailable,
+html[data-text-scale="large"] .ghosts-page__empty-title,
+html[data-text-scale="xlarge"] .ghosts-page__empty-title,
+html[data-text-scale="large"] .ghosts-page__empty-text,
+html[data-text-scale="xlarge"] .ghosts-page__empty-text,
+html[data-text-scale="large"] .ghosts-page__confirm-title,
+html[data-text-scale="xlarge"] .ghosts-page__confirm-title,
+html[data-text-scale="large"] .ghosts-page__confirm-text,
+html[data-text-scale="xlarge"] .ghosts-page__confirm-text,
+html[data-text-scale="large"] .ghosts-page__status,
+html[data-text-scale="xlarge"] .ghosts-page__status {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .ghosts-page__entry,
+html[data-text-scale="xlarge"] .ghosts-page__entry {
+  align-items: start;
+  min-width: 0;
+  min-height: 44px;
+}
+
+html[data-text-scale="large"] .ghosts-page__meta,
+html[data-text-scale="xlarge"] .ghosts-page__meta {
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .ghosts-page__result,
+html[data-text-scale="xlarge"] .ghosts-page__result,
+html[data-text-scale="large"] .ghosts-page__open,
+html[data-text-scale="xlarge"] .ghosts-page__open {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .ghosts-page__empty,
+html[data-text-scale="xlarge"] .ghosts-page__empty,
+html[data-text-scale="large"] .ghosts-page__confirm,
+html[data-text-scale="xlarge"] .ghosts-page__confirm {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .ghosts-page__empty-actions .button,
+html[data-text-scale="xlarge"] .ghosts-page__empty-actions .button,
+html[data-text-scale="large"] .ghosts-page__actions .button,
+html[data-text-scale="xlarge"] .ghosts-page__actions .button,
+html[data-text-scale="large"] .ghosts-page__confirm-actions .button,
+html[data-text-scale="xlarge"] .ghosts-page__confirm-actions .button {
+  flex: 0 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  html[data-text-scale="large"] .ghosts-page__entry,
+  html[data-text-scale="xlarge"] .ghosts-page__entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-text-scale="large"] .ghosts-page__open,
+  html[data-text-scale="xlarge"] .ghosts-page__open,
+  html[data-text-scale="large"] .ghosts-page__unavailable,
+  html[data-text-scale="xlarge"] .ghosts-page__unavailable {
+    justify-self: start;
+  }
+
+  html[data-text-scale="large"] .ghosts-page__empty-actions,
+  html[data-text-scale="xlarge"] .ghosts-page__empty-actions,
+  html[data-text-scale="large"] .ghosts-page__actions,
+  html[data-text-scale="xlarge"] .ghosts-page__actions,
+  html[data-text-scale="large"] .ghosts-page__confirm-actions,
+  html[data-text-scale="xlarge"] .ghosts-page__confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  html[data-text-scale="large"] .ghosts-page__empty-actions .button,
+  html[data-text-scale="xlarge"] .ghosts-page__empty-actions .button,
+  html[data-text-scale="large"] .ghosts-page__actions .button,
+  html[data-text-scale="xlarge"] .ghosts-page__actions .button,
+  html[data-text-scale="large"] .ghosts-page__confirm-actions .button,
+  html[data-text-scale="xlarge"] .ghosts-page__confirm-actions .button {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
