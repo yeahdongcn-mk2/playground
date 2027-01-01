@@ -1,0 +1,3219 @@
+{
+  "script": "evidence/plan-2398/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2398",
+  "subtask": "t1",
+  "title": "Shell, lobby, report and route-state large text adaptation Before / After evidence for #2398/t1",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2398/capture.mjs",
+  "baselineCommit": "944fe30e97a5d6d6ab53b0cc0382844b68326fa5",
+  "baselineShort": "944fe30e",
+  "afterProductCommit": "42a8f4069967773d081cf033e9608bdcc17ddca7",
+  "afterProductShort": "42a8f406",
+  "provenance": {
+    "before": {
+      "commit": "944fe30e97a5d6d6ab53b0cc0382844b68326fa5",
+      "short": "944fe30e",
+      "root": ".plan/plan-2398-before",
+      "productTreeSha256": "43a43289c0d53a745a95a52728bd7f0a9b88ce581011607ae8d8397951d0f810",
+      "fileCount": 205
+    },
+    "after": {
+      "commit": "42a8f4069967773d081cf033e9608bdcc17ddca7",
+      "short": "42a8f406",
+      "root": ".plan/plan-2398-after",
+      "productTreeSha256": "25e89349ac87bdf39db0a0a3ead128e4074689192620e06dad6ab232c43445f6",
+      "fileCount": 205
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenes": [
+    {
+      "id": "hub",
+      "route": "#/",
+      "label": "大厅（含页头、hero、六张游戏卡、本机幽灵与关于入口）"
+    },
+    {
+      "id": "report",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "label": "战报深链有效态（卡片、结果、动作与元信息）"
+    },
+    {
+      "id": "report-error",
+      "route": "#/report/snake/AAAA",
+      "label": "战报深链不可用态"
+    },
+    {
+      "id": "route-error",
+      "route": "#/not-a-real-route",
+      "label": "未知路由错误态"
+    },
+    {
+      "id": "route-loading",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "label": "路由加载占位态（战报懒加载 chunk 被暂挂）"
+    },
+    {
+      "id": "zhen-sha",
+      "route": "#/games/zhen-sha?debug=1",
+      "label": "镇煞页面（rem clamp 字标与页头）"
+    }
+  ],
+  "viewports": [
+    {
+      "id": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "id": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-hub-large-1440x1000.png",
+      "phase": "before",
+      "scene": "hub",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 427109,
+      "sha256": "8a249b9562b6481fca8731b08e7bcebfcc64391c2bd42fa5ad9c01b308803a49",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-hub-xlarge-1440x1000.png",
+      "phase": "before",
+      "scene": "hub",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 499769,
+      "sha256": "4ce740f22ae21d14dbef9b49c21b2a1bd62f9ae9d022a0b2aa6c4fa8baa515bc",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-hub-large-320x640.png",
+      "phase": "before",
+      "scene": "hub",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 129567,
+      "sha256": "cdd25e6686c74e46ccd52f88fb0093cd3c0a4b9483cf4a80aafdf3cb79202447",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-hub-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "hub",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 123524,
+      "sha256": "e2cd6289d40d4862bba39730c245544c93170d12b6717c38d8937226a65f03aa",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-report-large-320x640.png",
+      "phase": "before",
+      "scene": "report",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 战报 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "card": true,
+          "title": "贪食蛇",
+          "result": "结果：胜利",
+          "actionButtons": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 82329,
+      "sha256": "be770a27b18b5f13124d897279fb014add0ad8ffa544700d75c6c2dddf8fd063",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"card\":true,\"title\":\"贪食蛇\",\"result\":\"结果：胜利\",\"actionButtons\":2}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-report-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "report",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 战报 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "card": true,
+          "title": "贪食蛇",
+          "result": "结果：胜利",
+          "actionButtons": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 87919,
+      "sha256": "2318ec0bcbb1c655951900f821340c4875e1a70ae51250db0bf3aeefe3dc3e1c",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"card\":true,\"title\":\"贪食蛇\",\"result\":\"结果：胜利\",\"actionButtons\":2}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-report-error-large-320x640.png",
+      "phase": "before",
+      "scene": "report-error",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/report/snake/AAAA",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "战报链接不可用 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "errorPage": true,
+          "title": "战报链接不可用",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 169529,
+      "sha256": "35a338aaf5ad76951c91df3736243fd153108a6d6f03bd65ae7f08468f636b5a",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"errorPage\":true,\"title\":\"战报链接不可用\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-report-error-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "report-error",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/report/snake/AAAA",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "战报链接不可用 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "errorPage": true,
+          "title": "战报链接不可用",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 187022,
+      "sha256": "a0994419ea32f80efa8c26969067b450de675a322edf640fa79101d7fc291e20",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"errorPage\":true,\"title\":\"战报链接不可用\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-route-error-large-320x640.png",
+      "phase": "before",
+      "scene": "route-error",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/not-a-real-route",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "routeError": true,
+          "title": "没有找到这个页面",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 162362,
+      "sha256": "f7ba77e0e1c36960543952de7f329efc9c437c35d6aabebf771359cbd6d9194f",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"routeError\":true,\"title\":\"没有找到这个页面\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-route-error-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "route-error",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/not-a-real-route",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "routeError": true,
+          "title": "没有找到这个页面",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 164454,
+      "sha256": "097453fe7fa0304e06464919185ec69459daf6a5c3deb03e4151c1559ddea914",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"routeError\":true,\"title\":\"没有找到这个页面\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-route-loading-large-320x640.png",
+      "phase": "before",
+      "scene": "route-loading",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view view--report",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "loading": true,
+          "title": "正在加载战报…"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 134403,
+      "sha256": "454ef1e79c73f9c7ca371d83919ad44e17527ca73166c19c3e06b5e57ce58200",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"loading\":true,\"title\":\"正在加载战报…\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-route-loading-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "route-loading",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view view--report",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "loading": true,
+          "title": "正在加载战报…"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 135834,
+      "sha256": "d42c128f6c7daf2f251d2f1e1a75eeb700f2769f1c5fb95b1abdd95e5565c0b8",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"loading\":true,\"title\":\"正在加载战报…\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-zhen-sha-large-1440x1000.png",
+      "phase": "before",
+      "scene": "zhen-sha",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "game": true,
+          "wordmark": "28px"
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 639331,
+      "sha256": "92b4c260eea7008262a401bc5b58b20599c5308f2be5014501d8642998114e5f",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"wordmark\":\"28px\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-zhen-sha-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "zhen-sha",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "expectedBodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "game": true,
+          "wordmark": "21px"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 159082,
+      "sha256": "e43829b8f61b186c604def47557b867613cf936d0e1296fffa96bcbbf36023a5",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size stays at the 16px baseline",
+          "pass": true,
+          "detail": "expected 16px, observed 16px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"wordmark\":\"21px\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-large-1440x1000.png",
+      "phase": "after",
+      "scene": "hub",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 417100,
+      "sha256": "761b56138227a9b8c06c53a7b7a128b815f39b8238daa7493c58430a7446ba79",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=1440 clientWidth=1440"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-xlarge-1440x1000.png",
+      "phase": "after",
+      "scene": "hub",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 516605,
+      "sha256": "e14a9fb8d9ef00da62f905584eb73ed63e08fcea023fdd5628f6c509d737325b",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=1440 clientWidth=1440"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-large-320x640.png",
+      "phase": "after",
+      "scene": "hub",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 115073,
+      "sha256": "116e4d704b27762b3c170f0c9a81fa13a4e447fa2cd442d10b2786cae38390b5",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-hub-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "hub",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "ghost": true,
+          "heroTitle": "街机厅开场，今天这一局。",
+          "cardCount": 7,
+          "aboutEntry": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 117198,
+      "sha256": "2eb654ea69c438200ae6d0f81fc1b2102361251229ad5247db8ad4e20f964c1c",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"ghost\":true,\"heroTitle\":\"街机厅开场，今天这一局。\",\"cardCount\":7,\"aboutEntry\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-report-large-320x640.png",
+      "phase": "after",
+      "scene": "report",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 战报 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "card": true,
+          "title": "贪食蛇",
+          "result": "结果：胜利",
+          "actionButtons": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 78106,
+      "sha256": "3eb5b5009c818eb8a075875d8b29f4937e588f8cc28cd4cb39dc03c5de7fbe0d",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"card\":true,\"title\":\"贪食蛇\",\"result\":\"结果：胜利\",\"actionButtons\":2}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-report-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "report",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 战报 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "card": true,
+          "title": "贪食蛇",
+          "result": "结果：胜利",
+          "actionButtons": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 86475,
+      "sha256": "80ba9802d151f06aa8f55ca0ac7650dacd081f5e83783c8bf987a9cd57d52840",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"card\":true,\"title\":\"贪食蛇\",\"result\":\"结果：胜利\",\"actionButtons\":2}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-report-error-large-320x640.png",
+      "phase": "after",
+      "scene": "report-error",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/report/snake/AAAA",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "战报链接不可用 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "errorPage": true,
+          "title": "战报链接不可用",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 161321,
+      "sha256": "42dc87fded451433614aaf1f2709089f9824703d1def200f6cf4395ca80a5e39",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"errorPage\":true,\"title\":\"战报链接不可用\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-report-error-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "report-error",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/report/snake/AAAA",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "战报链接不可用 · Playground Arcade",
+        "viewClass": "view view--report",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "errorPage": true,
+          "title": "战报链接不可用",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 174261,
+      "sha256": "ad9eebdcd5da63cdfbd19a47b2e1fb1eea7f2fa1cd503b0710352d5f45c1c1db",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"errorPage\":true,\"title\":\"战报链接不可用\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-route-error-large-320x640.png",
+      "phase": "after",
+      "scene": "route-error",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/not-a-real-route",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "routeError": true,
+          "title": "没有找到这个页面",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 163726,
+      "sha256": "b8d62182ae7eafc306cb5b7c7b2dced3eebc006fab1ead061b39e38698b3a4ce",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"routeError\":true,\"title\":\"没有找到这个页面\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-route-error-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "route-error",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/not-a-real-route",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "routeError": true,
+          "title": "没有找到这个页面",
+          "actionButtons": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 145611,
+      "sha256": "abe9c2e8cdab94c0eb14a876154b5852c7b54dd594c6403ea8152ba8c42a53f1",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"routeError\":true,\"title\":\"没有找到这个页面\",\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-route-loading-large-320x640.png",
+      "phase": "after",
+      "scene": "route-loading",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view view--report",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "loading": true,
+          "title": "正在加载战报…"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 116066,
+      "sha256": "dc15202e1c9c0d6554f300ef82d7ce1f1919304bcf04e212a045ea87a8a8cc09",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"loading\":true,\"title\":\"正在加载战报…\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-route-loading-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "route-loading",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "viewClass": "view view--report",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "loading": true,
+          "title": "正在加载战报…"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 121099,
+      "sha256": "1ff656d9737ccfd0985eebadf2cd9b37c88919fcf4a8f0a0e70e064c8407c5ae",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"loading\":true,\"title\":\"正在加载战报…\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "document has no horizontal overflow after the adaptation",
+          "pass": true,
+          "detail": "scrollWidth=320 clientWidth=320"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-zhen-sha-large-1440x1000.png",
+      "phase": "after",
+      "scene": "zhen-sha",
+      "stateId": "large",
+      "tier": "large",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "20px",
+        "expectedBodyFontSize": "20px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "large",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "game": true,
+          "wordmark": "35px"
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 639490,
+      "sha256": "1aeac9aa8e46a2aa44b1fe165fa437b10d38f943441359f3470fd7fb4e4f3aab",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"wordmark\":\"35px\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-zhen-sha-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "zhen-sha",
+      "stateId": "xlarge",
+      "tier": "xlarge",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "viewClass": "view view--game",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "expectedBodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "storage": {
+          "textScale": "xlarge",
+          "ghostHistory": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1798453800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}"
+        },
+        "sceneState": {
+          "game": true,
+          "wordmark": "31.5px"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 138603,
+      "sha256": "5746d7f0f54dd6f3d2281588913bddbda2f7c9100765167b8a16b9c9650685cd",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "body font size scales with the root",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"wordmark\":\"31.5px\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "scenario": "hub",
+      "tier": "large",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-hub-large-1440x1000.png",
+      "afterFile": "after-hub-large-1440x1000.png",
+      "beforeSha256": "8a249b9562b6481fca8731b08e7bcebfcc64391c2bd42fa5ad9c01b308803a49",
+      "afterSha256": "761b56138227a9b8c06c53a7b7a128b815f39b8238daa7493c58430a7446ba79",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "hub",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-hub-xlarge-1440x1000.png",
+      "afterFile": "after-hub-xlarge-1440x1000.png",
+      "beforeSha256": "4ce740f22ae21d14dbef9b49c21b2a1bd62f9ae9d022a0b2aa6c4fa8baa515bc",
+      "afterSha256": "e14a9fb8d9ef00da62f905584eb73ed63e08fcea023fdd5628f6c509d737325b",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "hub",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-hub-large-320x640.png",
+      "afterFile": "after-hub-large-320x640.png",
+      "beforeSha256": "cdd25e6686c74e46ccd52f88fb0093cd3c0a4b9483cf4a80aafdf3cb79202447",
+      "afterSha256": "116e4d704b27762b3c170f0c9a81fa13a4e447fa2cd442d10b2786cae38390b5",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "hub",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-hub-xlarge-320x640.png",
+      "afterFile": "after-hub-xlarge-320x640.png",
+      "beforeSha256": "e2cd6289d40d4862bba39730c245544c93170d12b6717c38d8937226a65f03aa",
+      "afterSha256": "2eb654ea69c438200ae6d0f81fc1b2102361251229ad5247db8ad4e20f964c1c",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "report",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-report-large-320x640.png",
+      "afterFile": "after-report-large-320x640.png",
+      "beforeSha256": "be770a27b18b5f13124d897279fb014add0ad8ffa544700d75c6c2dddf8fd063",
+      "afterSha256": "3eb5b5009c818eb8a075875d8b29f4937e588f8cc28cd4cb39dc03c5de7fbe0d",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "report",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-report-xlarge-320x640.png",
+      "afterFile": "after-report-xlarge-320x640.png",
+      "beforeSha256": "2318ec0bcbb1c655951900f821340c4875e1a70ae51250db0bf3aeefe3dc3e1c",
+      "afterSha256": "80ba9802d151f06aa8f55ca0ac7650dacd081f5e83783c8bf987a9cd57d52840",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "report-error",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-report-error-large-320x640.png",
+      "afterFile": "after-report-error-large-320x640.png",
+      "beforeSha256": "35a338aaf5ad76951c91df3736243fd153108a6d6f03bd65ae7f08468f636b5a",
+      "afterSha256": "42dc87fded451433614aaf1f2709089f9824703d1def200f6cf4395ca80a5e39",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "report-error",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-report-error-xlarge-320x640.png",
+      "afterFile": "after-report-error-xlarge-320x640.png",
+      "beforeSha256": "a0994419ea32f80efa8c26969067b450de675a322edf640fa79101d7fc291e20",
+      "afterSha256": "ad9eebdcd5da63cdfbd19a47b2e1fb1eea7f2fa1cd503b0710352d5f45c1c1db",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "route-error",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-route-error-large-320x640.png",
+      "afterFile": "after-route-error-large-320x640.png",
+      "beforeSha256": "f7ba77e0e1c36960543952de7f329efc9c437c35d6aabebf771359cbd6d9194f",
+      "afterSha256": "b8d62182ae7eafc306cb5b7c7b2dced3eebc006fab1ead061b39e38698b3a4ce",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "route-error",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-route-error-xlarge-320x640.png",
+      "afterFile": "after-route-error-xlarge-320x640.png",
+      "beforeSha256": "097453fe7fa0304e06464919185ec69459daf6a5c3deb03e4151c1559ddea914",
+      "afterSha256": "abe9c2e8cdab94c0eb14a876154b5852c7b54dd594c6403ea8152ba8c42a53f1",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "route-loading",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-route-loading-large-320x640.png",
+      "afterFile": "after-route-loading-large-320x640.png",
+      "beforeSha256": "454ef1e79c73f9c7ca371d83919ad44e17527ca73166c19c3e06b5e57ce58200",
+      "afterSha256": "dc15202e1c9c0d6554f300ef82d7ce1f1919304bcf04e212a045ea87a8a8cc09",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "route-loading",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-route-loading-xlarge-320x640.png",
+      "afterFile": "after-route-loading-xlarge-320x640.png",
+      "beforeSha256": "d42c128f6c7daf2f251d2f1e1a75eeb700f2769f1c5fb95b1abdd95e5565c0b8",
+      "afterSha256": "1ff656d9737ccfd0985eebadf2cd9b37c88919fcf4a8f0a0e70e064c8407c5ae",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "zhen-sha",
+      "tier": "large",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-zhen-sha-large-1440x1000.png",
+      "afterFile": "after-zhen-sha-large-1440x1000.png",
+      "beforeSha256": "92b4c260eea7008262a401bc5b58b20599c5308f2be5014501d8642998114e5f",
+      "afterSha256": "1aeac9aa8e46a2aa44b1fe165fa437b10d38f943441359f3470fd7fb4e4f3aab",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "zhen-sha",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-zhen-sha-xlarge-320x640.png",
+      "afterFile": "after-zhen-sha-xlarge-320x640.png",
+      "beforeSha256": "e43829b8f61b186c604def47557b867613cf936d0e1296fffa96bcbbf36023a5",
+      "afterSha256": "5746d7f0f54dd6f3d2281588913bddbda2f7c9100765167b8a16b9c9650685cd",
+      "bytesDiffer": true
+    }
+  ],
+  "assertions": [
+    {
+      "name": "all 28 screenshots pass their per-shot DOM, layout and state assertions",
+      "pass": true,
+      "detail": "28 shots across 2 phases x 14 scene/tier/viewport combinations"
+    },
+    {
+      "name": "every Before / After pair has different screenshot bytes",
+      "pass": true,
+      "detail": "hub@large/1440x1000: bytes differ, hub@xlarge/1440x1000: bytes differ, hub@large/320x640: bytes differ, hub@xlarge/320x640: bytes differ, report@large/320x640: bytes differ, report@xlarge/320x640: bytes differ, report-error@large/320x640: bytes differ, report-error@xlarge/320x640: bytes differ, route-error@large/320x640: bytes differ, route-error@xlarge/320x640: bytes differ, route-loading@large/320x640: bytes differ, route-loading@xlarge/320x640: bytes differ, zhen-sha@large/1440x1000: bytes differ, zhen-sha@xlarge/320x640: bytes differ"
+    }
+  ]
+}

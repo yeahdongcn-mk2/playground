@@ -1068,7 +1068,8 @@ describe('settings page boundaries', () => {
         ),
       );
     }
-    expect(APP_CSS).toMatch(/body\s*\{[^}]*font-size:\s*16px;/s);
+    expect(APP_CSS).toMatch(/body\s*\{[^}]*font-size:\s*1rem;/s);
+    expect(APP_CSS).not.toMatch(/body\s*\{[^}]*font-size:\s*16px;/s);
   });
 
   it('declares the 44px touch targets, narrow layout and root-motion-aware CSS contract', () => {
