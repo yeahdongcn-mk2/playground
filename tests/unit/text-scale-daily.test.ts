@@ -85,25 +85,67 @@ function selectorsOf(rule: CssRule): string[] {
   return rule.selector.split(',').map((part) => part.trim().replace(/\s+/g, ' '));
 }
 
-function selectorMatches(actual: string, expected: string): boolean {
-  return actual === expected || actual.endsWith(` ${expected}`);
+const TIERS = ['large', 'xlarge'] as const;
+type Tier = (typeof TIERS)[number];
+
+/**
+ * Match one scoped selector for a specific text scale tier. The selector must
+ * carry that tier's `html[data-text-scale="..."]` prefix and its remaining
+ * target must equal (or end with) the expected target, so a selector that
+ * exists for only one tier cannot satisfy the other tier's assertion.
+ */
+function selectorMatches(
+  actual: string,
+  expected: string,
+  tier: Tier,
+): boolean {
+  const prefix = `html[data-text-scale="${tier}"]`;
+  if (!actual.startsWith(prefix)) {
+    return false;
+  }
+  const target = actual.slice(prefix.length).trim();
+  return target === expected || target.endsWith(` ${expected}`);
 }
 
-/** Declarations of every scoped rule whose selector list includes one target. */
+function rulesForTarget(
+  rules: readonly CssRule[],
+  selector: string,
+  tier: Tier,
+  mediaIncludes?: string,
+): CssRule[] {
+  return rules.filter(
+    (rule) =>
+      (mediaIncludes === undefined ||
+        (rule.media ?? '').includes(mediaIncludes)) &&
+      selectorsOf(rule).some((actual) =>
+        selectorMatches(actual, selector, tier),
+      ),
+  );
+}
+
+/** Declarations of every scoped rule for the target in every text-scale tier. */
+function declarationsForTier(
+  rules: readonly CssRule[],
+  selector: string,
+  tier: Tier,
+  mediaIncludes?: string,
+): string {
+  const matched = rulesForTarget(rules, selector, tier, mediaIncludes);
+  expect(
+    matched.length,
+    `${selector} needs a ${tier} scoped selector${mediaIncludes === undefined ? '' : ` under ${mediaIncludes}`}`,
+  ).toBeGreaterThan(0);
+  return matched.map((rule) => rule.declarations).join('\n');
+}
+
 function declarationsFor(
   rules: readonly CssRule[],
   selector: string,
   mediaIncludes?: string,
 ): string {
-  return rules
-    .filter(
-      (rule) =>
-        (mediaIncludes === undefined ||
-          (rule.media ?? '').includes(mediaIncludes)) &&
-        selectorsOf(rule).some((actual) => selectorMatches(actual, selector)),
-    )
-    .map((rule) => rule.declarations)
-    .join('\n');
+  return TIERS.map((tier) =>
+    declarationsForTier(rules, selector, tier, mediaIncludes),
+  ).join('\n');
 }
 
 function declarationValue(
@@ -112,29 +154,31 @@ function declarationValue(
   property: string,
   mediaIncludes?: string,
 ): string[] {
-  const values: string[] = [];
-  for (const rule of rules) {
-    if (
-      mediaIncludes !== undefined &&
-      !(rule.media ?? '').includes(mediaIncludes)
-    ) {
-      continue;
-    }
-    if (!selectorsOf(rule).some((actual) => selectorMatches(actual, selector))) {
-      continue;
-    }
-    for (const part of rule.declarations.split(';')) {
-      const separator = part.indexOf(':');
-      if (separator === -1) {
-        continue;
-      }
-      const propertyName = part.slice(0, separator).trim().toLowerCase();
-      if (propertyName === property.toLowerCase()) {
-        values.push(part.slice(separator + 1).trim().replace(/\s+/g, ' '));
+  return TIERS.flatMap((tier) => {
+    const matched = rulesForTarget(rules, selector, tier, mediaIncludes);
+    expect(
+      matched.length,
+      `${selector} needs a ${tier} scoped selector${mediaIncludes === undefined ? '' : ` under ${mediaIncludes}`}`,
+    ).toBeGreaterThan(0);
+    const values: string[] = [];
+    for (const rule of matched) {
+      for (const part of rule.declarations.split(';')) {
+        const separator = part.indexOf(':');
+        if (separator === -1) {
+          continue;
+        }
+        const propertyName = part.slice(0, separator).trim().toLowerCase();
+        if (propertyName === property.toLowerCase()) {
+          values.push(part.slice(separator + 1).trim().replace(/\s+/g, ' '));
+        }
       }
     }
-  }
-  return values;
+    expect(
+      values.length,
+      `${selector} needs a ${tier} ${property} declaration${mediaIncludes === undefined ? '' : ` under ${mediaIncludes}`}`,
+    ).toBeGreaterThan(0);
+    return values;
+  });
 }
 
 function pxValue(value: string): number | null {
@@ -146,13 +190,21 @@ function expectWrapContract(
   rules: readonly CssRule[],
   selector: string,
 ): void {
-  const declarations = declarationsFor(rules, selector);
-  expect(declarations, `${selector} should allow long text to wrap`)
-    .toContain('overflow-wrap: anywhere');
-  expect(declarations, `${selector} should allow its grid/flex child to shrink`)
-    .toContain('min-width: 0');
-  expect(declarations, `${selector} should stay inside its container`)
-    .toContain('max-width: 100%');
+  for (const tier of TIERS) {
+    const declarations = declarationsForTier(rules, selector, tier);
+    expect(
+      declarations,
+      `${selector} should allow long text to wrap in ${tier}`,
+    ).toContain('overflow-wrap: anywhere');
+    expect(
+      declarations,
+      `${selector} should allow its grid/flex child to shrink in ${tier}`,
+    ).toContain('min-width: 0');
+    expect(
+      declarations,
+      `${selector} should stay inside its container in ${tier}`,
+    ).toContain('max-width: 100%');
+  }
 }
 
 describe('daily page large/xlarge text-scale adaptation', () => {
@@ -301,40 +353,59 @@ describe('daily page large/xlarge text-scale adaptation', () => {
   it('keeps the primary CTA 48px high despite the 44px action-group floor', () => {
     // The scoped action-group rule gives every `.daily-page__actions .button`
     // a 44px floor. The primary CTA must keep its larger 48px target after
-    // that rule, so its scoped selector needs at least the same specificity
-    // (three classes plus the html[data-text-scale] attribute) and appear
-    // later in the sheet.
+    // that rule, so its scoped selector `.daily-page__actions .daily-page__cta`
+    // ties that specificity (two classes plus the html[data-text-scale]
+    // attribute) and appears later in the sheet.
     const buttonRuleIndex = rules.findIndex((rule) =>
-      selectorsOf(rule).some((selector) =>
-        selector.endsWith(' .daily-page__actions .button'),
+      TIERS.every((tier) =>
+        selectorsOf(rule).some((selector) =>
+          selectorMatches(selector, '.daily-page__actions .button', tier),
+        ),
       ),
     );
     expect(buttonRuleIndex).toBeGreaterThan(-1);
+    const ctaSelector = '.daily-page__actions .daily-page__cta';
     const ctaRuleIndexes = rules
       .map((rule, index) => ({ rule, index }))
-      .filter(
-        ({ rule }) =>
-          declarationValue([rule], '.daily-page__cta', 'min-height').some(
-            (value) => pxValue(value) === 48,
-          ) &&
-          selectorsOf(rule).some(
-            (selector) =>
-              selector.endsWith(' .daily-page__actions .daily-page__cta'),
-          ),
+      .filter(({ rule }) =>
+        TIERS.every(
+          (tier) =>
+            rulesForTarget([rule], ctaSelector, tier).length > 0 &&
+            rule.declarations
+              .split(';')
+              .map((part) => part.replace(/\s+/g, ' ').trim())
+              .includes('min-height: 48px'),
+        ),
       )
       .map(({ index }) => index);
     expect(ctaRuleIndexes.length).toBeGreaterThan(0);
     expect(ctaRuleIndexes.some((index) => index > buttonRuleIndex)).toBe(true);
     for (const index of ctaRuleIndexes) {
       const rule = rules[index];
+      expect(rule).toBeDefined();
       if (rule === undefined) continue;
+      for (const tier of TIERS) {
+        expect(
+          selectorsOf(rule).some((selector) =>
+            selectorMatches(selector, ctaSelector, tier),
+          ),
+          `${rule.selector} needs the ${tier} primary CTA selector`,
+        ).toBe(true);
+      }
       for (const selector of selectorsOf(rule)) {
-        if (!selector.endsWith(' .daily-page__cta')) continue;
-        const classCount = (selector.match(/\.[a-z][a-z0-9_-]*/g) ?? []).length;
+        expect(
+          selector,
+          'the scoped CTA rule must target the exact two-class hook',
+        ).toMatch(
+          /^html\[data-text-scale="(?:large|xlarge)"\] \.daily-page__actions \.daily-page__cta$/,
+        );
+        const target = selector.slice(selector.indexOf(']') + 1).trim();
+        expect(target).toBe(ctaSelector);
+        const classCount = (target.match(/\.[a-z][a-z0-9_-]*/g) ?? []).length;
         expect(
           classCount,
-          `${selector} must outrank or tie the action-group button rule after it`,
-        ).toBeGreaterThanOrEqual(2);
+          `${selector} must tie the two-class action-group specificity`,
+        ).toBe(2);
       }
     }
   });
