@@ -284,6 +284,11 @@ const LARGE_TEXT_RULES: readonly RuleExpectation[] = [
   },
   {
     file: 'minesweeper',
+    selector: '.minesweeper-score dd',
+    declarations: { 'max-width': '100%' },
+  },
+  {
+    file: 'minesweeper',
     selector: '.minesweeper-overlay:not([hidden])',
     declarations: {
       position: 'fixed',
@@ -383,6 +388,11 @@ const LARGE_TEXT_RULES: readonly RuleExpectation[] = [
   {
     file: 'room',
     selector: '.online-room__card h2',
+    declarations: { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
+  },
+  {
+    file: 'room',
+    selector: '.online-room__card h3',
     declarations: { 'max-width': '100%', 'overflow-wrap': 'anywhere' },
   },
   {
@@ -491,6 +501,15 @@ const LARGE_TEXT_RULES: readonly RuleExpectation[] = [
   },
   {
     file: 'room',
+    selector: '.online-room__player-tags',
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    file: 'room',
     selector: '.online-room__tag',
     declarations: {
       'min-width': '0',
@@ -542,6 +561,33 @@ const LARGE_TEXT_RULES: readonly RuleExpectation[] = [
   {
     file: 'room',
     selector: '.online-room__stat',
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    file: 'room',
+    selector: '.online-room__stats div',
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    file: 'room',
+    selector: '.online-room__stat span',
+    declarations: {
+      'min-width': '0',
+      'max-width': '100%',
+      'overflow-wrap': 'anywhere',
+    },
+  },
+  {
+    file: 'room',
+    selector: '.online-room__stat strong',
     declarations: {
       'min-width': '0',
       'max-width': '100%',
@@ -698,6 +744,37 @@ describe('Minesweeper large-text CSS contract', () => {
       }
     });
   }
+
+  it('asserts every scoped large-text rule in the contract table', () => {
+    const asserted = new Set<string>();
+    for (const expectation of LARGE_TEXT_RULES) {
+      asserted.add(normalizeSelector(expectation.selector));
+    }
+    for (const [, selector] of KEY_CONTROLS) {
+      asserted.add(normalizeSelector(selector));
+    }
+    for (const key of ['minesweeper', 'room', 'board'] as const) {
+      const unasserted = new Set<string>();
+      for (const rule of RULES[key]) {
+        for (const selector of rule.selectors) {
+          const match = /^html\[data-text-scale="(?:large|xlarge)"\]\s+(.+)$/.exec(
+            selector,
+          );
+          if (match === null) {
+            continue;
+          }
+          const base = normalizeSelector(match[1] ?? '');
+          if (!asserted.has(base)) {
+            unasserted.add(base);
+          }
+        }
+      }
+      expect(
+        [...unasserted].sort(),
+        `${STYLESHEETS[key]} has scoped selectors missing from LARGE_TEXT_RULES / KEY_CONTROLS`,
+      ).toEqual([]);
+    }
+  });
 
   it('scopes every Minesweeper large-text selector to large/xlarge with both tiers in sync', () => {
     for (const key of ['minesweeper', 'room', 'board'] as const) {
