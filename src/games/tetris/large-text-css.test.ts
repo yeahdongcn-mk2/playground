@@ -126,6 +126,8 @@ describe('Tetris large-text CSS contract', () => {
         expect(phone.get('overflow-x'), status).toBe('hidden');
         expect(phone.get('overflow-y'), status).toBe('auto');
         expect(phone.get('overscroll-behavior'), status).toBe('contain');
+        expect(phone.get('min-width'), status).toBe('0');
+        expect(phone.get('max-width'), status).toBe('100%');
       }
 
       const desktop = effectiveDeclarations(
@@ -137,6 +139,8 @@ describe('Tetris large-text CSS contract', () => {
       expect(desktop.get('display')).toBe('flex');
       expect(desktop.get('overflow-y')).toBe('auto');
       expect(desktop.get('overflow-x')).toBe('hidden');
+      expect(desktop.get('min-width')).toBe('0');
+      expect(desktop.get('max-width')).toBe('100%');
 
       const hidden = chain(scale, [
         stage,
@@ -189,6 +193,7 @@ describe('Tetris large-text CSS contract', () => {
         expect(body.get('white-space')).toBe('normal');
         expect(body.get('overflow-wrap')).toBe('anywhere');
         expect(body.get('min-width')).toBe('0');
+        expect(body.get('max-width')).toBe('100%');
 
         const score = effectiveDeclarations(
           RULES,
@@ -202,6 +207,8 @@ describe('Tetris large-text CSS contract', () => {
         );
         expect(score.get('white-space')).toBe('normal');
         expect(score.get('overflow-wrap')).toBe('anywhere');
+        expect(score.get('min-width')).toBe('0');
+        expect(score.get('max-width')).toBe('100%');
 
         const heading = effectiveDeclarations(
           RULES,
@@ -209,6 +216,8 @@ describe('Tetris large-text CSS contract', () => {
           context,
         );
         expect(heading.get('overflow-wrap')).toBe('anywhere');
+        expect(heading.get('min-width')).toBe('0');
+        expect(heading.get('max-width')).toBe('100%');
       }
     },
   );
@@ -230,6 +239,30 @@ describe('Tetris large-text CSS contract', () => {
           declaration(RULES, actions, DESKTOP_1440, 'grid-template-columns'),
           status,
         ).toBe('minmax(0, 1fr)');
+        const geometry = effectiveDeclarations(RULES, actions, PHONE_320);
+        expect(geometry.get('min-width'), status).toBe('0');
+        expect(geometry.get('max-width'), status).toBe('100%');
+        expect(geometry.get('justify-items'), status).toBe('stretch');
+        expect(geometry.get('align-items'), status).toBe('stretch');
+        expect(geometry.get('overflow-wrap'), status).toBe('anywhere');
+      }
+
+      for (const settlement of [
+        'report-save-action',
+        'challenge-settlement',
+        'achievement-settlement',
+      ] as const) {
+        const wrapper = effectiveDeclarations(
+          RULES,
+          chain(
+            scale,
+            [stage, overlay, overlayCard, overlayActions, ['div', [settlement]]],
+            'gameover',
+          ),
+          PHONE_320,
+        );
+        expect(wrapper.get('min-width'), settlement).toBe('0');
+        expect(wrapper.get('max-width'), settlement).toBe('100%');
       }
 
       const button = effectiveDeclarations(
@@ -266,6 +299,7 @@ describe('Tetris large-text CSS contract', () => {
         PHONE_320,
       );
       expect(discard.get('width')).toBe('100%');
+      expect(discard.get('max-width')).toBe('100%');
       expect(discard.get('height')).toBe('auto');
       expect(discard.get('white-space')).toBe('normal');
       expect(discard.get('overflow-wrap')).toBe('anywhere');
@@ -288,8 +322,13 @@ describe('Tetris large-text CSS contract', () => {
         ),
         PHONE_320,
       );
+      expect(reportButton.get('width')).toBe('100%');
+      expect(reportButton.get('max-width')).toBe('100%');
+      expect(reportButton.get('height')).toBe('auto');
       expect(reportButton.get('white-space')).toBe('normal');
       expect(reportButton.get('overflow-wrap')).toBe('anywhere');
+      expect(reportButton.get('line-height')).toBe('1.3');
+      expect(reportButton.get('text-align')).toBe('center');
       expect(pixelsAtLeast44(reportButton.get('min-width'))).toBeGreaterThanOrEqual(44);
       expect(pixelsAtLeast44(reportButton.get('min-height'))).toBeGreaterThanOrEqual(44);
 
@@ -313,9 +352,13 @@ describe('Tetris large-text CSS contract', () => {
         ),
         PHONE_320,
       );
+      expect(challengeButton.get('width')).toBe('100%');
+      expect(challengeButton.get('max-width')).toBe('100%');
       expect(challengeButton.get('white-space')).toBe('normal');
       expect(challengeButton.get('overflow-wrap')).toBe('anywhere');
       expect(challengeButton.get('height')).toBe('auto');
+      expect(challengeButton.get('line-height')).toBe('1.3');
+      expect(challengeButton.get('text-align')).toBe('center');
       expect(pixelsAtLeast44(challengeButton.get('min-width'))).toBeGreaterThanOrEqual(44);
       expect(pixelsAtLeast44(challengeButton.get('min-height'))).toBeGreaterThanOrEqual(44);
 
@@ -422,8 +465,10 @@ describe('Tetris large-text CSS contract', () => {
         PHONE_320,
       );
       expect(row.get('flex-wrap')).toBe('wrap');
+      expect(row.get('gap')).toBe('4px 8px');
       expect(row.get('overflow-wrap')).toBe('anywhere');
       expect(row.get('min-width')).toBe('0');
+      expect(row.get('max-width')).toBe('100%');
 
       const rowValue = effectiveDeclarations(
         RULES,
@@ -437,6 +482,8 @@ describe('Tetris large-text CSS contract', () => {
       );
       expect(rowValue.get('white-space')).toBe('normal');
       expect(rowValue.get('overflow-wrap')).toBe('anywhere');
+      expect(rowValue.get('min-width')).toBe('0');
+      expect(rowValue.get('max-width')).toBe('100%');
 
       const hints: ReadonlyArray<{
         readonly label: string;
@@ -469,6 +516,17 @@ describe('Tetris large-text CSS contract', () => {
         expect(hint.get('max-width'), label).toBe('100%');
       }
 
+      const difficultyCard = effectiveDeclarations(
+        RULES,
+        chain(scale, [
+          ['aside', ['tetris-panel']],
+          ['div', ['panel-card', 'tetris-difficulty']],
+        ]),
+        PHONE_320,
+      );
+      expect(difficultyCard.get('min-width')).toBe('0');
+      expect(difficultyCard.get('max-width')).toBe('100%');
+
       const difficulty = effectiveDeclarations(
         RULES,
         chain(scale, [
@@ -492,6 +550,7 @@ describe('Tetris large-text CSS contract', () => {
         PHONE_320,
       );
       expect(difficultyButton.get('height')).toBe('auto');
+      expect(difficultyButton.get('max-width')).toBe('100%');
       expect(difficultyButton.get('white-space')).toBe('normal');
       expect(difficultyButton.get('overflow-wrap')).toBe('anywhere');
       expect(difficultyButton.get('line-height')).toBe('1.3');
@@ -544,6 +603,14 @@ describe('Tetris large-text CSS contract', () => {
       expect(player.get('min-width')).toBe('0');
       expect(player.get('max-width')).toBe('100%');
 
+      const hud = effectiveDeclarations(
+        RULES,
+        chain(scale, [['div', ['tetris-duel-hud']]]),
+        PHONE_320,
+      );
+      expect(hud.get('min-width')).toBe('0');
+      expect(hud.get('max-width')).toBe('100%');
+
       for (const className of [
         'tetris-duel-player-label',
         'tetris-duel-player-score',
@@ -580,6 +647,8 @@ describe('Tetris large-text CSS contract', () => {
         );
         expect(title.get('white-space')).toBe('normal');
         expect(title.get('overflow-wrap')).toBe('anywhere');
+        expect(title.get('min-width')).toBe('0');
+        expect(title.get('max-width')).toBe('100%');
       }
 
       const actions = duelResult(scale, [
@@ -591,6 +660,10 @@ describe('Tetris large-text CSS contract', () => {
       expect(
         declaration(RULES, actions, DESKTOP_1440, 'grid-template-columns'),
       ).toBe('repeat(2, minmax(0, 1fr))');
+      const actionGeometry = effectiveDeclarations(RULES, actions, PHONE_320);
+      expect(actionGeometry.get('min-width')).toBe('0');
+      expect(actionGeometry.get('max-width')).toBe('100%');
+      expect(actionGeometry.get('overflow-wrap')).toBe('anywhere');
 
       const buttons: ReadonlyArray<{
         readonly label: string;
@@ -638,6 +711,7 @@ describe('Tetris large-text CSS contract', () => {
       for (const { label, path } of buttons) {
         const button = effectiveDeclarations(RULES, chain(scale, path), PHONE_320);
         expect(button.get('height'), label).toBe('auto');
+        expect(button.get('max-width'), label).toBe('100%');
         expect(button.get('white-space'), label).toBe('normal');
         expect(button.get('overflow-wrap'), label).toBe('anywhere');
         expect(button.get('line-height'), label).toBe('1.3');
@@ -903,5 +977,19 @@ describe('Tetris normal 16px layout stays untouched', () => {
         );
       }
     }
+
+    const selectorsFor = (tier: Scale): string[] => {
+      const prefix = `html[data-text-scale="${tier}"] `;
+      return [
+        ...new Set(
+          readRules('src/games/tetris/tetris.css').flatMap((rule) =>
+            rule.selectors
+              .filter((selector) => selector.startsWith(prefix))
+              .map((selector) => selector.slice(prefix.length)),
+          ),
+        ),
+      ].sort();
+    };
+    expect(selectorsFor('large')).toEqual(selectorsFor('xlarge'));
   });
 });

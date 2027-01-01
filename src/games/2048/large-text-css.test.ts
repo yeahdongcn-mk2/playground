@@ -108,12 +108,16 @@ describe('2048 large-text CSS contract', () => {
       expect(phone.get('overflow-x')).toBe('hidden');
       expect(phone.get('overflow-y')).toBe('auto');
       expect(phone.get('overscroll-behavior')).toBe('contain');
+      expect(phone.get('min-width')).toBe('0');
+      expect(phone.get('max-width')).toBe('100%');
 
       const desktop = effectiveDeclarations(RULES, ready, DESKTOP_1440);
       expect(desktop.get('position')).toBe('absolute');
       expect(desktop.get('display')).toBe('flex');
       expect(desktop.get('overflow-y')).toBe('auto');
       expect(desktop.get('overflow-x')).toBe('hidden');
+      expect(desktop.get('min-width')).toBe('0');
+      expect(desktop.get('max-width')).toBe('100%');
 
       const hidden = chain(
         scale,
@@ -183,6 +187,7 @@ describe('2048 large-text CSS contract', () => {
         expect(body.get('white-space')).toBe('normal');
         expect(body.get('overflow-wrap')).toBe('anywhere');
         expect(body.get('min-width')).toBe('0');
+        expect(body.get('max-width')).toBe('100%');
 
         const score = effectiveDeclarations(
           RULES,
@@ -196,6 +201,8 @@ describe('2048 large-text CSS contract', () => {
         );
         expect(score.get('white-space')).toBe('normal');
         expect(score.get('overflow-wrap')).toBe('anywhere');
+        expect(score.get('min-width')).toBe('0');
+        expect(score.get('max-width')).toBe('100%');
 
         const heading = effectiveDeclarations(
           RULES,
@@ -203,6 +210,8 @@ describe('2048 large-text CSS contract', () => {
           context,
         );
         expect(heading.get('overflow-wrap')).toBe('anywhere');
+        expect(heading.get('min-width')).toBe('0');
+        expect(heading.get('max-width')).toBe('100%');
       }
     },
   );
@@ -231,6 +240,31 @@ describe('2048 large-text CSS contract', () => {
       expect(
         declaration(RULES, resumable, PHONE_320, 'grid-template-columns'),
       ).toBe('minmax(0, 1fr)');
+
+      const finishedActions = effectiveDeclarations(RULES, finished, PHONE_320);
+      expect(finishedActions.get('min-width')).toBe('0');
+      expect(finishedActions.get('max-width')).toBe('100%');
+      expect(finishedActions.get('justify-items')).toBe('stretch');
+      expect(finishedActions.get('align-items')).toBe('stretch');
+      expect(finishedActions.get('overflow-wrap')).toBe('anywhere');
+
+      for (const settlement of [
+        'report-save-action',
+        'challenge-settlement',
+        'achievement-settlement',
+      ] as const) {
+        const wrapper = effectiveDeclarations(
+          RULES,
+          chain(
+            scale,
+            [stage, overlay, overlayCard, overlayActions, ['div', [settlement]]],
+            'gameover',
+          ),
+          PHONE_320,
+        );
+        expect(wrapper.get('min-width'), settlement).toBe('0');
+        expect(wrapper.get('max-width'), settlement).toBe('100%');
+      }
 
       const button = effectiveDeclarations(
         RULES,
@@ -263,8 +297,13 @@ describe('2048 large-text CSS contract', () => {
         ),
         PHONE_320,
       );
+      expect(reportButton.get('width')).toBe('100%');
+      expect(reportButton.get('max-width')).toBe('100%');
+      expect(reportButton.get('height')).toBe('auto');
       expect(reportButton.get('white-space')).toBe('normal');
       expect(reportButton.get('overflow-wrap')).toBe('anywhere');
+      expect(reportButton.get('line-height')).toBe('1.3');
+      expect(reportButton.get('text-align')).toBe('center');
       expect(pixelsAtLeast44(reportButton.get('min-width'))).toBeGreaterThanOrEqual(44);
       expect(pixelsAtLeast44(reportButton.get('min-height'))).toBeGreaterThanOrEqual(44);
 
@@ -288,9 +327,13 @@ describe('2048 large-text CSS contract', () => {
         ),
         PHONE_320,
       );
+      expect(challengeButton.get('width')).toBe('100%');
+      expect(challengeButton.get('max-width')).toBe('100%');
       expect(challengeButton.get('white-space')).toBe('normal');
       expect(challengeButton.get('overflow-wrap')).toBe('anywhere');
       expect(challengeButton.get('height')).toBe('auto');
+      expect(challengeButton.get('line-height')).toBe('1.3');
+      expect(challengeButton.get('text-align')).toBe('center');
       expect(pixelsAtLeast44(challengeButton.get('min-width'))).toBeGreaterThanOrEqual(44);
       expect(pixelsAtLeast44(challengeButton.get('min-height'))).toBeGreaterThanOrEqual(44);
     },
@@ -354,8 +397,10 @@ describe('2048 large-text CSS contract', () => {
         PHONE_320,
       );
       expect(row.get('flex-wrap')).toBe('wrap');
+      expect(row.get('gap')).toBe('4px 8px');
       expect(row.get('overflow-wrap')).toBe('anywhere');
       expect(row.get('min-width')).toBe('0');
+      expect(row.get('max-width')).toBe('100%');
 
       const rowValue = effectiveDeclarations(
         RULES,
@@ -369,6 +414,8 @@ describe('2048 large-text CSS contract', () => {
       );
       expect(rowValue.get('white-space')).toBe('normal');
       expect(rowValue.get('overflow-wrap')).toBe('anywhere');
+      expect(rowValue.get('min-width')).toBe('0');
+      expect(rowValue.get('max-width')).toBe('100%');
 
       const hints: ReadonlyArray<{
         readonly label: string;
@@ -408,6 +455,17 @@ describe('2048 large-text CSS contract', () => {
         expect(hint.get('max-width'), label).toBe('100%');
       }
 
+      const difficulty = effectiveDeclarations(
+        RULES,
+        chain(scale, [
+          ['aside', ['game-2048-panel']],
+          ['div', ['panel-card', 'game-2048-difficulty']],
+        ]),
+        PHONE_320,
+      );
+      expect(difficulty.get('min-width')).toBe('0');
+      expect(difficulty.get('max-width')).toBe('100%');
+
       const difficultyButtons = effectiveDeclarations(
         RULES,
         chain(scale, [
@@ -431,6 +489,7 @@ describe('2048 large-text CSS contract', () => {
         PHONE_320,
       );
       expect(difficultyButton.get('height')).toBe('auto');
+      expect(difficultyButton.get('max-width')).toBe('100%');
       expect(difficultyButton.get('white-space')).toBe('normal');
       expect(difficultyButton.get('overflow-wrap')).toBe('anywhere');
       expect(difficultyButton.get('line-height')).toBe('1.3');
@@ -633,5 +692,19 @@ describe('2048 normal 16px layout stays untouched', () => {
         );
       }
     }
+
+    const selectorsFor = (tier: Scale): string[] => {
+      const prefix = `html[data-text-scale="${tier}"] `;
+      return [
+        ...new Set(
+          readRules('src/games/2048/2048.css').flatMap((rule) =>
+            rule.selectors
+              .filter((selector) => selector.startsWith(prefix))
+              .map((selector) => selector.slice(prefix.length)),
+          ),
+        ),
+      ].sort();
+    };
+    expect(selectorsFor('large')).toEqual(selectorsFor('xlarge'));
   });
 });
