@@ -36,7 +36,7 @@
     },
     {
       "file": "large-text-css-helpers.ts",
-      "lines": 316
+      "lines": 627
     },
     {
       "file": "modal-focus.ts",
@@ -67,5 +67,5 @@
       "lines": 1255
     }
   ],
-  "total": 6805
+  "total": 7116
 }
