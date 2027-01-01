@@ -229,3 +229,132 @@
     max-width: 100%;
   }
 }
+
+/* ---------- large / xlarge text-scale adaptation (#2398) ---------- */
+
+/*
+ * `html[data-text-scale="large" | "xlarge"]` raises the root to 20 / 24px, so
+ * every rem-sized heading, date, streak and number on the daily page grows
+ * while the shell width stays fixed. Every rule below is scoped to those two
+ * tiers so normal keeps the existing 16px layout, copy and visuals. Long
+ * titles, dates and stored numbers may wrap anywhere, the number cards reflow
+ * to rem-sized columns, the report card scales with the root size, and the
+ * action buttons keep a >=44px touch target and stack on narrow screens.
+ */
+
+html[data-text-scale="large"] .daily-page,
+html[data-text-scale="xlarge"] .daily-page {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .daily-page__today,
+html[data-text-scale="xlarge"] .daily-page__today,
+html[data-text-scale="large"] .daily-page__status,
+html[data-text-scale="xlarge"] .daily-page__status,
+html[data-text-scale="large"] .daily-page__card,
+html[data-text-scale="xlarge"] .daily-page__card,
+html[data-text-scale="large"] .daily-page__empty,
+html[data-text-scale="xlarge"] .daily-page__empty {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .daily-page h1,
+html[data-text-scale="xlarge"] .daily-page h1,
+html[data-text-scale="large"] .daily-page__intro,
+html[data-text-scale="xlarge"] .daily-page__intro,
+html[data-text-scale="large"] .daily-page__date,
+html[data-text-scale="xlarge"] .daily-page__date,
+html[data-text-scale="large"] .daily-page__game-label,
+html[data-text-scale="xlarge"] .daily-page__game-label,
+html[data-text-scale="large"] .daily-page__game,
+html[data-text-scale="xlarge"] .daily-page__game,
+html[data-text-scale="large"] .daily-page__status-title,
+html[data-text-scale="xlarge"] .daily-page__status-title,
+html[data-text-scale="large"] .daily-page__streak,
+html[data-text-scale="xlarge"] .daily-page__streak,
+html[data-text-scale="large"] .daily-page__hint,
+html[data-text-scale="xlarge"] .daily-page__hint,
+html[data-text-scale="large"] .daily-page__result,
+html[data-text-scale="xlarge"] .daily-page__result,
+html[data-text-scale="large"] .daily-page__number dt,
+html[data-text-scale="xlarge"] .daily-page__number dt,
+html[data-text-scale="large"] .daily-page__number dd,
+html[data-text-scale="xlarge"] .daily-page__number dd,
+html[data-text-scale="large"] .daily-page__fallback,
+html[data-text-scale="xlarge"] .daily-page__fallback,
+html[data-text-scale="large"] .daily-page__empty-title,
+html[data-text-scale="xlarge"] .daily-page__empty-title,
+html[data-text-scale="large"] .daily-page__empty-text,
+html[data-text-scale="xlarge"] .daily-page__empty-text {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .daily-page__numbers,
+html[data-text-scale="xlarge"] .daily-page__numbers {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .daily-page__number,
+html[data-text-scale="xlarge"] .daily-page__number {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .daily-page__canvas,
+html[data-text-scale="xlarge"] .daily-page__canvas {
+  max-width: min(100%, 22.5rem);
+}
+
+html[data-text-scale="large"] .daily-page__actions,
+html[data-text-scale="xlarge"] .daily-page__actions {
+  flex-wrap: wrap;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .daily-page__actions .button,
+html[data-text-scale="xlarge"] .daily-page__actions .button,
+html[data-text-scale="large"] .daily-page__empty .button,
+html[data-text-scale="xlarge"] .daily-page__empty .button {
+  flex: 0 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .daily-page__actions .daily-page__cta,
+html[data-text-scale="xlarge"] .daily-page__actions .daily-page__cta {
+  min-height: 48px;
+}
+
+@media (max-width: 560px) {
+  html[data-text-scale="large"] .daily-page__actions,
+  html[data-text-scale="xlarge"] .daily-page__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  html[data-text-scale="large"] .daily-page__actions .button,
+  html[data-text-scale="xlarge"] .daily-page__actions .button {
+    width: 100%;
+  }
+
+  html[data-text-scale="large"] .daily-page__numbers,
+  html[data-text-scale="xlarge"] .daily-page__numbers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-text-scale="large"] .daily-page__canvas,
+  html[data-text-scale="xlarge"] .daily-page__canvas {
+    max-width: 100%;
+  }
+}
