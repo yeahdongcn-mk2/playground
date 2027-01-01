@@ -482,6 +482,15 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineClassicKeyboardCases',
     call: "defineClassicKeyboardCases('breakout')",
   },
+  {
+    name: 'large / xlarge text scale matrix',
+    chromium: 'tests/e2e/text-scale.mobile.spec.ts',
+    webkit: 'tests/e2e/text-scale.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/text-scale.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/text-scale-cases.ts',
+    define: 'defineTextScaleCases',
+  },
 ] as const;
 
 /** The shared keyboard-only classic game module and all twelve wiring entries. */
@@ -782,6 +791,7 @@ describe('browser coverage documentation', () => {
       'snake-pixels.mobile.webkit.spec.ts',
       'snake.mobile.webkit.spec.ts',
       'tetris.mobile.webkit.spec.ts',
+      'text-scale.mobile.webkit.spec.ts',
       'zhen-sha.mobile.webkit.spec.ts',
     ]);
 
@@ -1481,9 +1491,10 @@ describe('browser coverage documentation', () => {
     // controller, phone entries and 320x640 no overflow), the snake duel phone
     // case (entry hidden, 320x640 no overflow), the tetris duel phone case
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
-    // first-screen / seal-download cases and the clear-local-data closed loop
-    // on top of the contract / smoke cases.
-    expect(webkit).toBe(193);
+    // first-screen / seal-download cases, the shared large / xlarge text-scale
+    // matrix and the clear-local-data closed loop on top of the contract /
+    // smoke cases.
+    expect(webkit).toBe(208);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
