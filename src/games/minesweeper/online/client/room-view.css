@@ -411,3 +411,163 @@
     flex: 1 1 140px;
   }
 }
+
+/*
+ * Large-text adaptation (Issue 2399): at `large` / `xlarge` root font sizes
+ * the online room cards, forms, series and result stats wrap their rem-based
+ * copy and reflow inside the 320px shell. The custom difficulty fields stop
+ * using three fixed columns, inputs keep a 44px hit target, and the key room
+ * actions keep their full-width 44px buttons. The normal 16px rules above stay
+ * untouched.
+ */
+html[data-text-scale="large"] .online-room,
+html[data-text-scale="xlarge"] .online-room,
+html[data-text-scale="large"] .online-room__card,
+html[data-text-scale="xlarge"] .online-room__card,
+html[data-text-scale="large"] .online-room__series,
+html[data-text-scale="xlarge"] .online-room__series,
+html[data-text-scale="large"] .online-room__banner,
+html[data-text-scale="xlarge"] .online-room__banner,
+html[data-text-scale="large"] .online-room__error,
+html[data-text-scale="xlarge"] .online-room__error {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-room__card h2,
+html[data-text-scale="xlarge"] .online-room__card h2,
+html[data-text-scale="large"] .online-room__card h3,
+html[data-text-scale="xlarge"] .online-room__card h3,
+html[data-text-scale="large"] .online-room__hint,
+html[data-text-scale="xlarge"] .online-room__hint,
+html[data-text-scale="large"] .online-room__series-round,
+html[data-text-scale="xlarge"] .online-room__series-round,
+html[data-text-scale="large"] .online-room__series-status,
+html[data-text-scale="xlarge"] .online-room__series-status,
+html[data-text-scale="large"] .online-room__reason,
+html[data-text-scale="xlarge"] .online-room__reason,
+html[data-text-scale="large"] .online-room__action-error,
+html[data-text-scale="xlarge"] .online-room__action-error,
+html[data-text-scale="large"] .online-room__form-error,
+html[data-text-scale="xlarge"] .online-room__form-error {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-room__identity,
+html[data-text-scale="xlarge"] .online-room__identity,
+html[data-text-scale="large"] .online-room__form,
+html[data-text-scale="xlarge"] .online-room__form,
+html[data-text-scale="large"] .online-room__forms,
+html[data-text-scale="xlarge"] .online-room__forms,
+html[data-text-scale="large"] .online-room__share,
+html[data-text-scale="xlarge"] .online-room__share {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .online-room__custom-fields,
+html[data-text-scale="xlarge"] .online-room__custom-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
+}
+
+html[data-text-scale="large"] .online-room__custom-field,
+html[data-text-scale="xlarge"] .online-room__custom-field {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .online-room input,
+html[data-text-scale="xlarge"] .online-room input,
+html[data-text-scale="large"] .online-room select,
+html[data-text-scale="xlarge"] .online-room select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+html[data-text-scale="large"] .online-room__actions,
+html[data-text-scale="xlarge"] .online-room__actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .online-room .button,
+html[data-text-scale="xlarge"] .online-room .button,
+html[data-text-scale="large"] .online-room__actions .button,
+html[data-text-scale="xlarge"] .online-room__actions .button {
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-room__player,
+html[data-text-scale="xlarge"] .online-room__player,
+html[data-text-scale="large"] .online-room__player-name,
+html[data-text-scale="xlarge"] .online-room__player-name,
+html[data-text-scale="large"] .online-room__player-tags,
+html[data-text-scale="xlarge"] .online-room__player-tags,
+html[data-text-scale="large"] .online-room__tag,
+html[data-text-scale="xlarge"] .online-room__tag {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-room__player-name,
+html[data-text-scale="xlarge"] .online-room__player-name,
+html[data-text-scale="large"] .online-room__tag,
+html[data-text-scale="xlarge"] .online-room__tag {
+  white-space: normal;
+}
+
+html[data-text-scale="large"] .online-room__series-head,
+html[data-text-scale="xlarge"] .online-room__series-head,
+html[data-text-scale="large"] .online-room__series-score,
+html[data-text-scale="xlarge"] .online-room__series-score {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+html[data-text-scale="large"] .online-room__countdown,
+html[data-text-scale="xlarge"] .online-room__countdown {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-room__hud,
+html[data-text-scale="xlarge"] .online-room__hud,
+html[data-text-scale="large"] .online-room__stats,
+html[data-text-scale="xlarge"] .online-room__stats {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .online-room__stat,
+html[data-text-scale="xlarge"] .online-room__stat,
+html[data-text-scale="large"] .online-room__stats div,
+html[data-text-scale="xlarge"] .online-room__stats div,
+html[data-text-scale="large"] .online-room__stat span,
+html[data-text-scale="xlarge"] .online-room__stat span,
+html[data-text-scale="large"] .online-room__stat strong,
+html[data-text-scale="xlarge"] .online-room__stat strong,
+html[data-text-scale="large"] .online-room__stats dt,
+html[data-text-scale="xlarge"] .online-room__stats dt,
+html[data-text-scale="large"] .online-room__stats dd,
+html[data-text-scale="xlarge"] .online-room__stats dd {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-room__board,
+html[data-text-scale="xlarge"] .online-room__board {
+  min-width: 0;
+  max-width: 100%;
+}
