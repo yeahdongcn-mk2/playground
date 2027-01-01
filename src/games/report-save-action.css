@@ -20,3 +20,15 @@
   min-height: 44px;
   touch-action: manipulation;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): the save action wraps inside the
+ * settlement overlay and its rem-based label can wrap while keeping the 44px
+ * touch target.
+ */
+html[data-text-scale="large"] .report-save-action,
+html[data-text-scale="xlarge"] .report-save-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
