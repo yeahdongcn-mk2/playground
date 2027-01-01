@@ -19,6 +19,7 @@ import {
   formatBundleReport,
   measureChunk,
 } from '../../scripts/lib/report-bundle.mjs';
+import type { BundleLedgerInput } from '../../scripts/lib/report-bundle.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REPORT_BUNDLE_CLI = join(ROOT, 'scripts', 'report-bundle.mjs');
@@ -36,7 +37,12 @@ const REPORT_BUNDLE_TEST_TIMEOUT_MS = 60_000;
 vi.setConfig({ testTimeout: REPORT_BUNDLE_TEST_TIMEOUT_MS });
 
 const ENTRY_FILE = 'index-abc123.js';
-const ENTRY_HTML = `<!doctype html><script type="module" crossorigin src="/assets/${ENTRY_FILE}"></script>`;
+const SHARED_FILE = 'shared-abc.js';
+const ENTRY_HTML = [
+  '<!doctype html>',
+  `<link rel="modulepreload" crossorigin href="/assets/${SHARED_FILE}">`,
+  `<script type="module" crossorigin src="/assets/${ENTRY_FILE}"></script>`,
+].join('');
 
 interface FixtureFile {
   name: string;
@@ -46,6 +52,10 @@ interface FixtureFile {
 /** Fixed, deterministic dist fixtures; no random bytes or timestamps. */
 const FIXED_FILES: FixtureFile[] = [
   { name: ENTRY_FILE, contents: Buffer.from('console.log("shell");\n') },
+  {
+    name: SHARED_FILE,
+    contents: Buffer.from('export const shared = "fixed";\n'.repeat(6)),
+  },
   {
     name: 'lazy-game-abc.js',
     contents: Buffer.from('export const lazy = "fixed";\n'.repeat(24)),
@@ -144,8 +154,9 @@ describe('report-bundle library', () => {
       measureChunk({ file: 'chunk-b.js', contents: chunkB }),
       measureChunk({ file: 'chunk-a.js', contents: chunkA }),
     ];
+    const eagerGzipBytes = gzipBytes(entryContents) + gzipBytes(chunkA);
 
-    const ledger = buildBundleLedger({ entry, chunks });
+    const ledger = buildBundleLedger({ entry, chunks, eagerGzipBytes });
 
     expect(ledger.entry).toEqual({
       file: 'entry.js',
@@ -159,6 +170,7 @@ describe('report-bundle library', () => {
     const sum = ledger.chunks.reduce((total, chunk) => total + chunk.gzipBytes, 0);
     expect(ledger.totalJsGzipBytes).toBe(sum);
     expect(ledger.entryGzipBytes).toBe(gzipBytes(entryContents));
+    expect(ledger.eagerGzipBytes).toBe(eagerGzipBytes);
   });
 
   it('renders the ledger deterministically and ends with the shared BUDGET_METRICS line', () => {
@@ -168,6 +180,7 @@ describe('report-bundle library', () => {
         { file: 'b.js', bytes: 2, gzipBytes: 22 },
         { file: 'a.js', bytes: 1, gzipBytes: 11 },
       ],
+      eagerGzipBytes: 41,
     });
 
     const first = formatBundleReport(ledger);
@@ -177,17 +190,19 @@ describe('report-bundle library', () => {
     expect(first).toBe(
       [
         'Entry JS: /assets/index.js 30 gzip bytes',
+        'Eager JS: 41 gzip bytes',
         'JS chunks (gzip bytes):',
         '  a.js 11',
         '  b.js 22',
         'Total JS chunks: 33 gzip bytes',
-        'BUDGET_METRICS {"entryGzipBytes":30,"totalJsGzipBytes":33}',
+        'BUDGET_METRICS {"entryGzipBytes":30,"totalJsGzipBytes":33,"eagerGzipBytes":41}',
         '',
       ].join('\n'),
     );
     expect(parseBudgetMetrics(first)).toEqual({
       entryGzipBytes: 30,
       totalJsGzipBytes: 33,
+      eagerGzipBytes: 41,
     });
   });
 
@@ -200,12 +215,27 @@ describe('report-bundle library', () => {
           { file: 'a.js', bytes: 1, gzipBytes: 1 },
           { file: 'a.js', bytes: 1, gzipBytes: 1 },
         ],
+        eagerGzipBytes: 1,
       }),
     ).toThrowError(ReportBundleError);
     expect(() =>
       buildBundleLedger({
         entry,
         chunks: [{ file: 'a.js', bytes: 1, gzipBytes: -1 }],
+        eagerGzipBytes: 1,
+      }),
+    ).toThrowError(ReportBundleError);
+    expect(() =>
+      buildBundleLedger({
+        entry,
+        chunks: [{ file: 'a.js', bytes: 1, gzipBytes: 1 }],
+      } as unknown as BundleLedgerInput),
+    ).toThrowError(ReportBundleError);
+    expect(() =>
+      buildBundleLedger({
+        entry,
+        chunks: [{ file: 'a.js', bytes: 1, gzipBytes: 1 }],
+        eagerGzipBytes: -1,
       }),
     ).toThrowError(ReportBundleError);
     expect(() =>
@@ -213,6 +243,15 @@ describe('report-bundle library', () => {
     ).toThrowError(ReportBundleError);
   });
 });
+
+function measuredEagerBytes(): number {
+  const entry = FIXED_FILES.find((file) => file.name === ENTRY_FILE);
+  const shared = FIXED_FILES.find((file) => file.name === SHARED_FILE);
+  if (entry === undefined || shared === undefined) {
+    throw new Error('fixed eager fixture files are missing');
+  }
+  return gzipBytes(entry.contents) + gzipBytes(shared.contents);
+}
 
 describe('report:bundle CLI', () => {
   it('prints a fixed fixture ledger whose chunk sum equals totalJsGzipBytes and matches check:budget', () => {
@@ -229,6 +268,9 @@ describe('report:bundle CLI', () => {
     expect(second.stdout).toBe(first.stdout);
 
     const chunks = parseChunkLines(first.stdout);
+    expect(first.stdout).toContain(
+      `Eager JS: ${measuredEagerBytes()} gzip bytes\n`,
+    );
     const expectedChunkFiles = FIXED_FILES.filter((file) => file.name.endsWith('.js'))
       .map((file) => file.name)
       .sort();
@@ -250,7 +292,14 @@ describe('report:bundle CLI', () => {
     expect(metrics).toEqual({
       entryGzipBytes: measured.entry.gzipBytes,
       totalJsGzipBytes: measured.allJs.gzipBytes,
+      eagerGzipBytes: measured.eager.gzipBytes,
     });
+    const entryContents = FIXED_FILES.find((file) => file.name === ENTRY_FILE)?.contents;
+    const sharedContents = FIXED_FILES.find((file) => file.name === SHARED_FILE)?.contents;
+    expect(metrics?.eagerGzipBytes).toBe(
+      gzipBytes(entryContents ?? Buffer.alloc(0)) +
+        gzipBytes(sharedContents ?? Buffer.alloc(0)),
+    );
 
     const budget = runCli(CHECK_BUDGET_CLI, fixture.root);
     expect(budget.status).toBe(0);

@@ -98,13 +98,61 @@ function readGzipEntry(path, file) {
   return { file, bytes: contents.length, gzipBytes: gzipBytes(contents) };
 }
 
+/** Parse the attributes of one `<link ...>` tag, independent of attribute order. */
+function parseLinkAttributes(tag) {
+  const attributes = new Map();
+  const body = tag.replace(/^<link\b/i, '').replace(/\/?>$/, '');
+  const pattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  for (const match of body.matchAll(pattern)) {
+    const name = match[1].toLowerCase();
+    if (attributes.has(name)) continue;
+    attributes.set(name, match[2] ?? match[3] ?? match[4] ?? '');
+  }
+  return attributes;
+}
+
+/**
+ * Hrefs of every JS modulepreload link in `index.html`.
+ *
+ * Attribute order and quote style are irrelevant, the `rel` value is matched
+ * as a token list, and non-JS links are ignored.
+ * @param {string} html
+ * @returns {string[]}
+ */
+function modulePreloadHrefs(html) {
+  const hrefs = [];
+  for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
+    const attributes = parseLinkAttributes(match[0]);
+    const rel = attributes.get('rel');
+    if (rel === undefined) continue;
+    const tokens = rel.toLowerCase().split(/\s+/);
+    if (!tokens.includes('modulepreload')) continue;
+    const href = attributes.get('href');
+    if (href === undefined || href === '') continue;
+    if (!/\.js(?:[?#].*)?$/i.test(href)) continue;
+    hrefs.push(href);
+  }
+  return hrefs;
+}
+
+/** Normalize a dist-relative URL from index.html so equality and dedupe work. */
+function normalizeDistPath(href) {
+  return href
+    .split(/[?#]/, 1)[0]
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '');
+}
+
 /**
  * Measure a production build directory against every gzip budget.
  *
  * `dist/index.html` or the entry script it references missing is fatal (the
  * caller has not built yet). A stale or renamed zhen-sha chunk is reported
  * through `failures` so the CLI prints it in the usual "Budget check failed"
- * block and exits non-zero.
+ * block and exits non-zero. `eager` is the entry script plus every JS chunk
+ * referenced by a `<link rel="modulepreload">`, deduplicated and with the
+ * entry script itself never counted twice; `entry` and `allJs` keep their
+ * original meanings.
  * @param {string} [distDir]
  */
 export function measureBudget(distDir = 'dist') {
@@ -136,9 +184,27 @@ export function measureBudget(distDir = 'dist') {
   };
   const failures = [];
 
-  if (entry.gzipBytes > ENTRY_LIMIT) {
+  const eagerFiles = [entrySrc];
+  const eagerSeen = new Set([normalizeDistPath(entrySrc)]);
+  let eagerGzipBytes = entry.gzipBytes;
+  for (const href of modulePreloadHrefs(html)) {
+    const key = normalizeDistPath(href);
+    if (eagerSeen.has(key)) continue;
+    const chunkPath = join(distDir, key);
+    if (!existsSync(chunkPath)) {
+      throw new BudgetError(
+        `Modulepreload chunk ${href} is missing; run \`npm run build\` first.`,
+      );
+    }
+    eagerSeen.add(key);
+    eagerFiles.push(href);
+    eagerGzipBytes += gzipBytes(readFileSync(chunkPath));
+  }
+  const eager = { files: eagerFiles, gzipBytes: eagerGzipBytes };
+
+  if (eager.gzipBytes > ENTRY_LIMIT) {
     failures.push(
-      `entry JS is ${formatGzipKb(entry.gzipBytes)} gzip, over the 50 KB budget`,
+      `eager JS is ${formatGzipKb(eager.gzipBytes)} gzip, over the 50 KB budget`,
     );
   }
   const entryText = entryContents.toString('utf8');
@@ -174,6 +240,7 @@ export function measureBudget(distDir = 'dist') {
 
   return {
     entry,
+    eager,
     allJs: { files: jsFiles, gzipBytes: allJsGzipBytes },
     cssGzipBytes,
     zhenSha: { chunks: zhenShaChunks, gzipBytes: zhenSha.totalGzipBytes },

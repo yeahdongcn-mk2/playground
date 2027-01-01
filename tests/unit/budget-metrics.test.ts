@@ -5,25 +5,37 @@ import {
   parseBudgetMetrics,
 } from '../../scripts/lib/budget-metrics.mjs';
 
-const METRICS = { entryGzipBytes: 12558, totalJsGzipBytes: 442374 };
+const METRICS = { entryGzipBytes: 12558, totalJsGzipBytes: 442374, eagerGzipBytes: 30123 };
 
 describe('budget metrics contract', () => {
   it('formats one exact line with the pinned prefix and key order', () => {
     expect(BUDGET_METRICS_PREFIX).toBe('BUDGET_METRICS');
     expect(formatBudgetMetricsLine(METRICS)).toBe(
-      'BUDGET_METRICS {"entryGzipBytes":12558,"totalJsGzipBytes":442374}',
+      'BUDGET_METRICS {"entryGzipBytes":12558,"totalJsGzipBytes":442374,"eagerGzipBytes":30123}',
     );
   });
 
   it('round-trips every formatted value through the parser', () => {
     for (const metrics of [
-      { entryGzipBytes: 0, totalJsGzipBytes: 0 },
-      { entryGzipBytes: 1, totalJsGzipBytes: 2 },
+      { entryGzipBytes: 0, totalJsGzipBytes: 0, eagerGzipBytes: 0 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2, eagerGzipBytes: 1 },
       METRICS,
-      { entryGzipBytes: 50 * 1024, totalJsGzipBytes: 180 * 1024 },
+      {
+        entryGzipBytes: 50 * 1024,
+        totalJsGzipBytes: 180 * 1024,
+        eagerGzipBytes: 50 * 1024,
+      },
     ]) {
       expect(parseBudgetMetrics(`${formatBudgetMetricsLine(metrics)}\n`)).toEqual(metrics);
     }
+  });
+
+  it('accepts a legacy two-field line without eagerGzipBytes', () => {
+    const legacyLine = 'BUDGET_METRICS {"entryGzipBytes":12558,"totalJsGzipBytes":442374}';
+    const parsed = parseBudgetMetrics(legacyLine);
+
+    expect(parsed).toEqual({ entryGzipBytes: 12558, totalJsGzipBytes: 442374 });
+    expect(parsed).not.toHaveProperty('eagerGzipBytes');
   });
 
   it('finds the contract line among the existing KB output', () => {
@@ -69,6 +81,11 @@ describe('budget metrics contract', () => {
       'BUDGET_METRICS {"entryGzipBytes":NaN,"totalJsGzipBytes":2}',
       'BUDGET_METRICS {"entryGzipBytes":1,"totalJsGzipBytes":Infinity}',
       'BUDGET_METRICS {"entryGzipBytes":9007199254740993,"totalJsGzipBytes":2}',
+      'BUDGET_METRICS {"entryGzipBytes":1,"totalJsGzipBytes":2,"eagerGzipBytes":null}',
+      'BUDGET_METRICS {"entryGzipBytes":1,"totalJsGzipBytes":2,"eagerGzipBytes":-1}',
+      'BUDGET_METRICS {"entryGzipBytes":1,"totalJsGzipBytes":2,"eagerGzipBytes":1.5}',
+      'BUDGET_METRICS {"entryGzipBytes":1,"totalJsGzipBytes":2,"eagerGzipBytes":"3"}',
+      'BUDGET_METRICS {"entryGzipBytes":1,"totalJsGzipBytes":2,"eagerGzipBytes":9007199254740993}',
       'BUDGET_METRICS []',
       'BUDGET_METRICS null',
       'BUDGET_METRICS true',
@@ -94,13 +111,19 @@ describe('budget metrics contract', () => {
 
   it('refuses to format invalid byte counts', () => {
     const invalidMetrics = [
-      { entryGzipBytes: -1, totalJsGzipBytes: 2 },
-      { entryGzipBytes: 1, totalJsGzipBytes: -2 },
-      { entryGzipBytes: 1.5, totalJsGzipBytes: 2 },
-      { entryGzipBytes: 1, totalJsGzipBytes: Number.NaN },
-      { entryGzipBytes: '1', totalJsGzipBytes: 2 },
-      { entryGzipBytes: 1, totalJsGzipBytes: Number.POSITIVE_INFINITY },
-      { entryGzipBytes: 2 ** 53, totalJsGzipBytes: 2 },
+      { entryGzipBytes: -1, totalJsGzipBytes: 2, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: -2, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2, eagerGzipBytes: -3 },
+      { entryGzipBytes: 1.5, totalJsGzipBytes: 2, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2, eagerGzipBytes: 3.5 },
+      { entryGzipBytes: 1, totalJsGzipBytes: Number.NaN, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2, eagerGzipBytes: Number.NaN },
+      { entryGzipBytes: '1', totalJsGzipBytes: 2, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2, eagerGzipBytes: '3' },
+      { entryGzipBytes: 1, totalJsGzipBytes: Number.POSITIVE_INFINITY, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2, eagerGzipBytes: Number.POSITIVE_INFINITY },
+      { entryGzipBytes: 2 ** 53, totalJsGzipBytes: 2, eagerGzipBytes: 3 },
+      { entryGzipBytes: 1, totalJsGzipBytes: 2 },
     ];
 
     for (const metrics of invalidMetrics) {
@@ -108,6 +131,7 @@ describe('budget metrics contract', () => {
         formatBudgetMetricsLine(metrics as unknown as {
           entryGzipBytes: number;
           totalJsGzipBytes: number;
+          eagerGzipBytes: number;
         }),
       ).toThrow(TypeError);
     }

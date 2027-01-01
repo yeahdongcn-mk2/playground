@@ -41,7 +41,11 @@ function main() {
     const chunks = report.allJs.files.map((file) =>
       measureChunk({ file, contents: readChunk(file) }),
     );
-    const ledger = buildBundleLedger({ entry: report.entry, chunks });
+    const ledger = buildBundleLedger({
+      entry: report.entry,
+      chunks,
+      eagerGzipBytes: report.eager.gzipBytes,
+    });
     if (ledger.totalJsGzipBytes !== report.allJs.gzipBytes) {
       throw new ReportBundleError(
         `chunk gzip total ${ledger.totalJsGzipBytes} does not match budget total ${report.allJs.gzipBytes}`,

@@ -9,12 +9,24 @@ export interface ZhenShaBudgetResult {
   failures: string[];
 }
 
+/** The eager JS set: the entry script plus every preloaded JS chunk. */
+export interface EagerJsBudget {
+  files: string[];
+  gzipBytes: number;
+}
+
+/** The original budget report shape, kept so legacy callers still typecheck. */
 export interface BudgetReport {
   entry: GzipEntry;
   allJs: { files: string[]; gzipBytes: number };
   cssGzipBytes: number;
   zhenSha: { chunks: GzipEntry[]; gzipBytes: number };
   failures: string[];
+}
+
+/** The measured report, including the eager JS aggregate. */
+export interface MeasuredBudgetReport extends BudgetReport {
+  eager: EagerJsBudget;
 }
 
 export const ENTRY_LIMIT: number;
@@ -39,4 +51,4 @@ export function evaluateZhenShaViewChunks(
  * through `failures` so the CLI prints it in the usual "Budget check failed"
  * block and exits non-zero.
  */
-export function measureBudget(distDir?: string): BudgetReport;
+export function measureBudget(distDir?: string): MeasuredBudgetReport;

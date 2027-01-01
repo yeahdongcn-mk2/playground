@@ -5,7 +5,7 @@
  * turned back into exact byte counts. `check:budget` therefore prints one extra
  * line whose payload is the exact byte contract:
  *
- *     BUDGET_METRICS {"entryGzipBytes":12558,"totalJsGzipBytes":442374}
+ *     BUDGET_METRICS {"entryGzipBytes":12558,"totalJsGzipBytes":442374,"eagerGzipBytes":30123}
  *
  * This module is intentionally pure: it does not read files or gzip anything,
  * so both the CLI and the score tooling can share the exact same contract.
@@ -25,16 +25,28 @@ function isNonNegativeInteger(value) {
  * never print a line that `parseBudgetMetrics` would refuse to read back (for
  * example JSON turns `NaN` into `null`).
  *
- * @param {{ entryGzipBytes: number, totalJsGzipBytes: number }} metrics
+ * @param {{ entryGzipBytes: number, totalJsGzipBytes: number, eagerGzipBytes: number }} metrics
  * @returns {string}
  */
-export function formatBudgetMetricsLine({ entryGzipBytes, totalJsGzipBytes }) {
-  if (!isNonNegativeInteger(entryGzipBytes) || !isNonNegativeInteger(totalJsGzipBytes)) {
+export function formatBudgetMetricsLine({
+  entryGzipBytes,
+  totalJsGzipBytes,
+  eagerGzipBytes,
+}) {
+  if (
+    !isNonNegativeInteger(entryGzipBytes) ||
+    !isNonNegativeInteger(totalJsGzipBytes) ||
+    !isNonNegativeInteger(eagerGzipBytes)
+  ) {
     throw new TypeError('budget metrics must be non-negative safe integers');
   }
 
   // Explicit key order keeps the contract byte-for-byte stable across callers.
-  return `${BUDGET_METRICS_PREFIX} ${JSON.stringify({ entryGzipBytes, totalJsGzipBytes })}`;
+  return `${BUDGET_METRICS_PREFIX} ${JSON.stringify({
+    entryGzipBytes,
+    totalJsGzipBytes,
+    eagerGzipBytes,
+  })}`;
 }
 
 function parsePayload(payload) {
@@ -47,12 +59,19 @@ function parsePayload(payload) {
 
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
 
-  const { entryGzipBytes, totalJsGzipBytes } = value;
+  const { entryGzipBytes, totalJsGzipBytes, eagerGzipBytes } = value;
   if (!isNonNegativeInteger(entryGzipBytes) || !isNonNegativeInteger(totalJsGzipBytes)) {
     return null;
   }
+  if (eagerGzipBytes !== undefined && !isNonNegativeInteger(eagerGzipBytes)) {
+    return null;
+  }
 
-  return { entryGzipBytes, totalJsGzipBytes };
+  // Older two-field lines are valid and simply omit the eager byte count.
+  if (eagerGzipBytes === undefined) {
+    return { entryGzipBytes, totalJsGzipBytes };
+  }
+  return { entryGzipBytes, totalJsGzipBytes, eagerGzipBytes };
 }
 
 /**
@@ -60,10 +79,12 @@ function parsePayload(payload) {
  *
  * Returns `null` when the contract line is missing, malformed, carries a
  * missing/negative/fractional/non-numeric field, or appears more than once
- * (ambiguous). Values are always finite safe integers, never `NaN`.
+ * (ambiguous). A legacy two-field line without `eagerGzipBytes` is accepted
+ * and returned without that property. Values are always finite safe integers,
+ * never `NaN`.
  *
  * @param {string} output
- * @returns {{ entryGzipBytes: number, totalJsGzipBytes: number } | null}
+ * @returns {{ entryGzipBytes: number, totalJsGzipBytes: number, eagerGzipBytes?: number } | null}
  */
 export function parseBudgetMetrics(output) {
   if (typeof output !== 'string') return null;

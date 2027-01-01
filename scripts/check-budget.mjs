@@ -16,6 +16,9 @@ console.log(
   `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
 );
 console.log(
+  `Eager JS: ${formatGzipKb(report.eager.gzipBytes)} gzip (entry + modulepreload, 50 KB budget)`,
+);
+console.log(
   `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget ${TOTAL_JS_LIMIT / 1024} KB)`,
 );
 console.log(`CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`);
@@ -45,6 +48,7 @@ console.log(
   formatBudgetMetricsLine({
     entryGzipBytes: report.entry.gzipBytes,
     totalJsGzipBytes: report.allJs.gzipBytes,
+    eagerGzipBytes: report.eager.gzipBytes,
   }),
 );
 
