@@ -260,3 +260,98 @@ html[data-motion="reduce"] .achievements-page *::after {
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* ---------- large / xlarge text-scale adaptation (#2398) ---------- */
+
+/*
+ * `html[data-text-scale="large" | "xlarge"]` raises the root to 20 / 24px, so
+ * every rem-sized heading, badge condition, count and touch target grows while
+ * the shell width stays fixed. Every rule below is scoped to those two tiers:
+ * normal keeps the existing 16px layout, copy and visuals. Badge cards stack
+ * their state chip under the title so long titles get the full card width,
+ * and the badge grid reflows to one column on phones and two on wider screens
+ * instead of squeezing long catalogue text into narrow tracks.
+ */
+html[data-text-scale="large"] .achievements-page,
+html[data-text-scale="xlarge"] .achievements-page {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .achievements-page h1,
+html[data-text-scale="xlarge"] .achievements-page h1,
+html[data-text-scale="large"] .achievements-page__summary,
+html[data-text-scale="xlarge"] .achievements-page__summary,
+html[data-text-scale="large"] .achievements-page__intro,
+html[data-text-scale="xlarge"] .achievements-page__intro,
+html[data-text-scale="large"] .achievements-page__next-kicker,
+html[data-text-scale="xlarge"] .achievements-page__next-kicker,
+html[data-text-scale="large"] .achievements-page__next-title,
+html[data-text-scale="xlarge"] .achievements-page__next-title,
+html[data-text-scale="large"] .achievements-page__next-complete,
+html[data-text-scale="xlarge"] .achievements-page__next-complete,
+html[data-text-scale="large"] .achievements-page__next-condition,
+html[data-text-scale="xlarge"] .achievements-page__next-condition,
+html[data-text-scale="large"] .achievements-page__next-remaining,
+html[data-text-scale="xlarge"] .achievements-page__next-remaining,
+html[data-text-scale="large"] .achievements-page__group-title,
+html[data-text-scale="xlarge"] .achievements-page__group-title,
+html[data-text-scale="large"] .achievements-page__badge-title,
+html[data-text-scale="xlarge"] .achievements-page__badge-title,
+html[data-text-scale="large"] .achievements-page__badge-condition,
+html[data-text-scale="xlarge"] .achievements-page__badge-condition,
+html[data-text-scale="large"] .achievements-page__badge-progress,
+html[data-text-scale="xlarge"] .achievements-page__badge-progress {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .achievements-page__next,
+html[data-text-scale="xlarge"] .achievements-page__next {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .achievements-page__badge,
+html[data-text-scale="xlarge"] .achievements-page__badge {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+html[data-text-scale="large"] .achievements-page__badge-state,
+html[data-text-scale="xlarge"] .achievements-page__badge-state {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .achievements-page__badges,
+html[data-text-scale="xlarge"] .achievements-page__badges {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 561px) {
+  html[data-text-scale="large"] .achievements-page__badges,
+  html[data-text-scale="xlarge"] .achievements-page__badges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+html[data-text-scale="large"] .achievements-page__footer,
+html[data-text-scale="xlarge"] .achievements-page__footer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .achievements-page__home,
+html[data-text-scale="xlarge"] .achievements-page__home {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
