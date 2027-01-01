@@ -1082,7 +1082,33 @@ describe('evidence/plan-2398-t2 structure', () => {
       (comparison.viewport.width > 560 &&
         (comparison.scenario === 'about-features' ||
           comparison.scenario === 'about-next'));
+    const seenComparisons = new Set<string>();
     for (const comparison of report.comparisons) {
+      const scene = SCENE_MAP.get(comparison.scenario);
+      expect(scene, `unknown comparison scene ${comparison.scenario}`).toBeDefined();
+      if (scene === undefined) {
+        continue;
+      }
+      const textScale = TEXT_SCALES.find(
+        (candidate) => candidate.id === comparison.textScale,
+      );
+      const viewport = VIEWPORTS.find(
+        (candidate) => candidate.id === comparison.viewportId,
+      );
+      expect(textScale).toBeDefined();
+      expect(viewport).toBeDefined();
+      if (textScale === undefined || viewport === undefined) {
+        continue;
+      }
+      const key = `${scene.id}:${textScale.id}:${viewport.id}`;
+      expect(seenComparisons.has(key), `duplicate comparison ${key}`).toBe(false);
+      seenComparisons.add(key);
+      expect(comparison.beforeFile).toBe(
+        `before-${scene.id}-${textScale.id}-${viewport.id}.png`,
+      );
+      expect(comparison.afterFile).toBe(
+        `after-${scene.id}-${textScale.id}-${viewport.id}.png`,
+      );
       const before = report.screenshots.find(
         (shot) => shot.file === comparison.beforeFile,
       );
@@ -1094,14 +1120,20 @@ describe('evidence/plan-2398-t2 structure', () => {
       if (before === undefined || after === undefined) {
         continue;
       }
-      const scene = SCENE_MAP.get(comparison.scenario);
-      expect(scene).toBeDefined();
       expect(before.phase).toBe('before');
       expect(after.phase).toBe('after');
-      expect(comparison.sceneKind).toBe(scene?.kind);
+      expect(before.scene).toBe(scene.id);
+      expect(after.scene).toBe(scene.id);
+      expect(before.textScale).toBe(textScale.id);
+      expect(after.textScale).toBe(textScale.id);
+      expect(before.viewportId).toBe(viewport.id);
+      expect(after.viewportId).toBe(viewport.id);
+      expect(comparison.beforeSha256).toBe(before.sha256);
+      expect(comparison.afterSha256).toBe(after.sha256);
+      expect(comparison.sceneKind).toBe(scene.kind);
       expect(comparison.viewport).toEqual({
-        width: comparison.viewport.width,
-        height: comparison.viewport.height,
+        width: viewport.width,
+        height: viewport.height,
       });
       expect(comparison.pixelDifference.totalPixels).toBe(
         comparison.viewport.width * comparison.viewport.height,
@@ -1140,5 +1172,6 @@ describe('evidence/plan-2398-t2 structure', () => {
         expect(comparison.visibleVisualDifference).toBe(false);
       }
     }
+    expect(seenComparisons.size).toBe(28);
   });
 });
