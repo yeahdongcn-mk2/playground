@@ -659,6 +659,7 @@ describe('evidence/plan-2398-t2 structure', () => {
     if (!commitExists(BEFORE_COMMIT) || !commitExists(AFTER_PRODUCT_COMMIT)) {
       return;
     }
+    expect(isAncestor(BEFORE_COMMIT, AFTER_PRODUCT_COMMIT)).toBe(true);
     if (git(['rev-parse', '--verify', 'origin/main']) === 0) {
       expect(isAncestor(BEFORE_COMMIT, 'origin/main')).toBe(true);
     }
@@ -907,6 +908,15 @@ describe('evidence/plan-2398-t2 structure', () => {
             `${shot.file}: ${target.testId ?? target.text} smaller than 44x44`,
           ).toBe(true);
         }
+      }
+      if (scene.kind === 'settings' && scene.action === 'open-reset-confirm') {
+        const targetIds = shot.interactiveTargets.map((target) => target.testId);
+        expect(targetIds, `${shot.file}: reset confirmation buttons`).toContain(
+          'settings-reset-confirm-yes',
+        );
+        expect(targetIds, `${shot.file}: reset confirmation buttons`).toContain(
+          'settings-reset-cancel',
+        );
       }
       if (scene.kind === 'about') {
         expect(shot.settings).toBeNull();
@@ -1166,12 +1176,19 @@ describe('evidence/plan-2398-t2 structure', () => {
         comparison.scenario === 'settings-reset' &&
         comparison.textScale === 'large' &&
         comparison.viewportId === '320x640';
+      expect(comparison.visibleVisualDifference).toBe(!invisible);
       if (invisible) {
         expect(comparison.pixelDifference.pixelsOverThreshold).toBe(0);
         expect(comparison.pixelDifference.maxChannelDelta).toBe(8);
-        expect(comparison.visibleVisualDifference).toBe(false);
+      } else {
+        expect(
+          comparison.pixelDifference.pixelsOverThreshold,
+        ).toBeGreaterThan(0);
       }
     }
     expect(seenComparisons.size).toBe(28);
+    expect(
+      report.comparisons.filter((comparison) => comparison.visibleVisualDifference),
+    ).toHaveLength(27);
   });
 });

@@ -237,7 +237,13 @@ function absoluteRoot(root) {
 
 function linkSharedDependencies(root) {
   const link = join(root, 'node_modules');
-  if (existsSync(link)) {
+  let linkExists = true;
+  try {
+    lstatSync(link);
+  } catch {
+    linkExists = false;
+  }
+  if (linkExists) {
     const stats = lstatSync(link);
     if (stats.isSymbolicLink()) {
       if (readlinkSync(link) === NODE_MODULES) {
