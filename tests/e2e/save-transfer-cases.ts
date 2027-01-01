@@ -36,14 +36,15 @@ import {
  * The first case is the whole product story: context A starts with a real
  * `report.history`, a three-day `daily.history`, a `snake.highscore`, the four
  * games' `difficulty` preferences and all four games × three tiers of
- * `playground:v1:<gameId>.best.<difficulty>` keys, changes the three
- * `settings.volume` / `settings.motion` / `settings.sound` keys through the
- * real settings page, exports everything from `#/records` through the real
- * download path, and a brand-new context B with the same origin and empty
- * storage imports that exact file. B's `#/records`
- * then shows the imported record, the twelve `records-best-<gameId>-<difficulty>`
- * values match the imported per-tier keys item by item, `#/settings` shows the
- * imported volume / motion / sound preferences restored, `#/daily` shows the
+ * `playground:v1:<gameId>.best.<difficulty>` keys, changes the four
+ * `settings.volume` / `settings.motion` / `settings.sound` /
+ * `settings.textScale` keys through the real settings page, exports everything
+ * from `#/records` through the real download path, and a brand-new context B
+ * with the same origin and empty storage imports that exact file. B's
+ * `#/records` then shows the imported record, the twelve
+ * `records-best-<gameId>-<difficulty>` values match the imported per-tier keys
+ * item by item, `#/settings` shows the imported volume / motion / sound /
+ * textScale preferences restored with the imported root font size, `#/daily` shows the
  * imported three-day streak, all four game pages read the imported difficulty
  * preference back, the Snake page reads the imported tier selected by its
  * difficulty key back while the legacy key stays stored, and all stored keys
@@ -170,11 +171,12 @@ const SEEDED_KEYS: Readonly<Record<string, string>> = {
   ...BEST_SCORE_KEYS,
 };
 
-/** The three settings keys changed through the settings page before export. */
+/** The four settings keys changed through the settings page before export. */
 const SETTINGS_KEYS: Readonly<Record<string, string>> = {
   [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.volume}`]: '37',
   [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.motion}`]: 'reduce',
   [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.sound}`]: 'off',
+  [`${NAMESPACE}${SETTINGS_STORAGE_KEYS.textScale}`]: 'xlarge',
 };
 
 /** Everything context A exports: the seeded catalogue plus the settings keys. */
@@ -320,8 +322,8 @@ async function openSeededTransferPage(page: Page): Promise<void> {
 }
 
 /**
- * Change volume, motion and sound through the real settings page so the app
- * writes the three `settings.*` keys itself before the export.
+ * Change volume, motion, sound and text scale through the real settings page
+ * so the app writes the four `settings.*` keys itself before the export.
  */
 async function changeTransferSettings(page: Page): Promise<void> {
   await page.goto('/#/settings');
@@ -336,9 +338,25 @@ async function changeTransferSettings(page: Page): Promise<void> {
     .locator('label', { has: page.getByTestId('settings-motion-reduce') })
     .click();
   await page.locator('label.settings-switch').click();
+  await page
+    .locator('label', { has: page.getByTestId('settings-text-xlarge') })
+    .click();
   await expect(page.getByTestId('settings-volume-value')).toHaveText('37');
   await expect(page.getByTestId('settings-motion-reduce')).toBeChecked();
   await expect(page.getByTestId('settings-sound')).not.toBeChecked();
+  await expect(page.getByTestId('settings-text-xlarge')).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-text-scale', 'xlarge');
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Number.parseFloat(
+            getComputedStyle(document.documentElement).fontSize,
+          ),
+        ),
+      { message: 'context A root font size after choosing 特大' },
+    )
+    .toBe(24);
   for (const [key, value] of expectedSnapshot(SETTINGS_KEYS)) {
     expect(
       await page.evaluate((storageKey) => localStorage.getItem(storageKey), key),
@@ -578,15 +596,62 @@ export function defineSaveTransferCases(): void {
         ).toBe(value);
       }
       await expectBestScoreBoard(pageB, BEST_SCORE_VALUES);
+      // The imported text scale applies to the shell immediately, without a
+      // reload or a settings visit.
+      await expect(pageB.locator('html')).toHaveAttribute(
+        'data-text-scale',
+        'xlarge',
+      );
+      await expect
+        .poll(
+          () =>
+            pageB.evaluate(() =>
+              Number.parseFloat(
+                getComputedStyle(document.documentElement).fontSize,
+              ),
+            ),
+          { message: 'context B root font size after import' },
+        )
+        .toBe(24);
       await expectNoNetworkCalls(pageB, 'context B import');
 
-      // The imported settings are visible on the real settings page.
+      // The imported settings are visible on the real settings page, including
+      // the 特大 text-scale radio and the 24px / proportional root font size.
       await pageB.goto('/#/settings');
       await expect(pageB.getByTestId('settings-page')).toBeVisible();
+      await expect(pageB.locator('html')).toHaveAttribute(
+        'data-text-scale',
+        'xlarge',
+      );
+      await expect
+        .poll(
+          () =>
+            pageB.evaluate(() =>
+              Number.parseFloat(
+                getComputedStyle(document.documentElement).fontSize,
+              ),
+            ),
+          { message: 'context B settings root font size' },
+        )
+        .toBe(24);
+      await expect
+        .poll(
+          () =>
+            pageB
+              .locator('.settings-page__lede')
+              .evaluate((element) =>
+                Number.parseFloat(getComputedStyle(element).fontSize),
+              ),
+          { message: 'context B settings representative font size' },
+        )
+        .toBeCloseTo(24 * 0.95, 1);
       await expect(pageB.getByTestId('settings-volume')).toHaveValue('37');
       await expect(pageB.getByTestId('settings-volume-value')).toHaveText('37');
       await expect(pageB.getByTestId('settings-motion-reduce')).toBeChecked();
       await expect(pageB.getByTestId('settings-motion-system')).not.toBeChecked();
+      await expect(pageB.getByTestId('settings-text-xlarge')).toBeChecked();
+      await expect(pageB.getByTestId('settings-text-large')).not.toBeChecked();
+      await expect(pageB.getByTestId('settings-text-normal')).not.toBeChecked();
       const restoredSound = pageB.getByTestId('settings-sound');
       await expect(restoredSound).not.toBeChecked();
       await expect(restoredSound).toHaveAttribute('aria-checked', 'false');

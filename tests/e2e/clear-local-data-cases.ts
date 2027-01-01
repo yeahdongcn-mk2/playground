@@ -59,10 +59,12 @@ import { openTetris } from './tetris-helpers';
  * - a reload still contains no app keys; the lobby shows empty daily / records
  *   / achievements / ghost / resume entries, the six games open without the old
  *   resume or best score and at default difficulty, and settings return to
- *   volume 100 / sound on / motion system with a working header sound toggle;
- * - at 320x640 and 1440x1000 the page has no horizontal scroll and the
- *   actionable buttons meet the 44px touch target; the confirmation region is
- *   keyboard-operable with a visible focus ring.
+ *   volume 100 / sound on / motion system / text scale 标准 with a 16px root
+ *   and a working header sound toggle;
+ * - at 320x640 (default normal text scale; the seeded xlarge tier's header
+ *   overflow is tracked by #2398) and 1440x1000 the page has no horizontal
+ *   scroll and the actionable buttons meet the 44px touch target; the
+ *   confirmation region is keyboard-operable with a visible focus ring.
  *
  * `clear-local-data.spec.ts` (desktop Chromium),
  * `clear-local-data.mobile.spec.ts` (Chromium phone) and
@@ -294,6 +296,7 @@ const SEEDED_APP_KEYS: Readonly<Record<string, string>> = {
   [`${APP_PREFIX}settings.sound`]: 'off',
   [`${APP_PREFIX}settings.volume`]: '35',
   [`${APP_PREFIX}settings.motion`]: 'reduce',
+  [`${APP_PREFIX}settings.textScale`]: 'xlarge',
   [`${APP_PREFIX}report.history`]: JSON.stringify({
     version: 1,
     entries: [{ at: SEEDED_AT - 420_000, card: SEEDED_CARD }],
@@ -330,7 +333,10 @@ async function installFixedClock(page: Page): Promise<void> {
 }
 
 /** Install the deterministic key set once, before the first navigation. */
-async function seedStorage(page: Page): Promise<void> {
+async function seedStorage(
+  page: Page,
+  overrides: Readonly<Record<string, string>> = {},
+): Promise<void> {
   await page.addInitScript(
     ({ markerKey, entries }) => {
       if (sessionStorage.getItem(markerKey) === '1') {
@@ -343,7 +349,7 @@ async function seedStorage(page: Page): Promise<void> {
     },
     {
       markerKey: SEED_MARKER_KEY,
-      entries: { ...SEEDED_APP_KEYS, ...NON_PREFIX_KEYS },
+      entries: { ...SEEDED_APP_KEYS, ...NON_PREFIX_KEYS, ...overrides },
     },
   );
 }
@@ -647,6 +653,33 @@ async function expectDefaultSettings(page: Page, label: string): Promise<void> {
     page.getByTestId('settings-motion-reduce'),
     `${label}: motion reduce radio`,
   ).toBeChecked({ checked: false });
+  await expect(
+    page.getByTestId('settings-text-normal'),
+    `${label}: text scale normal radio`,
+  ).toBeChecked({ checked: true });
+  await expect(
+    page.getByTestId('settings-text-large'),
+    `${label}: text scale large radio`,
+  ).toBeChecked({ checked: false });
+  await expect(
+    page.getByTestId('settings-text-xlarge'),
+    `${label}: text scale xlarge radio`,
+  ).toBeChecked({ checked: false });
+  await expect(page.locator('html'), `${label}: root text scale`).toHaveAttribute(
+    'data-text-scale',
+    'normal',
+  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Number.parseFloat(
+            getComputedStyle(document.documentElement).fontSize,
+          ),
+        ),
+      { message: `${label}: root font size` },
+    )
+    .toBe(16);
   const soundToggle = page.getByTestId('sound-toggle');
   await expect(soundToggle, `${label}: header sound pressed`).toHaveAttribute(
     'aria-pressed',
@@ -858,6 +891,22 @@ export function defineClearLocalDataCases(): void {
       await expectClearLayoutAndTargets(page, DESKTOP_VIEWPORT);
       const before = { ...SEEDED_APP_KEYS, ...NON_PREFIX_KEYS };
       await expectStorageEquals(page, before, 'seeded first load');
+      await expect(page.getByTestId('settings-text-xlarge')).toBeChecked();
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-text-scale',
+        'xlarge',
+      );
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              Number.parseFloat(
+                getComputedStyle(document.documentElement).fontSize,
+              ),
+            ),
+          { message: 'seeded non-normal text scale must drive a 24px root' },
+        )
+        .toBe(24);
 
       await verifyNetworkProbe(page);
       const cacheBefore = await prepareMarkerCache(page);
@@ -956,8 +1005,18 @@ export function defineClearLocalDataCases(): void {
       const consoleErrors = watchConsole(page);
       await installFixedClock(page);
       await installNetworkProbe(page);
-      await seedStorage(page);
-      const before = { ...SEEDED_APP_KEYS, ...NON_PREFIX_KEYS };
+      // The 320x640 layout contract is the default normal-tier one; seed the
+      // normal text scale here because the xlarge header / nav overflow at
+      // 320x640 belongs to #2398. The previous test still clears the seeded
+      // xlarge tier and proves the post-clear normal state.
+      await seedStorage(page, {
+        [`${APP_PREFIX}settings.textScale`]: 'normal',
+      });
+      const before = {
+        ...SEEDED_APP_KEYS,
+        ...NON_PREFIX_KEYS,
+        [`${APP_PREFIX}settings.textScale`]: 'normal',
+      };
 
       await page.setViewportSize(NARROW_VIEWPORT);
       await page.goto('/#/settings');
@@ -969,7 +1028,13 @@ export function defineClearLocalDataCases(): void {
 
       // Narrow viewport: open the confirmation with the keyboard, tab through
       // both actions with a visible ring, and close with Escape.
-      await expectKeyboardFlow(page, before, 'escape', '320x640', cacheBefore);
+      await expectKeyboardFlow(
+        page,
+        before,
+        'escape',
+        '320x640',
+        cacheBefore,
+      );
       await expectNoHorizontalScroll(
         page,
         'the settings page at 320x640 after Escape',
