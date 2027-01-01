@@ -45,7 +45,8 @@ body {
     var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 16px;
+  /* Scales with the html[data-text-scale] root: 16 / 20 / 24px. */
+  font-size: 1rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -1777,6 +1778,285 @@ html[data-text-scale="large"] {
 
 html[data-text-scale="xlarge"] {
   font-size: 24px;
+}
+
+/*
+ * Large / xlarge text-scale adaptation for the shell, lobby, report deep links
+ * and shared route states (Issue #2398). Every rule below is scoped to
+ * `html[data-text-scale="large"]` or `"xlarge"` so the normal tier keeps its
+ * existing layout, copy and visuals. The rules only reflow, wrap and cap width;
+ * they never change colours, copy or the 44px touch-target contract.
+ */
+
+/* Shell chrome: let the header wrap instead of pushing the nav past 320px. */
+html[data-text-scale="large"] .site-header,
+html[data-text-scale="xlarge"] .site-header {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+html[data-text-scale="large"] .brand,
+html[data-text-scale="xlarge"] .brand,
+html[data-text-scale="large"] .brand-text,
+html[data-text-scale="xlarge"] .brand-text {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .brand-text strong,
+html[data-text-scale="xlarge"] .brand-text strong,
+html[data-text-scale="large"] .brand-text span,
+html[data-text-scale="xlarge"] .brand-text span {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .site-nav,
+html[data-text-scale="xlarge"] .site-nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .site-footer,
+html[data-text-scale="xlarge"] .site-footer {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .footer-brand,
+html[data-text-scale="xlarge"] .footer-brand,
+html[data-text-scale="large"] .footer-links,
+html[data-text-scale="xlarge"] .footer-links {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .pwa-update__text,
+html[data-text-scale="xlarge"] .pwa-update__text {
+  overflow-wrap: anywhere;
+}
+
+/* Shared atoms: buttons and kickers wrap inside the 320px shell. The `.button`
+   rule intentionally applies across page and game containers, including
+   `.game-2048-overlay-actions .button`; its specificity (0,2,1) outranks that
+   desktop `white-space: nowrap` (0,2,0) so labels cannot overflow at the
+   large/xlarge tiers. `text-scale-shell.test.ts` pins this override contract. */
+html[data-text-scale="large"] .button,
+html[data-text-scale="xlarge"] .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .eyebrow,
+html[data-text-scale="xlarge"] .eyebrow,
+html[data-text-scale="large"] .panel-kicker,
+html[data-text-scale="xlarge"] .panel-kicker {
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Lobby hero, today entry and online / blank entries. */
+html[data-text-scale="large"] .hero,
+html[data-text-scale="xlarge"] .hero,
+html[data-text-scale="large"] .hero-copy,
+html[data-text-scale="xlarge"] .hero-copy,
+html[data-text-scale="large"] .hero-actions,
+html[data-text-scale="xlarge"] .hero-actions {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .hero-copy h1,
+html[data-text-scale="xlarge"] .hero-copy h1,
+html[data-text-scale="large"] .lede,
+html[data-text-scale="xlarge"] .lede,
+html[data-text-scale="large"] .hero-made,
+html[data-text-scale="xlarge"] .hero-made {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .hero-secondary-entries,
+html[data-text-scale="xlarge"] .hero-secondary-entries {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .hero-secondary-entries .hero-records-entry,
+html[data-text-scale="xlarge"] .hero-secondary-entries .hero-records-entry {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .section-heading,
+html[data-text-scale="xlarge"] .section-heading {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .section-note,
+html[data-text-scale="xlarge"] .section-note {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .section-note .button,
+html[data-text-scale="xlarge"] .section-note .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Local ghost strip. */
+html[data-text-scale="large"] .hub-ghost,
+html[data-text-scale="xlarge"] .hub-ghost,
+html[data-text-scale="large"] .hub-ghost__copy,
+html[data-text-scale="xlarge"] .hub-ghost__copy {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .hub-ghost h2,
+html[data-text-scale="xlarge"] .hub-ghost h2,
+html[data-text-scale="large"] .hub-ghost__meta,
+html[data-text-scale="xlarge"] .hub-ghost__meta {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .hub-ghost__replay,
+html[data-text-scale="xlarge"] .hub-ghost__replay {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Six game cards: wider tracks and wrap-safe copy at the two larger tiers. */
+html[data-text-scale="large"] .game-grid,
+html[data-text-scale="xlarge"] .game-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+}
+
+html[data-text-scale="large"] .game-card,
+html[data-text-scale="xlarge"] .game-card,
+html[data-text-scale="large"] .game-card-body,
+html[data-text-scale="xlarge"] .game-card-body {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .game-card-body,
+html[data-text-scale="xlarge"] .game-card-body {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .game-card-engine,
+html[data-text-scale="xlarge"] .game-card-engine {
+  max-width: calc(100% - 28px);
+  white-space: normal;
+}
+
+/* Report deep link: valid card, text fallback and unusable-link states. */
+html[data-text-scale="large"] .report-page,
+html[data-text-scale="xlarge"] .report-page,
+html[data-text-scale="large"] .report-page > *,
+html[data-text-scale="xlarge"] .report-page > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .report-page h1,
+html[data-text-scale="xlarge"] .report-page h1,
+html[data-text-scale="large"] .report-page__result,
+html[data-text-scale="xlarge"] .report-page__result,
+html[data-text-scale="large"] .report-page__fallback,
+html[data-text-scale="xlarge"] .report-page__fallback {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .report-page__card,
+html[data-text-scale="xlarge"] .report-page__card,
+html[data-text-scale="large"] .report-page__canvas,
+html[data-text-scale="xlarge"] .report-page__canvas {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .report-page__canvas,
+html[data-text-scale="xlarge"] .report-page__canvas {
+  height: auto;
+}
+
+html[data-text-scale="large"] .report-page__actions,
+html[data-text-scale="xlarge"] .report-page__actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .report-page__actions .button,
+html[data-text-scale="xlarge"] .report-page__actions .button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .report-page__meta,
+html[data-text-scale="xlarge"] .report-page__meta,
+html[data-text-scale="large"] .report-page__error-detail,
+html[data-text-scale="xlarge"] .report-page__error-detail {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Unknown route and route loading state. */
+html[data-text-scale="large"] .route-loading,
+html[data-text-scale="xlarge"] .route-loading {
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .route-loading p,
+html[data-text-scale="xlarge"] .route-loading p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+html[data-text-scale="large"] .route-error,
+html[data-text-scale="xlarge"] .route-error {
+  min-width: 0;
+  max-width: min(560px, 100%);
+}
+
+html[data-text-scale="large"] .route-error h1,
+html[data-text-scale="xlarge"] .route-error h1,
+html[data-text-scale="large"] .route-error > p,
+html[data-text-scale="xlarge"] .route-error > p,
+html[data-text-scale="large"] .route-error-hint,
+html[data-text-scale="xlarge"] .route-error-hint {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .route-error-actions,
+html[data-text-scale="xlarge"] .route-error-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .route-error-actions .button,
+html[data-text-scale="xlarge"] .route-error-actions .button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* On phones the hero CTAs stack so their labels keep their full words. */
+@media (max-width: 560px) {
+  html[data-text-scale="large"] .hero-actions .button,
+  html[data-text-scale="xlarge"] .hero-actions .button {
+    flex: 1 1 100%;
+  }
 }
 
 /*
