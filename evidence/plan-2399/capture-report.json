@@ -1,0 +1,4539 @@
+{
+  "script": "evidence/plan-2399/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2399",
+  "subtask": "t1",
+  "title": "Shared game shell and settlement / action layer large text adaptation Before / After evidence for #2399/t1",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2399/capture.mjs",
+  "baselineCommit": "944fe30e97a5d6d6ab53b0cc0382844b68326fa5",
+  "baselineShort": "944fe30e",
+  "afterProductCommit": "2358f369b19d1b58ad8c6065f1712e90d384b197",
+  "afterProductShort": "2358f369",
+  "provenance": {
+    "before": {
+      "commit": "944fe30e97a5d6d6ab53b0cc0382844b68326fa5",
+      "short": "944fe30e",
+      "root": ".plan/plan-2399-before",
+      "productTreeSha256": "43a43289c0d53a745a95a52728bd7f0a9b88ce581011607ae8d8397951d0f810",
+      "fileCount": 205
+    },
+    "after": {
+      "commit": "2358f369b19d1b58ad8c6065f1712e90d384b197",
+      "short": "2358f369",
+      "root": ".plan/plan-2399-after",
+      "productTreeSha256": "4bbcac802841bd9cf907ab54d03a1c654c78f0ca69cab4d6181fd56ed4d465cf",
+      "fileCount": 205
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenes": [
+    {
+      "id": "blank",
+      "route": "#/games/blank?debug=1",
+      "label": "空白游戏页（共享 game-heading / route-pill / panel-card / control-list / panel-actions / button）"
+    },
+    {
+      "id": "snake",
+      "route": "#/games/snake?debug=1&food=11,10",
+      "label": "贪食蛇 READY 页（共享 game-heading / panel-card / control-list / panel-actions）"
+    },
+    {
+      "id": "snake-notice",
+      "route": "#/games/snake?challenge=!!!",
+      "label": "无效挑战链接提示（共享 challenge-notice 的对齐方式）"
+    },
+    {
+      "id": "2048-gameover",
+      "route": "#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
+      "label": "2048 结算覆盖层（共享 report-save-action / challenge-settlement / achievement-settlement / button）"
+    },
+    {
+      "id": "zhen-sha",
+      "route": "#/games/zhen-sha?debug=1",
+      "label": "镇煞游戏页（共享 panel-card / control-list / panel-actions / button）"
+    }
+  ],
+  "viewports": [
+    {
+      "id": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "id": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-blank-large-1440x1000.png",
+      "phase": "before",
+      "scene": "blank",
+      "tier": "large",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 121.9,
+            "height": 46.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "121.906px 1090.88px 135.219px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 51.4,
+          "gameShellEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 822
+          },
+          "gameHeadingEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 95.3
+          },
+          "maxPanelCardRight": 1416,
+          "maxButtonRight": 1395
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 135.2,
+            "height": 36.4
+          },
+          "routePillDisplay": "block",
+          "routePillWhiteSpace": "nowrap",
+          "routePillAlignItems": "normal",
+          "routePillJustifyContent": "normal",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 474461,
+      "sha256": "45d8c852cd68a0a5d395d6bdc78d8d2120cbd8ceb6c1e3c5913e5479ccd9f856",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":135.2,\"height\":36.4},\"routePillDisplay\":\"block\",\"routePillWhiteSpace\":\"nowrap\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "baseline desktop route pill is below the 44px hit target",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":135.2,\"height\":36.4},\"routePillDisplay\":\"block\",\"routePillWhiteSpace\":\"nowrap\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-blank-xlarge-1440x1000.png",
+      "phase": "before",
+      "scene": "blank",
+      "tier": "xlarge",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 138.8,
+            "height": 52.3
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "138.781px 1052.3px 156.922px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 57.3,
+          "gameShellEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 945.7
+          },
+          "gameHeadingEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 99.9
+          },
+          "maxPanelCardRight": 1416,
+          "maxButtonRight": 1395
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 156.9,
+            "height": 40.9
+          },
+          "routePillDisplay": "block",
+          "routePillWhiteSpace": "nowrap",
+          "routePillAlignItems": "normal",
+          "routePillJustifyContent": "normal",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 485024,
+      "sha256": "3d7b46776a1cfdad48b2fdafcae03bc57bb03818450d0f93e4fb59469424b2e0",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":156.9,\"height\":40.9},\"routePillDisplay\":\"block\",\"routePillWhiteSpace\":\"nowrap\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "baseline desktop route pill is below the 44px hit target",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":156.9,\"height\":40.9},\"routePillDisplay\":\"block\",\"routePillWhiteSpace\":\"nowrap\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-blank-large-320x640.png",
+      "phase": "before",
+      "scene": "blank",
+      "tier": "large",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 110,
+            "height": 42.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "109.969px 174.031px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 51.4,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1236.2
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 114.8
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 0,
+            "height": 0
+          },
+          "routePillDisplay": "none",
+          "routePillWhiteSpace": "nowrap",
+          "routePillAlignItems": "normal",
+          "routePillJustifyContent": "normal",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 112552,
+      "sha256": "39fe5d24ede4541ba63d93cbbded9fddf5593079dfe972804b840222764a1ed3",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":0,\"height\":0},\"routePillDisplay\":\"none\",\"routePillWhiteSpace\":\"nowrap\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline 320px large back link stays below the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=109.969px 174.031px, back={\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-blank-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "blank",
+      "tier": "xlarge",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 57.3,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1404.5
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 158.8
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 0,
+            "height": 0
+          },
+          "routePillDisplay": "none",
+          "routePillWhiteSpace": "nowrap",
+          "routePillAlignItems": "normal",
+          "routePillJustifyContent": "normal",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 120138,
+      "sha256": "9d940f688dd3e8a43e77dc97c4aad5c6de40da5138873fc4cf8f79d87fbef71e",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":0,\"height\":0},\"routePillDisplay\":\"none\",\"routePillWhiteSpace\":\"nowrap\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=125.516px 158.484px, back={\"width\":125.5,\"height\":47.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-snake-large-320x640.png",
+      "phase": "before",
+      "scene": "snake",
+      "tier": "large",
+      "route": "#/games/snake?debug=1&food=11,10",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 110,
+            "height": 42.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "109.969px 174.031px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1678.9
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 190.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "normal"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 138496,
+      "sha256": "51bc52af60dec9b40ddb97284334d28411fc722dc00576cda9c4ef6f51feb193",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"normal\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline 320px large back link stays below the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=109.969px 174.031px, back={\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-snake-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "snake",
+      "tier": "xlarge",
+      "route": "#/games/snake?debug=1&food=11,10",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1849.4
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 251.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "normal"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 135799,
+      "sha256": "262a48c08b4ce928c386d1ebf76c6eec99d92e669ad37314a0671245b7db719a",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"normal\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=125.516px 158.484px, back={\"width\":125.5,\"height\":47.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-snake-notice-large-320x640.png",
+      "phase": "before",
+      "scene": "snake-notice",
+      "tier": "large",
+      "route": "#/games/snake?challenge=!!!",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 110,
+            "height": 42.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "109.969px 174.031px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 107.6
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 190.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "notice": true,
+          "noticeText": "挑战链接不可用挑战码已损坏，已按普通随机开局。",
+          "noticeAlignItems": "baseline",
+          "noticeEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 107.6
+          },
+          "game": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 150832,
+      "sha256": "5b328bc17720c194164f3503dbc7f7b3b933de782b7ec449f988afbd7bb78cdd",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"notice\":true,\"noticeText\":\"挑战链接不可用挑战码已损坏，已按普通随机开局。\",\"noticeAlignItems\":\"baseline\",\"noticeEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":107.6},\"game\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline 320px large back link stays below the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=109.969px 174.031px, back={\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "baseline challenge notice is baseline-aligned",
+          "pass": true,
+          "detail": "align-items=baseline"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-snake-notice-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "snake-notice",
+      "tier": "xlarge",
+      "route": "#/games/snake?challenge=!!!",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 123.9
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 251.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "notice": true,
+          "noticeText": "挑战链接不可用挑战码已损坏，已按普通随机开局。",
+          "noticeAlignItems": "baseline",
+          "noticeEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 123.9
+          },
+          "game": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 139957,
+      "sha256": "a5991ae1cf82a9ad165ae868cef2ca6e7eaea39baf7dd71fae8246616343242f",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"notice\":true,\"noticeText\":\"挑战链接不可用挑战码已损坏，已按普通随机开局。\",\"noticeAlignItems\":\"baseline\",\"noticeEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":123.9},\"game\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=125.516px 158.484px, back={\"width\":125.5,\"height\":47.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "baseline challenge notice is baseline-aligned",
+          "pass": true,
+          "detail": "align-items=baseline"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-2048-gameover-large-320x640.png",
+      "phase": "before",
+      "scene": "2048-gameover",
+      "tier": "large",
+      "route": "#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "2048 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "2048 Twenty Forty-Eight",
+          "backLinkRect": {
+            "width": 110,
+            "height": 42.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "109.969px 174.031px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1526.8
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 220
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "sceneState": {
+          "game": true,
+          "overlayTitle": "新纪录！",
+          "overlayActionChildren": 5,
+          "reportSaveAction": 1,
+          "reportSaveDisplay": "flex",
+          "reportSaveFlexWrap": "nowrap",
+          "reportSaveAlignItems": "center",
+          "challengeSettlement": 1,
+          "challengeActionsAlignItems": "center",
+          "achievementFeedback": 1,
+          "achievementUnlockedItems": 1,
+          "saveButtonRect": {
+            "width": 127,
+            "height": 51.4
+          },
+          "challengeButtonRect": {
+            "width": 262,
+            "height": 51.4
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 390,
+            "scrollHeight": 390
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 183,
+            "scrollHeight": 183
+          },
+          "overlayCardEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 391.9
+          },
+          "overlayActionsEdges": {
+            "left": 29,
+            "right": 291,
+            "width": 262,
+            "height": 183.3
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 137772,
+      "sha256": "d356a354a9a8489416e7ff4a195420664e1adf3285663d702ae3f1b0d0260ba4",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"新纪录！\",\"overlayActionChildren\":5,\"reportSaveAction\":1,\"reportSaveDisplay\":\"flex\",\"reportSaveFlexWrap\":\"nowrap\",\"reportSaveAlignItems\":\"center\",\"challengeSettlement\":1,\"challengeActionsAlignItems\":\"center\",\"achievementFeedback\":1,\"achievementUnlockedItems\":1,\"saveButtonRect\":{\"width\":127,\"height\":51.4},\"challengeButtonRect\":{\"width\":262,\"height\":51.4},\"overlayCardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":390,\"scrollHeight\":390},\"overlayActionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":183,\"scrollHeight\":183},\"overlayCardEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":391.9},\"overlayActionsEdges\":{\"left\":29,\"right\":291,\"width\":262,\"height\":183.3}}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline 320px large back link stays below the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=109.969px 174.031px, back={\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "baseline settlement layers use their pre-adaptation alignment",
+          "pass": true,
+          "detail": "report-save flex-wrap=nowrap, align-items=center, challenge-actions=center"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-2048-gameover-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "2048-gameover",
+      "tier": "xlarge",
+      "route": "#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "2048 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "2048 Twenty Forty-Eight",
+          "backLinkRect": {
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1737.8
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 292.2
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "sceneState": {
+          "game": true,
+          "overlayTitle": "新纪录！",
+          "overlayActionChildren": 5,
+          "reportSaveAction": 1,
+          "reportSaveDisplay": "flex",
+          "reportSaveFlexWrap": "nowrap",
+          "reportSaveAlignItems": "center",
+          "challengeSettlement": 1,
+          "challengeActionsAlignItems": "center",
+          "achievementFeedback": 1,
+          "achievementUnlockedItems": 1,
+          "saveButtonRect": {
+            "width": 127,
+            "height": 57.3
+          },
+          "challengeButtonRect": {
+            "width": 262,
+            "height": 57.3
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 459,
+            "scrollHeight": 459
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 234,
+            "scrollHeight": 234
+          },
+          "overlayCardEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 461.1
+          },
+          "overlayActionsEdges": {
+            "left": 29,
+            "right": 291,
+            "width": 262,
+            "height": 233.9
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 137536,
+      "sha256": "ec8d67c8c25c232afa9bc98ddd58411252aaa46060c93e3a788e810c47f88a48",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"新纪录！\",\"overlayActionChildren\":5,\"reportSaveAction\":1,\"reportSaveDisplay\":\"flex\",\"reportSaveFlexWrap\":\"nowrap\",\"reportSaveAlignItems\":\"center\",\"challengeSettlement\":1,\"challengeActionsAlignItems\":\"center\",\"achievementFeedback\":1,\"achievementUnlockedItems\":1,\"saveButtonRect\":{\"width\":127,\"height\":57.3},\"challengeButtonRect\":{\"width\":262,\"height\":57.3},\"overlayCardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":459,\"scrollHeight\":459},\"overlayActionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":234,\"scrollHeight\":234},\"overlayCardEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":461.1},\"overlayActionsEdges\":{\"left\":29,\"right\":291,\"width\":262,\"height\":233.9}}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=125.516px 158.484px, back={\"width\":125.5,\"height\":47.9}"
+        },
+        {
+          "name": "baseline control-list copy keeps the default wrapping",
+          "pass": true,
+          "detail": "overflow-wrap=normal"
+        },
+        {
+          "name": "baseline settlement layers use their pre-adaptation alignment",
+          "pass": true,
+          "detail": "report-save flex-wrap=nowrap, align-items=center, challenge-actions=center"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-zhen-sha-large-320x640.png",
+      "phase": "before",
+      "scene": "zhen-sha",
+      "tier": "large",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "镇煞 Zhen Sha",
+          "backLinkRect": {
+            "width": 110,
+            "height": 42.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "109.969px 174.031px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 4,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1709.7
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 193.9
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "anywhere",
+          "panelCardOverflowX": "visible"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 171694,
+      "sha256": "5c09bc7fa278d6b4ad41fcfb97f8e2255b59040cc2e892a135530a8d433bfd59",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"anywhere\",\"panelCardOverflowX\":\"visible\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline 320px large back link stays below the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=109.969px 174.031px, back={\"width\":110,\"height\":42.9}"
+        },
+        {
+          "name": "baseline panel card is not an internal scroll container",
+          "pass": true,
+          "detail": "overflow-x=visible"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-zhen-sha-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "zhen-sha",
+      "tier": "xlarge",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "镇煞 Zhen Sha",
+          "backLinkRect": {
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 4,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1994.1
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 255.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "anywhere",
+          "panelCardOverflowX": "visible"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 155990,
+      "sha256": "259aa215b8993725617cf4a2406887dcf96ffc0c6957f350c99537e9ba33da12",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"anywhere\",\"panelCardOverflowX\":\"visible\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "baseline shared game back link keeps the nowrap contract",
+          "pass": true,
+          "detail": "white-space=nowrap"
+        },
+        {
+          "name": "baseline narrow game heading keeps two columns and a compact back link",
+          "pass": true,
+          "detail": "columns=125.516px 158.484px, back={\"width\":125.5,\"height\":47.9}"
+        },
+        {
+          "name": "baseline panel card is not an internal scroll container",
+          "pass": true,
+          "detail": "overflow-x=visible"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-blank-large-1440x1000.png",
+      "phase": "after",
+      "scene": "blank",
+      "tier": "large",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 121.9,
+            "height": 48.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "121.906px 1110.88px 135.219px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 45.9,
+          "gameShellEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 812.3
+          },
+          "gameHeadingEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 95.3
+          },
+          "maxPanelCardRight": 1416,
+          "maxButtonRight": 1395
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 135.2,
+            "height": 44
+          },
+          "routePillDisplay": "flex",
+          "routePillWhiteSpace": "normal",
+          "routePillAlignItems": "center",
+          "routePillJustifyContent": "center",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 468066,
+      "sha256": "e0051a927a2721f89868457015ab8bc0f2128157c9391a7db129b2e3a4b828f8",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":135.2,\"height\":44},\"routePillDisplay\":\"flex\",\"routePillWhiteSpace\":\"normal\",\"routePillAlignItems\":\"center\",\"routePillJustifyContent\":\"center\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":121.9,\"height\":48.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":24,\"right\":1416,\"width\":1392,\"height\":812.3},\"heading\":{\"left\":24,\"right\":1416,\"width\":1392,\"height\":95.3},\"panelRight\":1416,\"buttonRight\":1395}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "desktop route pill centers its copy with a 44px hit target",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":135.2,\"height\":44},\"routePillDisplay\":\"flex\",\"routePillWhiteSpace\":\"normal\",\"routePillAlignItems\":\"center\",\"routePillJustifyContent\":\"center\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-blank-xlarge-1440x1000.png",
+      "phase": "after",
+      "scene": "blank",
+      "tier": "xlarge",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 138.8,
+            "height": 54.3
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "138.781px 1072.3px 156.922px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 50.7,
+          "gameShellEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 936
+          },
+          "gameHeadingEdges": {
+            "left": 24,
+            "right": 1416,
+            "width": 1392,
+            "height": 99.9
+          },
+          "maxPanelCardRight": 1416,
+          "maxButtonRight": 1395
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 156.9,
+            "height": 44.9
+          },
+          "routePillDisplay": "flex",
+          "routePillWhiteSpace": "normal",
+          "routePillAlignItems": "center",
+          "routePillJustifyContent": "center",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 481024,
+      "sha256": "e9f9ad5fcb7ab6245eee420f0490037f16a91029a8ec5f59061481e1971e537e",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":156.9,\"height\":44.9},\"routePillDisplay\":\"flex\",\"routePillWhiteSpace\":\"normal\",\"routePillAlignItems\":\"center\",\"routePillJustifyContent\":\"center\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":138.8,\"height\":54.3}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":24,\"right\":1416,\"width\":1392,\"height\":936},\"heading\":{\"left\":24,\"right\":1416,\"width\":1392,\"height\":99.9},\"panelRight\":1416,\"buttonRight\":1395}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "desktop route pill centers its copy with a 44px hit target",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":156.9,\"height\":44.9},\"routePillDisplay\":\"flex\",\"routePillWhiteSpace\":\"normal\",\"routePillAlignItems\":\"center\",\"routePillJustifyContent\":\"center\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-blank-large-320x640.png",
+      "phase": "after",
+      "scene": "blank",
+      "tier": "large",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 296,
+            "height": 46.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 45.9,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1256
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 144.4
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 0,
+            "height": 0
+          },
+          "routePillDisplay": "none",
+          "routePillWhiteSpace": "normal",
+          "routePillAlignItems": "normal",
+          "routePillJustifyContent": "normal",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 113866,
+      "sha256": "d9c75a4dbfd47fe53879e40eeb73d7482c7e5ca3a3ec00e9363bfac7d54fd21d",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":0,\"height\":0},\"routePillDisplay\":\"none\",\"routePillWhiteSpace\":\"normal\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1256},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":144.4},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":190.8,\"right\":326.8,\"width\":136,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":274.8,\"right\":326.8,\"width\":52,\"withinGame\":false}]"
+        },
+        {
+          "name": "narrow route pill stays hidden",
+          "pass": true,
+          "detail": "display=none"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-blank-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "blank",
+      "tier": "xlarge",
+      "route": "#/games/blank?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "空白画布 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "空白画布 Blank Canvas",
+          "backLinkRect": {
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 2,
+          "minButtonHeight": 50.7,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1395.8
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 159.8
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "routePillRect": {
+            "width": 0,
+            "height": 0
+          },
+          "routePillDisplay": "none",
+          "routePillWhiteSpace": "normal",
+          "routePillAlignItems": "normal",
+          "routePillJustifyContent": "normal",
+          "panelCardCount": 2,
+          "controlListCount": 1,
+          "panelActionCount": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 118279,
+      "sha256": "cdc91abf8451ddf2ee0a6079c0c96b02550c63084b7388fbe8c7502c1526f0e0",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"routePillRect\":{\"width\":0,\"height\":0},\"routePillDisplay\":\"none\",\"routePillWhiteSpace\":\"normal\",\"routePillAlignItems\":\"normal\",\"routePillJustifyContent\":\"normal\",\"panelCardCount\":2,\"controlListCount\":1,\"panelActionCount\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1395.8},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":159.8},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":211.7,\"right\":354.9,\"width\":143.2,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":295.7,\"right\":354.9,\"width\":59.2,\"withinGame\":false}]"
+        },
+        {
+          "name": "narrow route pill stays hidden",
+          "pass": true,
+          "detail": "display=none"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-large-320x640.png",
+      "phase": "after",
+      "scene": "snake",
+      "tier": "large",
+      "route": "#/games/snake?debug=1&food=11,10",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 296,
+            "height": 46.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1773.2
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 226.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "anywhere"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 137463,
+      "sha256": "e969e686eb5f5b23d7bc1766397dc87a226cd79d58f04bd0d85fb95ffd0aa790",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"anywhere\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1773.2},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":226.5},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":190.8,\"right\":326.8,\"width\":136,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":274.8,\"right\":326.8,\"width\":52,\"withinGame\":false}]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "snake",
+      "tier": "xlarge",
+      "route": "#/games/snake?debug=1&food=11,10",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1916
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 252.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "anywhere"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 131353,
+      "sha256": "8424de7afd75a6f03e561b2838757864b23ea0dd9ac63f20d3e08a5e8e9f457a",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"anywhere\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1916},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":252.6},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":211.7,\"right\":354.9,\"width\":143.2,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":295.7,\"right\":354.9,\"width\":59.2,\"withinGame\":false}]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-notice-large-320x640.png",
+      "phase": "after",
+      "scene": "snake-notice",
+      "tier": "large",
+      "route": "#/games/snake?challenge=!!!",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 296,
+            "height": 46.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 107.6
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 226.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "notice": true,
+          "noticeText": "挑战链接不可用挑战码已损坏，已按普通随机开局。",
+          "noticeAlignItems": "flex-start",
+          "noticeEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 107.6
+          },
+          "game": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 143725,
+      "sha256": "b33ab9b25760239215f7a4dde8390662cb948a09f501e30dac100caf87d2d65d",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"notice\":true,\"noticeText\":\"挑战链接不可用挑战码已损坏，已按普通随机开局。\",\"noticeAlignItems\":\"flex-start\",\"noticeEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":107.6},\"game\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":107.6},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":226.5},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":190.8,\"right\":326.8,\"width\":136,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":274.8,\"right\":326.8,\"width\":52,\"withinGame\":false}]"
+        },
+        {
+          "name": "challenge notice aligns its wrapped lines to the top",
+          "pass": true,
+          "detail": "align-items=flex-start"
+        },
+        {
+          "name": "challenge notice stays inside the viewport",
+          "pass": true,
+          "detail": "{\"left\":12,\"right\":308,\"width\":296,\"height\":107.6}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-notice-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "snake-notice",
+      "tier": "xlarge",
+      "route": "#/games/snake?challenge=!!!",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 123.9
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 252.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "notice": true,
+          "noticeText": "挑战链接不可用挑战码已损坏，已按普通随机开局。",
+          "noticeAlignItems": "flex-start",
+          "noticeEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 123.9
+          },
+          "game": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 138250,
+      "sha256": "47c3972f7859ae7052cb33c4c406df6b59775174a9b58eeb4db27fb99c108732",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"notice\":true,\"noticeText\":\"挑战链接不可用挑战码已损坏，已按普通随机开局。\",\"noticeAlignItems\":\"flex-start\",\"noticeEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":123.9},\"game\":true}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":123.9},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":252.6},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":211.7,\"right\":354.9,\"width\":143.2,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":295.7,\"right\":354.9,\"width\":59.2,\"withinGame\":false}]"
+        },
+        {
+          "name": "challenge notice aligns its wrapped lines to the top",
+          "pass": true,
+          "detail": "align-items=flex-start"
+        },
+        {
+          "name": "challenge notice stays inside the viewport",
+          "pass": true,
+          "detail": "{\"left\":12,\"right\":308,\"width\":296,\"height\":123.9}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-2048-gameover-large-320x640.png",
+      "phase": "after",
+      "scene": "2048-gameover",
+      "tier": "large",
+      "route": "#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "2048 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "2048 Twenty Forty-Eight",
+          "backLinkRect": {
+            "width": 296,
+            "height": 46.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1542.3
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 226.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "sceneState": {
+          "game": true,
+          "overlayTitle": "新纪录！",
+          "overlayActionChildren": 5,
+          "reportSaveAction": 1,
+          "reportSaveDisplay": "flex",
+          "reportSaveFlexWrap": "wrap",
+          "reportSaveAlignItems": "stretch",
+          "challengeSettlement": 1,
+          "challengeActionsAlignItems": "stretch",
+          "achievementFeedback": 1,
+          "achievementUnlockedItems": 1,
+          "saveButtonRect": {
+            "width": 127,
+            "height": 45.9
+          },
+          "challengeButtonRect": {
+            "width": 262,
+            "height": 45.9
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 379,
+            "scrollHeight": 379
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 172,
+            "scrollHeight": 172
+          },
+          "overlayCardEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 380.9
+          },
+          "overlayActionsEdges": {
+            "left": 29,
+            "right": 291,
+            "width": 262,
+            "height": 172.3
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 136137,
+      "sha256": "f3ae867001e707a54f922e3f25cdc878181ecb8e7f7f291cb88da1e1923da4b8",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"新纪录！\",\"overlayActionChildren\":5,\"reportSaveAction\":1,\"reportSaveDisplay\":\"flex\",\"reportSaveFlexWrap\":\"wrap\",\"reportSaveAlignItems\":\"stretch\",\"challengeSettlement\":1,\"challengeActionsAlignItems\":\"stretch\",\"achievementFeedback\":1,\"achievementUnlockedItems\":1,\"saveButtonRect\":{\"width\":127,\"height\":45.9},\"challengeButtonRect\":{\"width\":262,\"height\":45.9},\"overlayCardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":379,\"scrollHeight\":379},\"overlayActionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":172,\"scrollHeight\":172},\"overlayCardEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":380.9},\"overlayActionsEdges\":{\"left\":29,\"right\":291,\"width\":262,\"height\":172.3}}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1542.3},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":226.5},\"panelRight\":308,\"buttonRight\":291}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":190.8,\"right\":326.8,\"width\":136,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":274.8,\"right\":326.8,\"width\":52,\"withinGame\":false}]"
+        },
+        {
+          "name": "settlement layers wrap and stretch across the overlay action column",
+          "pass": true,
+          "detail": "report-save flex-wrap=wrap, align-items=stretch, challenge-actions=stretch"
+        },
+        {
+          "name": "settlement buttons keep a 44px hit target",
+          "pass": true,
+          "detail": "save={\"width\":127,\"height\":45.9}, challenge={\"width\":262,\"height\":45.9}"
+        },
+        {
+          "name": "settlement overlay stays inside the viewport without internal horizontal scroll",
+          "pass": true,
+          "detail": "{\"card\":{\"left\":12,\"right\":308,\"width\":296,\"height\":380.9},\"actions\":{\"left\":29,\"right\":291,\"width\":262,\"height\":172.3},\"box\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":379,\"scrollHeight\":379}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-2048-gameover-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "2048-gameover",
+      "tier": "xlarge",
+      "route": "#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "2048 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "2048 Twenty Forty-Eight",
+          "backLinkRect": {
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 8,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1754.9
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 293.3
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "sceneState": {
+          "game": true,
+          "overlayTitle": "新纪录！",
+          "overlayActionChildren": 5,
+          "reportSaveAction": 1,
+          "reportSaveDisplay": "flex",
+          "reportSaveFlexWrap": "wrap",
+          "reportSaveAlignItems": "stretch",
+          "challengeSettlement": 1,
+          "challengeActionsAlignItems": "stretch",
+          "achievementFeedback": 1,
+          "achievementUnlockedItems": 1,
+          "saveButtonRect": {
+            "width": 127,
+            "height": 50.7
+          },
+          "challengeButtonRect": {
+            "width": 262,
+            "height": 50.7
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 446,
+            "scrollHeight": 446
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 221,
+            "scrollHeight": 221
+          },
+          "overlayCardEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 447.8
+          },
+          "overlayActionsEdges": {
+            "left": 29,
+            "right": 291,
+            "width": 262,
+            "height": 220.6
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 137831,
+      "sha256": "996594c35475ec858da23f0de7f30d194330806d9c534d09efcde7df85bd73c3",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"新纪录！\",\"overlayActionChildren\":5,\"reportSaveAction\":1,\"reportSaveDisplay\":\"flex\",\"reportSaveFlexWrap\":\"wrap\",\"reportSaveAlignItems\":\"stretch\",\"challengeSettlement\":1,\"challengeActionsAlignItems\":\"stretch\",\"achievementFeedback\":1,\"achievementUnlockedItems\":1,\"saveButtonRect\":{\"width\":127,\"height\":50.7},\"challengeButtonRect\":{\"width\":262,\"height\":50.7},\"overlayCardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":446,\"scrollHeight\":446},\"overlayActionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":221,\"scrollHeight\":221},\"overlayCardEdges\":{\"left\":12,\"right\":308,\"width\":296,\"height\":447.8},\"overlayActionsEdges\":{\"left\":29,\"right\":291,\"width\":262,\"height\":220.6}}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared control-list copy wraps with overflow-wrap:anywhere",
+          "pass": true,
+          "detail": "overflow-wrap=anywhere"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1754.9},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":293.3},\"panelRight\":308,\"buttonRight\":291}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":211.7,\"right\":354.9,\"width\":143.2,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":295.7,\"right\":354.9,\"width\":59.2,\"withinGame\":false}]"
+        },
+        {
+          "name": "settlement layers wrap and stretch across the overlay action column",
+          "pass": true,
+          "detail": "report-save flex-wrap=wrap, align-items=stretch, challenge-actions=stretch"
+        },
+        {
+          "name": "settlement buttons keep a 44px hit target",
+          "pass": true,
+          "detail": "save={\"width\":127,\"height\":50.7}, challenge={\"width\":262,\"height\":50.7}"
+        },
+        {
+          "name": "settlement overlay stays inside the viewport without internal horizontal scroll",
+          "pass": true,
+          "detail": "{\"card\":{\"left\":12,\"right\":308,\"width\":296,\"height\":447.8},\"actions\":{\"left\":29,\"right\":291,\"width\":262,\"height\":220.6},\"box\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":446,\"scrollHeight\":446}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-zhen-sha-large-320x640.png",
+      "phase": "after",
+      "scene": "zhen-sha",
+      "tier": "large",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "tier": "large",
+        "rootFontSize": "20px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 327,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 327,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 190.8,
+            "right": 326.8,
+            "width": 136,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 274.8,
+            "right": 326.8,
+            "width": 52,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "large"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "镇煞 Zhen Sha",
+          "backLinkRect": {
+            "width": 296,
+            "height": 46.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 4,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1742.6
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 229.8
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "anywhere",
+          "panelCardOverflowX": "auto"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 165669,
+      "sha256": "5a1ee92396917ee7eb49d69014dfd20bd925c7cf97232822911c11800ef6ac7f",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 20px, observed 20px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected large, observed large"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"anywhere\",\"panelCardOverflowX\":\"auto\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":46.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1742.6},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":229.8},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":190.8,\"right\":326.8,\"width\":136,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":274.8,\"right\":326.8,\"width\":52,\"withinGame\":false}]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-zhen-sha-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "zhen-sha",
+      "tier": "xlarge",
+      "route": "#/games/zhen-sha?debug=1",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "镇煞 Zhen Sha",
+          "backLinkRect": {
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingColumns": "296px",
+          "panelCardCount": 2,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 4,
+          "minButtonHeight": 0,
+          "gameShellEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 1991.6
+          },
+          "gameHeadingEdges": {
+            "left": 12,
+            "right": 308,
+            "width": 296,
+            "height": 256.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "sceneState": {
+          "game": true,
+          "controlListRows": 5,
+          "controlListDdOverflowWrap": "anywhere",
+          "panelCardOverflowX": "auto"
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 156698,
+      "sha256": "fc3ce9defa4b3696a07bbbfec4a6bfbeb7626e7dbf2c9bfaf8ad3ad8501045b1",
+      "assertions": [
+        {
+          "name": "root data-text-scale matches the requested tier",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "root font size keeps the 20 / 24px tier contract",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "seeded text scale is readable from localStorage",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"controlListRows\":5,\"controlListDdOverflowWrap\":\"anywhere\",\"panelCardOverflowX\":\"auto\"}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "shared game back link reaches the 44px hit target",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared panel card scrolls internally instead of widening the page",
+          "pass": true,
+          "detail": "overflow-x=auto"
+        },
+        {
+          "name": "shared game heading reflows to one column",
+          "pass": true,
+          "detail": "grid-template-columns=296px"
+        },
+        {
+          "name": "back link fills the narrow single-column heading",
+          "pass": true,
+          "detail": "{\"width\":296,\"height\":51.9}"
+        },
+        {
+          "name": "shared game shell and atoms stay inside the viewport",
+          "pass": true,
+          "detail": "{\"gameShell\":{\"left\":12,\"right\":308,\"width\":296,\"height\":1991.6},\"heading\":{\"left\":12,\"right\":308,\"width\":296,\"height\":256.5},\"panelRight\":308,\"buttonRight\":289}"
+        },
+        {
+          "name": "any remaining page overflow belongs to shell chrome outside the game view (tracked by #2398/t1)",
+          "pass": true,
+          "detail": "[{\"selector\":\"nav.site-nav\",\"left\":211.7,\"right\":354.9,\"width\":143.2,\"withinGame\":false},{\"selector\":\"a.nav-link.nav-link--settings\",\"left\":295.7,\"right\":354.9,\"width\":59.2,\"withinGame\":false}]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "scenario": "blank",
+      "tier": "large",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-blank-large-1440x1000.png",
+      "afterFile": "after-blank-large-1440x1000.png",
+      "beforeSha256": "45d8c852cd68a0a5d395d6bdc78d8d2120cbd8ceb6c1e3c5913e5479ccd9f856",
+      "afterSha256": "e0051a927a2721f89868457015ab8bc0f2128157c9391a7db129b2e3a4b828f8",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "blank",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-blank-xlarge-1440x1000.png",
+      "afterFile": "after-blank-xlarge-1440x1000.png",
+      "beforeSha256": "3d7b46776a1cfdad48b2fdafcae03bc57bb03818450d0f93e4fb59469424b2e0",
+      "afterSha256": "e9f9ad5fcb7ab6245eee420f0490037f16a91029a8ec5f59061481e1971e537e",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "blank",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-blank-large-320x640.png",
+      "afterFile": "after-blank-large-320x640.png",
+      "beforeSha256": "39fe5d24ede4541ba63d93cbbded9fddf5593079dfe972804b840222764a1ed3",
+      "afterSha256": "d9c75a4dbfd47fe53879e40eeb73d7482c7e5ca3a3ec00e9363bfac7d54fd21d",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "blank",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-blank-xlarge-320x640.png",
+      "afterFile": "after-blank-xlarge-320x640.png",
+      "beforeSha256": "9d940f688dd3e8a43e77dc97c4aad5c6de40da5138873fc4cf8f79d87fbef71e",
+      "afterSha256": "cdc91abf8451ddf2ee0a6079c0c96b02550c63084b7388fbe8c7502c1526f0e0",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "snake",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-snake-large-320x640.png",
+      "afterFile": "after-snake-large-320x640.png",
+      "beforeSha256": "51bc52af60dec9b40ddb97284334d28411fc722dc00576cda9c4ef6f51feb193",
+      "afterSha256": "e969e686eb5f5b23d7bc1766397dc87a226cd79d58f04bd0d85fb95ffd0aa790",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "snake",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-snake-xlarge-320x640.png",
+      "afterFile": "after-snake-xlarge-320x640.png",
+      "beforeSha256": "262a48c08b4ce928c386d1ebf76c6eec99d92e669ad37314a0671245b7db719a",
+      "afterSha256": "8424de7afd75a6f03e561b2838757864b23ea0dd9ac63f20d3e08a5e8e9f457a",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "snake-notice",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-snake-notice-large-320x640.png",
+      "afterFile": "after-snake-notice-large-320x640.png",
+      "beforeSha256": "5b328bc17720c194164f3503dbc7f7b3b933de782b7ec449f988afbd7bb78cdd",
+      "afterSha256": "b33ab9b25760239215f7a4dde8390662cb948a09f501e30dac100caf87d2d65d",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "snake-notice",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-snake-notice-xlarge-320x640.png",
+      "afterFile": "after-snake-notice-xlarge-320x640.png",
+      "beforeSha256": "a5991ae1cf82a9ad165ae868cef2ca6e7eaea39baf7dd71fae8246616343242f",
+      "afterSha256": "47c3972f7859ae7052cb33c4c406df6b59775174a9b58eeb4db27fb99c108732",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "2048-gameover",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-2048-gameover-large-320x640.png",
+      "afterFile": "after-2048-gameover-large-320x640.png",
+      "beforeSha256": "d356a354a9a8489416e7ff4a195420664e1adf3285663d702ae3f1b0d0260ba4",
+      "afterSha256": "f3ae867001e707a54f922e3f25cdc878181ecb8e7f7f291cb88da1e1923da4b8",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "2048-gameover",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-2048-gameover-xlarge-320x640.png",
+      "afterFile": "after-2048-gameover-xlarge-320x640.png",
+      "beforeSha256": "ec8d67c8c25c232afa9bc98ddd58411252aaa46060c93e3a788e810c47f88a48",
+      "afterSha256": "996594c35475ec858da23f0de7f30d194330806d9c534d09efcde7df85bd73c3",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "zhen-sha",
+      "tier": "large",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-zhen-sha-large-320x640.png",
+      "afterFile": "after-zhen-sha-large-320x640.png",
+      "beforeSha256": "5c09bc7fa278d6b4ad41fcfb97f8e2255b59040cc2e892a135530a8d433bfd59",
+      "afterSha256": "5a1ee92396917ee7eb49d69014dfd20bd925c7cf97232822911c11800ef6ac7f",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "zhen-sha",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-zhen-sha-xlarge-320x640.png",
+      "afterFile": "after-zhen-sha-xlarge-320x640.png",
+      "beforeSha256": "259aa215b8993725617cf4a2406887dcf96ffc0c6957f350c99537e9ba33da12",
+      "afterSha256": "fc3ce9defa4b3696a07bbbfec4a6bfbeb7626e7dbf2c9bfaf8ad3ad8501045b1",
+      "bytesDiffer": true
+    }
+  ],
+  "assertions": [
+    {
+      "name": "all 24 screenshots pass their per-shot DOM, layout and state assertions",
+      "pass": true,
+      "detail": "24 shots across 2 phases x 12 scene/tier/viewport combinations"
+    },
+    {
+      "name": "every Before / After pair has different screenshot bytes",
+      "pass": true,
+      "detail": "blank@large/1440x1000: bytes differ, blank@xlarge/1440x1000: bytes differ, blank@large/320x640: bytes differ, blank@xlarge/320x640: bytes differ, snake@large/320x640: bytes differ, snake@xlarge/320x640: bytes differ, snake-notice@large/320x640: bytes differ, snake-notice@xlarge/320x640: bytes differ, 2048-gameover@large/320x640: bytes differ, 2048-gameover@xlarge/320x640: bytes differ, zhen-sha@large/320x640: bytes differ, zhen-sha@xlarge/320x640: bytes differ"
+    }
+  ]
+}
