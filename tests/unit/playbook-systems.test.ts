@@ -219,7 +219,7 @@ describe('playbook system facts', () => {
     expect(HTML).toContain('不碰其它命名空间');
   });
 
-  it('covers the settings defaults, clear-local-data boundary and PWA semantics', () => {
+  it('covers the settings defaults, text-scale controls, clear-local-data boundary and PWA semantics', () => {
     expect(HTML).toContain('四项设置');
     expect(HTML).toContain('playground:v1:settings.volume');
     expect(HTML).toContain('playground:v1:settings.motion');
@@ -234,6 +234,34 @@ describe('playbook system facts', () => {
     expect(HTML).toContain('data-text-scale');
     expect(HTML).toContain('主题 / 键位自定义仍不做');
     expect(HTML).toContain('即时生效');
+
+    // The settings page now provides a control for all four settings,
+    // including the 正文大小 tiers, and selecting a tier updates the stored
+    // key, the root attribute and the root font size.
+    expect(HTML).toContain('设置页为音量、动画、音效与正文大小四项都提供控件');
+    expect(HTML).toContain('其中正文大小以标准 / 大 / 特大三档选项切换');
+    expect(HTML).toContain('在设置页选择正文大小的标准 / 大 / 特大即时写入');
+    expect(HTML).toContain('playground:v1:settings.textScale');
+    expect(HTML).toContain('html[data-text-scale]');
+    expect(HTML).toContain('16 / 20 / 24 px 根字号');
+    expect(HTML).toContain('改动即时生效并在刷新后保持');
+
+    // Typography adaptation is still a follow-up; the playbook must not
+    // claim it is done or resurrect the pre-#2420 "no control" description.
+    expect(HTML).toContain('页面与六款游戏的大字号排版适配尚未完成');
+    expect(HTML).toContain('后续单（#2398 / #2399 方向）');
+    for (const stale of [
+      '设置页当前提供音量、动画与音效控件',
+      '正文大小档位由共享契约、根属性与根字号生效',
+      '正文大小当前未在设置页提供控件',
+      '尚未提供正文大小控件',
+      '未在设置页提供控件',
+      '页面与游戏排版适配由后续单负责',
+      '排版适配已完成',
+      '已适配',
+    ]) {
+      expect(HTML).not.toContain(stale);
+    }
 
     expect(HTML).toContain('二次确认');
     expect(HTML).toContain('只删 playground:v1:');
