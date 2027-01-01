@@ -13,10 +13,12 @@ import { extractEvidenceReproPins } from '../../scripts/lib/evidence-provenance-
  *
  * Before is the main baseline `ecf083e1` (settings.textScale mirrors onto the
  * root but the about and settings pages have no adaptation rules). After is
- * PR #2414 branch product commit `c20b5e74`, whose product tree contains the
- * scoped `#2398` rules in `src/app/about-page.css` and
- * `src/app/settings-page.css`. Both fixed product trees were built and
- * captured in the fixed Playwright container at `1440x1000` and `320x640`
+ * PR #2414 synced branch merge commit `a5746d64`, whose product tree merges
+ * current main `ecf083e1` with the PR product commit `c20b5e74`; relative to
+ * Before its product tree adds only the scoped `#2398` rules in
+ * `src/app/about-page.css` and `src/app/settings-page.css`. Both fixed
+ * product trees were built and captured in the fixed Playwright container at
+ * `1440x1000` and `320x640`
  * under large and xlarge body text with the same seeded local settings
  * (text scale, reduced motion, sound off, volume 65). Seven scenes cover the
  * adapted blocks: about-features, about-steps, about-next, settings-sound,
@@ -36,12 +38,12 @@ const SCRIPT_NAME = 'evidence/plan-2398-t2/capture.mjs';
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const BEFORE_COMMIT = 'ecf083e16261bc93b09ae154633c3c3316e5386e';
 const BEFORE_SHORT = 'ecf083e1';
-const AFTER_PRODUCT_COMMIT = 'c20b5e746eb2fdb8a722ac4cb0572383a376d621';
-const AFTER_PRODUCT_SHORT = 'c20b5e74';
+const AFTER_PRODUCT_COMMIT = 'a5746d6468a07558267b5e2e115e682f20e7ca37';
+const AFTER_PRODUCT_SHORT = 'a5746d64';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '1286a6411e80695456741ad0a14276126d010d52ca269b7dc4ee0f71a371b849';
 const AFTER_PRODUCT_TREE_SHA256 =
-  'aca04d261f7f580a351849d1af11fd6cc00e103d986627b236dfb46b160c7808';
+  '473aa5f367a9670935201bdaa701c8ead12018503d6d74e0ff289a1580c45dac';
 const BEFORE_PRODUCT_FILE_COUNT = 205;
 const AFTER_PRODUCT_FILE_COUNT = 205;
 const ADAPTATION_MARKER = 'Large text scale (Issue #2398)';
@@ -576,6 +578,7 @@ describe('evidence/plan-2398-t2 structure', () => {
       'shellOverflow',
       'pixelDifference',
       'capture-report.json',
+      'c20b5e74',
     ]) {
       expect(readme).toContain(marker);
     }
@@ -609,6 +612,7 @@ describe('evidence/plan-2398-t2 structure', () => {
       'about-features',
       'settings-reset',
       'open-reset-confirm',
+      'c20b5e74',
       'comparePngPixels',
       'inflateSync',
       'shellOverflow',

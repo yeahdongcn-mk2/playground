@@ -7,12 +7,13 @@
  * Before: main baseline ecf083e1, which already mirrors `settings.textScale`
  *         onto `<html data-text-scale>` and raises the root to 20 / 24px, but
  *         has no about / settings page adaptation rules.
- * After:  PR #2414 branch product commit c20b5e74, whose product tree contains
- *         the scoped large / xlarge rules added to `about-page.css` and
- *         `settings-page.css` by that commit. Those rules let the feature
- *         grid, steps, next-game card, switch / radio labels, volume row and
- *         reset confirmation wrap and stay inside their cards while keeping
- *         44px touch targets.
+ * After:  PR #2414 synced branch merge commit a5746d64, whose product tree is
+ *         current main ecf083e1 merged with the PR product commit c20b5e74.
+ *         Relative to Before its product tree adds only the scoped large /
+ *         xlarge rules in `about-page.css` and `settings-page.css`. Those
+ *         rules let the feature grid, steps, next-game card, switch / radio
+ *         labels, volume row and reset confirmation wrap and stay inside their
+ *         cards while keeping 44px touch targets.
  *
  * Both fixed product trees are extracted from git archives on the host, then
  * validated by product-tree digest / file count, built and served inside the
@@ -29,7 +30,7 @@
  *
  *   mkdir -p .plan/plan-2398-t2-before .plan/plan-2398-t2-after
  *   git archive ecf083e16261bc93b09ae154633c3c3316e5386e | tar -x -C .plan/plan-2398-t2-before
- *   git archive c20b5e746eb2fdb8a722ac4cb0572383a376d621 | tar -x -C .plan/plan-2398-t2-after
+ *   git archive a5746d6468a07558267b5e2e115e682f20e7ca37 | tar -x -C .plan/plan-2398-t2-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-2398-t2/capture.mjs
  */
@@ -85,12 +86,12 @@ const DEFAULT_PREVIEW_PORT = 4800;
 
 const BEFORE_COMMIT = 'ecf083e16261bc93b09ae154633c3c3316e5386e';
 const BEFORE_SHORT = 'ecf083e1';
-const AFTER_PRODUCT_COMMIT = 'c20b5e746eb2fdb8a722ac4cb0572383a376d621';
-const AFTER_PRODUCT_SHORT = 'c20b5e74';
+const AFTER_PRODUCT_COMMIT = 'a5746d6468a07558267b5e2e115e682f20e7ca37';
+const AFTER_PRODUCT_SHORT = 'a5746d64';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '1286a6411e80695456741ad0a14276126d010d52ca269b7dc4ee0f71a371b849';
 const AFTER_PRODUCT_TREE_SHA256 =
-  'aca04d261f7f580a351849d1af11fd6cc00e103d986627b236dfb46b160c7808';
+  '473aa5f367a9670935201bdaa701c8ead12018503d6d74e0ff289a1580c45dac';
 const BEFORE_PRODUCT_FILE_COUNT = 205;
 const AFTER_PRODUCT_FILE_COUNT = 205;
 const ADAPTATION_MARKER = 'Large text scale (Issue #2398)';
@@ -1704,7 +1705,7 @@ try {
       iso: FIXED_NOW_ISO,
     },
     scenario:
-      'Before and After are two fixed product trees built and served inside the fixed container, with the same seeded local settings (text scale, reduced motion, sound off, volume 65) and scroll target per capture. Before is main baseline ecf083e1 (settings.textScale mirrors to the root but has no about/settings adaptation). After is PR #2414 branch product commit c20b5e74, whose product tree contains the scoped #2398 about-page.css and settings-page.css rules. Seven scenes cover the adapted blocks: about-features, about-steps, about-next, settings-sound, settings-volume, settings-motion and settings-reset (the reset confirmation is opened before capture). No DOM, CSS, storage value or image is mocked.',
+      'Before and After are two fixed product trees built and served inside the fixed container, with the same seeded local settings (text scale, reduced motion, sound off, volume 65) and scroll target per capture. Before is main baseline ecf083e1 (settings.textScale mirrors to the root but has no about/settings adaptation). After is PR #2414 synced branch merge commit a5746d64, whose product tree merges current main ecf083e1 with the PR product commit c20b5e74 and differs from Before only by the scoped #2398 about-page.css and settings-page.css rules. Seven scenes cover the adapted blocks: about-features, about-steps, about-next, settings-sound, settings-volume, settings-motion and settings-reset (the reset confirmation is opened before capture). No DOM, CSS, storage value or image is mocked.',
     seed: {
       settings: {
         textScale: TEXT_SCALES.map((textScale) => textScale.id),
