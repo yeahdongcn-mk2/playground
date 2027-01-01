@@ -28,7 +28,10 @@ import { DailyRecords } from '../share/daily-record';
 import { createGhostLedger } from '../share/ghost-ledger';
 import { resetLocalData } from '../share/local-data-reset';
 import { ReportHistory } from '../share/report-history';
-import { resolveReduceMotion } from '../share/settings';
+import {
+  resolveReduceMotion,
+  type TextScaleSetting,
+} from '../share/settings';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -167,7 +170,7 @@ export class App {
   private readonly audio: AudioService;
   private readonly gamepad: GamepadService;
   private readonly playHistory: PlayHistory;
-  /** Shared settings store; writers call `setMotion` so the root attribute updates. */
+  /** Shared settings store; writers call its setters so the root attributes update. */
   readonly settings: SettingsService;
   private readonly motionDisposers: Array<() => void> = [];
   private readonly reload: () => void;
@@ -279,19 +282,24 @@ export class App {
   }
 
   /**
-   * Mirror the effective motion value on the document root and keep it fresh
-   * when the stored preference or the system media query changes. `<html>`
-   * carries `data-motion="reduce"` while reduced motion is effective and
-   * `data-motion="system"` otherwise; every game mount reads the same value.
+   * Mirror the effective motion and body text-scale values on the document
+   * root and keep them fresh when the stored preference or the system media
+   * query changes. `<html>` carries `data-motion="reduce"` while reduced
+   * motion is effective and `data-motion="system"` otherwise, plus
+   * `data-text-scale="normal" | "large" | "xlarge"`; every game mount reads
+   * the same motion value and `src/styles/app.css` maps the scale to the root
+   * font size (16 / 20 / 24 px).
    *
    * The same subscription keeps the header sound toggle and the shared audio
    * service in sync with every settings writer, including the settings page.
    */
   private bindSettings(): void {
     this.applyMotionAttribute();
+    this.applyTextScaleAttribute(this.settings.textScale);
     this.motionDisposers.push(
       this.settings.subscribe((settings) => {
         this.applyMotionAttribute();
+        this.applyTextScaleAttribute(settings.textScale);
         this.syncSoundState(settings.sound);
       }),
     );
@@ -321,6 +329,15 @@ export class App {
     document.documentElement.dataset.motion = this.effectiveReduceMotion()
       ? 'reduce'
       : 'system';
+  }
+
+  /**
+   * Mirror the effective body text scale on the document root. The value is
+   * always written, including the default `normal`, and the CSS rules in
+   * `src/styles/app.css` map the three tiers to 16 / 20 / 24 px.
+   */
+  private applyTextScaleAttribute(textScale: TextScaleSetting): void {
+    document.documentElement.dataset.textScale = textScale;
   }
 
   private effectiveReduceMotion(): boolean {
@@ -358,7 +375,7 @@ export class App {
    * `AudioService.syncEnabled` entry. The imported `settings.sound` may be
    * omitted or invalid, and storage reads may fail during the refresh; neither
    * path writes a canonical value back. Effective audio state, header toggle
-   * and root `data-motion` keep the refreshed values.
+   * and root `data-motion` / `data-text-scale` keep the refreshed values.
    */
   private syncImportedSettings(): void {
     this.settings.refresh();
@@ -493,7 +510,8 @@ export class App {
             audio: this.audio,
             // Clear through the shared namespace contract; only a successful
             // clear re-reads settings, so the subscription syncs data-motion,
-            // the header toggle and AudioService without writing defaults back.
+            // data-text-scale, the header toggle and AudioService without
+            // writing defaults back.
             clearLocalData: () => {
               const result = resetLocalData(window.localStorage);
               if (result.ok) {

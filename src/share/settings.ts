@@ -1,7 +1,8 @@
 /**
- * Shared user-settings contract for sound, volume and reduced motion.
+ * Shared user-settings contract for sound, volume, reduced motion and text
+ * scale.
  *
- * Three logical `StorageService` keys hold user preferences under the
+ * Four logical `StorageService` keys hold user preferences under the
  * `playground:v1:` namespace:
  *
  * - `settings.sound`: `on` or `off`, defaulting to `on`. The existing
@@ -10,6 +11,9 @@
  * - `settings.volume`: a canonical decimal integer string from 0 to 100,
  *   defaulting to `100`.
  * - `settings.motion`: `system` or `reduce`, defaulting to `system`.
+ * - `settings.textScale`: `normal`, `large` or `xlarge`, defaulting to
+ *   `normal`. The central `TEXT_SCALE_ROOT_FONT_PX` map resolves the three
+ *   tiers to 16, 20 and 24 CSS px for the shell's root font size.
  *
  * This module is pure: it reads no DOM, clock, storage or network, imports no
  * game view or engine and adds no runtime dependency. Parsers never throw and
@@ -29,6 +33,19 @@ export const MOTION_SETTING_VALUES = ['system', 'reduce'] as const;
 /** Persisted motion preference. */
 export type MotionSetting = (typeof MOTION_SETTING_VALUES)[number];
 
+/** Body text-scale preference values. */
+export const TEXT_SCALE_SETTING_VALUES = ['normal', 'large', 'xlarge'] as const;
+
+/** Persisted body text-scale preference. */
+export type TextScaleSetting = (typeof TEXT_SCALE_SETTING_VALUES)[number];
+
+/** Central mapping from every text-scale tier to its root font size in px. */
+export const TEXT_SCALE_ROOT_FONT_PX = Object.freeze({
+  normal: 16,
+  large: 20,
+  xlarge: 24,
+} as const satisfies Readonly<Record<TextScaleSetting, number>>);
+
 /** Inclusive lower bound of a stored volume percentage. */
 export const SETTINGS_VOLUME_MIN = 0;
 
@@ -38,11 +55,12 @@ export const SETTINGS_VOLUME_MAX = 100;
 /** Stored volume percentage, an integer from 0 through 100. */
 export type VolumeSetting = number;
 
-/** Logical `StorageService` keys for the three user settings. */
+/** Logical `StorageService` keys for the four user settings. */
 export const SETTINGS_STORAGE_KEYS = Object.freeze({
   sound: 'settings.sound',
   volume: 'settings.volume',
   motion: 'settings.motion',
+  textScale: 'settings.textScale',
 } as const);
 
 /** Effective normalized settings. */
@@ -50,6 +68,7 @@ export interface Settings {
   readonly sound: SoundSetting;
   readonly volume: VolumeSetting;
   readonly motion: MotionSetting;
+  readonly textScale: TextScaleSetting;
 }
 
 /** Fallback values used for every missing or invalid setting. */
@@ -57,13 +76,15 @@ export const SETTINGS_DEFAULTS: Readonly<Settings> = Object.freeze({
   sound: 'on',
   volume: 100,
   motion: 'system',
+  textScale: 'normal',
 });
 
-/** Raw values read from the three keys, before normalization. */
+/** Raw values read from the four keys, before normalization. */
 export interface RawSettings {
   readonly sound?: unknown;
   readonly volume?: unknown;
   readonly motion?: unknown;
+  readonly textScale?: unknown;
 }
 
 /**
@@ -121,12 +142,36 @@ export function parseMotionSetting(value: unknown): MotionSetting {
   return value === 'reduce' ? 'reduce' : SETTINGS_DEFAULTS.motion;
 }
 
-/** Normalize all three raw stored values at once without writing back. */
+/**
+ * Parse one stored text-scale preference.
+ *
+ * `normal`, `large` and `xlarge` are returned unchanged. Missing values, empty
+ * strings, other casing and every other input fall back to `normal`; the
+ * function never throws and never writes back or deletes the key.
+ */
+export function parseTextScaleSetting(value: unknown): TextScaleSetting {
+  return value === 'large' || value === 'xlarge'
+    ? value
+    : SETTINGS_DEFAULTS.textScale;
+}
+
+/** Resolve any stored value to its effective text-scale tier. */
+export function resolveTextScale(value: unknown): TextScaleSetting {
+  return parseTextScaleSetting(value);
+}
+
+/** Resolve any stored value to its effective root font size in CSS px. */
+export function resolveTextScaleRootFontPx(value: unknown): number {
+  return TEXT_SCALE_ROOT_FONT_PX[parseTextScaleSetting(value)];
+}
+
+/** Normalize all four raw stored values at once without writing back. */
 export function parseSettings(raw: RawSettings): Settings {
   return {
     sound: parseSoundSetting(raw.sound),
     volume: parseVolumeSetting(raw.volume),
     motion: parseMotionSetting(raw.motion),
+    textScale: parseTextScaleSetting(raw.textScale),
   };
 }
 

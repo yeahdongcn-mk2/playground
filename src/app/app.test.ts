@@ -271,6 +271,7 @@ async function startAt(
 }
 
 const MOTION_SETTING_KEY = 'playground:v1:settings.motion';
+const TEXT_SCALE_SETTING_KEY = 'playground:v1:settings.textScale';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 interface MotionMediaStub {
@@ -710,6 +711,7 @@ afterEach(() => {
   canvas.restore();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-motion');
+  document.documentElement.removeAttribute('data-text-scale');
   window.history.replaceState({}, '', '/');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -1421,6 +1423,7 @@ describe('App settings route', () => {
   const SETTINGS_SOUND_KEY = 'playground:v1:settings.sound';
   const SETTINGS_VOLUME_KEY = 'playground:v1:settings.volume';
   const SETTINGS_MOTION_KEY = 'playground:v1:settings.motion';
+  const SETTINGS_TEXT_SCALE_KEY = 'playground:v1:settings.textScale';
 
   function settingsInput(
     root: ParentNode,
@@ -1691,6 +1694,7 @@ describe('App settings route', () => {
     window.localStorage.setItem(SETTINGS_SOUND_KEY, 'maybe');
     window.localStorage.setItem(SETTINGS_VOLUME_KEY, 'abc');
     window.localStorage.setItem(SETTINGS_MOTION_KEY, 'sideways');
+    window.localStorage.setItem(SETTINGS_TEXT_SCALE_KEY, 'giant');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
 
@@ -1706,6 +1710,7 @@ describe('App settings route', () => {
     expect(settingsInput(root, 'settings-motion-system').checked).toBe(true);
     expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(false);
     expect(document.documentElement.dataset.motion).toBe('system');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
 
     // Rendering the page never writes or deletes the invalid keys.
     expect(setItem).not.toHaveBeenCalled();
@@ -1713,6 +1718,7 @@ describe('App settings route', () => {
     expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBe('maybe');
     expect(window.localStorage.getItem(SETTINGS_VOLUME_KEY)).toBe('abc');
     expect(window.localStorage.getItem(SETTINGS_MOTION_KEY)).toBe('sideways');
+    expect(window.localStorage.getItem(SETTINGS_TEXT_SCALE_KEY)).toBe('giant');
   });
 
   it('writes volume, motion and sound immediately and updates the root motion attribute', async () => {
@@ -1865,6 +1871,7 @@ describe('App settings local-data reset wiring', () => {
   const SETTINGS_SOUND_KEY = 'playground:v1:settings.sound';
   const SETTINGS_VOLUME_KEY = 'playground:v1:settings.volume';
   const SETTINGS_MOTION_KEY = 'playground:v1:settings.motion';
+  const SETTINGS_TEXT_SCALE_KEY = 'playground:v1:settings.textScale';
   const OTHER_NAMESPACE_KEYS = {
     'other-app:keep': 'keep',
     'playground:v10:keep': 'v10',
@@ -1948,6 +1955,7 @@ describe('App settings local-data reset wiring', () => {
     window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
     window.localStorage.setItem(SETTINGS_VOLUME_KEY, '25');
     window.localStorage.setItem(SETTINGS_MOTION_KEY, 'reduce');
+    window.localStorage.setItem(SETTINGS_TEXT_SCALE_KEY, 'xlarge');
     seedDailyRecord();
     seedReportHistory();
     seedAchievementProgress();
@@ -1975,6 +1983,7 @@ describe('App settings local-data reset wiring', () => {
     expect(settingsInput(root, 'settings-motion-reduce').checked).toBe(true);
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
     expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(document.documentElement.dataset.textScale).toBe('xlarge');
     expect(audio.enabled).toBe(false);
     expect(audio.volume).toBe(25);
 
@@ -2001,6 +2010,7 @@ describe('App settings local-data reset wiring', () => {
     expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
     expect(soundToggle(root).title).toBe('关闭音效');
     expect(document.documentElement.dataset.motion).toBe('system');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
     expect(audio.enabled).toBe(true);
     expect(audio.volume).toBe(100);
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -2013,6 +2023,7 @@ describe('App settings local-data reset wiring', () => {
     expect(window.localStorage.getItem(SETTINGS_SOUND_KEY)).toBeNull();
     expect(window.localStorage.getItem(SETTINGS_VOLUME_KEY)).toBeNull();
     expect(window.localStorage.getItem(SETTINGS_MOTION_KEY)).toBeNull();
+    expect(window.localStorage.getItem(SETTINGS_TEXT_SCALE_KEY)).toBeNull();
   });
 
   it('reports a failed clear without refreshing settings, rewriting storage or navigating', async () => {
@@ -2020,6 +2031,7 @@ describe('App settings local-data reset wiring', () => {
     window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
     window.localStorage.setItem(SETTINGS_VOLUME_KEY, '20');
     window.localStorage.setItem(SETTINGS_MOTION_KEY, 'reduce');
+    window.localStorage.setItem(SETTINGS_TEXT_SCALE_KEY, 'large');
     seedPlaygroundData();
     window.localStorage.setItem('other-app:keep', 'keep');
     const before = storageSnapshot();
@@ -2064,6 +2076,7 @@ describe('App settings local-data reset wiring', () => {
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
     expect(soundToggle(root).getAttribute('aria-label')).toBe('开启音效');
     expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(document.documentElement.dataset.textScale).toBe('large');
     expect(audio.enabled).toBe(false);
     expect(audio.volume).toBe(20);
     expect(reloads).toBe(0);
@@ -2077,6 +2090,7 @@ describe('App settings local-data reset wiring', () => {
     window.localStorage.setItem(SETTINGS_SOUND_KEY, 'off');
     window.localStorage.setItem(SETTINGS_VOLUME_KEY, '30');
     window.localStorage.setItem(SETTINGS_MOTION_KEY, 'reduce');
+    window.localStorage.setItem(SETTINGS_TEXT_SCALE_KEY, 'large');
     seedDailyRecord();
     seedReportHistory();
     seedAchievementProgress();
@@ -2488,6 +2502,73 @@ describe('App effective motion value', () => {
       window.localStorage.key(index),
     );
     expect(keys).toEqual([MOTION_SETTING_KEY]);
+  });
+});
+
+describe('App effective text scale', () => {
+  it('mirrors the default normal tier on startup without writing a key', async () => {
+    expect(window.localStorage.getItem(TEXT_SCALE_SETTING_KEY)).toBeNull();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    await startAt('#/');
+
+    expect(document.documentElement.dataset.textScale).toBe('normal');
+    expect(setItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(TEXT_SCALE_SETTING_KEY)).toBeNull();
+  });
+
+  it('updates data-text-scale immediately for every tier and normalizes invalid input', async () => {
+    const { app } = await startAt('#/');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
+
+    expect(app.settings.setTextScale('large')).toBe('large');
+    expect(document.documentElement.dataset.textScale).toBe('large');
+    expect(window.localStorage.getItem(TEXT_SCALE_SETTING_KEY)).toBe('large');
+
+    expect(app.settings.setTextScale('xlarge')).toBe('xlarge');
+    expect(document.documentElement.dataset.textScale).toBe('xlarge');
+    expect(window.localStorage.getItem(TEXT_SCALE_SETTING_KEY)).toBe('xlarge');
+
+    expect(app.settings.setTextScale('giant')).toBe('normal');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
+    expect(window.localStorage.getItem(TEXT_SCALE_SETTING_KEY)).toBe('normal');
+  });
+
+  it('re-reads data-text-scale on refresh and falls back without rewriting invalid storage', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    const { app } = await startAt('#/');
+    expect(setItem).not.toHaveBeenCalled();
+
+    window.localStorage.setItem(TEXT_SCALE_SETTING_KEY, 'large');
+    setItem.mockClear();
+    expect(app.settings.refresh().textScale).toBe('large');
+    expect(document.documentElement.dataset.textScale).toBe('large');
+    expect(setItem).not.toHaveBeenCalled();
+
+    window.localStorage.setItem(TEXT_SCALE_SETTING_KEY, 'giant');
+    setItem.mockClear();
+    expect(app.settings.refresh().textScale).toBe('normal');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
+    expect(window.localStorage.getItem(TEXT_SCALE_SETTING_KEY)).toBe('giant');
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+  });
+
+  it('detaches the text-scale mirror on stop and writes only settings.textScale', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const { app } = await startAt('#/');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
+
+    app.settings.setTextScale('large');
+    expect(setItem.mock.calls.map(([key]) => String(key))).toEqual([
+      TEXT_SCALE_SETTING_KEY,
+    ]);
+    expect(document.documentElement.dataset.textScale).toBe('large');
+
+    app.stop();
+    app.settings.setTextScale('xlarge');
+    expect(document.documentElement.dataset.textScale).toBe('large');
   });
 });
 
@@ -3887,6 +3968,7 @@ describe('App records route', () => {
 describe('App records import settings sync', () => {
   const SOUND_KEY = 'playground:v1:settings.sound';
   const VOLUME_KEY = 'playground:v1:settings.volume';
+  const TEXT_SCALE_KEY = 'playground:v1:settings.textScale';
   const IMPORT_FORMAT = 'playground-arcade-save';
 
   function saveFileText(keys: Readonly<Record<string, string>>): string {
@@ -3967,6 +4049,7 @@ describe('App records import settings sync', () => {
     window.localStorage.setItem(SOUND_KEY, 'on');
     window.localStorage.setItem(VOLUME_KEY, '80');
     window.localStorage.setItem(MOTION_SETTING_KEY, 'system');
+    window.localStorage.setItem(TEXT_SCALE_KEY, 'large');
     const { root, calls, app } = await startWithFakeGame('#/games/snake');
     const audio = calls[0]?.services.audio;
     expect(audio).toBeDefined();
@@ -3975,6 +4058,7 @@ describe('App records import settings sync', () => {
     const refresh = vi.spyOn(app.settings, 'refresh');
 
     expect(document.documentElement.dataset.motion).toBe('system');
+    expect(document.documentElement.dataset.textScale).toBe('large');
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
     expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
     expect(soundToggle(root).title).toBe('关闭音效');
@@ -3987,12 +4071,14 @@ describe('App records import settings sync', () => {
         [SOUND_KEY]: 'off',
         [VOLUME_KEY]: '37',
         [MOTION_SETTING_KEY]: 'reduce',
+        [TEXT_SCALE_KEY]: 'xlarge',
       }),
     );
-    await confirmImport(root, 3);
+    await confirmImport(root, 4);
 
     // No reload or route change: the shell re-read the effective settings.
     expect(document.documentElement.dataset.motion).toBe('reduce');
+    expect(document.documentElement.dataset.textScale).toBe('xlarge');
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('false');
     expect(soundToggle(root).getAttribute('aria-label')).toBe('开启音效');
     expect(soundToggle(root).title).toBe('开启音效');
@@ -4003,6 +4089,7 @@ describe('App records import settings sync', () => {
     expect(storageSnapshot()).toEqual([
       [MOTION_SETTING_KEY, 'reduce'],
       [SOUND_KEY, 'off'],
+      [TEXT_SCALE_KEY, 'xlarge'],
       [VOLUME_KEY, '37'],
     ]);
 
@@ -4012,6 +4099,7 @@ describe('App records import settings sync', () => {
     await confirmImport(root, 1);
 
     expect(document.documentElement.dataset.motion).toBe('system');
+    expect(document.documentElement.dataset.textScale).toBe('normal');
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
     expect(soundToggle(root).getAttribute('aria-label')).toBe('关闭音效');
     expect(audio?.enabled).toBe(true);
@@ -4026,15 +4114,21 @@ describe('App records import settings sync', () => {
     expect(audio?.enabled).toBe(false);
     selectImportFile(
       root,
-      saveFileText({ [SOUND_KEY]: 'maybe', [VOLUME_KEY]: '40' }),
+      saveFileText({
+        [SOUND_KEY]: 'maybe',
+        [VOLUME_KEY]: '40',
+        [TEXT_SCALE_KEY]: 'huge',
+      }),
     );
-    await confirmImport(root, 2);
+    await confirmImport(root, 3);
 
     expect(soundToggle(root).getAttribute('aria-pressed')).toBe('true');
     expect(audio?.enabled).toBe(true);
     expect(audio?.volume).toBe(40);
+    expect(document.documentElement.dataset.textScale).toBe('normal');
     expect(storageSnapshot()).toEqual([
       [SOUND_KEY, 'maybe'],
+      [TEXT_SCALE_KEY, 'huge'],
       [VOLUME_KEY, '40'],
     ]);
     expect(refresh).toHaveBeenCalledTimes(4);

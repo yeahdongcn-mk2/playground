@@ -391,19 +391,23 @@ export const PLAYBOOK_SYSTEM_CONTENT: PlaybookContent = {
         {
           id: 'system-settings-overview',
           order: 0,
-          title: '三项设置与默认值',
+          title: '四项设置与默认值',
           blocks: [
             {
               kind: 'paragraph',
-              text: '入口是顶栏「设置」入口或普通链接 #/settings；设置页集中管理音量（0–100）、动画（「跟随系统」/「始终减弱」）与音效开关三项。',
+              text: '入口是顶栏「设置」入口或普通链接 #/settings；共享设置契约包含音量（0–100）、动画（「跟随系统」/「始终减弱」）、音效开关与正文大小（标准 / 大 / 特大）四项，设置页当前提供音量、动画与音效控件，正文大小档位由共享契约、根属性与根字号生效。',
             },
             {
               kind: 'paragraph',
-              text: '默认值：音量 100（playground:v1:settings.volume）、动画跟随系统 system（playground:v1:settings.motion）、音效开 on（playground:v1:settings.sound）；三项分别存在本机 playground:v1: 命名空间的这三个键中，缺失或非法值回退默认且不写回脏值。',
+              text: '默认值：音量 100（playground:v1:settings.volume）、动画跟随系统 system（playground:v1:settings.motion）、音效开 on（playground:v1:settings.sound）、正文大小标准 normal（playground:v1:settings.textScale，normal / large / xlarge 三档分别对应根字号 16 / 20 / 24 px）；四项分别存在本机 playground:v1: 命名空间的这四个键中，缺失或非法值回退默认且不写回脏值。',
             },
             {
               kind: 'paragraph',
-              text: '改动即时生效并在刷新后保持：音量下一次发声按比例生效，动画立即刷新根元素 data-motion，音效开关与顶栏喇叭按钮双向同步；存档导入后三项设置同样立即生效。',
+              text: '改动即时生效并在刷新后保持：音量下一次发声按比例生效，动画立即刷新根元素 data-motion，正文大小立即刷新根元素 data-text-scale 与 16 / 20 / 24 px 根字号，音效开关与顶栏喇叭按钮双向同步；存档导入后四项设置同样立即生效。',
+            },
+            {
+              kind: 'note',
+              text: '边界：主题 / 键位自定义仍不做；正文大小当前未在设置页提供控件，页面与游戏排版适配由后续单负责。',
             },
             {
               kind: 'links',
@@ -431,7 +435,7 @@ export const PLAYBOOK_SYSTEM_CONTENT: PlaybookContent = {
             },
             {
               kind: 'paragraph',
-              text: '清空成功后立即恢复默认值（音量 100 / 动画跟随系统 / 音效开）并同步外壳，不新增存储键；清空不提供撤销。',
+              text: '清空成功后立即恢复默认值（音量 100 / 动画跟随系统 / 音效开 / 正文大小标准）并同步外壳，不新增存储键；清空不提供撤销。',
             },
             {
               kind: 'note',

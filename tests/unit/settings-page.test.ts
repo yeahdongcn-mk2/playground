@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../src/core/audio';
 import { SettingsService } from '../../src/core/settings';
 import { createBrowserStorage } from '../../src/core/storage';
+import {
+  TEXT_SCALE_ROOT_FONT_PX,
+  TEXT_SCALE_SETTING_VALUES,
+} from '../../src/share/settings';
 import type { LocalDataResetResult } from '../../src/share/local-data-reset';
 import {
   SETTINGS_PAGE_TITLE,
@@ -32,6 +36,7 @@ const APP_CSS = readFileSync(
 const SOUND_KEY = 'playground:v1:settings.sound';
 const VOLUME_KEY = 'playground:v1:settings.volume';
 const MOTION_KEY = 'playground:v1:settings.motion';
+const TEXT_SCALE_KEY = 'playground:v1:settings.textScale';
 
 interface Harness {
   readonly page: RenderedSettingsPage;
@@ -170,6 +175,7 @@ describe('settings page rendering', () => {
     window.localStorage.setItem(SOUND_KEY, 'maybe');
     window.localStorage.setItem(VOLUME_KEY, '999');
     window.localStorage.setItem(MOTION_KEY, 'weird');
+    window.localStorage.setItem(TEXT_SCALE_KEY, 'giant');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
 
@@ -186,12 +192,14 @@ describe('settings page rendering', () => {
     expect(window.localStorage.getItem(SOUND_KEY)).toBe('maybe');
     expect(window.localStorage.getItem(VOLUME_KEY)).toBe('999');
     expect(window.localStorage.getItem(MOTION_KEY)).toBe('weird');
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('giant');
   });
 
   it('reflects valid stored settings on first paint', () => {
     window.localStorage.setItem(SOUND_KEY, 'off');
     window.localStorage.setItem(VOLUME_KEY, '37');
     window.localStorage.setItem(MOTION_KEY, 'reduce');
+    window.localStorage.setItem(TEXT_SCALE_KEY, 'xlarge');
 
     const { page } = mount();
 
@@ -206,6 +214,7 @@ describe('settings page rendering', () => {
     expect(inputByTestId('settings-motion-reduce').getAttribute('aria-checked')).toBe(
       'true',
     );
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('xlarge');
   });
 });
 
@@ -682,7 +691,12 @@ describe('settings page immediate writes', () => {
     expect(window.localStorage.getItem(SOUND_KEY)).toBe('off');
     expect(window.localStorage.getItem(MOTION_KEY)).toBe('reduce');
     expect(audio.enabled).toBe(true);
-    expect(settings.read()).toEqual({ sound: 'off', volume: 20, motion: 'reduce' });
+    expect(settings.read()).toEqual({
+      sound: 'off',
+      volume: 20,
+      motion: 'reduce',
+      textScale: 'normal',
+    });
   });
 
   it('keeps stored values and audio state when storage writes fail', () => {
@@ -865,6 +879,18 @@ describe('settings page boundaries', () => {
     expect(narrowHeader).not.toBeNull();
     expect(narrowHeader?.[1]).toMatch(/padding:\s*11px 0;/);
     expect(narrowHeader?.[1]).toMatch(/gap:\s*6px;/);
+  });
+
+  it('maps the three root text-scale tiers to 16 / 20 / 24 px without changing normal body text', () => {
+    for (const tier of TEXT_SCALE_SETTING_VALUES) {
+      expect(APP_CSS).toMatch(
+        new RegExp(
+          `html\\[data-text-scale="${tier}"\\]\\s*\\{[^}]*font-size:\\s*${TEXT_SCALE_ROOT_FONT_PX[tier]}px;`,
+          's',
+        ),
+      );
+    }
+    expect(APP_CSS).toMatch(/body\s*\{[^}]*font-size:\s*16px;/s);
   });
 
   it('declares the 44px touch targets, narrow layout and root-motion-aware CSS contract', () => {

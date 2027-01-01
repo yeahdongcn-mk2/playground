@@ -9,6 +9,7 @@ import {
   type BestScoreGameId,
 } from '../../src/share/best-scores';
 import { DIFFICULTY_TIERS, parseDifficulty } from '../../src/share/difficulty';
+import { parseTextScaleSetting } from '../../src/share/settings';
 import {
   SAVE_FILE_APP,
   SAVE_FILE_FORMAT,
@@ -1041,6 +1042,44 @@ describe('applySaveFile replace', () => {
         expect(readBestScore(service, gameId, tier)).toBe(0);
       }
     }
+  });
+
+  it('round-trips settings.textScale and all four settings keys byte-for-byte', () => {
+    const source = new MemoryStorage();
+    const entries = [
+      [`${PREFIX}settings.sound`, 'off'],
+      [`${PREFIX}settings.volume`, '37'],
+      [`${PREFIX}settings.motion`, 'reduce'],
+      [`${PREFIX}settings.textScale`, 'xlarge'],
+    ] as const;
+    seed(source, entries);
+
+    const text = exportText(source);
+    expect([...parsedKeys(text).entries()]).toEqual(
+      [...entries].sort(([left], [right]) => (left < right ? -1 : 1)),
+    );
+
+    const target = new MemoryStorage();
+    const result = applySaveFile(target, text, { mode: 'replace' });
+
+    expect(result.ok).toBe(true);
+    expect(snapshot(target)).toEqual(snapshot(source));
+    expect(target.values.get(`${PREFIX}settings.textScale`)).toBe('xlarge');
+  });
+
+  it('preserves invalid settings.textScale bytes while readers fall back to normal', () => {
+    const source = new MemoryStorage();
+    seed(source, [[`${PREFIX}settings.textScale`, 'huge']]);
+
+    const text = exportText(source);
+    const target = new MemoryStorage();
+    const result = applySaveFile(target, text, { mode: 'replace' });
+
+    expect(result.ok).toBe(true);
+    expect(target.values.get(`${PREFIX}settings.textScale`)).toBe('huge');
+    expect(parseTextScaleSetting(target.values.get(`${PREFIX}settings.textScale`))).toBe(
+      'normal',
+    );
   });
 
   it('reports unavailable storage without throwing', () => {

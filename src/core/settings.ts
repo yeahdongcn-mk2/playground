@@ -2,9 +2,9 @@
  * Storage-backed user settings service.
  *
  * Reads and writes the shared settings contract (`settings.sound`,
- * `settings.volume`, `settings.motion`) through `StorageService`. Missing or
- * invalid stored values resolve to the shared defaults without rewriting or
- * deleting the key. Writes normalize through the shared parsers, so a dirty
+ * `settings.volume`, `settings.motion`, `settings.textScale`) through
+ * `StorageService`. Missing or invalid stored values resolve to the shared
+ * defaults without rewriting or deleting the key. Writes normalize through the shared parsers, so a dirty
  * value is never persisted. Backing-store failures are swallowed and leave the
  * effective settings unchanged. The service issues no network requests and
  * never imports games or engines.
@@ -16,10 +16,12 @@ import {
   parseMotionSetting,
   parseSettings,
   parseSoundSetting,
+  parseTextScaleSetting,
   parseVolumeSetting,
   type MotionSetting,
   type Settings,
   type SoundSetting,
+  type TextScaleSetting,
   type VolumeSetting,
 } from '../share/settings';
 
@@ -52,6 +54,7 @@ export class SettingsService {
       sound: this.readRaw(SETTINGS_STORAGE_KEYS.sound),
       volume: this.readRaw(SETTINGS_STORAGE_KEYS.volume),
       motion: this.readRaw(SETTINGS_STORAGE_KEYS.motion),
+      textScale: this.readRaw(SETTINGS_STORAGE_KEYS.textScale),
     });
   }
 
@@ -73,6 +76,13 @@ export class SettingsService {
   /** Current effective motion preference. */
   get motion(): MotionSetting {
     return parseMotionSetting(this.readRaw(SETTINGS_STORAGE_KEYS.motion));
+  }
+
+  /** Current effective body text-scale preference. */
+  get textScale(): TextScaleSetting {
+    return parseTextScaleSetting(
+      this.readRaw(SETTINGS_STORAGE_KEYS.textScale),
+    );
   }
 
   /**
@@ -123,6 +133,24 @@ export class SettingsService {
     const next = parseMotionSetting(value);
     this.writeKey(SETTINGS_STORAGE_KEYS.motion, next);
     const after = this.motion;
+    if (after !== before) {
+      this.emit();
+    }
+    return after;
+  }
+
+  /**
+   * Normalize and persist the body text-scale preference.
+   *
+   * Invalid input normalizes to `normal` before writing, so storage never
+   * receives a dirty value. Subscribers are notified only when the effective
+   * value changes. Returns the effective value after the attempted write.
+   */
+  setTextScale(value: unknown): TextScaleSetting {
+    const before = this.textScale;
+    const next = parseTextScaleSetting(value);
+    this.writeKey(SETTINGS_STORAGE_KEYS.textScale, next);
+    const after = this.textScale;
     if (after !== before) {
       this.emit();
     }

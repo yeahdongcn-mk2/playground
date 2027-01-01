@@ -114,6 +114,7 @@ describe('SettingsService reads', () => {
     expect(service.sound).toBe('on');
     expect(service.volume).toBe(100);
     expect(service.motion).toBe('system');
+    expect(service.textScale).toBe('normal');
   });
 
   it('reads valid stored values from the namespaced keys', () => {
@@ -121,12 +122,19 @@ describe('SettingsService reads', () => {
     store.values.set(storageKey('sound'), 'off');
     store.values.set(storageKey('volume'), '42');
     store.values.set(storageKey('motion'), 'reduce');
+    store.values.set(storageKey('textScale'), 'xlarge');
     const { service } = createService(store);
 
-    expect(service.read()).toEqual({ sound: 'off', volume: 42, motion: 'reduce' });
+    expect(service.read()).toEqual({
+      sound: 'off',
+      volume: 42,
+      motion: 'reduce',
+      textScale: 'xlarge',
+    });
     expect(service.sound).toBe('off');
     expect(service.volume).toBe(42);
     expect(service.motion).toBe('reduce');
+    expect(service.textScale).toBe('xlarge');
     expect(store.setCalls).toBe(0);
     expect(store.removeCalls).toBe(0);
   });
@@ -136,14 +144,15 @@ describe('SettingsService reads', () => {
       readonly sound: string;
       readonly volume: string;
       readonly motion: string;
+      readonly textScale: string;
     }> = [
-      { sound: '', volume: '', motion: '' },
-      { sound: 'maybe', volume: 'abc', motion: 'auto' },
-      { sound: 'ON', volume: '-1', motion: 'SYSTEM' },
-      { sound: 'true', volume: '101', motion: 'REDUCE' },
-      { sound: '0', volume: '12.5', motion: 'reduced' },
-      { sound: 'offf', volume: '1e2', motion: '0' },
-      { sound: ' off', volume: '050', motion: ' reduce ' },
+      { sound: '', volume: '', motion: '', textScale: '' },
+      { sound: 'maybe', volume: 'abc', motion: 'auto', textScale: 'huge' },
+      { sound: 'ON', volume: '-1', motion: 'SYSTEM', textScale: 'LARGE' },
+      { sound: 'true', volume: '101', motion: 'REDUCE', textScale: 'XLARGE' },
+      { sound: '0', volume: '12.5', motion: 'reduced', textScale: '2' },
+      { sound: 'offf', volume: '1e2', motion: '0', textScale: ' giant ' },
+      { sound: ' off', volume: '050', motion: ' reduce ', textScale: 'normalish' },
     ];
 
     for (const raw of invalidCases) {
@@ -151,6 +160,7 @@ describe('SettingsService reads', () => {
       store.values.set(storageKey('sound'), raw.sound);
       store.values.set(storageKey('volume'), raw.volume);
       store.values.set(storageKey('motion'), raw.motion);
+      store.values.set(storageKey('textScale'), raw.textScale);
       store.values.set(`${PREFIX}snake.highscore`, '17');
       const { service } = createService(store);
 
@@ -158,6 +168,7 @@ describe('SettingsService reads', () => {
       expect(store.values.get(storageKey('sound'))).toBe(raw.sound);
       expect(store.values.get(storageKey('volume'))).toBe(raw.volume);
       expect(store.values.get(storageKey('motion'))).toBe(raw.motion);
+      expect(store.values.get(storageKey('textScale'))).toBe(raw.textScale);
       expect(store.values.get(`${PREFIX}snake.highscore`)).toBe('17');
       expect(store.setCalls).toBe(0);
       expect(store.removeCalls).toBe(0);
@@ -187,6 +198,7 @@ describe('SettingsService reads', () => {
     expect(service.sound).toBe('on');
     expect(service.volume).toBe(100);
     expect(service.motion).toBe('system');
+    expect(service.textScale).toBe('normal');
     expect(store.setCalls).toBe(0);
     expect(store.removeCalls).toBe(0);
   });
@@ -198,6 +210,7 @@ describe('SettingsService reads', () => {
     expect(service.sound).toBe('on');
     expect(service.volume).toBe(100);
     expect(service.motion).toBe('system');
+    expect(service.textScale).toBe('normal');
   });
 });
 
@@ -219,9 +232,17 @@ describe('SettingsService writes', () => {
     expect(service.setMotion('reduce')).toBe('reduce');
     expect(store.values.get(storageKey('motion'))).toBe('reduce');
 
+    expect(service.setTextScale('xlarge')).toBe('xlarge');
+    expect(store.values.get(storageKey('textScale'))).toBe('xlarge');
+
     expect(store.values.get(`${PREFIX}snake.highscore`)).toBe('5');
     expect(store.removeCalls).toBe(0);
-    expect(service.read()).toEqual({ sound: 'off', volume: 7, motion: 'reduce' });
+    expect(service.read()).toEqual({
+      sound: 'off',
+      volume: 7,
+      motion: 'reduce',
+      textScale: 'xlarge',
+    });
   });
 
   it('normalizes invalid input before writing and never persists a dirty value', () => {
@@ -238,6 +259,13 @@ describe('SettingsService writes', () => {
 
     expect(service.setMotion('auto')).toBe('system');
     expect(store.values.get(storageKey('motion'))).toBe('system');
+
+    for (const dirty of ['', 'huge', 'LARGE', ' large ', '2', 2, null]) {
+      expect(service.setTextScale(dirty)).toBe('normal');
+      expect(store.values.get(storageKey('textScale'))).toBe('normal');
+    }
+    expect(service.setTextScale('large')).toBe('large');
+    expect(store.values.get(storageKey('textScale'))).toBe('large');
     expect(store.removeCalls).toBe(0);
   });
 
@@ -245,13 +273,21 @@ describe('SettingsService writes', () => {
     const store = new MemoryStore();
     store.values.set(storageKey('volume'), '999');
     store.values.set(storageKey('motion'), 'auto');
+    store.values.set(storageKey('textScale'), 'huge');
     const { service } = createService(store);
 
     expect(service.setVolume('50')).toBe(50);
     expect(store.values.get(storageKey('volume'))).toBe('50');
     expect(service.setMotion('reduce')).toBe('reduce');
     expect(store.values.get(storageKey('motion'))).toBe('reduce');
-    expect(service.read()).toEqual({ sound: 'on', volume: 50, motion: 'reduce' });
+    expect(service.setTextScale('large')).toBe('large');
+    expect(store.values.get(storageKey('textScale'))).toBe('large');
+    expect(service.read()).toEqual({
+      sound: 'on',
+      volume: 50,
+      motion: 'reduce',
+      textScale: 'large',
+    });
   });
 
   it('silently swallows write failures and keeps the effective values', () => {
@@ -263,10 +299,12 @@ describe('SettingsService writes', () => {
     expect(() => service.setSound('off')).not.toThrow();
     expect(() => service.setVolume(50)).not.toThrow();
     expect(() => service.setMotion('reduce')).not.toThrow();
+    expect(() => service.setTextScale('xlarge')).not.toThrow();
 
     expect(service.setSound('off')).toBe('on');
     expect(service.setVolume(50)).toBe(100);
     expect(service.setMotion('reduce')).toBe('system');
+    expect(service.setTextScale('xlarge')).toBe('normal');
     expect(service.read()).toEqual(SETTINGS_DEFAULTS);
     expect(store.values.size).toBe(0);
     expect(changes).toEqual([]);
@@ -279,6 +317,7 @@ describe('SettingsService writes', () => {
     expect(service.setSound('off')).toBe('on');
     expect(service.setVolume(50)).toBe(100);
     expect(service.setMotion('reduce')).toBe('system');
+    expect(service.setTextScale('xlarge')).toBe('normal');
     expect(service.read()).toEqual(SETTINGS_DEFAULTS);
   });
 });
@@ -298,18 +337,43 @@ describe('SettingsService subscriptions', () => {
     service.setSound('off');
     service.setVolume(40);
     service.setMotion('reduce');
+    service.setTextScale('large');
 
     expect(changes).toEqual([
       {
-        settings: { sound: 'off', volume: 100, motion: 'system' },
+        settings: {
+          sound: 'off',
+          volume: 100,
+          motion: 'system',
+          textScale: 'normal',
+        },
         stored: 'off',
       },
       {
-        settings: { sound: 'off', volume: 40, motion: 'system' },
+        settings: {
+          sound: 'off',
+          volume: 40,
+          motion: 'system',
+          textScale: 'normal',
+        },
         stored: 'off',
       },
       {
-        settings: { sound: 'off', volume: 40, motion: 'reduce' },
+        settings: {
+          sound: 'off',
+          volume: 40,
+          motion: 'reduce',
+          textScale: 'normal',
+        },
+        stored: 'off',
+      },
+      {
+        settings: {
+          sound: 'off',
+          volume: 40,
+          motion: 'reduce',
+          textScale: 'large',
+        },
         stored: 'off',
       },
     ]);
@@ -323,15 +387,23 @@ describe('SettingsService subscriptions', () => {
     expect(service.setSound('on')).toBe('on');
     expect(service.setVolume(100)).toBe(100);
     expect(service.setMotion('system')).toBe('system');
+    expect(service.setTextScale('normal')).toBe('normal');
     expect(service.setSound('bogus')).toBe('on');
     expect(service.setVolume('bogus')).toBe(100);
     expect(service.setMotion('bogus')).toBe('system');
+    expect(service.setTextScale('bogus')).toBe('normal');
     expect(listener).not.toHaveBeenCalled();
 
     service.setSound('off');
     expect(listener).toHaveBeenCalledTimes(1);
     service.setSound('off');
     expect(listener).toHaveBeenCalledTimes(1);
+    service.setTextScale('large');
+    expect(listener).toHaveBeenCalledTimes(2);
+    service.setTextScale('large');
+    expect(listener).toHaveBeenCalledTimes(2);
+    service.setTextScale('xlarge');
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 
   it('stops notifying after unsubscribe while other subscribers keep receiving', () => {
@@ -354,6 +426,7 @@ describe('SettingsService subscriptions', () => {
       sound: 'on',
       volume: 25,
       motion: 'system',
+      textScale: 'normal',
     });
   });
 
@@ -370,6 +443,7 @@ describe('SettingsService subscriptions', () => {
       sound: 'on',
       volume: 100,
       motion: 'reduce',
+      textScale: 'normal',
     });
   });
 });
@@ -384,13 +458,20 @@ describe('SettingsService refresh', () => {
     store.values.set(storageKey('sound'), 'off');
     store.values.set(storageKey('volume'), '37');
     store.values.set(storageKey('motion'), 'reduce');
+    store.values.set(storageKey('textScale'), 'xlarge');
 
-    expect(service.refresh()).toEqual({ sound: 'off', volume: 37, motion: 'reduce' });
+    expect(service.refresh()).toEqual({
+      sound: 'off',
+      volume: 37,
+      motion: 'reduce',
+      textScale: 'xlarge',
+    });
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith({
       sound: 'off',
       volume: 37,
       motion: 'reduce',
+      textScale: 'xlarge',
     });
     // Refresh is read-only: it never writes or removes a stored key.
     expect(store.setCalls).toBe(0);
@@ -398,6 +479,22 @@ describe('SettingsService refresh', () => {
     expect(store.values.get(storageKey('sound'))).toBe('off');
     expect(store.values.get(storageKey('volume'))).toBe('37');
     expect(store.values.get(storageKey('motion'))).toBe('reduce');
+    expect(store.values.get(storageKey('textScale'))).toBe('xlarge');
+  });
+
+  it('falls back to normal for an invalid stored text scale without rewriting or deleting it', () => {
+    const store = new MemoryStore();
+    const { service } = createService(store);
+    const listener = vi.fn();
+    service.subscribe(listener);
+    store.values.set(storageKey('textScale'), 'giant');
+
+    expect(service.refresh()).toEqual(SETTINGS_DEFAULTS);
+    expect(service.textScale).toBe('normal');
+    expect(listener).toHaveBeenCalledWith(SETTINGS_DEFAULTS);
+    expect(store.setCalls).toBe(0);
+    expect(store.removeCalls).toBe(0);
+    expect(store.values.get(storageKey('textScale'))).toBe('giant');
   });
 
   it('publishes the unchanged snapshot so subscribers can re-sync after an external write', () => {

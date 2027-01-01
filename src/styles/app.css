@@ -1759,3 +1759,22 @@ html[data-motion="reduce"] *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/*
+ * Root body text scale mirrored from `settings.textScale` onto
+ * `<html data-text-scale>` by the shell. `normal` matches the previous
+ * implicit 16px root, while `large` / `xlarge` scale every rem-based size.
+ * Kept at the end of the stylesheet so the selector specificity, not source
+ * order, decides the root size.
+ */
+html[data-text-scale="normal"] {
+  font-size: 16px;
+}
+
+html[data-text-scale="large"] {
+  font-size: 20px;
+}
+
+html[data-text-scale="xlarge"] {
+  font-size: 24px;
+}

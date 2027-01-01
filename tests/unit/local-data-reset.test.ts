@@ -388,6 +388,7 @@ describe('resetLocalData', () => {
       `${PREFIX}settings.sound`,
       `${PREFIX}`,
       `${PREFIX}daily.2026-12-28`,
+      `${PREFIX}settings.textScale`,
     ] as const;
     const otherKeys: ReadonlyArray<readonly [string, string]> = [
       ['other-app:x', 'keep-other'],
@@ -402,6 +403,7 @@ describe('resetLocalData', () => {
       otherKeys[1]!,
       [prefixKeys[3], ''],
       otherKeys[2]!,
+      [prefixKeys[4], 'xlarge'],
     ];
     const storage = new RecordingStorage(initial);
 
@@ -487,6 +489,7 @@ describe('resetLocalData', () => {
       [`${PREFIX}snake.best.easy`, '12'],
       ['other-app:x', 'keep'],
       [`${PREFIX}settings.sound`, 'off'],
+      [`${PREFIX}settings.textScale`, 'xlarge'],
     ];
     const storage = new ThrowingKeyStorage(entries, 2);
 
@@ -509,6 +512,7 @@ describe('resetLocalData', () => {
       ['other-app:x', 'keep'],
       [`${PREFIX}settings.sound`, 'off'],
       [`${PREFIX}report.history`, '[]'],
+      [`${PREFIX}settings.textScale`, 'xlarge'],
     ];
     const storage = new ThrowingRemoveStorage(entries, 2);
 
@@ -544,12 +548,13 @@ describe('resetLocalData', () => {
       [`${PREFIX}snake.best.easy`, '12'],
       ['other-app:x', 'keep-me'],
       [`${PREFIX}settings.volume`, '80'],
+      [`${PREFIX}settings.textScale`, 'xlarge'],
     ];
     const storage = new ForbiddenValueAccessStorage(initial);
 
     const result = resetLocalData(storage);
 
-    expect(result).toEqual({ ok: true, removed: 2 });
+    expect(result).toEqual({ ok: true, removed: 3 });
     for (const call of storage.calls) {
       expect(call).not.toMatch(/^(?:getItem|setItem|clear)\b/);
       expect(call).toMatch(/^(?:length|key:\d+|removeItem:playground:v1:)/);
@@ -559,6 +564,7 @@ describe('resetLocalData', () => {
     ).toEqual([
       `removeItem:${PREFIX}snake.best.easy`,
       `removeItem:${PREFIX}settings.volume`,
+      `removeItem:${PREFIX}settings.textScale`,
     ]);
     expect(sortedEntries(storage)).toEqual([['other-app:x', 'keep-me']]);
   });
@@ -598,6 +604,7 @@ describe('resetLocalData', () => {
       `${PREFIX}snake.best.easy`,
       `${PREFIX}settings.sound`,
       `${PREFIX}report.history`,
+      `${PREFIX}settings.textScale`,
     ] as const;
     const keptKeys: ReadonlyArray<readonly [string, string]> = [
       ['other-app:x', 'keep-other'],
@@ -609,6 +616,7 @@ describe('resetLocalData', () => {
       [prefixKeys[1], 'off'],
       keptKeys[1]!,
       [prefixKeys[2], '[]'],
+      [prefixKeys[3], 'xlarge'],
     ]);
 
     const result = withCacheApisStubbed(cacheStub, serviceWorkerStub, () =>
