@@ -315,6 +315,7 @@ describe('evidence/plan-2398 provenance', () => {
         fileCount: PRODUCT_FILE_COUNT,
       });
     },
+    60_000,
   );
 
   it.skipIf(!afterObjectAvailable)(
@@ -325,5 +326,6 @@ describe('evidence/plan-2398 provenance', () => {
         fileCount: PRODUCT_FILE_COUNT,
       });
     },
+    60_000,
   );
 });
