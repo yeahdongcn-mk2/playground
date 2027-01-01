@@ -199,11 +199,11 @@ describe('text scale adaptation for about and settings', () => {
   });
 
   it('keeps the normal tier layout, copy hooks and 16px base text unchanged', () => {
-    // The normal root size is the previous 16px body text, and both pages ask
-    // for 1rem instead of a fixed px size so every inherited label follows the
-    // root text scale without changing the standard tier.
+    // The normal root size is the previous 16px body text, and body plus both
+    // pages ask for 1rem instead of a fixed px size so every inherited label
+    // follows the root text scale without changing the standard tier.
     expect(TEXT_SCALE_ROOT_FONT_PX.normal).toBe(16);
-    expect(APP_CSS).toMatch(/body\s*\{[^}]*font-size:\s*16px;/s);
+    expect(APP_CSS).toMatch(/body\s*\{[^}]*font-size:\s*1rem;/s);
     expect(ABOUT_CSS).toMatch(/\.about-page\s*\{[^}]*font-size:\s*1rem;/s);
     expect(SETTINGS_CSS).toMatch(/\.settings-page\s*\{[^}]*font-size:\s*1rem;/s);
     // No fixed px font size may bypass the 16 / 20 / 24px root scale.

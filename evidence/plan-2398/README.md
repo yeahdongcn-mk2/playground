@@ -4,9 +4,9 @@
 
 ## 固定产品 revision
 
-- **Before 基线**：`944fe30e97a5d6d6ab53b0cc0382844b68326fa5`（`944fe30e`，`origin/main`，也是 PR #2412 分支的 merge-base）。`body` 保持固定 `16px`，外壳 / 大厅 / 战报 / 路由态没有 large / xlarge 重排规则；《镇煞》字标与朱印使用 px clamp。
+- **Before 基线**：`944fe30e97a5d6d6ab53b0cc0382844b68326fa5`（`944fe30e`，采集时 `origin/main` 的基线提交）。`body` 保持固定 `16px`，外壳 / 大厅 / 战报 / 路由态没有 large / xlarge 重排规则；《镇煞》字标与朱印使用 px clamp。
 - **After 产品提交**：`42a8f4069967773d081cf033e9608bdcc17ddca7`（`42a8f406`，PR #2412 分支 `agent/plan-2398-t0` 的修复提交）。`body` 改为 `1rem`，`src/styles/app.css` 增加 37 条 scoped 适配规则（含 1 条 `@media (max-width: 560px)`），《镇煞》字标与朱印改为等价 rem clamp；共享 `.button` 覆盖关系也已记录并补测试。
-- **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；PR 描述中的 Before / After 链接固定到该证据提交的完整 commit SHA。证据提交不改变产品树，因此当前产品树与 After 产品提交逐字节一致。
+- **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；PR 描述中的 Before / After 链接固定到该证据提交的完整 commit SHA。证据提交不改变产品树；该证据之后 main 继续合入产品改动并同步到 PR #2412 分支，当前产品树不再与 After 产品提交逐字节一致。After 证据固定对应上表的 After 产品提交。
 
 | 阶段 | 产品提交 | 产品树 sha256 | 产品文件数 |
 | --- | --- | --- | --- |

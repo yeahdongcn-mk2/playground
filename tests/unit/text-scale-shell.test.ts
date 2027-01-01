@@ -389,10 +389,23 @@ function expectedScopedSignatures(): Map<string, Set<string>> {
   return expected;
 }
 
+/**
+ * Rules owned by the Issue #2399 shared game shell guard
+ * (`tests/unit/text-scale-shell-css.test.ts`). They are scoped to `.view--game`
+ * and checked there through resolved winning declarations, so this table only
+ * covers the Issue #2398 t1 shell / lobby / report / route-state rules.
+ */
+function isGameShellRule(rule: CssRule): boolean {
+  return rule.selectors.every((selector) => selector.includes('.view--game'));
+}
+
 /** Actual selector/media -> declaration signature from every scoped rule. */
 function actualScopedSignatures(): Map<string, Set<string>> {
   const actual = new Map<string, Set<string>>();
   for (const rule of SCOPED_RULES) {
+    if (isGameShellRule(rule)) {
+      continue;
+    }
     const values = canonicalDeclarations(rule.body);
     for (const selector of rule.selectors) {
       addSignature(actual, rule.media, selector, values);
