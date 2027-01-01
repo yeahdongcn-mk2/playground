@@ -86,6 +86,9 @@ const DEFAULT_PREVIEW_PORT = 4800;
 
 const BEFORE_COMMIT = 'ecf083e16261bc93b09ae154633c3c3316e5386e';
 const BEFORE_SHORT = 'ecf083e1';
+// Fixed After is the synced branch merge commit whose product tree is captured
+// (current main ecf083e1 + PR product commit c20b5e74); the report keeps the
+// afterProductCommit field name used by the plan-2416 evidence schema.
 const AFTER_PRODUCT_COMMIT = 'a5746d6468a07558267b5e2e115e682f20e7ca37';
 const AFTER_PRODUCT_SHORT = 'a5746d64';
 const BEFORE_PRODUCT_TREE_SHA256 =

@@ -38,6 +38,9 @@ const SCRIPT_NAME = 'evidence/plan-2398-t2/capture.mjs';
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const BEFORE_COMMIT = 'ecf083e16261bc93b09ae154633c3c3316e5386e';
 const BEFORE_SHORT = 'ecf083e1';
+// After is the synced branch commit whose product tree is captured; it merges
+// the PR product commit c20b5e74 onto current main ecf083e1. The report field
+// keeps the afterProductCommit name used by the plan-2416 evidence schema.
 const AFTER_PRODUCT_COMMIT = 'a5746d6468a07558267b5e2e115e682f20e7ca37';
 const AFTER_PRODUCT_SHORT = 'a5746d64';
 const BEFORE_PRODUCT_TREE_SHA256 =
@@ -656,13 +659,18 @@ describe('evidence/plan-2398-t2 structure', () => {
   });
 
   it('records commits that are reachable where this branch can prove it', () => {
-    if (!commitExists(BEFORE_COMMIT) || !commitExists(AFTER_PRODUCT_COMMIT)) {
+    // Shallow clones may lack either fixed object; check each commit that is
+    // actually present so a squash / rebase merge cannot hide the Before pin.
+    if (!commitExists(BEFORE_COMMIT)) {
       return;
     }
-    expect(isAncestor(BEFORE_COMMIT, AFTER_PRODUCT_COMMIT)).toBe(true);
     if (git(['rev-parse', '--verify', 'origin/main']) === 0) {
       expect(isAncestor(BEFORE_COMMIT, 'origin/main')).toBe(true);
     }
+    if (!commitExists(AFTER_PRODUCT_COMMIT)) {
+      return;
+    }
+    expect(isAncestor(BEFORE_COMMIT, AFTER_PRODUCT_COMMIT)).toBe(true);
     expect(
       isAncestor(AFTER_PRODUCT_COMMIT, 'HEAD') ||
         (git(['rev-parse', '--verify', 'origin/main']) === 0 &&
@@ -877,6 +885,11 @@ describe('evidence/plan-2398-t2 structure', () => {
           'nav.site-nav',
           'enter-settings',
         ]);
+        expect(shot.overflow.scrollWidth).toBeGreaterThan(shot.overflow.clientWidth);
+        for (const element of shot.shellOverflow) {
+          expect(element.rect, `${shot.file}: ${element.label} rect`).not.toBeNull();
+          expect(element.rect?.right ?? 0).toBeGreaterThan(viewport.width);
+        }
       } else {
         expect(shot.shellOverflow).toEqual([]);
       }
@@ -984,6 +997,7 @@ describe('evidence/plan-2398-t2 structure', () => {
           expect(afterSig.rootTextScale).toBe(textScale.id);
           expect(beforeSig.rootFontSize).toBe(`${String(textScale.rootPx)}px`);
           expect(afterSig.rootFontSize).toBe(`${String(textScale.rootPx)}px`);
+          expect(before.shellOverflow).toEqual(after.shellOverflow);
           if (scene.kind === 'about') {
             const beforeAbout = beforeSig.about;
             const afterAbout = afterSig.about;
@@ -1005,6 +1019,9 @@ describe('evidence/plan-2398-t2 structure', () => {
               Math.min(wide ? 1120 : 296, 26 * textScale.rootPx),
             );
             expect(beforeAbout.noteLinkDisplay).toBe('inline');
+            expect(beforeAbout.noteLinkHeight).toBe(
+              textScale.id === 'large' ? 21 : wide ? 58.640625 : 26,
+            );
             expect(beforeAbout.noteLinkMinHeight).toBe('0px');
             expect(afterAbout.noteLinkDisplay).toBe('inline-flex');
             expect(afterAbout.noteLinkMinHeight).toBe('44px');
