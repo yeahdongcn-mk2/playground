@@ -60,6 +60,8 @@ interface ExpectedArtifact {
   kind: string;
   scopeCoverage: 'self' | 'self-or-downstream';
   paths: string[];
+  updateCommands?: string[];
+  verifyScripts?: string[];
 }
 
 /**
@@ -88,16 +90,20 @@ const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
     ],
   },
   'budget-docs': {
-    commit: 'with-change',
+    commit: 'never',
     kind: 'budget-docs',
     scopeCoverage: 'self-or-downstream',
     paths: ['README.md', 'docs/framework.md'],
+    updateCommands: ['npm run budget:docs:write'],
+    verifyScripts: ['check:budget-docs'],
   },
   'score-baseline-bytes': {
-    commit: 'with-change',
+    commit: 'never',
     kind: 'baseline-bytes',
     scopeCoverage: 'self-or-downstream',
     paths: [BASELINE_RELATIVE_PATH],
+    updateCommands: ['npm run budget:docs:write'],
+    verifyScripts: ['check:score-baseline'],
   },
   'zhen-sha-production-size': {
     commit: 'with-change',
@@ -160,6 +166,16 @@ describe('generated artifact registry', () => {
         [...artifact.paths].sort(),
         `${artifact.id}.paths`,
       ).toEqual([...(expected?.paths ?? [])].sort());
+      if (expected?.updateCommands !== undefined) {
+        expect(artifact.updateCommands, `${artifact.id}.updateCommands`).toEqual(
+          expected.updateCommands,
+        );
+      }
+      if (expected?.verifyScripts !== undefined) {
+        expect(artifact.verifyScripts, `${artifact.id}.verifyScripts`).toEqual(
+          expected.verifyScripts,
+        );
+      }
     }
   });
 
@@ -260,24 +276,21 @@ describe('generated artifact registry', () => {
     }
   });
 
-  it('marks the four unit-test count files as never and the lock/budget/baseline/size artifacts as with-change', () => {
+  it('marks the unit-test counts, budget docs and baseline bytes as never and only the e2e lock and size snapshot as with-change', () => {
     const unitCounts = artifactById('unit-test-counts');
     expect(unitCounts.commit).toBe('never');
     expect([...unitCounts.paths].sort()).toEqual(UNIT_COUNT_PATHS);
+    expect(artifactById('budget-docs').commit).toBe('never');
+    expect(artifactById('score-baseline-bytes').commit).toBe('never');
 
     expect(
       GENERATED_ARTIFACTS.filter((artifact) => artifact.commit === 'with-change')
         .map((artifact) => artifact.id)
         .sort(),
-    ).toEqual([
-      'budget-docs',
-      'e2e-test-counts',
-      'score-baseline-bytes',
-      'zhen-sha-production-size',
-    ]);
+    ).toEqual(['e2e-test-counts', 'zhen-sha-production-size']);
   });
 
-  it('lets the with-change record govern a path that also carries a never fragment', () => {
+  it('keeps the score-baseline path never-only after the baseline bytes moved to never', () => {
     const neverOwners = GENERATED_ARTIFACTS.filter(
       (artifact) =>
         artifact.commit === 'never' && artifact.paths.includes(BASELINE_RELATIVE_PATH),
@@ -288,11 +301,22 @@ describe('generated artifact registry', () => {
         artifact.paths.includes(BASELINE_RELATIVE_PATH),
     );
 
-    expect(neverOwners.map((artifact) => artifact.id)).toEqual(['unit-test-counts']);
-    expect(withChangeOwners.map((artifact) => artifact.id)).toEqual([
+    expect(neverOwners.map((artifact) => artifact.id)).toEqual([
+      'unit-test-counts',
       'score-baseline-bytes',
     ]);
-    expect(withChangeIds(['src/app/foo.ts'])).toContain('score-baseline-bytes');
+    expect(withChangeOwners.map((artifact) => artifact.id)).toEqual([]);
+    expect(withChangeIds(['src/app/foo.ts'])).toEqual([]);
+  });
+
+  it('keeps check:budget-docs and check:score-baseline as verify scripts on never artifacts', () => {
+    const budgetDocs = artifactById('budget-docs');
+    const scoreBaseline = artifactById('score-baseline-bytes');
+
+    expect(budgetDocs.updateCommands).toEqual(['npm run budget:docs:write']);
+    expect(scoreBaseline.updateCommands).toEqual(['npm run budget:docs:write']);
+    expect(budgetDocs.verifyScripts).toEqual(['check:budget-docs']);
+    expect(scoreBaseline.verifyScripts).toEqual(['check:score-baseline']);
   });
 
   it('lets the with-change e2e record govern docs/snake-design.md while its unit count stays never', () => {
@@ -475,23 +499,39 @@ describe('scope triggers', () => {
     expect(withChangeIds(['tests/unit/foo.test.ts'])).toEqual([]);
   });
 
-  it('matches the budget documents and baseline bytes for a src change', () => {
-    const ids = withChangeIds(['src/app/foo.ts']);
-    expect(ids).toEqual(['budget-docs', 'score-baseline-bytes']);
-    expect(ids).not.toContain('zhen-sha-production-size');
+  it('flags the budget documents and baseline bytes as never for a src change', () => {
+    const affected = artifactsAffectedByScope(['src/app/foo.ts']);
+    expect(affected.map((artifact) => artifact.id)).toEqual([
+      'unit-test-counts',
+      'budget-docs',
+      'score-baseline-bytes',
+    ]);
+    expect(affected.every((artifact) => artifact.commit === 'never')).toBe(true);
+    expect(withChangeIds(['src/app/foo.ts'])).toEqual([]);
+    expect(withChangeIds(['src/app/foo.ts'])).not.toContain('zhen-sha-production-size');
   });
 
-  it('matches the budget and baseline artifacts for build-shaping inputs', () => {
+  it('flags the budget and baseline artifacts as never for build-shaping inputs', () => {
     for (const scope of [
       'index.html',
       'vite.config.ts',
       'public/icon.svg',
       'package-lock.json',
     ]) {
-      expect(withChangeIds([scope]), `${scope} 未触发预算产物`).toEqual([
+      expect(artifactIds([scope]), `${scope} 未触发预算产物`).toEqual([
         'budget-docs',
         'score-baseline-bytes',
       ]);
+      expect(withChangeIds([scope]), `${scope} 不应要求 with-change 覆盖`).toEqual([]);
+    }
+  });
+
+  it('does not require README.md, docs/framework.md or docs/score-baseline.json for a src scope', () => {
+    const scope = ['src/app/foo.ts'];
+    const affected = artifactsAffectedByScope(scope);
+    expect(affected.filter((artifact) => artifact.commit === 'with-change')).toEqual([]);
+    for (const path of ['README.md', 'docs/framework.md', 'docs/score-baseline.json']) {
+      expect(scopeCoversPath(scope, path), `${path} 不应被覆盖`).toBe(false);
     }
   });
 
@@ -518,10 +558,12 @@ describe('scope triggers', () => {
   });
 
   it('conservatively flags test-only directory edits', () => {
-    expect(withChangeIds(['src/app/foo.test.ts'])).toEqual([
+    expect(artifactIds(['src/app/foo.test.ts'])).toEqual([
+      'unit-test-counts',
       'budget-docs',
       'score-baseline-bytes',
     ]);
+    expect(withChangeIds(['src/app/foo.test.ts'])).toEqual([]);
     expect(withChangeIds(['src/games/zhen-sha/view.test.ts'])).toContain(
       'zhen-sha-production-size',
     );
@@ -572,29 +614,28 @@ describe('scope triggers', () => {
 });
 
 describe('acceptance self-coverage checks', () => {
-  it('maps check:budget-docs to budget-docs and check:score-baseline to score-baseline-bytes', () => {
-    const budgetDocs = artifactById('budget-docs');
-    const scoreBaseline = artifactById('score-baseline-bytes');
-
+  it('no longer treats check:budget-docs or check:score-baseline as self-coverage checks', () => {
+    expect(ACCEPTANCE_SELF_COVERAGE_CHECKS.map((rule) => rule.token)).toEqual([
+      'test:unit',
+      '单测',
+      'ci:container',
+    ]);
     expect(
       acceptanceSelfCoverageChecks('跑通 npm run check:budget-docs 再交付'),
-    ).toEqual(['check:budget-docs']);
-    expect(
-      acceptanceRequiresSelfCoverage('跑通 npm run check:budget-docs', budgetDocs),
-    ).toBe(true);
-    expect(
-      acceptanceRequiresSelfCoverage('跑通 npm run check:budget-docs', scoreBaseline),
-    ).toBe(false);
-
+    ).toEqual([]);
     expect(
       acceptanceSelfCoverageChecks('npm run check:score-baseline 退出 0'),
-    ).toEqual(['check:score-baseline']);
-    expect(
-      acceptanceRequiresSelfCoverage('npm run check:score-baseline', scoreBaseline),
-    ).toBe(true);
-    expect(
-      acceptanceRequiresSelfCoverage('npm run check:score-baseline', budgetDocs),
-    ).toBe(false);
+    ).toEqual([]);
+    for (const artifact of GENERATED_ARTIFACTS) {
+      expect(
+        acceptanceRequiresSelfCoverage('跑通 npm run check:budget-docs', artifact),
+        `${artifact.id} 不应因 check:budget-docs 要求自身覆盖`,
+      ).toBe(false);
+      expect(
+        acceptanceRequiresSelfCoverage('npm run check:score-baseline', artifact),
+        `${artifact.id} 不应因 check:score-baseline 要求自身覆盖`,
+      ).toBe(false);
+    }
   });
 
   it('lets test:unit, 单测 and ci:container force every with-change artifact', () => {

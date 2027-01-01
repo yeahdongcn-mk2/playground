@@ -11,7 +11,10 @@ export interface PlanScopeValidation {
    * declaration coverage.
    */
   problems: string[];
-  /** Informational notes, such as `commit=never` generated counts. */
+  /**
+   * Informational notes, such as `commit=never` generated unit-test counts,
+   * budget documents and score-baseline bytes.
+   */
   hints: string[];
 }
 
@@ -52,7 +55,9 @@ export function readPlan(planPath: string): unknown;
  * remote-only gates are exempt automatically. A covered full `test:unit` gate
  * (including `npx vitest run` or `npm test`) forces every hit
  * `commit=with-change` artifact to be self-covered, just like the literal
- * `test:unit` token.
+ * `test:unit` token. `check:budget-docs` and `check:score-baseline` remain
+ * required verify gates, but their artifacts are `commit=never`, so those
+ * commands no longer force scope coverage.
  */
 export function validatePlan(
   plan: unknown,

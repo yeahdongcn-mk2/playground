@@ -71,7 +71,8 @@
     "verify:screenshots:doc-dims": "node scripts/check-screenshot-doc-dims.mjs",
     "verify:doc-counts": "node scripts/check-doc-counts.mjs",
     "sync:zhen-sha-size": "node scripts/sync-zhen-sha-size.mjs",
-    "docs:counts:write": "node scripts/sync-doc-counts.mjs"
+    "docs:counts:write": "node scripts/sync-doc-counts.mjs",
+    "budget:docs:write": "node scripts/sync-budget-docs.mjs"
   },
   "dependencies": {
     "ws": "^8.23.0"
