@@ -64,3 +64,22 @@
 .ghost-link-action__fallback[hidden] {
   display: none;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): both actions and the manual-copy field
+ * wrap inside the settlement overlay while keeping the rem-based labels
+ * readable and every tap target at least 44px.
+ */
+html[data-text-scale="large"] .ghost-link-action,
+html[data-text-scale="xlarge"] .ghost-link-action {
+  align-items: stretch;
+}
+
+html[data-text-scale="large"] .ghost-link-action__fallback,
+html[data-text-scale="xlarge"] .ghost-link-action__fallback {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}

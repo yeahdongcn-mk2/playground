@@ -78,3 +78,25 @@
   font-size: 0.74rem;
   line-height: 1.35;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): the feedback block stays in flow and
+ * inside the 320px overlay while the rem-based badge and next-badge copy wraps
+ * instead of clipping or widening the settlement.
+ */
+html[data-text-scale="large"] .achievement-settlement,
+html[data-text-scale="xlarge"] .achievement-settlement {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .achievement-settlement__unlocked,
+html[data-text-scale="xlarge"] .achievement-settlement__unlocked {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .achievement-settlement__unlocked-item,
+html[data-text-scale="xlarge"] .achievement-settlement__unlocked-item,
+html[data-text-scale="large"] .achievement-settlement__next,
+html[data-text-scale="xlarge"] .achievement-settlement__next {
+  white-space: normal;
+}
