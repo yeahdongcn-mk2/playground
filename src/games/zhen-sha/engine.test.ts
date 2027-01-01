@@ -2451,12 +2451,28 @@ describe('engine source constraints', () => {
       'utf8',
     );
 
-    // The chart contract is the engine's only import; everything else stays
+    // The chart contract is required and the shared pure validation helpers
+    // are the only other module the engine may import; everything else stays
     // out so the rules keep running in plain Node and in a fixed tick loop.
+    // Asserting against an allowlist keeps future shared-helper reuse from
+    // having to edit this guard while still rejecting any other dependency.
+    const REQUIRED_IMPORTS = ['./boss-chart'];
+    const ALLOWED_IMPORTS = new Set([
+      ...REQUIRED_IMPORTS,
+      '../../core/validation',
+    ]);
     const importSpecifiers = [
       ...source.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g),
-    ].map((match) => match[1]);
-    expect(importSpecifiers).toEqual(['./boss-chart']);
+    ].map((match) => match[1] ?? '');
+    for (const specifier of REQUIRED_IMPORTS) {
+      expect(importSpecifiers, `engine.ts must import ${specifier}`).toContain(
+        specifier,
+      );
+    }
+    expect(
+      importSpecifiers.filter((specifier) => !ALLOWED_IMPORTS.has(specifier)),
+      'engine.ts only imports the chart contract and shared validation helpers',
+    ).toEqual([]);
     // Side-effect and dynamic imports have no `from` clause; reject them too.
     expect(source).not.toMatch(/(?:^|\n)\s*import\s*['"]/);
     expect(source).not.toMatch(/\bimport\s*\(/);

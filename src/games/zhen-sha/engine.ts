@@ -15,6 +15,7 @@
  * the original single-boss kill gate tick for tick.
  */
 
+import { isCount, isPlainObject } from '../../core/validation';
 import {
   DEFAULT_BOSS_CHART,
   type BossChart,
@@ -365,18 +366,6 @@ const ZHEN_SHA_EVENT_TYPES: readonly ZhenShaEventType[] = [
 ];
 const PARRY_JUDGEMENTS: readonly ParryJudgement[] = ['perfect', 'normal', 'miss'];
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value) as unknown;
-  return prototype === Object.prototype || prototype === null;
-}
-
-function isSafeCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
 function cloneBossChart(chart: BossChart): BossChart {
   return {
     bosses: chart.bosses.map((boss) => ({
@@ -400,7 +389,7 @@ function cloneBossChart(chart: BossChart): BossChart {
 }
 
 function parseChartMove(value: unknown): BossMoveChart | null {
-  if (!isPlainRecord(value)) {
+  if (!isPlainObject(value)) {
     return null;
   }
   const { id, telegraphMs, activeMs, parryWindowMs, damage } = value;
@@ -421,7 +410,7 @@ function parseChartMove(value: unknown): BossMoveChart | null {
 }
 
 function parseChart(value: unknown): BossChart | null {
-  if (!isPlainRecord(value)) {
+  if (!isPlainObject(value)) {
     return null;
   }
   const rawBosses = value.bosses;
@@ -431,7 +420,7 @@ function parseChart(value: unknown): BossChart | null {
   const bosses: BossChartBoss[] = [];
   for (let bossIndex = 0; bossIndex < rawBosses.length; bossIndex += 1) {
     const rawBoss: unknown = rawBosses[bossIndex];
-    if (!isPlainRecord(rawBoss)) {
+    if (!isPlainObject(rawBoss)) {
       return null;
     }
     const { name } = rawBoss;
@@ -446,7 +435,7 @@ function parseChart(value: unknown): BossChart | null {
     const phases: BossPhaseChart[] = [];
     for (let phaseIndex = 0; phaseIndex < rawPhases.length; phaseIndex += 1) {
       const rawPhase: unknown = rawPhases[phaseIndex];
-      if (!isPlainRecord(rawPhase)) {
+      if (!isPlainObject(rawPhase)) {
         return null;
       }
       const { id } = rawPhase;
@@ -515,7 +504,7 @@ function parseChart(value: unknown): BossChart | null {
 export function parseZhenShaSavedState(
   value: unknown,
 ): ZhenShaSavedState | null {
-  if (!isPlainRecord(value)) {
+  if (!isPlainObject(value)) {
     return null;
   }
   if (value.version !== ZHEN_SHA_STATE_VERSION) {
@@ -530,9 +519,9 @@ export function parseZhenShaSavedState(
   const phaseIndex = value.phaseIndex;
   const moveIndex = value.moveIndex;
   if (
-    !isSafeCount(bossIndex) ||
-    !isSafeCount(phaseIndex) ||
-    !isSafeCount(moveIndex)
+    !isCount(bossIndex) ||
+    !isCount(phaseIndex) ||
+    !isCount(moveIndex)
   ) {
     return null;
   }
@@ -546,7 +535,7 @@ export function parseZhenShaSavedState(
   const accumulatorMs = value.accumulatorMs;
   const status = value.status;
   if (
-    !isSafeCount(stepIndex) ||
+    !isCount(stepIndex) ||
     typeof accumulatorMs !== 'number' ||
     !Number.isFinite(accumulatorMs) ||
     accumulatorMs < 0 ||
@@ -558,17 +547,17 @@ export function parseZhenShaSavedState(
 
   let attack: ZhenShaSavedAttack | null = null;
   if (value.attack !== null) {
-    if (!isPlainRecord(value.attack)) {
+    if (!isPlainObject(value.attack)) {
       return null;
     }
     const { impactStep, doomed } = value.attack;
-    if (!isSafeCount(impactStep) || typeof doomed !== 'boolean') {
+    if (!isCount(impactStep) || typeof doomed !== 'boolean') {
       return null;
     }
     attack = { impactStep, doomed };
   }
   const nextAttackAtStep = value.nextAttackAtStep;
-  if (!isSafeCount(nextAttackAtStep)) {
+  if (!isCount(nextAttackAtStep)) {
     return null;
   }
   const charging = value.charging;
@@ -580,18 +569,18 @@ export function parseZhenShaSavedState(
   const hits = value.hits;
   const score = value.score;
   if (
-    !isSafeCount(momentum) ||
+    !isCount(momentum) ||
     momentum > MOMENTUM_FOR_BREAK ||
-    !isSafeCount(perfects) ||
-    !isSafeCount(hits) ||
+    !isCount(perfects) ||
+    !isCount(hits) ||
     hits > MAX_HITS ||
-    !isSafeCount(score)
+    !isCount(score)
   ) {
     return null;
   }
   let breakUntilStep: number | null = null;
   if (value.breakUntilStep !== null) {
-    if (!isSafeCount(value.breakUntilStep)) {
+    if (!isCount(value.breakUntilStep)) {
       return null;
     }
     breakUntilStep = value.breakUntilStep;
@@ -607,7 +596,7 @@ export function parseZhenShaSavedState(
     lastJudgement = value.lastJudgement as ParryJudgement;
   }
   const inputSeq = value.inputSeq;
-  if (!isSafeCount(inputSeq)) {
+  if (!isCount(inputSeq)) {
     return null;
   }
 
@@ -623,15 +612,15 @@ export function parseZhenShaSavedState(
       return null;
     }
     const rawInput: unknown = rawInputs[index];
-    if (!isPlainRecord(rawInput)) {
+    if (!isPlainObject(rawInput)) {
       return null;
     }
     const { action, step, seq } = rawInput;
     if (
       typeof action !== 'string' ||
       !(ZHEN_SHA_ACTIONS as readonly string[]).includes(action) ||
-      !isSafeCount(step) ||
-      !isSafeCount(seq) ||
+      !isCount(step) ||
+      !isCount(seq) ||
       seq < 1 ||
       seq > inputSeq
     ) {
@@ -655,14 +644,14 @@ export function parseZhenShaSavedState(
       return null;
     }
     const rawEvent: unknown = rawEvents[index];
-    if (!isPlainRecord(rawEvent)) {
+    if (!isPlainObject(rawEvent)) {
       return null;
     }
     const { type, step } = rawEvent;
     if (
       typeof type !== 'string' ||
       !(ZHEN_SHA_EVENT_TYPES as readonly string[]).includes(type) ||
-      !isSafeCount(step)
+      !isCount(step)
     ) {
       return null;
     }

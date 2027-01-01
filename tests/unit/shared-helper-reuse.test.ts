@@ -81,6 +81,11 @@ describe('shared validation helpers', () => {
       ],
       ['src/games/minesweeper/scores.ts', 'isRecord', '../../core/validation'],
       [
+        'src/games/zhen-sha/engine.ts',
+        'isPlainObject',
+        '../../core/validation',
+      ],
+      [
         'src/games/minesweeper/online/protocol.ts',
         'isRecord',
         '../../../core/validation',
@@ -96,6 +101,16 @@ describe('shared validation helpers', () => {
         /\bfunction\s+(?:isRecord|isPlainObject|isPlainRecord)\b/,
       );
     }
+
+    const zhenShaEngine = read('src/games/zhen-sha/engine.ts');
+    expect(
+      importsFrom(zhenShaEngine, '../../core/validation'),
+      'src/games/zhen-sha/engine.ts should import isCount',
+    ).toContain('isCount');
+    expect(
+      zhenShaEngine,
+      'src/games/zhen-sha/engine.ts should not define local isPlainRecord or isSafeCount',
+    ).not.toMatch(/\bfunction\s+(?:isPlainRecord|isSafeCount)\b/);
   });
 
   it('reuses the shared stored sentinel and non-negative finite guard for Minesweeper scores', () => {
