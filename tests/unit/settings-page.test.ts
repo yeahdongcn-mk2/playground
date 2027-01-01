@@ -751,6 +751,184 @@ describe('settings page immediate writes', () => {
   });
 });
 
+describe('settings page text scale control', () => {
+  const TIERS = [
+    ['settings-text-normal', 'normal', '标准'],
+    ['settings-text-large', 'large', '大'],
+    ['settings-text-xlarge', 'xlarge', '特大'],
+  ] as const;
+
+  it('renders the 正文大小 card with three native radios defaulting to 标准', () => {
+    const { page } = mount();
+    const card = page.element.querySelector(
+      'section.settings-card[aria-labelledby="settings-text-scale-title"]',
+    );
+    expect(card).not.toBeNull();
+    const heading = card?.querySelector('h2');
+    expect(heading?.id).toBe('settings-text-scale-title');
+    expect(heading?.textContent).toBe('正文大小');
+    const fieldset = card?.querySelector('fieldset');
+    expect(fieldset).not.toBeNull();
+    expect(fieldset?.className).toBe('settings-text-scale');
+    expect(fieldset?.querySelector('legend')?.textContent?.trim()).toBe('正文大小');
+    expect(card?.textContent).toContain('立即改变整站文字大小');
+    expect(card?.textContent).toContain('六款游戏界面');
+
+    for (const [testId, value, label] of TIERS) {
+      const input = byTestId<HTMLInputElement>(page.element, testId);
+      expect(input.type).toBe('radio');
+      expect(input.name).toBe('settings-text-scale');
+      expect(input.value).toBe(value);
+      expect(input.labels).toHaveLength(1);
+      expect(input.labels?.[0]?.textContent?.trim()).toBe(label);
+      expect(input.checked).toBe(value === 'normal');
+      expect(input.getAttribute('aria-checked')).toBe(String(input.checked));
+    }
+  });
+
+  it('writes settings.textScale for every tier and keeps the group in sync', () => {
+    const { page } = mount();
+    const normal = inputByTestId('settings-text-normal');
+    const large = inputByTestId('settings-text-large');
+    const xlarge = inputByTestId('settings-text-xlarge');
+
+    large.checked = true;
+    large.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('large');
+    expect(normal.checked).toBe(false);
+    expect(large.checked).toBe(true);
+    expect(xlarge.checked).toBe(false);
+    expect(large.getAttribute('aria-checked')).toBe('true');
+    expect(normal.getAttribute('aria-checked')).toBe('false');
+    expect(xlarge.getAttribute('aria-checked')).toBe('false');
+
+    xlarge.checked = true;
+    xlarge.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('xlarge');
+    expect(large.checked).toBe(false);
+    expect(xlarge.checked).toBe(true);
+    expect(xlarge.getAttribute('aria-checked')).toBe('true');
+
+    normal.checked = true;
+    normal.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('normal');
+    expect(normal.checked).toBe(true);
+    expect(xlarge.checked).toBe(false);
+    expect(byTestId(page.element, 'settings-text-normal').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('reflects external writes through the service and both refresh() paths', () => {
+    const { page, settings } = mount();
+
+    settings.setTextScale('large');
+    expect(inputByTestId('settings-text-large').checked).toBe(true);
+    expect(inputByTestId('settings-text-normal').checked).toBe(false);
+    expect(inputByTestId('settings-text-xlarge').checked).toBe(false);
+
+    window.localStorage.setItem(TEXT_SCALE_KEY, 'xlarge');
+    page.refresh();
+    expect(inputByTestId('settings-text-xlarge').checked).toBe(true);
+    expect(inputByTestId('settings-text-large').checked).toBe(false);
+    expect(inputByTestId('settings-text-normal').checked).toBe(false);
+
+    window.localStorage.setItem(TEXT_SCALE_KEY, 'large');
+    settings.refresh();
+    expect(inputByTestId('settings-text-large').checked).toBe(true);
+    expect(inputByTestId('settings-text-xlarge').checked).toBe(false);
+
+    settings.setTextScale('normal');
+    expect(inputByTestId('settings-text-normal').checked).toBe(true);
+  });
+
+  it('falls back to 标准 for invalid stored textScale without rewriting the key', () => {
+    window.localStorage.setItem(TEXT_SCALE_KEY, 'giant');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { page, settings } = mount();
+
+    expect(inputByTestId('settings-text-normal').checked).toBe(true);
+    expect(inputByTestId('settings-text-large').checked).toBe(false);
+    expect(inputByTestId('settings-text-xlarge').checked).toBe(false);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('giant');
+
+    page.refresh();
+    settings.refresh();
+
+    expect(inputByTestId('settings-text-normal').checked).toBe(true);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('giant');
+  });
+
+  it('exposes accessible names and keyboard-focusable radios for the 正文大小 group', () => {
+    const { page } = mount();
+    for (const [testId, , label] of TIERS) {
+      const input = byTestId<HTMLInputElement>(page.element, testId);
+      expect(input.labels?.length).toBeGreaterThanOrEqual(1);
+      expect(input.labels?.[0]?.textContent?.trim()).toBe(label);
+      input.focus();
+      expect(document.activeElement, testId).toBe(input);
+      expect(input.tabIndex).toBeGreaterThanOrEqual(0);
+    }
+    expect(
+      new Set(
+        TIERS.map(([testId]) =>
+          byTestId<HTMLInputElement>(page.element, testId).name,
+        ),
+      ).size,
+    ).toBe(1);
+    expect(
+      byTestId(page.element, 'settings-text-normal').closest('fieldset')?.querySelector(
+        'legend',
+      )?.textContent,
+    ).toBe('正文大小');
+  });
+
+  it('writes only settings.textScale and makes no network requests while changing the tier', () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('no network')));
+    const openSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const sendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const WebSocketSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubGlobal('WebSocket', WebSocketSpy);
+
+    mount();
+    expect(window.localStorage.length).toBe(0);
+    for (const [testId, value] of TIERS) {
+      const input = inputByTestId(testId);
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe(value);
+      expect(window.localStorage.length).toBe(1);
+      expect(window.localStorage.key(0)).toBe(TEXT_SCALE_KEY);
+    }
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(WebSocketSpy).not.toHaveBeenCalled();
+  });
+
+  it('ignores text scale changes after dispose', () => {
+    const { page, settings } = mount();
+    page.dispose();
+
+    settings.setTextScale('large');
+    expect(inputByTestId('settings-text-normal').checked).toBe(true);
+    expect(inputByTestId('settings-text-large').checked).toBe(false);
+
+    const xlarge = inputByTestId('settings-text-xlarge');
+    xlarge.checked = true;
+    xlarge.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(window.localStorage.getItem(TEXT_SCALE_KEY)).toBe('large');
+  });
+});
+
 describe('settings page boundaries', () => {
   it('makes no network requests while rendering and changing every control', () => {
     const fetchSpy = vi.fn(() => Promise.reject(new Error('no network')));
@@ -900,6 +1078,10 @@ describe('settings page boundaries', () => {
     expect(PAGE_CSS).toMatch(/\.settings-switch\s*\{[^}]*min-height:\s*44px/s);
     expect(PAGE_CSS).toMatch(/\.settings-choice\s*\{[^}]*min-height:\s*44px/s);
     expect(PAGE_CSS).toMatch(/\.settings-choice__input\s*\{[^}]*inset:\s*-1px/s);
+    expect(PAGE_CSS).toMatch(/\.settings-text-scale\s*\{[^}]*display:\s*grid/s);
+    expect(PAGE_CSS).toMatch(
+      /\.settings-text-scale\s+\.settings-choice\s*\{[^}]*min-height:\s*44px/s,
+    );
     expect(PAGE_CSS).toMatch(/\.settings-volume__input\s*\{[^}]*min-height:\s*44px/s);
     expect(PAGE_CSS).toMatch(
       /\.settings-card\s*>\s*\[data-testid="settings-reset"\]\s*\{[^}]*min-width:\s*44px/s,
