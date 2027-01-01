@@ -964,8 +964,9 @@ describe('browser coverage documentation', () => {
       ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
     }
     // The settings closed loop keeps every case in the shared module and the
-    // save-transfer case keeps proving the three settings keys travel through
-    // the real settings page and the byte-preserving save round trip.
+    // save-transfer case keeps proving the four settings keys, including the
+    // 正文大小 tier, travel through the real settings page and the
+    // byte-preserving save round trip.
     const settingsShared = read('tests/e2e/settings-cases.ts');
     expect(
       settingsShared,
@@ -978,12 +979,18 @@ describe('browser coverage documentation', () => {
       'settings-volume',
       'settings-motion-system',
       'settings-motion-reduce',
+      'settings-text-scale',
+      'settings-text-normal',
+      'settings-text-large',
+      'settings-text-xlarge',
       'sound-toggle',
       'data-motion',
+      'data-text-scale',
       'AudioContext',
       'settings.volume',
       'settings.motion',
       'settings.sound',
+      'settings.textScale',
     ]) {
       expect(
         settingsShared,
@@ -995,6 +1002,9 @@ describe('browser coverage documentation', () => {
       'SETTINGS_STORAGE_KEYS',
       'settings readback',
       'changeTransferSettings',
+      'textScale',
+      'settings-text-xlarge',
+      'data-text-scale',
     ]) {
       expect(
         saveTransferShared,
@@ -1459,8 +1469,8 @@ describe('browser coverage documentation', () => {
     // loop, the report-card settlements (including both 2048 new-record and
     // no-moves variants) / deep links / 320x640 layout, the records page /
     // record-settlement cases, the achievements wall cases, the save-transfer
-    // export / import cases, the settings default/edit/reload/motion/volume
-    // closed loop, the PWA offline shell cases, the PWA update prompt case,
+    // export / import cases, the settings default/edit/reload/motion/volume /
+    // three-tier text-scale closed loop, the PWA offline shell cases, the PWA update prompt case,
     // the 2048 READY two-run byte
     // guard, the ghost wall / lobby ghost entry cases, the six
     // shared settlement achievement cases, the shared minesweeper / zhen-sha /
@@ -1473,7 +1483,7 @@ describe('browser coverage documentation', () => {
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
     // first-screen / seal-download cases and the clear-local-data closed loop
     // on top of the contract / smoke cases.
-    expect(webkit).toBe(192);
+    expect(webkit).toBe(193);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
