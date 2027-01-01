@@ -73,22 +73,6 @@
 html[data-text-scale="large"] .ghost-link-action,
 html[data-text-scale="xlarge"] .ghost-link-action {
   align-items: stretch;
-  min-width: 0;
-  max-width: 100%;
-}
-
-html[data-text-scale="large"] .ghost-link-action__button,
-html[data-text-scale="xlarge"] .ghost-link-action__button,
-html[data-text-scale="large"] .ghost-link-action__replay,
-html[data-text-scale="xlarge"] .ghost-link-action__replay {
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 100%;
-  height: auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.3;
-  text-align: center;
 }
 
 html[data-text-scale="large"] .ghost-link-action__fallback,

@@ -47,9 +47,18 @@ const PHONE_320: MediaContext = {
   pointer: 'fine',
 };
 
+/** Smallest desktop width; matches the `min-width: 861px` game shell branch. */
+const WIDE_861: MediaContext = {
+  width: 861,
+  height: 900,
+  hover: 'hover',
+  pointer: 'fine',
+};
+
 const KEY_CONTROLS = [
   '.button',
   '.back-link',
+  '.route-pill',
   '.challenge-settlement__button',
   '.report-save-action__button',
   '.report-link-action__button',
@@ -106,18 +115,23 @@ function makeElement(
   return { tag, classes, attributes, parent };
 }
 
-/** Parse one compound selector (type, classes and simple attributes only). */
+/** Parse one compound selector (type/universal, classes and simple attributes). */
 function parseCompound(source: string): ParsedCompound | null {
   let rest = source;
   let tag: string | null = null;
-  const tagMatch = /^([A-Za-z][A-Za-z0-9_-]*)/.exec(rest);
-  if (tagMatch !== null) {
-    const parsedTag = tagMatch[1];
-    if (parsedTag === undefined) {
-      return null;
+  if (rest.startsWith('*')) {
+    // Universal selector: matches any tag and adds no specificity.
+    rest = rest.slice(1);
+  } else {
+    const tagMatch = /^([A-Za-z][A-Za-z0-9_-]*)/.exec(rest);
+    if (tagMatch !== null) {
+      const parsedTag = tagMatch[1];
+      if (parsedTag === undefined) {
+        return null;
+      }
+      tag = parsedTag.toLowerCase();
+      rest = rest.slice(tagMatch[0].length);
     }
-    tag = parsedTag.toLowerCase();
-    rest = rest.slice(tagMatch[0].length);
   }
   const classes: string[] = [];
   const attributes: Array<readonly [string, string | null]> = [];
@@ -250,18 +264,6 @@ function matchesChain(
   return false;
 }
 
-function matchSelector(
-  selector: string,
-  element: TestElement,
-): Specificity | null {
-  const parsed = parseSelector(selector);
-  if (parsed === null) {
-    return null;
-  }
-  const last = parsed.compounds.length - 1;
-  return matchesChain(parsed, element, last) ? parsed.specificity : null;
-}
-
 function compareSpecificity(a: Specificity, b: Specificity): number {
   if (a[0] !== b[0]) {
     return a[0] - b[0];
@@ -293,11 +295,20 @@ function targetElement(target: string, scale: TextScale): TestElement {
     {},
     body,
   );
+  let afterChildCombinator = false;
   for (const token of target.split(/\s+/).filter((part) => part !== '')) {
+    if (token === '>') {
+      if (afterChildCombinator) {
+        throw new Error(`测试目标选择器不受支持：${target}`);
+      }
+      afterChildCombinator = true;
+      continue;
+    }
     const compound = parseCompound(token);
     if (compound === null || compound.attributes.length > 0) {
       throw new Error(`测试目标选择器不受支持：${target}`);
     }
+    afterChildCombinator = false;
     const classes = [...compound.classes];
     if (
       !classes.includes('button') &&
@@ -316,6 +327,11 @@ function targetElement(target: string, scale: TextScale): TestElement {
     );
   }
   return current;
+}
+
+/** True for the rules this Issue 2399 diff added (gated on the root attribute). */
+function isTextScaleSelector(selector: string): boolean {
+  return normalizeSelector(selector).includes('data-text-scale');
 }
 
 /** Winning declarations for one concrete element at a scale and viewport. */
@@ -341,10 +357,23 @@ function effectiveDeclarations(
       }
       let best: Specificity | null = null;
       for (const selector of rule.selectors) {
-        const specificity = matchSelector(selector, element);
-        if (specificity === null) {
+        const parsed = parseSelector(selector);
+        if (parsed === null) {
+          // Unsupported syntax must never silently hide a gated 2399 rule:
+          // a future selector this guard cannot evaluate fails the contract
+          // instead of letting a deleted declaration slip through.
+          if (isTextScaleSelector(selector)) {
+            throw new Error(
+              `${sheet.relativePath} 中的受审选择器无法解析：${selector}`,
+            );
+          }
           continue;
         }
+        const last = parsed.compounds.length - 1;
+        if (!matchesChain(parsed, element, last)) {
+          continue;
+        }
+        const specificity = parsed.specificity;
         if (best === null || compareSpecificity(specificity, best) > 0) {
           best = specificity;
         }
@@ -371,22 +400,16 @@ function effectiveDeclarations(
   );
 }
 
-function atPhone(
-  target: string,
-  scale: TextScale,
-): ReadonlyMap<string, string> {
-  return effectiveDeclarations(target, scale, PHONE_320);
-}
-
 function expectedDeclaration(
   target: string,
   scale: TextScale,
   property: string,
   expected: string,
+  context: MediaContext = PHONE_320,
 ): void {
   expect(
-    atPhone(target, scale).get(property),
-    `${scale} 320x640 ${target} ${property}`,
+    effectiveDeclarations(target, scale, context).get(property),
+    `${scale} ${context.width}x${context.height} ${target} ${property}`,
   ).toBe(expected);
 }
 
@@ -402,8 +425,12 @@ function pxValue(value: string | undefined, label: string): number {
   return parsed;
 }
 
-function expectHitTarget(target: string, scale: TextScale): void {
-  const styles = atPhone(target, scale);
+function expectHitTarget(
+  target: string,
+  scale: TextScale,
+  context: MediaContext = PHONE_320,
+): void {
+  const styles = effectiveDeclarations(target, scale, context);
   for (const property of ['min-width', 'min-height']) {
     const value = pxValue(
       styles.get(property),
@@ -476,27 +503,71 @@ describe('shared game shell wraps and reflows at 320x640 large/xlarge', () => {
   it('reflows game-heading to one shrinkable column', () => {
     for (const scale of SCALES) {
       expectedDeclaration('.game-heading', scale, 'grid-template-columns', 'minmax(0, 1fr)');
+      expectedDeclaration('.game-heading', scale, 'justify-items', 'stretch');
       expectedDeclaration('.game-heading', scale, 'min-width', '0');
       expectedDeclaration('.game-heading', scale, 'max-width', '100%');
+      expectedDeclaration('.game-heading > *', scale, 'min-width', '0');
+      expectedDeclaration('.game-heading > *', scale, 'max-width', '100%');
       expectedDeclaration('.game-heading-copy', scale, 'min-width', '0');
       expectedDeclaration('.game-heading-copy', scale, 'max-width', '100%');
       expectedDeclaration('.game-heading-copy h1', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.game-heading-copy h1', scale, 'max-width', '100%');
       expectedDeclaration('.game-heading-copy h1 span', scale, 'overflow-wrap', 'anywhere');
+      expectedDeclaration('.game-heading-copy h1 span', scale, 'max-width', '100%');
+      expectedDeclaration('.back-link', scale, 'justify-content', 'center');
+      expectedDeclaration('.back-link', scale, 'padding-block', '10px');
       expectedDeclaration('.back-link', scale, 'white-space', 'normal');
       expectedDeclaration('.back-link', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.back-link', scale, 'max-width', '100%');
+      expectedDeclaration('.back-link', scale, 'text-align', 'center');
       expectedDeclaration('.route-pill', scale, 'display', 'none');
     }
   });
 
-  it('wraps the shared challenge notice and keeps it shrinkable', () => {
+  it('keeps the game-heading gap and route-pill at the 861px desktop branch', () => {
     for (const scale of SCALES) {
+      expectedDeclaration('.game-heading', scale, 'gap', '12px', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'display', 'inline-flex', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'align-items', 'center', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'justify-content', 'center', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'min-width', '44px', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'min-height', '44px', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'max-width', '100%', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'padding-block', '8px', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'white-space', 'normal', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'overflow-wrap', 'anywhere', WIDE_861);
+      expectedDeclaration('.route-pill', scale, 'text-align', 'center', WIDE_861);
+      expectHitTarget('.route-pill', scale, WIDE_861);
+    }
+  });
+
+  it('wraps the eyebrow and only applies the new values outside normal scale', () => {
+    for (const scale of SCALES) {
+      expectedDeclaration('.eyebrow', scale, 'flex-wrap', 'wrap');
+      expectedDeclaration('.eyebrow', scale, 'min-width', '0');
+      expectedDeclaration('.eyebrow', scale, 'max-width', '100%');
+      expectedDeclaration('.eyebrow', scale, 'overflow-wrap', 'anywhere');
+    }
+    const normal = effectiveDeclarations('.eyebrow', 'normal', PHONE_320);
+    expect(normal.get('flex-wrap')).toBeUndefined();
+    expect(normal.get('min-width')).toBeUndefined();
+    expect(normal.get('max-width')).toBeUndefined();
+    expect(normal.get('overflow-wrap')).toBeUndefined();
+  });
+
+  it('wraps the shared challenge notice and aligns its lines from the top', () => {
+    for (const scale of SCALES) {
+      expectedDeclaration('.challenge-notice', scale, 'align-items', 'flex-start');
       expectedDeclaration('.challenge-notice', scale, 'flex-wrap', 'wrap');
       expectedDeclaration('.challenge-notice', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.challenge-notice', scale, 'min-width', '0');
       expectedDeclaration('.challenge-notice', scale, 'max-width', '100%');
     }
+    expect(
+      effectiveDeclarations('.challenge-notice', 'normal', PHONE_320).get(
+        'align-items',
+      ),
+    ).toBe('baseline');
   });
 
   it('keeps panel cards shrinkable, wrapping and internally scrollable', () => {
@@ -505,7 +576,10 @@ describe('shared game shell wraps and reflows at 320x640 large/xlarge', () => {
       expectedDeclaration('.panel-card', scale, 'max-width', '100%');
       expectedDeclaration('.panel-card', scale, 'overflow-x', 'auto');
       expectedDeclaration('.panel-card', scale, 'overflow-wrap', 'anywhere');
+      expectedDeclaration('.panel-card', scale, 'overscroll-behavior', 'contain');
+      expectedDeclaration('.panel-card h2', scale, 'max-width', '100%');
       expectedDeclaration('.panel-card h2', scale, 'overflow-wrap', 'anywhere');
+      expectedDeclaration('.panel-kicker', scale, 'max-width', '100%');
       expectedDeclaration('.panel-kicker', scale, 'overflow-wrap', 'anywhere');
     }
   });
@@ -514,29 +588,36 @@ describe('shared game shell wraps and reflows at 320x640 large/xlarge', () => {
     for (const scale of SCALES) {
       expectedDeclaration('.control-list', scale, 'min-width', '0');
       expectedDeclaration('.control-list', scale, 'max-width', '100%');
+      expectedDeclaration('.control-list > div', scale, 'min-width', '0');
+      expectedDeclaration('.control-list > div', scale, 'max-width', '100%');
       for (const selector of ['.control-list dt', '.control-list dd']) {
         expectedDeclaration(selector, scale, 'min-width', '0');
         expectedDeclaration(selector, scale, 'max-width', '100%');
         expectedDeclaration(selector, scale, 'white-space', 'normal');
         expectedDeclaration(selector, scale, 'overflow-wrap', 'anywhere');
+        expectedDeclaration(selector, scale, 'line-height', '1.5');
       }
       expectedDeclaration('.control-list kbd', scale, 'height', 'auto');
+      expectedDeclaration('.control-list kbd', scale, 'min-height', '1.5rem');
       expectedDeclaration('.control-list kbd', scale, 'max-width', '100%');
+      expectedDeclaration('.control-list kbd', scale, 'white-space', 'normal');
     }
   });
 
   it('stacks panel actions and lets button labels wrap', () => {
     for (const scale of SCALES) {
       expectedDeclaration('.panel-actions', scale, 'grid-template-columns', 'minmax(0, 1fr)');
+      expectedDeclaration('.panel-actions', scale, 'justify-items', 'stretch');
+      expectedDeclaration('.panel-actions', scale, 'align-items', 'stretch');
       expectedDeclaration('.panel-actions', scale, 'min-width', '0');
       expectedDeclaration('.panel-actions', scale, 'max-width', '100%');
-      expectedDeclaration('.panel-actions .button', scale, 'width', '100%');
-      expectedDeclaration('.panel-actions .button', scale, 'white-space', 'normal');
-      expectedDeclaration('.panel-actions .button', scale, 'height', 'auto');
-      expectedDeclaration('.panel-actions .button', scale, 'overflow-wrap', 'anywhere');
+      expectedDeclaration('.button', scale, 'min-width', '44px');
+      expectedDeclaration('.button', scale, 'max-width', '100%');
+      expectedDeclaration('.button', scale, 'height', 'auto');
       expectedDeclaration('.button', scale, 'white-space', 'normal');
       expectedDeclaration('.button', scale, 'overflow-wrap', 'anywhere');
-      expectedDeclaration('.button', scale, 'max-width', '100%');
+      expectedDeclaration('.button', scale, 'line-height', '1.3');
+      expectedDeclaration('.button', scale, 'text-align', 'center');
     }
   });
 });
@@ -550,6 +631,7 @@ describe('shared settlement and action blocks at 320x640 large/xlarge', () => {
       expectedDeclaration('.achievement-settlement__unlocked', scale, 'flex-wrap', 'wrap');
       expectedDeclaration('.achievement-settlement__unlocked', scale, 'min-width', '0');
       expectedDeclaration('.achievement-settlement__unlocked', scale, 'max-width', '100%');
+      expectedDeclaration('.achievement-settlement__unlocked', scale, 'overflow-wrap', 'anywhere');
       for (const selector of [
         '.achievement-settlement__unlocked-item',
         '.achievement-settlement__next',
@@ -568,18 +650,25 @@ describe('shared settlement and action blocks at 320x640 large/xlarge', () => {
       expectedDeclaration('.challenge-settlement', scale, 'max-width', '100%');
       expectedDeclaration('.challenge-settlement', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.challenge-settlement__actions', scale, 'flex-wrap', 'wrap');
+      expectedDeclaration('.challenge-settlement__actions', scale, 'align-items', 'stretch');
       expectedDeclaration('.challenge-settlement__actions', scale, 'min-width', '0');
       expectedDeclaration('.challenge-settlement__actions', scale, 'max-width', '100%');
       expectedDeclaration('.challenge-settlement__actions', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.challenge-settlement__button', scale, 'white-space', 'normal');
       expectedDeclaration('.challenge-settlement__button', scale, 'height', 'auto');
       expectedDeclaration('.challenge-settlement__button', scale, 'max-width', '100%');
+      expectedDeclaration('.challenge-settlement__button', scale, 'overflow-wrap', 'anywhere');
+      expectedDeclaration('.challenge-settlement__button', scale, 'line-height', '1.3');
+      expectedDeclaration('.challenge-settlement__button', scale, 'text-align', 'center');
+      expectedDeclaration('.challenge-settlement__fallback', scale, 'flex', '1 1 100%');
       expectedDeclaration('.challenge-settlement__fallback', scale, 'width', '100%');
       expectedDeclaration('.challenge-settlement__fallback', scale, 'max-width', '100%');
       expectedDeclaration('.challenge-settlement__fallback', scale, 'overflow-x', 'auto');
+      expectedDeclaration('.challenge-settlement__fallback', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.challenge-settlement__compare', scale, 'min-width', '0');
       expectedDeclaration('.challenge-settlement__compare', scale, 'max-width', '100%');
       expectedDeclaration('.challenge-settlement__compare', scale, 'overflow-x', 'auto');
+      expectedDeclaration('.challenge-settlement__compare', scale, 'overflow-wrap', 'anywhere');
     }
   });
 
@@ -587,12 +676,15 @@ describe('shared settlement and action blocks at 320x640 large/xlarge', () => {
     for (const scale of SCALES) {
       expectedDeclaration('.report-save-action', scale, 'display', 'flex');
       expectedDeclaration('.report-save-action', scale, 'flex-wrap', 'wrap');
+      expectedDeclaration('.report-save-action', scale, 'align-items', 'stretch');
       expectedDeclaration('.report-save-action', scale, 'min-width', '0');
       expectedDeclaration('.report-save-action', scale, 'max-width', '100%');
       expectedDeclaration('.report-save-action__button', scale, 'white-space', 'normal');
       expectedDeclaration('.report-save-action__button', scale, 'height', 'auto');
       expectedDeclaration('.report-save-action__button', scale, 'overflow-wrap', 'anywhere');
       expectedDeclaration('.report-save-action__button', scale, 'max-width', '100%');
+      expectedDeclaration('.report-save-action__button', scale, 'line-height', '1.3');
+      expectedDeclaration('.report-save-action__button', scale, 'text-align', 'center');
     }
   });
 
@@ -604,9 +696,14 @@ describe('shared settlement and action blocks at 320x640 large/xlarge', () => {
       expectedDeclaration('.report-link-action__button', scale, 'white-space', 'normal');
       expectedDeclaration('.report-link-action__button', scale, 'height', 'auto');
       expectedDeclaration('.report-link-action__button', scale, 'max-width', '100%');
+      expectedDeclaration('.report-link-action__button', scale, 'overflow-wrap', 'anywhere');
+      expectedDeclaration('.report-link-action__button', scale, 'line-height', '1.3');
+      expectedDeclaration('.report-link-action__button', scale, 'text-align', 'center');
+      expectedDeclaration('.report-link-action__fallback', scale, 'flex', '1 1 100%');
       expectedDeclaration('.report-link-action__fallback', scale, 'width', '100%');
       expectedDeclaration('.report-link-action__fallback', scale, 'max-width', '100%');
       expectedDeclaration('.report-link-action__fallback', scale, 'overflow-x', 'auto');
+      expectedDeclaration('.report-link-action__fallback', scale, 'overflow-wrap', 'anywhere');
     }
   });
 
@@ -623,10 +720,14 @@ describe('shared settlement and action blocks at 320x640 large/xlarge', () => {
         expectedDeclaration(selector, scale, 'height', 'auto');
         expectedDeclaration(selector, scale, 'overflow-wrap', 'anywhere');
         expectedDeclaration(selector, scale, 'max-width', '100%');
+        expectedDeclaration(selector, scale, 'line-height', '1.3');
+        expectedDeclaration(selector, scale, 'text-align', 'center');
       }
+      expectedDeclaration('.ghost-link-action__fallback', scale, 'flex', '1 1 100%');
       expectedDeclaration('.ghost-link-action__fallback', scale, 'width', '100%');
       expectedDeclaration('.ghost-link-action__fallback', scale, 'max-width', '100%');
       expectedDeclaration('.ghost-link-action__fallback', scale, 'overflow-x', 'auto');
+      expectedDeclaration('.ghost-link-action__fallback', scale, 'overflow-wrap', 'anywhere');
     }
   });
 });
@@ -688,12 +789,204 @@ describe('normal 16px shell remains unchanged', () => {
   it('keeps the normal game-heading columns, back-link nowrap and button defaults', () => {
     const heading = effectiveDeclarations('.game-heading', 'normal', PHONE_320);
     expect(heading.get('grid-template-columns')).toBe('auto 1fr');
+    expect(heading.get('justify-items')).toBeUndefined();
     expect(heading.get('min-width')).toBeUndefined();
+    expect(heading.get('max-width')).toBeUndefined();
+    const wideHeading = effectiveDeclarations('.game-heading', 'normal', WIDE_861);
+    expect(wideHeading.get('gap')).toBe('22px');
+    expect(wideHeading.get('grid-template-columns')).toBe(
+      'auto minmax(0, 1fr) auto',
+    );
+    expect(wideHeading.get('min-width')).toBeUndefined();
+    const headingChild = effectiveDeclarations('.game-heading > *', 'normal', PHONE_320);
+    expect(headingChild.get('min-width')).toBeUndefined();
+    expect(headingChild.get('max-width')).toBeUndefined();
+    const headingCopy = effectiveDeclarations('.game-heading-copy', 'normal', PHONE_320);
+    expect(headingCopy.get('min-width')).toBeUndefined();
+    expect(headingCopy.get('max-width')).toBeUndefined();
+    const headingTitle = effectiveDeclarations('.game-heading-copy h1', 'normal', PHONE_320);
+    expect(headingTitle.get('max-width')).toBeUndefined();
+    expect(headingTitle.get('overflow-wrap')).toBeUndefined();
+    const headingSpan = effectiveDeclarations(
+      '.game-heading-copy h1 span',
+      'normal',
+      PHONE_320,
+    );
+    expect(headingSpan.get('max-width')).toBeUndefined();
+    expect(headingSpan.get('overflow-wrap')).toBeUndefined();
     const backLink = effectiveDeclarations('.back-link', 'normal', PHONE_320);
     expect(backLink.get('white-space')).toBe('nowrap');
+    expect(backLink.get('justify-content')).toBeUndefined();
+    expect(backLink.get('min-width')).toBeUndefined();
     expect(backLink.get('min-height')).toBeUndefined();
+    expect(backLink.get('max-width')).toBeUndefined();
+    expect(backLink.get('padding-block')).toBeUndefined();
+    expect(backLink.get('overflow-wrap')).toBeUndefined();
+    expect(backLink.get('text-align')).toBeUndefined();
+    const eyebrow = effectiveDeclarations('.eyebrow', 'normal', PHONE_320);
+    expect(eyebrow.get('flex-wrap')).toBeUndefined();
+    expect(eyebrow.get('min-width')).toBeUndefined();
+    expect(eyebrow.get('max-width')).toBeUndefined();
+    expect(eyebrow.get('overflow-wrap')).toBeUndefined();
+    const routePill = effectiveDeclarations('.route-pill', 'normal', PHONE_320);
+    expect(routePill.get('display')).toBe('none');
+    expect(routePill.get('min-width')).toBeUndefined();
+    expect(routePill.get('min-height')).toBeUndefined();
+    expect(routePill.get('max-width')).toBeUndefined();
+    expect(routePill.get('padding-block')).toBeUndefined();
+    expect(routePill.get('white-space')).toBe('nowrap');
+    expect(routePill.get('overflow-wrap')).toBeUndefined();
+    expect(routePill.get('text-align')).toBeUndefined();
+    const wideRoutePill = effectiveDeclarations('.route-pill', 'normal', WIDE_861);
+    expect(wideRoutePill.get('display')).toBeUndefined();
+    expect(wideRoutePill.get('align-items')).toBeUndefined();
+    expect(wideRoutePill.get('justify-content')).toBeUndefined();
+    expect(wideRoutePill.get('padding-block')).toBeUndefined();
+    expect(wideRoutePill.get('white-space')).toBe('nowrap');
+    const notice = effectiveDeclarations('.challenge-notice', 'normal', PHONE_320);
+    expect(notice.get('align-items')).toBe('baseline');
+    const panelCard = effectiveDeclarations('.panel-card', 'normal', PHONE_320);
+    expect(panelCard.get('min-width')).toBeUndefined();
+    expect(panelCard.get('max-width')).toBeUndefined();
+    expect(panelCard.get('overflow-x')).toBeUndefined();
+    expect(panelCard.get('overflow-wrap')).toBeUndefined();
+    expect(panelCard.get('overscroll-behavior')).toBeUndefined();
+    const panelTitle = effectiveDeclarations('.panel-card h2', 'normal', PHONE_320);
+    expect(panelTitle.get('max-width')).toBeUndefined();
+    expect(panelTitle.get('overflow-wrap')).toBeUndefined();
+    const kicker = effectiveDeclarations('.panel-kicker', 'normal', PHONE_320);
+    expect(kicker.get('max-width')).toBeUndefined();
+    expect(kicker.get('overflow-wrap')).toBeUndefined();
+    const controlList = effectiveDeclarations('.control-list', 'normal', PHONE_320);
+    expect(controlList.get('min-width')).toBeUndefined();
+    expect(controlList.get('max-width')).toBeUndefined();
+    const controlRow = effectiveDeclarations('.control-list > div', 'normal', PHONE_320);
+    expect(controlRow.get('min-width')).toBeUndefined();
+    expect(controlRow.get('max-width')).toBeUndefined();
+    for (const selector of ['.control-list dt', '.control-list dd']) {
+      const row = effectiveDeclarations(selector, 'normal', PHONE_320);
+      expect(row.get('min-width')).toBeUndefined();
+      expect(row.get('max-width')).toBeUndefined();
+      expect(row.get('white-space')).toBeUndefined();
+      expect(row.get('overflow-wrap')).toBeUndefined();
+      expect(row.get('line-height')).toBeUndefined();
+    }
+    const keycap = effectiveDeclarations('.control-list kbd', 'normal', PHONE_320);
+    expect(keycap.get('height')).toBe('24px');
+    expect(keycap.get('min-height')).toBeUndefined();
+    expect(keycap.get('max-width')).toBeUndefined();
+    expect(keycap.get('white-space')).toBeUndefined();
+    const panelActions = effectiveDeclarations('.panel-actions', 'normal', PHONE_320);
+    expect(panelActions.get('grid-template-columns')).toBeUndefined();
+    expect(panelActions.get('justify-items')).toBeUndefined();
+    expect(panelActions.get('align-items')).toBeUndefined();
+    expect(panelActions.get('min-width')).toBeUndefined();
+    expect(panelActions.get('max-width')).toBeUndefined();
     const button = effectiveDeclarations('.button', 'normal', PHONE_320);
+    expect(button.get('min-width')).toBeUndefined();
+    expect(button.get('min-height')).toBe('44px');
+    expect(button.get('max-width')).toBeUndefined();
+    expect(button.get('height')).toBeUndefined();
     expect(button.get('white-space')).toBeUndefined();
     expect(button.get('overflow-wrap')).toBeUndefined();
+    expect(button.get('line-height')).toBeUndefined();
+    expect(button.get('text-align')).toBeUndefined();
+  });
+
+  it('keeps the normal settlement and action blocks at their base layout', () => {
+    const unlocked = effectiveDeclarations(
+      '.achievement-settlement__unlocked',
+      'normal',
+      PHONE_320,
+    );
+    expect(unlocked.get('overflow-wrap')).toBeUndefined();
+    for (const selector of [
+      '.achievement-settlement__unlocked-item',
+      '.achievement-settlement__next',
+    ]) {
+      const item = effectiveDeclarations(selector, 'normal', PHONE_320);
+      expect(item.get('white-space')).toBeUndefined();
+    }
+    const challengeActions = effectiveDeclarations(
+      '.challenge-settlement__actions',
+      'normal',
+      PHONE_320,
+    );
+    expect(challengeActions.get('align-items')).toBe('center');
+    expect(challengeActions.get('overflow-wrap')).toBeUndefined();
+    const challengeButton = effectiveDeclarations(
+      '.challenge-settlement__button',
+      'normal',
+      PHONE_320,
+    );
+    expect(challengeButton.get('max-width')).toBeUndefined();
+    expect(challengeButton.get('height')).toBeUndefined();
+    expect(challengeButton.get('white-space')).toBeUndefined();
+    expect(challengeButton.get('overflow-wrap')).toBeUndefined();
+    expect(challengeButton.get('line-height')).toBeUndefined();
+    expect(challengeButton.get('text-align')).toBeUndefined();
+    const challengeFallback = effectiveDeclarations(
+      '.challenge-settlement__fallback',
+      'normal',
+      PHONE_320,
+    );
+    expect(challengeFallback.get('flex')).toBe('1 1 17rem');
+    expect(challengeFallback.get('width')).toBeUndefined();
+    expect(challengeFallback.get('max-width')).toBeUndefined();
+    expect(challengeFallback.get('overflow-x')).toBeUndefined();
+    expect(challengeFallback.get('overflow-wrap')).toBeUndefined();
+    const compare = effectiveDeclarations(
+      '.challenge-settlement__compare',
+      'normal',
+      PHONE_320,
+    );
+    expect(compare.get('overflow-x')).toBeUndefined();
+    expect(compare.get('overflow-wrap')).toBeUndefined();
+    const saveAction = effectiveDeclarations(
+      '.report-save-action',
+      'normal',
+      PHONE_320,
+    );
+    expect(saveAction.get('display')).toBe('inline-flex');
+    expect(saveAction.get('flex-wrap')).toBeUndefined();
+    expect(saveAction.get('align-items')).toBe('center');
+    const saveButton = effectiveDeclarations(
+      '.report-save-action__button',
+      'normal',
+      PHONE_320,
+    );
+    expect(saveButton.get('max-width')).toBeUndefined();
+    expect(saveButton.get('height')).toBeUndefined();
+    expect(saveButton.get('white-space')).toBeUndefined();
+    expect(saveButton.get('overflow-wrap')).toBeUndefined();
+    expect(saveButton.get('line-height')).toBeUndefined();
+    expect(saveButton.get('text-align')).toBeUndefined();
+    for (const action of ['.report-link-action', '.ghost-link-action']) {
+      const container = effectiveDeclarations(action, 'normal', PHONE_320);
+      expect(container.get('align-items')).toBe('center');
+      const fallback = effectiveDeclarations(
+        `${action}__fallback`,
+        'normal',
+        PHONE_320,
+      );
+      expect(fallback.get('flex')).toBe('1 1 17rem');
+      expect(fallback.get('width')).toBeUndefined();
+      expect(fallback.get('max-width')).toBeUndefined();
+      expect(fallback.get('overflow-x')).toBeUndefined();
+      expect(fallback.get('overflow-wrap')).toBeUndefined();
+    }
+    for (const selector of [
+      '.report-link-action__button',
+      '.ghost-link-action__button',
+      '.ghost-link-action__replay',
+    ]) {
+      const control = effectiveDeclarations(selector, 'normal', PHONE_320);
+      expect(control.get('max-width')).toBeUndefined();
+      expect(control.get('height')).toBeUndefined();
+      expect(control.get('white-space')).toBeUndefined();
+      expect(control.get('overflow-wrap')).toBeUndefined();
+      expect(control.get('line-height')).toBeUndefined();
+      expect(control.get('text-align')).toBeUndefined();
+    }
   });
 });
