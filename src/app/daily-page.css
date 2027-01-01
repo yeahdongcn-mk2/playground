@@ -331,8 +331,8 @@ html[data-text-scale="xlarge"] .daily-page__empty .button {
   overflow-wrap: anywhere;
 }
 
-html[data-text-scale="large"] .daily-page__cta,
-html[data-text-scale="xlarge"] .daily-page__cta {
+html[data-text-scale="large"] .daily-page__actions .daily-page__cta,
+html[data-text-scale="xlarge"] .daily-page__actions .daily-page__cta {
   min-height: 48px;
 }
 

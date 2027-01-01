@@ -298,6 +298,47 @@ describe('daily page large/xlarge text-scale adaptation', () => {
     expect(ctaHeights.every((size) => size >= 48)).toBe(true);
   });
 
+  it('keeps the primary CTA 48px high despite the 44px action-group floor', () => {
+    // The scoped action-group rule gives every `.daily-page__actions .button`
+    // a 44px floor. The primary CTA must keep its larger 48px target after
+    // that rule, so its scoped selector needs at least the same specificity
+    // (three classes plus the html[data-text-scale] attribute) and appear
+    // later in the sheet.
+    const buttonRuleIndex = rules.findIndex((rule) =>
+      selectorsOf(rule).some((selector) =>
+        selector.endsWith(' .daily-page__actions .button'),
+      ),
+    );
+    expect(buttonRuleIndex).toBeGreaterThan(-1);
+    const ctaRuleIndexes = rules
+      .map((rule, index) => ({ rule, index }))
+      .filter(
+        ({ rule }) =>
+          declarationValue([rule], '.daily-page__cta', 'min-height').some(
+            (value) => pxValue(value) === 48,
+          ) &&
+          selectorsOf(rule).some(
+            (selector) =>
+              selector.endsWith(' .daily-page__actions .daily-page__cta'),
+          ),
+      )
+      .map(({ index }) => index);
+    expect(ctaRuleIndexes.length).toBeGreaterThan(0);
+    expect(ctaRuleIndexes.some((index) => index > buttonRuleIndex)).toBe(true);
+    for (const index of ctaRuleIndexes) {
+      const rule = rules[index];
+      if (rule === undefined) continue;
+      for (const selector of selectorsOf(rule)) {
+        if (!selector.endsWith(' .daily-page__cta')) continue;
+        const classCount = (selector.match(/\.[a-z][a-z0-9_-]*/g) ?? []).length;
+        expect(
+          classCount,
+          `${selector} must outrank or tie the action-group button rule after it`,
+        ).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
   it('stacks actions and number cards to one column on narrow screens', () => {
     const narrow = '(max-width: 560px)';
     const scopedNarrow = rules.filter((rule) =>
