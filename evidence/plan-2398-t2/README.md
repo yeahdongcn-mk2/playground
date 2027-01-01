@@ -20,7 +20,7 @@ npm run screenshots:container -- evidence/plan-2398-t2/capture.mjs
 - **复采命令**：[`capture.mjs`](./capture.mjs) 的入口是 `npm run screenshots:container -- evidence/plan-2398-t2/capture.mjs`。截图只在固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内由真实 Chromium 产生，不是 mockup，也不是当前工作树混采。
 - **固定条件**：DPR 1、深色主题（`dark`）、`prefers-reduced-motion: reduce`、`zh-CN`、`UTC`；视口为 `1440×1000` 与 `320×640`；正文大小 `large`（根字号 20px）与 `xlarge`（根字号 24px），由 `playground:v1:settings.textScale` 选择。浏览器时钟固定在 `2026-12-28T12:00:00.000Z`。
 - **预置数据（两阶段完全相同）**：`playground:v1:settings.textScale` 为当前档位，`settings.motion=reduce`、`settings.sound=off`、`settings.volume=65`。关于页渲染 6 张特性卡、三步快速开始、「你的游戏」下一款占位卡与「返回大厅」；设置页渲染音效开关（关闭）、音量 65%、动画「始终减弱」、重置入口，并在 `settings-reset` 场景点击「清空本机数据」打开确认面板（确认清空 / 取消均可见，未执行清空，存储保持完整）。详细值见 [`capture-report.json`](./capture-report.json) 的 `seed`。
-- **归档提交可达性限制**：After `a5746d64` 是 PR #2414 分支上的 merge commit，当前不是 `origin/main` 可达提交；若 PR 以 merge commit 合入，它会成为 main 可达提交，若以 squash / rebase 合入且分支被删除，默认 clone 需要先获取对应提交对象（或保留的归档副本）才能重新执行上面的 `git archive`。Before `ecf083e1` 在 `main` 可达。
+- **归档提交可达性限制**：After `a5746d64` 是 PR #2414 分支上的 merge commit，当前不是 `origin/main` 可达提交；若 PR 以 merge commit 合入，它会成为 main 可达提交，若以 squash / rebase 合入且分支被删除，默认 clone 需要先获取对应提交对象（或保留的归档副本）才能重新执行上面的 `git archive`。Before `ecf083e1` 在 `main` 可达。当前守卫只在 After 提交仍被 `refs/remotes/origin/*` 引用时要求它从 `HEAD` 或 `origin/main` 可达；仅存在于本地残留对象、没有远程引用证明的提交会被跳过，浅克隆或缺少 `origin/main` 等无法证明的情况也跳过。
 
 ## 场景与 Before / After 对照
 
