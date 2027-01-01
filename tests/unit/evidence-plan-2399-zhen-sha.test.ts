@@ -37,12 +37,12 @@ const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs';
 const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
 const BEFORE_SHORT = 'd11de418';
-const AFTER_PRODUCT_COMMIT = 'b578e82dfd0ba1a20ab01fd7b77f76ea69f27409';
-const AFTER_PRODUCT_SHORT = 'b578e82d';
+const AFTER_PRODUCT_COMMIT = '08d0b954b0e9da04c8afe654346b165207603db2';
+const AFTER_PRODUCT_SHORT = '08d0b954';
 const BEFORE_TREE_SHA256 =
   '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
 const AFTER_TREE_SHA256 =
-  'd07a224f46259e5f3ec8faa66be84aff910e549a662d16b1b5bd70fc1ddf4ab3';
+  'c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d';
 const BEFORE_PRODUCT_FILE_COUNT = 204;
 const AFTER_PRODUCT_FILE_COUNT = 206;
 const CAPTURE_IMAGE_DIGEST =
@@ -478,6 +478,129 @@ function pinnedCommitAvailable(commit: string): boolean {
       stdio: 'ignore',
     }).status === 0
   );
+}
+
+type CommitPresence = 'present' | 'missing' | 'git-error';
+
+function commitPresence(root: string, commit: string): CommitPresence {
+  const result = gitAt(root, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `${commit}^{commit}`,
+  ]);
+  if (result.status === 0) {
+    return 'present';
+  }
+  if (result.status === 1) {
+    return 'missing';
+  }
+  return 'git-error';
+}
+
+type CommitReachability =
+  | 'object-missing'
+  | 'not-referenced-by-origin'
+  | 'reachable'
+  | 'unreachable'
+  | 'unknown-shallow'
+  | 'unknown-missing-origin-main'
+  | 'git-error';
+
+/**
+ * Classify whether the pinned After commit can be proven reachable.
+ *
+ * A PR is squash-merged, so the product commit never enters `main`. A commit
+ * object that only survives in a stale local store or a deleted branch (no
+ * `refs/remotes/origin/*` ref contains it) carries no reachability proof, so
+ * the guard skips the ancestry assertion. Once an origin ref still contains
+ * the commit, it must be an ancestor of `HEAD` or `origin/main`; a still
+ * referenced commit that is not reachable keeps failing. A shallow clone or a
+ * missing `origin/main` cannot prove the negative answer.
+ */
+function commitReachability(
+  root: string,
+  commit: string,
+): CommitReachability {
+  const presence = commitPresence(root, commit);
+  if (presence === 'git-error') {
+    return 'git-error';
+  }
+  if (presence === 'missing') {
+    return 'object-missing';
+  }
+  const remoteRefs = gitAt(root, [
+    'for-each-ref',
+    '--contains',
+    commit,
+    '--format=%(refname)',
+    'refs/remotes/origin/',
+  ]);
+  if (remoteRefs.status !== 0) {
+    return 'git-error';
+  }
+  if (remoteRefs.stdout.trim() === '') {
+    return 'not-referenced-by-origin';
+  }
+  const head = gitAt(root, ['merge-base', '--is-ancestor', commit, 'HEAD']);
+  if (head.status === 0) {
+    return 'reachable';
+  }
+  if (head.status !== 1) {
+    return 'git-error';
+  }
+  const originMain = gitAt(root, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    'origin/main',
+  ]);
+  if (originMain.status === 1) {
+    return 'unknown-missing-origin-main';
+  }
+  if (originMain.status !== 0) {
+    return 'git-error';
+  }
+  const main = gitAt(root, [
+    'merge-base',
+    '--is-ancestor',
+    commit,
+    'origin/main',
+  ]);
+  if (main.status === 0) {
+    return 'reachable';
+  }
+  if (main.status !== 1) {
+    return 'git-error';
+  }
+  const shallow = gitAt(root, ['rev-parse', '--is-shallow-repository']);
+  if (shallow.status !== 0) {
+    return 'git-error';
+  }
+  return shallow.stdout.trim() === 'true' ? 'unknown-shallow' : 'unreachable';
+}
+
+function runTempGit(cwd: string, args: readonly string[]): string {
+  const result = spawnSync('git', ['-c', 'commit.gpgsign=false', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_AUTHOR_NAME: 'Plan Test',
+      GIT_AUTHOR_EMAIL: 'plan-test@example.com',
+      GIT_COMMITTER_NAME: 'Plan Test',
+      GIT_COMMITTER_EMAIL: 'plan-test@example.com',
+      GIT_TERMINAL_PROMPT: '0',
+    },
+    timeout: 15_000,
+  });
+  expect(
+    result.status,
+    `git ${args.join(' ')} failed: ${result.stderr}`,
+  ).toBe(0);
+  return (result.stdout ?? '').trim();
 }
 
 function archiveProductTree(
@@ -1024,27 +1147,51 @@ describe('evidence/plan-2399-zhen-sha provenance', () => {
     60_000,
   );
 
-  it('keeps the After product commit reachable from HEAD when the commit is present', () => {
-    if (!afterObjectAvailable) {
-      return;
-    }
+  it('keeps the After product commit reachable while origin still references it', () => {
     const shallow = gitAt(ROOT, ['rev-parse', '--is-shallow-repository']);
     expect(shallow.status).toBe(0);
-    if (shallow.stdout.trim() === 'true') {
+    if (!afterObjectAvailable || shallow.stdout.trim() === 'true') {
       return;
     }
-    const head = gitAt(ROOT, [
-      'merge-base',
-      '--is-ancestor',
-      AFTER_PRODUCT_COMMIT,
-      'HEAD',
-    ]);
-    const main = gitAt(ROOT, [
-      'merge-base',
-      '--is-ancestor',
-      AFTER_PRODUCT_COMMIT,
-      'origin/main',
-    ]);
-    expect(head.status === 0 || main.status === 0).toBe(true);
+    const state = commitReachability(ROOT, AFTER_PRODUCT_COMMIT);
+    expect(
+      state,
+      `${AFTER_PRODUCT_SHORT} is still referenced by origin but is not reachable from HEAD or origin/main`,
+    ).not.toBe('unreachable');
+    expect(
+      state,
+      `git failed while proving ${AFTER_PRODUCT_SHORT} reachability`,
+    ).not.toBe('git-error');
   });
+
+  it('classifies commit proof by remote-tracking refs so a stale local object cannot weaken the guard', () => {
+    const sandbox = mkdtempSync(
+      join(tmpdir(), 'plan-2399-zhen-sha-reachability-'),
+    );
+    try {
+      runTempGit(sandbox, ['init', '-q', '-b', 'main']);
+      runTempGit(sandbox, ['commit', '--allow-empty', '-m', 'before']);
+      const before = runTempGit(sandbox, ['rev-parse', 'HEAD']);
+      runTempGit(sandbox, ['checkout', '-q', '-b', 'after']);
+      runTempGit(sandbox, ['commit', '--allow-empty', '-m', 'after']);
+      const after = runTempGit(sandbox, ['rev-parse', 'HEAD']);
+      runTempGit(sandbox, ['checkout', '-q', 'main']);
+      runTempGit(sandbox, ['update-ref', 'refs/remotes/origin/main', before]);
+
+      // A squash-merged PR leaves the commit object only in a stale local
+      // store with no origin ref; that carries no proof either way and passes.
+      expect(commitReachability(sandbox, after)).toBe(
+        'not-referenced-by-origin',
+      );
+      expect(commitReachability(sandbox, '0'.repeat(40))).toBe('object-missing');
+      // While an origin branch still references the commit, it must be an
+      // ancestor of HEAD or origin/main; otherwise the guard keeps failing.
+      runTempGit(sandbox, ['update-ref', 'refs/remotes/origin/after', after]);
+      expect(commitReachability(sandbox, after)).toBe('unreachable');
+      runTempGit(sandbox, ['update-ref', 'refs/remotes/origin/main', after]);
+      expect(commitReachability(sandbox, after)).toBe('reachable');
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

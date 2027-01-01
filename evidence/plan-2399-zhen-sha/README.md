@@ -7,13 +7,13 @@
 | 阶段 | 产品提交 | 产品树 sha256 | 产品文件数 |
 | --- | --- | --- | --- |
 | Before | `d11de418ed4fbd340b3dc2888e278b8d7804f26d` | `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` | 204 |
-| After | `b578e82dfd0ba1a20ab01fd7b77f76ea69f27409` | `d07a224f46259e5f3ec8faa66be84aff910e549a662d16b1b5bd70fc1ddf4ab3` | 206 |
+| After | `08d0b954b0e9da04c8afe654346b165207603db2` | `c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d` | 206 |
 
 - **Before 基线**：`d11de418ed4fbd340b3dc2888e278b8d7804f26d`（`d11de418`，`main` 基线）。该基线还没有 `html[data-text-scale]` 规则与设置页的 `textScale` 契约；采集时正常打开页面后，在页面内把 `document.documentElement` 根字号设为 `24px`（xlarge 档根字号），复现当前大字号下镇煞的横向溢出与结算层裁切。
-- **After 产品提交**：`b578e82dfd0ba1a20ab01fd7b77f76ea69f27409`（`b578e82d`，本任务最终产品提交，证据与守卫入库前）。它在 `29934d6271c040f476ad5c1890958904320cd924`（`29934d62`，本任务大字号适配产品提交）之上只移除 `src/games/zhen-sha/zhen-sha.css` 文件末尾多余空行并同步 `docs/zhen-sha-production-size.json`（`zhen-sha.css` 1256 → 1255 行、总计 6817 → 6816 行）；`29934d62` 为 `src/games/zhen-sha/zhen-sha.css` 追加 `html[data-text-scale="large" | "xlarge"]` 适配规则，新增 `src/games/zhen-sha/large-text-css.test.ts` 与 `src/games/zhen-sha/large-text-css-helpers.ts`，并同步尺寸快照。两个提交都不改变 canvas 逻辑尺寸、规则、计分、难度参数、存储键、键盘 / 手柄契约或文案。采集时在页面初始化前写入 `localStorage['playground:v1:settings.textScale'] = 'xlarge'`，由共享设置契约在 `<html>` 上写入 `data-text-scale="xlarge"` 并保持根字号 `24px`。
-- **最终 head 产品树**：本任务后续的证据、守卫与预算文档提交只改 `evidence/`、`tests/`、`docs/`、`README.md`，不触及 `scripts/lib/product-tree-provenance.mjs` 定义的产品树根（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src` 与受控构建脚本），因此本任务最终 head 的产品树与 After 产品提交逐字节一致（`d07a224f46259e5f3ec8faa66be84aff910e549a662d16b1b5bd70fc1ddf4ab3` / 206 个文件）。
-- **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；证据提交不改变产品树，因此最终 head 产品树与 After 产品提交逐字节一致。PR 描述中的 Before / After 证据链接必须固定到本目录证据提交的完整 commit SHA 或 `main` 并验证返回 200；本任务本身不直接创建或合并 PR，由交付节点处理。
-- **当前报告来源**：当前 `capture-report.json` 与 20 张 PNG 由本 README 的复采命令从两棵固定归档树重新构建并采集（构建日志显示 `building before (d11de418)` 与 `building after (b578e82d)`）；教程场景没有 debug seam，脚本在提示显示并完成首帧绘制后停止其墙钟 `requestAnimationFrame` 调度并用定时器等待稳定，再截图；该稳定性处理不改变应用 DOM、样式或状态。
+- **After 产品提交**：`08d0b954b0e9da04c8afe654346b165207603db2`（`08d0b954`，本任务 rebase 到最新 `main` 后的最终产品提交，证据与守卫入库前）。它基于 `main` 的 `de4a4461`（#2408 镇煞引擎复用 `core/validation` 校验辅助函数），包含 `29934d6271c040f476ad5c1890958904320cd924`（`29934d62`）/ `b578e82dfd0ba1a20ab01fd7b77f76ea69f27409`（`b578e82d`）的 `html[data-text-scale="large" | "xlarge"]` CSS 适配、`src/games/zhen-sha/large-text-css.test.ts` 与 `large-text-css-helpers.ts`；`08d0b954` 为 helper 补齐 `:has(...)` / `:not(...)` 评估与可证伪断言，不改变产品行为。该提交不改变 canvas 逻辑尺寸、规则、计分、难度参数、存储键、键盘 / 手柄契约或文案。采集时在页面初始化前写入 `localStorage['playground:v1:settings.textScale'] = 'xlarge'`，由共享设置契约在 `<html>` 上写入 `data-text-scale="xlarge"` 并保持根字号 `24px`。
+- **最终 head 产品树**：本任务后续的证据、守卫与预算文档提交只改 `evidence/`、`tests/`、`docs/`、`README.md`，不触及 `scripts/lib/product-tree-provenance.mjs` 定义的产品树根（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src` 与受控构建脚本），因此本任务最终 head 的产品树与 After 产品提交逐字节一致（`c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d` / 206 个文件）。
+- **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；证据提交不改变产品树，因此最终 head 产品树与 After 产品提交逐字节一致。PR 描述中的 Before / After 证据链接固定到本目录证据提交的完整 commit SHA 或 `main`，并验证返回 200。
+- **当前报告来源**：当前 `capture-report.json` 与 20 张 PNG 由本 README 的复采命令从两棵固定归档树重新构建并采集（构建日志显示 `building before (d11de418)` 与 `building after (08d0b954)`）；教程场景没有 debug seam，脚本在提示显示并完成首帧绘制后停止其墙钟 `requestAnimationFrame` 调度并用定时器等待稳定，再截图；该稳定性处理不改变应用 DOM、样式或状态。
 
 ## 采集环境与场景
 
@@ -83,12 +83,12 @@
 ```sh
 mkdir -p .plan/plan-2399-zhen-sha-before .plan/plan-2399-zhen-sha-after
 git archive d11de418ed4fbd340b3dc2888e278b8d7804f26d | tar -x -C .plan/plan-2399-zhen-sha-before
-git archive b578e82dfd0ba1a20ab01fd7b77f76ea69f27409 | tar -x -C .plan/plan-2399-zhen-sha-after
+git archive 08d0b954b0e9da04c8afe654346b165207603db2 | tar -x -C .plan/plan-2399-zhen-sha-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs
 ```
 
-脚本先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `d07a224f46259e5f3ec8faa66be84aff910e549a662d16b1b5bd70fc1ddf4ab3` / 206 个文件），再在容器中分别构建并启动本地 preview，按固定场景重新生成 20 张 PNG 与 `capture-report.json`。Before 基线提交已在 `main` 历史中；After 产品提交是 `b578e82d` 分支上的产品提交（本任务合入后与最终 head 产品树等价），复现时需要该提交对象在当前仓库对象库中可用。
+脚本先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d` / 206 个文件），再在容器中分别构建并启动本地 preview，按固定场景重新生成 20 张 PNG 与 `capture-report.json`。Before 基线提交已在 `main` 历史中；After 产品提交是分支上的产品提交（本任务合入后与最终 head 产品树等价），复现时需要该提交对象在当前仓库对象库中可用；若 squash 合并后默认 clone 不再包含该对象，守卫单测会自动跳过归档重建与可达性断言，只校验已提交的 PNG / 报告 / README。
 
 只读证据守卫单测：
 

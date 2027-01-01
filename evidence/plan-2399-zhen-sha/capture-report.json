@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs",
   "baselineCommit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
   "baselineShort": "d11de418",
-  "afterProductCommit": "b578e82dfd0ba1a20ab01fd7b77f76ea69f27409",
-  "afterProductShort": "b578e82d",
+  "afterProductCommit": "08d0b954b0e9da04c8afe654346b165207603db2",
+  "afterProductShort": "08d0b954",
   "rootFontPx": 24,
   "afterTextScale": "xlarge",
   "provenance": {
@@ -19,10 +19,10 @@
       "fileCount": 204
     },
     "after": {
-      "commit": "b578e82dfd0ba1a20ab01fd7b77f76ea69f27409",
-      "short": "b578e82d",
+      "commit": "08d0b954b0e9da04c8afe654346b165207603db2",
+      "short": "08d0b954",
       "root": ".plan/plan-2399-zhen-sha-after",
-      "productTreeSha256": "d07a224f46259e5f3ec8faa66be84aff910e549a662d16b1b5bd70fc1ddf4ab3",
+      "productTreeSha256": "c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d",
       "fileCount": 206
     }
   },
