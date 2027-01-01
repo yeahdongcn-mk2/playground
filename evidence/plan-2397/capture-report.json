@@ -1,0 +1,2666 @@
+{
+  "script": "evidence/plan-2397/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2397",
+  "subtask": "t0",
+  "title": "Settings body text-scale card Before / After evidence for #2397/t0",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2397/capture.mjs",
+  "baselineCommit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
+  "baselineShort": "d11de418",
+  "afterProductCommit": "448c2574c320cbfda67098056f9e624856a32b43",
+  "afterProductShort": "448c2574",
+  "provenance": {
+    "before": {
+      "commit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
+      "short": "d11de418",
+      "root": ".plan/plan-2397-before",
+      "productTreeSha256": "657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd",
+      "fileCount": 204
+    },
+    "after": {
+      "commit": "448c2574c320cbfda67098056f9e624856a32b43",
+      "short": "448c2574",
+      "root": ".plan/plan-2397-after",
+      "productTreeSha256": "43c261f3db477e1ded02b0cebb5f1794601014210adeb097bde86bd5d0ffbb2a",
+      "fileCount": 205
+    }
+  },
+  "scenario": "Both fixed product trees build and serve the real settings route at #/settings. Before shows the existing 音效 / 音量 / 动画 / 本机数据 cards without 正文大小; After adds the 正文大小 card, shows its 标准 default state and its 特大 state selected through native radios with real ArrowRight key presses. No DOM or CSS is mocked.",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenes": [
+    {
+      "id": "settings",
+      "route": "#/settings"
+    }
+  ],
+  "viewports": [
+    {
+      "id": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "id": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-settings-1440x1000.png",
+      "phase": "before",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级稍后 SETTINGS · 设置设置音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "textCard": null,
+        "textScale": {
+          "normal": null,
+          "large": null,
+          "xlarge": null
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "label": "音效",
+            "value": "on",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -8,
+              "bottom": 36,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "label": "音量",
+            "value": "100",
+            "checked": false,
+            "ariaChecked": null,
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": 243.421875,
+              "bottom": 287.421875,
+              "width": 647.6875,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "跟随系统",
+            "value": "system",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 480.84375,
+              "bottom": 524.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "始终减弱",
+            "value": "reduce",
+            "checked": false,
+            "ariaChecked": "false",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 534.84375,
+              "bottom": 578.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "label": null,
+            "value": null,
+            "checked": null,
+            "ariaChecked": null,
+            "href": "#/",
+            "visible": true,
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 800.828125,
+              "bottom": 846.375,
+              "width": 760,
+              "height": 45.546875
+            }
+          }
+        ],
+        "cards": [
+          {
+            "heading": "音效",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -130.875,
+              "bottom": 63,
+              "width": 760,
+              "height": 193.875
+            }
+          },
+          {
+            "heading": "音量",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 79,
+              "bottom": 314.421875,
+              "width": 760,
+              "height": 235.421875
+            }
+          },
+          {
+            "heading": "动画",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 330.421875,
+              "bottom": 605.84375,
+              "width": 760,
+              "height": 275.421875
+            }
+          },
+          {
+            "heading": "本机数据",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 621.84375,
+              "bottom": 768.828125,
+              "width": 760,
+              "height": 146.984375
+            }
+          }
+        ],
+        "home": {
+          "testId": "settings-home",
+          "tagName": "A",
+          "type": null,
+          "text": "返回大厅",
+          "label": null,
+          "value": null,
+          "checked": null,
+          "ariaChecked": null,
+          "href": "#/",
+          "visible": true,
+          "rect": {
+            "left": 340,
+            "right": 1100,
+            "top": 800.828125,
+            "bottom": 846.375,
+            "width": 760,
+            "height": 45.546875
+          }
+        },
+        "root": {
+          "dataTextScale": null,
+          "fontSize": "16px"
+        },
+        "representative": {
+          "selector": ".settings-page__lede",
+          "fontSize": "15.2px"
+        },
+        "hintFontSize": null,
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowing": []
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "storage": {
+          "keys": [],
+          "length": 0,
+          "textScale": null
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "url": "http://127.0.0.1:4796/#/settings",
+        "scroll": {
+          "y": 405,
+          "height": 1405
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 129073,
+      "sha256": "1e781593a060c467857c7dd9fa904d9de5a75e7efc1d690a7db5f5b22524f9a5",
+      "transitions": null,
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440, overflowing=[]"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered at #/settings",
+          "pass": true,
+          "detail": "settingsPage=true, viewport=1440x1000"
+        },
+        {
+          "name": "existing sound/volume/motion controls and 返回大厅 keep their defaults, labels and testids",
+          "pass": true,
+          "detail": "{\"sound\":{\"testId\":\"settings-sound\",\"tagName\":\"INPUT\",\"type\":\"checkbox\",\"text\":\"\",\"label\":\"音效\",\"value\":\"on\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":471,\"top\":-8,\"bottom\":36,\"width\":104,\"height\":44}},\"volume\":{\"testId\":\"settings-volume\",\"tagName\":\"INPUT\",\"type\":\"range\",\"text\":\"\",\"label\":\"音量\",\"value\":\"100\",\"checked\":false,\"ariaChecked\":null,\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1014.6875,\"top\":243.421875,\"bottom\":287.421875,\"width\":647.6875,\"height\":44}},\"motionSystem\":{\"testId\":\"settings-motion-system\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"跟随系统\",\"value\":\"system\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":480.84375,\"bottom\":524.84375,\"width\":706,\"height\":44}},\"motionReduce\":{\"testId\":\"settings-motion-reduce\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"始终减弱\",\"value\":\"reduce\",\"checked\":false,\"ariaChecked\":\"false\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":534.84375,\"bottom\":578.84375,\"width\":706,\"height\":44}},\"home\":{\"testId\":\"settings-home\",\"tagName\":\"A\",\"type\":null,\"text\":\"返回大厅\",\"label\":null,\"value\":null,\"checked\":null,\"ariaChecked\":null,\"href\":\"#/\",\"visible\":true,\"rect\":{\"left\":340,\"right\":1100,\"top\":800.828125,\"bottom\":846.375,\"width\":760,\"height\":45.546875}}}"
+        },
+        {
+          "name": "baseline has no 正文大小 card or text-scale radios",
+          "pass": true,
+          "detail": "card=false, radios=false, hasCopy=false"
+        },
+        {
+          "name": "baseline keeps the default root without data-text-scale and writes no storage key",
+          "pass": true,
+          "detail": "dataTextScale=null, rootFontSize=\"16px\", keys=[]"
+        },
+        {
+          "name": "baseline card order is 音效 / 音量 / 动画 / 本机数据 with no 正文大小 card",
+          "pass": true,
+          "detail": "[\"音效\",\"音量\",\"动画\",\"本机数据\"]"
+        },
+        {
+          "name": "baseline 本机数据 card is visible in the captured viewport",
+          "pass": true,
+          "detail": "{\"left\":340,\"right\":1100,\"top\":621.84375,\"bottom\":768.828125,\"width\":760,\"height\":146.984375}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-settings-320x640.png",
+      "phase": "before",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级稍后 SETTINGS · 设置设置音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "textCard": null,
+        "textScale": {
+          "normal": null,
+          "large": null,
+          "xlarge": null
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "label": "音效",
+            "value": "on",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -386.46875,
+              "bottom": -342.46875,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "label": "音量",
+            "value": "100",
+            "checked": false,
+            "ariaChecked": null,
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -151.046875,
+              "bottom": -107.046875,
+              "width": 199.6875,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "跟随系统",
+            "value": "system",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 92.390625,
+              "bottom": 136.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "始终减弱",
+            "value": "reduce",
+            "checked": false,
+            "ariaChecked": "false",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 146.390625,
+              "bottom": 190.390625,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "label": null,
+            "value": null,
+            "checked": null,
+            "ariaChecked": null,
+            "href": "#/",
+            "visible": true,
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 376.375,
+              "bottom": 421.921875,
+              "width": 296,
+              "height": 45.546875
+            }
+          }
+        ],
+        "cards": [
+          {
+            "heading": "音效",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -523.359375,
+              "bottom": -323.46875,
+              "width": 296,
+              "height": 199.890625
+            }
+          },
+          {
+            "heading": "音量",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -307.46875,
+              "bottom": -88.046875,
+              "width": 296,
+              "height": 219.421875
+            }
+          },
+          {
+            "heading": "动画",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -72.046875,
+              "bottom": 209.390625,
+              "width": 296,
+              "height": 281.4375
+            }
+          },
+          {
+            "heading": "本机数据",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 225.390625,
+              "bottom": 356.375,
+              "width": 296,
+              "height": 130.984375
+            }
+          }
+        ],
+        "home": {
+          "testId": "settings-home",
+          "tagName": "A",
+          "type": null,
+          "text": "返回大厅",
+          "label": null,
+          "value": null,
+          "checked": null,
+          "ariaChecked": null,
+          "href": "#/",
+          "visible": true,
+          "rect": {
+            "left": 12,
+            "right": 308,
+            "top": 376.375,
+            "bottom": 421.921875,
+            "width": 296,
+            "height": 45.546875
+          }
+        },
+        "root": {
+          "dataTextScale": null,
+          "fontSize": "16px"
+        },
+        "representative": {
+          "selector": ".settings-page__lede",
+          "fontSize": "15.2px"
+        },
+        "hintFontSize": null,
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowing": []
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "storage": {
+          "keys": [],
+          "length": 0,
+          "textScale": null
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "url": "http://127.0.0.1:4796/#/settings",
+        "scroll": {
+          "y": 751,
+          "height": 1391
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 53547,
+      "sha256": "79ea28bb1f28cc9b8d9a9ba9dc70f5c42d8251be57c1adb7f9243590b6dcbc09",
+      "transitions": null,
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320, overflowing=[]"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered at #/settings",
+          "pass": true,
+          "detail": "settingsPage=true, viewport=320x640"
+        },
+        {
+          "name": "existing sound/volume/motion controls and 返回大厅 keep their defaults, labels and testids",
+          "pass": true,
+          "detail": "{\"sound\":{\"testId\":\"settings-sound\",\"tagName\":\"INPUT\",\"type\":\"checkbox\",\"text\":\"\",\"label\":\"音效\",\"value\":\"on\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":135,\"top\":-386.46875,\"bottom\":-342.46875,\"width\":104,\"height\":44}},\"volume\":{\"testId\":\"settings-volume\",\"tagName\":\"INPUT\",\"type\":\"range\",\"text\":\"\",\"label\":\"音量\",\"value\":\"100\",\"checked\":false,\"ariaChecked\":null,\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":230.6875,\"top\":-151.046875,\"bottom\":-107.046875,\"width\":199.6875,\"height\":44}},\"motionSystem\":{\"testId\":\"settings-motion-system\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"跟随系统\",\"value\":\"system\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":92.390625,\"bottom\":136.390625,\"width\":258,\"height\":44}},\"motionReduce\":{\"testId\":\"settings-motion-reduce\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"始终减弱\",\"value\":\"reduce\",\"checked\":false,\"ariaChecked\":\"false\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":146.390625,\"bottom\":190.390625,\"width\":258,\"height\":44}},\"home\":{\"testId\":\"settings-home\",\"tagName\":\"A\",\"type\":null,\"text\":\"返回大厅\",\"label\":null,\"value\":null,\"checked\":null,\"ariaChecked\":null,\"href\":\"#/\",\"visible\":true,\"rect\":{\"left\":12,\"right\":308,\"top\":376.375,\"bottom\":421.921875,\"width\":296,\"height\":45.546875}}}"
+        },
+        {
+          "name": "baseline has no 正文大小 card or text-scale radios",
+          "pass": true,
+          "detail": "card=false, radios=false, hasCopy=false"
+        },
+        {
+          "name": "baseline keeps the default root without data-text-scale and writes no storage key",
+          "pass": true,
+          "detail": "dataTextScale=null, rootFontSize=\"16px\", keys=[]"
+        },
+        {
+          "name": "baseline card order is 音效 / 音量 / 动画 / 本机数据 with no 正文大小 card",
+          "pass": true,
+          "detail": "[\"音效\",\"音量\",\"动画\",\"本机数据\"]"
+        },
+        {
+          "name": "baseline 本机数据 card is visible in the captured viewport",
+          "pass": true,
+          "detail": "{\"left\":12,\"right\":308,\"top\":225.390625,\"bottom\":356.375,\"width\":296,\"height\":130.984375}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-default-1440x1000.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级稍后 SETTINGS · 设置设置音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 TEXT SIZE 正文大小 会立即改变整站文字大小，并作用于六款游戏界面。 正文大小 标准 大 特大 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "textCard": {
+          "tagName": "SECTION",
+          "className": "settings-card",
+          "ariaLabelledby": "settings-text-scale-title",
+          "headingId": "settings-text-scale-title",
+          "heading": "正文大小",
+          "hint": "会立即改变整站文字大小，并作用于六款游戏界面。",
+          "fieldsetTag": "FIELDSET",
+          "legend": "正文大小",
+          "rect": {
+            "left": 340,
+            "right": 1100,
+            "top": 275.84375,
+            "bottom": 605.265625,
+            "width": 760,
+            "height": 329.421875
+          },
+          "visible": true
+        },
+        "textScale": {
+          "normal": {
+            "testId": "settings-text-normal",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "normal",
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "标准",
+            "labelFor": "settings-text-normal-input",
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 426.265625,
+              "bottom": 470.265625,
+              "width": 706,
+              "height": 44
+            }
+          },
+          "large": {
+            "testId": "settings-text-large",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "large",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "大",
+            "labelFor": "settings-text-large-input",
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 480.265625,
+              "bottom": 524.265625,
+              "width": 706,
+              "height": 44
+            }
+          },
+          "xlarge": {
+            "testId": "settings-text-xlarge",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "xlarge",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "特大",
+            "labelFor": "settings-text-xlarge-input",
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 534.265625,
+              "bottom": 578.265625,
+              "width": 706,
+              "height": 44
+            }
+          }
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "label": "音效",
+            "value": "on",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -354,
+              "bottom": -310,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "label": "音量",
+            "value": "100",
+            "checked": false,
+            "ariaChecked": null,
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1014.6875,
+              "top": -102.578125,
+              "bottom": -58.578125,
+              "width": 647.6875,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "跟随系统",
+            "value": "system",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 134.84375,
+              "bottom": 178.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "始终减弱",
+            "value": "reduce",
+            "checked": false,
+            "ariaChecked": "false",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 188.84375,
+              "bottom": 232.84375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "label": null,
+            "value": null,
+            "checked": null,
+            "ariaChecked": null,
+            "href": "#/",
+            "visible": true,
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 800.25,
+              "bottom": 845.796875,
+              "width": 760,
+              "height": 45.546875
+            }
+          }
+        ],
+        "cards": [
+          {
+            "heading": "音效",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -476.875,
+              "bottom": -283,
+              "width": 760,
+              "height": 193.875
+            }
+          },
+          {
+            "heading": "音量",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -267,
+              "bottom": -31.578125,
+              "width": 760,
+              "height": 235.421875
+            }
+          },
+          {
+            "heading": "动画",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -15.578125,
+              "bottom": 259.84375,
+              "width": 760,
+              "height": 275.421875
+            }
+          },
+          {
+            "heading": "正文大小",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 275.84375,
+              "bottom": 605.265625,
+              "width": 760,
+              "height": 329.421875
+            }
+          },
+          {
+            "heading": "本机数据",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 621.265625,
+              "bottom": 768.25,
+              "width": 760,
+              "height": 146.984375
+            }
+          }
+        ],
+        "home": {
+          "testId": "settings-home",
+          "tagName": "A",
+          "type": null,
+          "text": "返回大厅",
+          "label": null,
+          "value": null,
+          "checked": null,
+          "ariaChecked": null,
+          "href": "#/",
+          "visible": true,
+          "rect": {
+            "left": 340,
+            "right": 1100,
+            "top": 800.25,
+            "bottom": 845.796875,
+            "width": 760,
+            "height": 45.546875
+          }
+        },
+        "root": {
+          "dataTextScale": "normal",
+          "fontSize": "16px"
+        },
+        "representative": {
+          "selector": ".settings-page__lede",
+          "fontSize": "15.2px"
+        },
+        "hintFontSize": "13.76px",
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowing": []
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "storage": {
+          "keys": [],
+          "length": 0,
+          "textScale": null
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "url": "http://127.0.0.1:4797/#/settings",
+        "scroll": {
+          "y": 751,
+          "height": 1751
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 114715,
+      "sha256": "44da6cd85746f01fb9e6e2d78f52233e598a6eb4c66732743b8898f06824bb5f",
+      "transitions": null,
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440, overflowing=[]"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered at #/settings",
+          "pass": true,
+          "detail": "settingsPage=true, viewport=1440x1000"
+        },
+        {
+          "name": "existing sound/volume/motion controls and 返回大厅 keep their defaults, labels and testids",
+          "pass": true,
+          "detail": "{\"sound\":{\"testId\":\"settings-sound\",\"tagName\":\"INPUT\",\"type\":\"checkbox\",\"text\":\"\",\"label\":\"音效\",\"value\":\"on\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":471,\"top\":-354,\"bottom\":-310,\"width\":104,\"height\":44}},\"volume\":{\"testId\":\"settings-volume\",\"tagName\":\"INPUT\",\"type\":\"range\",\"text\":\"\",\"label\":\"音量\",\"value\":\"100\",\"checked\":false,\"ariaChecked\":null,\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1014.6875,\"top\":-102.578125,\"bottom\":-58.578125,\"width\":647.6875,\"height\":44}},\"motionSystem\":{\"testId\":\"settings-motion-system\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"跟随系统\",\"value\":\"system\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":134.84375,\"bottom\":178.84375,\"width\":706,\"height\":44}},\"motionReduce\":{\"testId\":\"settings-motion-reduce\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"始终减弱\",\"value\":\"reduce\",\"checked\":false,\"ariaChecked\":\"false\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":188.84375,\"bottom\":232.84375,\"width\":706,\"height\":44}},\"home\":{\"testId\":\"settings-home\",\"tagName\":\"A\",\"type\":null,\"text\":\"返回大厅\",\"label\":null,\"value\":null,\"checked\":null,\"ariaChecked\":null,\"href\":\"#/\",\"visible\":true,\"rect\":{\"left\":340,\"right\":1100,\"top\":800.25,\"bottom\":845.796875,\"width\":760,\"height\":45.546875}}}"
+        },
+        {
+          "name": "After renders the 正文大小 section.settings-card with fieldset / legend and hint copy",
+          "pass": true,
+          "detail": "{\"tagName\":\"SECTION\",\"className\":\"settings-card\",\"ariaLabelledby\":\"settings-text-scale-title\",\"headingId\":\"settings-text-scale-title\",\"heading\":\"正文大小\",\"hint\":\"会立即改变整站文字大小，并作用于六款游戏界面。\",\"fieldsetTag\":\"FIELDSET\",\"legend\":\"正文大小\",\"rect\":{\"left\":340,\"right\":1100,\"top\":275.84375,\"bottom\":605.265625,\"width\":760,\"height\":329.421875},\"visible\":true}"
+        },
+        {
+          "name": "After card order inserts 正文大小 between 动画 and 本机数据",
+          "pass": true,
+          "detail": "[\"音效\",\"音量\",\"动画\",\"正文大小\",\"本机数据\"]"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 标准 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-normal\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"normal\",\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"标准\",\"labelFor\":\"settings-text-normal-input\",\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":426.265625,\"bottom\":470.265625,\"width\":706,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 标准 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-large\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"large\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"大\",\"labelFor\":\"settings-text-large-input\",\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":480.265625,\"bottom\":524.265625,\"width\":706,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 标准 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-xlarge\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"xlarge\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"特大\",\"labelFor\":\"settings-text-xlarge-input\",\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":534.265625,\"bottom\":578.265625,\"width\":706,\"height\":44}}"
+        },
+        {
+          "name": "标准 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "706x44"
+        },
+        {
+          "name": "大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "706x44"
+        },
+        {
+          "name": "特大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "706x44"
+        },
+        {
+          "name": "正文大小 card does not overlap existing cards or the 返回大厅 link",
+          "pass": true,
+          "detail": "checked 5 cards and home"
+        },
+        {
+          "name": "正文大小 card is fully visible inside the viewport after scrolling",
+          "pass": true,
+          "detail": "{\"left\":340,\"right\":1100,\"top\":275.84375,\"bottom\":605.265625,\"width\":760,\"height\":329.421875}"
+        },
+        {
+          "name": "After default selects 标准, keeps data-text-scale=normal, root 16px and writes no key",
+          "pass": true,
+          "detail": "dataTextScale=\"normal\", rootFontSize=\"16px\", keys=[], stored=null"
+        },
+        {
+          "name": "After default representative settings text is 15.2px at the 16px root",
+          "pass": true,
+          "detail": "representative={\"selector\":\".settings-page__lede\",\"fontSize\":\"15.2px\"}, hint=\"13.76px\""
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-xlarge-1440x1000.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "xlarge",
+      "route": "#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级稍后 SETTINGS · 设置设置音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 TEXT SIZE 正文大小 会立即改变整站文字大小，并作用于六款游戏界面。 正文大小 标准 大 特大 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "textCard": {
+          "tagName": "SECTION",
+          "className": "settings-card",
+          "ariaLabelledby": "settings-text-scale-title",
+          "headingId": "settings-text-scale-title",
+          "heading": "正文大小",
+          "hint": "会立即改变整站文字大小，并作用于六款游戏界面。",
+          "fieldsetTag": "FIELDSET",
+          "legend": "正文大小",
+          "rect": {
+            "left": 340,
+            "right": 1100,
+            "top": 170.265625,
+            "bottom": 546.375,
+            "width": 760,
+            "height": 376.109375
+          },
+          "visible": true
+        },
+        "textScale": {
+          "normal": {
+            "testId": "settings-text-normal",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "normal",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "标准",
+            "labelFor": "settings-text-normal-input",
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 367.375,
+              "bottom": 411.375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          "large": {
+            "testId": "settings-text-large",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "large",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "大",
+            "labelFor": "settings-text-large-input",
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 421.375,
+              "bottom": 465.375,
+              "width": 706,
+              "height": 44
+            }
+          },
+          "xlarge": {
+            "testId": "settings-text-xlarge",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "xlarge",
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "特大",
+            "labelFor": "settings-text-xlarge-input",
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 475.375,
+              "bottom": 519.375,
+              "width": 706,
+              "height": 44
+            }
+          }
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "label": "音效",
+            "value": "on",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 471,
+              "top": -552.953125,
+              "bottom": -508.953125,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "label": "音量",
+            "value": "100",
+            "checked": false,
+            "ariaChecked": null,
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 995.53125,
+              "top": -254.84375,
+              "bottom": -210.84375,
+              "width": 628.53125,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "跟随系统",
+            "value": "system",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 29.265625,
+              "bottom": 73.265625,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "始终减弱",
+            "value": "reduce",
+            "checked": false,
+            "ariaChecked": "false",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 367,
+              "right": 1073,
+              "top": 83.265625,
+              "bottom": 127.265625,
+              "width": 706,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "label": null,
+            "value": null,
+            "checked": null,
+            "ariaChecked": null,
+            "href": "#/",
+            "visible": true,
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 767.828125,
+              "bottom": 825.140625,
+              "width": 760,
+              "height": 57.3125
+            }
+          }
+        ],
+        "cards": [
+          {
+            "heading": "音效",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -710.75,
+              "bottom": -481.953125,
+              "width": 760,
+              "height": 228.796875
+            }
+          },
+          {
+            "heading": "音量",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -465.953125,
+              "bottom": -183.84375,
+              "width": 760,
+              "height": 282.109375
+            }
+          },
+          {
+            "heading": "动画",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": -167.84375,
+              "bottom": 154.265625,
+              "width": 760,
+              "height": 322.109375
+            }
+          },
+          {
+            "heading": "正文大小",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 170.265625,
+              "bottom": 546.375,
+              "width": 760,
+              "height": 376.109375
+            }
+          },
+          {
+            "heading": "本机数据",
+            "rect": {
+              "left": 340,
+              "right": 1100,
+              "top": 562.375,
+              "bottom": 735.828125,
+              "width": 760,
+              "height": 173.453125
+            }
+          }
+        ],
+        "home": {
+          "testId": "settings-home",
+          "tagName": "A",
+          "type": null,
+          "text": "返回大厅",
+          "label": null,
+          "value": null,
+          "checked": null,
+          "ariaChecked": null,
+          "href": "#/",
+          "visible": true,
+          "rect": {
+            "left": 340,
+            "right": 1100,
+            "top": 767.828125,
+            "bottom": 825.140625,
+            "width": 760,
+            "height": 57.3125
+          }
+        },
+        "root": {
+          "dataTextScale": "xlarge",
+          "fontSize": "24px"
+        },
+        "representative": {
+          "selector": ".settings-page__lede",
+          "fontSize": "22.8px"
+        },
+        "hintFontSize": "20.64px",
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowing": []
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "storage": {
+          "keys": [
+            "playground:v1:settings.textScale"
+          ],
+          "length": 1,
+          "textScale": "xlarge"
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "activeElement": {
+          "tagName": "INPUT",
+          "testId": "settings-text-xlarge"
+        },
+        "url": "http://127.0.0.1:4797/#/settings",
+        "scroll": {
+          "y": 1038,
+          "height": 2038
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 180487,
+      "sha256": "affdb075cf90a7dbdc4743b6ec1ca007ceb2799dd99bf81603a6825d7fdf59b5",
+      "transitions": [
+        {
+          "step": "default",
+          "state": {
+            "storage": null,
+            "dataTextScale": "normal",
+            "rootFontSize": "16px",
+            "normal": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "large": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "xlarge": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "activeTestId": null
+          }
+        },
+        {
+          "step": "focused-normal",
+          "state": {
+            "storage": null,
+            "dataTextScale": "normal",
+            "rootFontSize": "16px",
+            "normal": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "large": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "xlarge": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "activeTestId": "settings-text-normal"
+          }
+        },
+        {
+          "step": "arrow-right-large",
+          "state": {
+            "storage": "large",
+            "dataTextScale": "large",
+            "rootFontSize": "20px",
+            "normal": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "large": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "xlarge": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "activeTestId": "settings-text-large"
+          }
+        },
+        {
+          "step": "arrow-right-xlarge",
+          "state": {
+            "storage": "xlarge",
+            "dataTextScale": "xlarge",
+            "rootFontSize": "24px",
+            "normal": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "large": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "xlarge": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "activeTestId": "settings-text-xlarge"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440, overflowing=[]"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered at #/settings",
+          "pass": true,
+          "detail": "settingsPage=true, viewport=1440x1000"
+        },
+        {
+          "name": "existing sound/volume/motion controls and 返回大厅 keep their defaults, labels and testids",
+          "pass": true,
+          "detail": "{\"sound\":{\"testId\":\"settings-sound\",\"tagName\":\"INPUT\",\"type\":\"checkbox\",\"text\":\"\",\"label\":\"音效\",\"value\":\"on\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":471,\"top\":-552.953125,\"bottom\":-508.953125,\"width\":104,\"height\":44}},\"volume\":{\"testId\":\"settings-volume\",\"tagName\":\"INPUT\",\"type\":\"range\",\"text\":\"\",\"label\":\"音量\",\"value\":\"100\",\"checked\":false,\"ariaChecked\":null,\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":995.53125,\"top\":-254.84375,\"bottom\":-210.84375,\"width\":628.53125,\"height\":44}},\"motionSystem\":{\"testId\":\"settings-motion-system\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"跟随系统\",\"value\":\"system\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":29.265625,\"bottom\":73.265625,\"width\":706,\"height\":44}},\"motionReduce\":{\"testId\":\"settings-motion-reduce\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"始终减弱\",\"value\":\"reduce\",\"checked\":false,\"ariaChecked\":\"false\",\"href\":null,\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":83.265625,\"bottom\":127.265625,\"width\":706,\"height\":44}},\"home\":{\"testId\":\"settings-home\",\"tagName\":\"A\",\"type\":null,\"text\":\"返回大厅\",\"label\":null,\"value\":null,\"checked\":null,\"ariaChecked\":null,\"href\":\"#/\",\"visible\":true,\"rect\":{\"left\":340,\"right\":1100,\"top\":767.828125,\"bottom\":825.140625,\"width\":760,\"height\":57.3125}}}"
+        },
+        {
+          "name": "After renders the 正文大小 section.settings-card with fieldset / legend and hint copy",
+          "pass": true,
+          "detail": "{\"tagName\":\"SECTION\",\"className\":\"settings-card\",\"ariaLabelledby\":\"settings-text-scale-title\",\"headingId\":\"settings-text-scale-title\",\"heading\":\"正文大小\",\"hint\":\"会立即改变整站文字大小，并作用于六款游戏界面。\",\"fieldsetTag\":\"FIELDSET\",\"legend\":\"正文大小\",\"rect\":{\"left\":340,\"right\":1100,\"top\":170.265625,\"bottom\":546.375,\"width\":760,\"height\":376.109375},\"visible\":true}"
+        },
+        {
+          "name": "After card order inserts 正文大小 between 动画 and 本机数据",
+          "pass": true,
+          "detail": "[\"音效\",\"音量\",\"动画\",\"正文大小\",\"本机数据\"]"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 特大 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-normal\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"normal\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"标准\",\"labelFor\":\"settings-text-normal-input\",\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":367.375,\"bottom\":411.375,\"width\":706,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 特大 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-large\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"large\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"大\",\"labelFor\":\"settings-text-large-input\",\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":421.375,\"bottom\":465.375,\"width\":706,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 特大 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-xlarge\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"xlarge\",\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"特大\",\"labelFor\":\"settings-text-xlarge-input\",\"visible\":true,\"rect\":{\"left\":367,\"right\":1073,\"top\":475.375,\"bottom\":519.375,\"width\":706,\"height\":44}}"
+        },
+        {
+          "name": "标准 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "706x44"
+        },
+        {
+          "name": "大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "706x44"
+        },
+        {
+          "name": "特大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "706x44"
+        },
+        {
+          "name": "正文大小 card does not overlap existing cards or the 返回大厅 link",
+          "pass": true,
+          "detail": "checked 5 cards and home"
+        },
+        {
+          "name": "正文大小 card is fully visible inside the viewport after scrolling",
+          "pass": true,
+          "detail": "{\"left\":340,\"right\":1100,\"top\":170.265625,\"bottom\":546.375,\"width\":760,\"height\":376.109375}"
+        },
+        {
+          "name": "After 特大 selects only the xlarge radio, persists xlarge and keeps one storage key",
+          "pass": true,
+          "detail": "normal=false, large=false, xlarge=true, keys=[\"playground:v1:settings.textScale\"], stored=\"xlarge\""
+        },
+        {
+          "name": "After 特大 mirrors data-text-scale=xlarge with a 24px root",
+          "pass": true,
+          "detail": "dataTextScale=\"xlarge\", rootFontSize=\"24px\""
+        },
+        {
+          "name": "After 特大 scales a representative settings text to 22.8px and keeps the hint above its default size",
+          "pass": true,
+          "detail": "representative={\"selector\":\".settings-page__lede\",\"fontSize\":\"22.8px\"}, hint=\"20.64px\""
+        },
+        {
+          "name": "After 特大 was reached with native radio ArrowRight presses on settings-text-normal",
+          "pass": true,
+          "detail": "[{\"step\":\"default\",\"state\":{\"storage\":null,\"dataTextScale\":\"normal\",\"rootFontSize\":\"16px\",\"normal\":{\"checked\":true,\"ariaChecked\":\"true\"},\"large\":{\"checked\":false,\"ariaChecked\":\"false\"},\"xlarge\":{\"checked\":false,\"ariaChecked\":\"false\"},\"activeTestId\":null}},{\"step\":\"focused-normal\",\"state\":{\"storage\":null,\"dataTextScale\":\"normal\",\"rootFontSize\":\"16px\",\"normal\":{\"checked\":true,\"ariaChecked\":\"true\"},\"large\":{\"checked\":false,\"ariaChecked\":\"false\"},\"xlarge\":{\"checked\":false,\"ariaChecked\":\"false\"},\"activeTestId\":\"settings-text-normal\"}},{\"step\":\"arrow-right-large\",\"state\":{\"storage\":\"large\",\"dataTextScale\":\"large\",\"rootFontSize\":\"20px\",\"normal\":{\"checked\":false,\"ariaChecked\":\"false\"},\"large\":{\"checked\":true,\"ariaChecked\":\"true\"},\"xlarge\":{\"checked\":false,\"ariaChecked\":\"false\"},\"activeTestId\":\"settings-text-large\"}},{\"step\":\"arrow-right-xlarge\",\"state\":{\"storage\":\"xlarge\",\"dataTextScale\":\"xlarge\",\"rootFontSize\":\"24px\",\"normal\":{\"checked\":false,\"ariaChecked\":\"false\"},\"large\":{\"checked\":false,\"ariaChecked\":\"false\"},\"xlarge\":{\"checked\":true,\"ariaChecked\":\"true\"},\"activeTestId\":\"settings-text-xlarge\"}}]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-default-320x640.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "default",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级稍后 SETTINGS · 设置设置音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 TEXT SIZE 正文大小 会立即改变整站文字大小，并作用于六款游戏界面。 正文大小 标准 大 特大 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "textCard": {
+          "tagName": "SECTION",
+          "className": "settings-card",
+          "ariaLabelledby": "settings-text-scale-title",
+          "headingId": "settings-text-scale-title",
+          "heading": "正文大小",
+          "hint": "会立即改变整站文字大小，并作用于六款游戏界面。",
+          "fieldsetTag": "FIELDSET",
+          "legend": "正文大小",
+          "rect": {
+            "left": 12,
+            "right": 308,
+            "top": 16.390625,
+            "bottom": 351.828125,
+            "width": 296,
+            "height": 335.4375
+          },
+          "visible": true
+        },
+        "textScale": {
+          "normal": {
+            "testId": "settings-text-normal",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "normal",
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "标准",
+            "labelFor": "settings-text-normal-input",
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 180.828125,
+              "bottom": 224.828125,
+              "width": 258,
+              "height": 44
+            }
+          },
+          "large": {
+            "testId": "settings-text-large",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "large",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "大",
+            "labelFor": "settings-text-large-input",
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 234.828125,
+              "bottom": 278.828125,
+              "width": 258,
+              "height": 44
+            }
+          },
+          "xlarge": {
+            "testId": "settings-text-xlarge",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "xlarge",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "特大",
+            "labelFor": "settings-text-xlarge-input",
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 288.828125,
+              "bottom": 332.828125,
+              "width": 258,
+              "height": 44
+            }
+          }
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "label": "音效",
+            "value": "on",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -595.46875,
+              "bottom": -551.46875,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "label": "音量",
+            "value": "100",
+            "checked": false,
+            "ariaChecked": null,
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 230.6875,
+              "top": -360.046875,
+              "bottom": -316.046875,
+              "width": 199.6875,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "跟随系统",
+            "value": "system",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": -116.609375,
+              "bottom": -72.609375,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "始终减弱",
+            "value": "reduce",
+            "checked": false,
+            "ariaChecked": "false",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": -62.609375,
+              "bottom": -18.609375,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "label": null,
+            "value": null,
+            "checked": null,
+            "ariaChecked": null,
+            "href": "#/",
+            "visible": true,
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 518.8125,
+              "bottom": 564.359375,
+              "width": 296,
+              "height": 45.546875
+            }
+          }
+        ],
+        "cards": [
+          {
+            "heading": "音效",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -732.359375,
+              "bottom": -532.46875,
+              "width": 296,
+              "height": 199.890625
+            }
+          },
+          {
+            "heading": "音量",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -516.46875,
+              "bottom": -297.046875,
+              "width": 296,
+              "height": 219.421875
+            }
+          },
+          {
+            "heading": "动画",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -281.046875,
+              "bottom": 0.390625,
+              "width": 296,
+              "height": 281.4375
+            }
+          },
+          {
+            "heading": "正文大小",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 16.390625,
+              "bottom": 351.828125,
+              "width": 296,
+              "height": 335.4375
+            }
+          },
+          {
+            "heading": "本机数据",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 367.828125,
+              "bottom": 498.8125,
+              "width": 296,
+              "height": 130.984375
+            }
+          }
+        ],
+        "home": {
+          "testId": "settings-home",
+          "tagName": "A",
+          "type": null,
+          "text": "返回大厅",
+          "label": null,
+          "value": null,
+          "checked": null,
+          "ariaChecked": null,
+          "href": "#/",
+          "visible": true,
+          "rect": {
+            "left": 12,
+            "right": 308,
+            "top": 518.8125,
+            "bottom": 564.359375,
+            "width": 296,
+            "height": 45.546875
+          }
+        },
+        "root": {
+          "dataTextScale": "normal",
+          "fontSize": "16px"
+        },
+        "representative": {
+          "selector": ".settings-page__lede",
+          "fontSize": "15.2px"
+        },
+        "hintFontSize": "13.76px",
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowing": []
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "storage": {
+          "keys": [],
+          "length": 0,
+          "textScale": null
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "activeElement": {
+          "tagName": "BODY",
+          "testId": null
+        },
+        "url": "http://127.0.0.1:4797/#/settings",
+        "scroll": {
+          "y": 960,
+          "height": 1742
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 40987,
+      "sha256": "6c4cac20e8aebd67f47585a80cb506bf0268676f4b4e68510f0f20110c668d04",
+      "transitions": null,
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document has no horizontal scroll",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320, overflowing=[]"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered at #/settings",
+          "pass": true,
+          "detail": "settingsPage=true, viewport=320x640"
+        },
+        {
+          "name": "existing sound/volume/motion controls and 返回大厅 keep their defaults, labels and testids",
+          "pass": true,
+          "detail": "{\"sound\":{\"testId\":\"settings-sound\",\"tagName\":\"INPUT\",\"type\":\"checkbox\",\"text\":\"\",\"label\":\"音效\",\"value\":\"on\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":135,\"top\":-595.46875,\"bottom\":-551.46875,\"width\":104,\"height\":44}},\"volume\":{\"testId\":\"settings-volume\",\"tagName\":\"INPUT\",\"type\":\"range\",\"text\":\"\",\"label\":\"音量\",\"value\":\"100\",\"checked\":false,\"ariaChecked\":null,\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":230.6875,\"top\":-360.046875,\"bottom\":-316.046875,\"width\":199.6875,\"height\":44}},\"motionSystem\":{\"testId\":\"settings-motion-system\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"跟随系统\",\"value\":\"system\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":-116.609375,\"bottom\":-72.609375,\"width\":258,\"height\":44}},\"motionReduce\":{\"testId\":\"settings-motion-reduce\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"始终减弱\",\"value\":\"reduce\",\"checked\":false,\"ariaChecked\":\"false\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":-62.609375,\"bottom\":-18.609375,\"width\":258,\"height\":44}},\"home\":{\"testId\":\"settings-home\",\"tagName\":\"A\",\"type\":null,\"text\":\"返回大厅\",\"label\":null,\"value\":null,\"checked\":null,\"ariaChecked\":null,\"href\":\"#/\",\"visible\":true,\"rect\":{\"left\":12,\"right\":308,\"top\":518.8125,\"bottom\":564.359375,\"width\":296,\"height\":45.546875}}}"
+        },
+        {
+          "name": "After renders the 正文大小 section.settings-card with fieldset / legend and hint copy",
+          "pass": true,
+          "detail": "{\"tagName\":\"SECTION\",\"className\":\"settings-card\",\"ariaLabelledby\":\"settings-text-scale-title\",\"headingId\":\"settings-text-scale-title\",\"heading\":\"正文大小\",\"hint\":\"会立即改变整站文字大小，并作用于六款游戏界面。\",\"fieldsetTag\":\"FIELDSET\",\"legend\":\"正文大小\",\"rect\":{\"left\":12,\"right\":308,\"top\":16.390625,\"bottom\":351.828125,\"width\":296,\"height\":335.4375},\"visible\":true}"
+        },
+        {
+          "name": "After card order inserts 正文大小 between 动画 and 本机数据",
+          "pass": true,
+          "detail": "[\"音效\",\"音量\",\"动画\",\"正文大小\",\"本机数据\"]"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 标准 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-normal\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"normal\",\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"标准\",\"labelFor\":\"settings-text-normal-input\",\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":180.828125,\"bottom\":224.828125,\"width\":258,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 标准 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-large\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"large\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"大\",\"labelFor\":\"settings-text-large-input\",\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":234.828125,\"bottom\":278.828125,\"width\":258,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 标准 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-xlarge\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"xlarge\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"特大\",\"labelFor\":\"settings-text-xlarge-input\",\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":288.828125,\"bottom\":332.828125,\"width\":258,\"height\":44}}"
+        },
+        {
+          "name": "标准 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x44"
+        },
+        {
+          "name": "大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x44"
+        },
+        {
+          "name": "特大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x44"
+        },
+        {
+          "name": "正文大小 card does not overlap existing cards or the 返回大厅 link",
+          "pass": true,
+          "detail": "checked 5 cards and home"
+        },
+        {
+          "name": "正文大小 card is fully visible inside the viewport after scrolling",
+          "pass": true,
+          "detail": "{\"left\":12,\"right\":308,\"top\":16.390625,\"bottom\":351.828125,\"width\":296,\"height\":335.4375}"
+        },
+        {
+          "name": "After default selects 标准, keeps data-text-scale=normal, root 16px and writes no key",
+          "pass": true,
+          "detail": "dataTextScale=\"normal\", rootFontSize=\"16px\", keys=[], stored=null"
+        },
+        {
+          "name": "After default representative settings text is 15.2px at the 16px root",
+          "pass": true,
+          "detail": "representative={\"selector\":\".settings-page__lede\",\"fontSize\":\"15.2px\"}, hint=\"13.76px\""
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-settings-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "settings",
+      "stateId": "xlarge",
+      "route": "#/settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "设置 · Playground Arcade",
+        "settingsPageExists": true,
+        "bodyText": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 设置 刷新升级稍后 SETTINGS · 设置设置音量、动画与音效的改动立即生效，并保存在本机。 SOUND 音效 关闭后游戏静音，与顶栏喇叭开关保持同步。 音效 VOLUME 音量 0 为静音，100 为最大音量。 音量 100 % MOTION 动画 选择「始终减弱」会立刻停用界面与游戏的动态效果。 动画 跟随系统 始终减弱 TEXT SIZE 正文大小 会立即改变整站文字大小，并作用于六款游戏界面。 正文大小 标准 大 特大 本机数据 清空本机数据 会删除本机最高分、战绩册、每日打卡、成就、幽灵、未完成续玩与设置，不会碰其他应用的数据。 确认清空 取消 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D 这个游戏框架需要启用 JavaScript 才能运行。",
+        "textCard": {
+          "tagName": "SECTION",
+          "className": "settings-card",
+          "ariaLabelledby": "settings-text-scale-title",
+          "headingId": "settings-text-scale-title",
+          "heading": "正文大小",
+          "hint": "会立即改变整站文字大小，并作用于六款游戏界面。",
+          "fieldsetTag": "FIELDSET",
+          "legend": "正文大小",
+          "rect": {
+            "left": 12,
+            "right": 308,
+            "top": 15.578125,
+            "bottom": 408.703125,
+            "width": 296,
+            "height": 393.125
+          },
+          "visible": true
+        },
+        "textScale": {
+          "normal": {
+            "testId": "settings-text-normal",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "normal",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "标准",
+            "labelFor": "settings-text-normal-input",
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 237.703125,
+              "bottom": 281.703125,
+              "width": 258,
+              "height": 44
+            }
+          },
+          "large": {
+            "testId": "settings-text-large",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "large",
+            "checked": false,
+            "ariaChecked": "false",
+            "label": "大",
+            "labelFor": "settings-text-large-input",
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 291.703125,
+              "bottom": 335.703125,
+              "width": 258,
+              "height": 44
+            }
+          },
+          "xlarge": {
+            "testId": "settings-text-xlarge",
+            "tagName": "INPUT",
+            "type": "radio",
+            "name": "settings-text-scale",
+            "value": "xlarge",
+            "checked": true,
+            "ariaChecked": "true",
+            "label": "特大",
+            "labelFor": "settings-text-xlarge-input",
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": 345.703125,
+              "bottom": 389.703125,
+              "width": 258,
+              "height": 44
+            }
+          }
+        },
+        "existing": [
+          {
+            "testId": "settings-sound",
+            "tagName": "INPUT",
+            "type": "checkbox",
+            "text": "",
+            "label": "音效",
+            "value": "on",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 135,
+              "top": -733.671875,
+              "bottom": -689.671875,
+              "width": 104,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-volume",
+            "tagName": "INPUT",
+            "type": "range",
+            "text": "",
+            "label": "音量",
+            "value": "100",
+            "checked": false,
+            "ariaChecked": null,
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 211.53125,
+              "top": -418.546875,
+              "bottom": -374.546875,
+              "width": 180.53125,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-system",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "跟随系统",
+            "value": "system",
+            "checked": true,
+            "ariaChecked": "true",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": -117.421875,
+              "bottom": -73.421875,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-motion-reduce",
+            "tagName": "INPUT",
+            "type": "radio",
+            "text": "",
+            "label": "始终减弱",
+            "value": "reduce",
+            "checked": false,
+            "ariaChecked": "false",
+            "href": null,
+            "visible": true,
+            "rect": {
+              "left": 31,
+              "right": 289,
+              "top": -63.421875,
+              "bottom": -19.421875,
+              "width": 258,
+              "height": 44
+            }
+          },
+          {
+            "testId": "settings-home",
+            "tagName": "A",
+            "type": null,
+            "text": "返回大厅",
+            "label": null,
+            "value": null,
+            "checked": null,
+            "ariaChecked": null,
+            "href": "#/",
+            "visible": true,
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 602.15625,
+              "bottom": 659.46875,
+              "width": 296,
+              "height": 57.3125
+            }
+          }
+        ],
+        "cards": [
+          {
+            "heading": "音效",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -916.484375,
+              "bottom": -670.671875,
+              "width": 296,
+              "height": 245.8125
+            }
+          },
+          {
+            "heading": "音量",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -654.671875,
+              "bottom": -355.546875,
+              "width": 296,
+              "height": 299.125
+            }
+          },
+          {
+            "heading": "动画",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": -339.546875,
+              "bottom": -0.421875,
+              "width": 296,
+              "height": 339.125
+            }
+          },
+          {
+            "heading": "正文大小",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 15.578125,
+              "bottom": 408.703125,
+              "width": 296,
+              "height": 393.125
+            }
+          },
+          {
+            "heading": "本机数据",
+            "rect": {
+              "left": 12,
+              "right": 308,
+              "top": 424.703125,
+              "bottom": 582.15625,
+              "width": 296,
+              "height": 157.453125
+            }
+          }
+        ],
+        "home": {
+          "testId": "settings-home",
+          "tagName": "A",
+          "type": null,
+          "text": "返回大厅",
+          "label": null,
+          "value": null,
+          "checked": null,
+          "ariaChecked": null,
+          "href": "#/",
+          "visible": true,
+          "rect": {
+            "left": 12,
+            "right": 308,
+            "top": 602.15625,
+            "bottom": 659.46875,
+            "width": 296,
+            "height": 57.3125
+          }
+        },
+        "root": {
+          "dataTextScale": "xlarge",
+          "fontSize": "24px"
+        },
+        "representative": {
+          "selector": ".settings-page__lede",
+          "fontSize": "22.8px"
+        },
+        "hintFontSize": "20.64px",
+        "overflow": {
+          "scrollWidth": 355,
+          "clientWidth": 320,
+          "overflowing": [
+            {
+              "tag": "NAV",
+              "className": "site-nav",
+              "testId": null,
+              "left": 211.69,
+              "right": 354.88,
+              "width": 143.19
+            },
+            {
+              "tag": "A",
+              "className": "nav-link nav-link--settings",
+              "testId": "enter-settings",
+              "left": 295.69,
+              "right": 354.88,
+              "width": 59.19
+            }
+          ]
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "storage": {
+          "keys": [
+            "playground:v1:settings.textScale"
+          ],
+          "length": 1,
+          "textScale": "xlarge"
+        },
+        "probe": {
+          "fetch": 0,
+          "xhr": 0,
+          "ws": 0
+        },
+        "activeElement": {
+          "tagName": "INPUT",
+          "testId": "settings-text-xlarge"
+        },
+        "url": "http://127.0.0.1:4797/#/settings",
+        "scroll": {
+          "y": 1201,
+          "height": 2121
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 52895,
+      "sha256": "0981af894f91b844f0195a532cb42138885ea188fbe097bdbddcea986556b951",
+      "transitions": [
+        {
+          "step": "default",
+          "state": {
+            "storage": null,
+            "dataTextScale": "normal",
+            "rootFontSize": "16px",
+            "normal": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "large": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "xlarge": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "activeTestId": null
+          }
+        },
+        {
+          "step": "focused-normal",
+          "state": {
+            "storage": null,
+            "dataTextScale": "normal",
+            "rootFontSize": "16px",
+            "normal": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "large": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "xlarge": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "activeTestId": "settings-text-normal"
+          }
+        },
+        {
+          "step": "arrow-right-large",
+          "state": {
+            "storage": "large",
+            "dataTextScale": "large",
+            "rootFontSize": "20px",
+            "normal": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "large": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "xlarge": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "activeTestId": "settings-text-large"
+          }
+        },
+        {
+          "step": "arrow-right-xlarge",
+          "state": {
+            "storage": "xlarge",
+            "dataTextScale": "xlarge",
+            "rootFontSize": "24px",
+            "normal": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "large": {
+              "checked": false,
+              "ariaChecked": "false"
+            },
+            "xlarge": {
+              "checked": true,
+              "ariaChecked": "true"
+            },
+            "activeTestId": "settings-text-xlarge"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "name": "viewport matches the captured size",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        },
+        {
+          "name": "document horizontal overflow at 320px xlarge is limited to the pre-existing site header nav (#2398)",
+          "pass": true,
+          "detail": "scrollWidth=355, clientWidth=320, overflowing=[{\"tag\":\"NAV\",\"className\":\"site-nav\",\"testId\":null,\"left\":211.69,\"right\":354.88,\"width\":143.19},{\"tag\":\"A\",\"className\":\"nav-link nav-link--settings\",\"testId\":\"enter-settings\",\"left\":295.69,\"right\":354.88,\"width\":59.19}]"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "fetch=0, xhr=0, ws=0, requests=0"
+        },
+        {
+          "name": "settings page rendered at #/settings",
+          "pass": true,
+          "detail": "settingsPage=true, viewport=320x640"
+        },
+        {
+          "name": "existing sound/volume/motion controls and 返回大厅 keep their defaults, labels and testids",
+          "pass": true,
+          "detail": "{\"sound\":{\"testId\":\"settings-sound\",\"tagName\":\"INPUT\",\"type\":\"checkbox\",\"text\":\"\",\"label\":\"音效\",\"value\":\"on\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":135,\"top\":-733.671875,\"bottom\":-689.671875,\"width\":104,\"height\":44}},\"volume\":{\"testId\":\"settings-volume\",\"tagName\":\"INPUT\",\"type\":\"range\",\"text\":\"\",\"label\":\"音量\",\"value\":\"100\",\"checked\":false,\"ariaChecked\":null,\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":211.53125,\"top\":-418.546875,\"bottom\":-374.546875,\"width\":180.53125,\"height\":44}},\"motionSystem\":{\"testId\":\"settings-motion-system\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"跟随系统\",\"value\":\"system\",\"checked\":true,\"ariaChecked\":\"true\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":-117.421875,\"bottom\":-73.421875,\"width\":258,\"height\":44}},\"motionReduce\":{\"testId\":\"settings-motion-reduce\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"text\":\"\",\"label\":\"始终减弱\",\"value\":\"reduce\",\"checked\":false,\"ariaChecked\":\"false\",\"href\":null,\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":-63.421875,\"bottom\":-19.421875,\"width\":258,\"height\":44}},\"home\":{\"testId\":\"settings-home\",\"tagName\":\"A\",\"type\":null,\"text\":\"返回大厅\",\"label\":null,\"value\":null,\"checked\":null,\"ariaChecked\":null,\"href\":\"#/\",\"visible\":true,\"rect\":{\"left\":12,\"right\":308,\"top\":602.15625,\"bottom\":659.46875,\"width\":296,\"height\":57.3125}}}"
+        },
+        {
+          "name": "After renders the 正文大小 section.settings-card with fieldset / legend and hint copy",
+          "pass": true,
+          "detail": "{\"tagName\":\"SECTION\",\"className\":\"settings-card\",\"ariaLabelledby\":\"settings-text-scale-title\",\"headingId\":\"settings-text-scale-title\",\"heading\":\"正文大小\",\"hint\":\"会立即改变整站文字大小，并作用于六款游戏界面。\",\"fieldsetTag\":\"FIELDSET\",\"legend\":\"正文大小\",\"rect\":{\"left\":12,\"right\":308,\"top\":15.578125,\"bottom\":408.703125,\"width\":296,\"height\":393.125},\"visible\":true}"
+        },
+        {
+          "name": "After card order inserts 正文大小 between 动画 and 本机数据",
+          "pass": true,
+          "detail": "[\"音效\",\"音量\",\"动画\",\"正文大小\",\"本机数据\"]"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 特大 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-normal\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"normal\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"标准\",\"labelFor\":\"settings-text-normal-input\",\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":237.703125,\"bottom\":281.703125,\"width\":258,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 特大 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-large\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"large\",\"checked\":false,\"ariaChecked\":\"false\",\"label\":\"大\",\"labelFor\":\"settings-text-large-input\",\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":291.703125,\"bottom\":335.703125,\"width\":258,\"height\":44}}"
+        },
+        {
+          "name": "After radio group keeps three native radios named settings-text-scale with 特大 selected",
+          "pass": true,
+          "detail": "{\"testId\":\"settings-text-xlarge\",\"tagName\":\"INPUT\",\"type\":\"radio\",\"name\":\"settings-text-scale\",\"value\":\"xlarge\",\"checked\":true,\"ariaChecked\":\"true\",\"label\":\"特大\",\"labelFor\":\"settings-text-xlarge-input\",\"visible\":true,\"rect\":{\"left\":31,\"right\":289,\"top\":345.703125,\"bottom\":389.703125,\"width\":258,\"height\":44}}"
+        },
+        {
+          "name": "标准 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x44"
+        },
+        {
+          "name": "大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x44"
+        },
+        {
+          "name": "特大 radio hit area is at least 44x44 CSS px",
+          "pass": true,
+          "detail": "258x44"
+        },
+        {
+          "name": "正文大小 card does not overlap existing cards or the 返回大厅 link",
+          "pass": true,
+          "detail": "checked 5 cards and home"
+        },
+        {
+          "name": "正文大小 card is fully visible inside the viewport after scrolling",
+          "pass": true,
+          "detail": "{\"left\":12,\"right\":308,\"top\":15.578125,\"bottom\":408.703125,\"width\":296,\"height\":393.125}"
+        },
+        {
+          "name": "After 特大 selects only the xlarge radio, persists xlarge and keeps one storage key",
+          "pass": true,
+          "detail": "normal=false, large=false, xlarge=true, keys=[\"playground:v1:settings.textScale\"], stored=\"xlarge\""
+        },
+        {
+          "name": "After 特大 mirrors data-text-scale=xlarge with a 24px root",
+          "pass": true,
+          "detail": "dataTextScale=\"xlarge\", rootFontSize=\"24px\""
+        },
+        {
+          "name": "After 特大 scales a representative settings text to 22.8px and keeps the hint above its default size",
+          "pass": true,
+          "detail": "representative={\"selector\":\".settings-page__lede\",\"fontSize\":\"22.8px\"}, hint=\"20.64px\""
+        },
+        {
+          "name": "After 特大 was reached with native radio ArrowRight presses on settings-text-normal",
+          "pass": true,
+          "detail": "[{\"step\":\"default\",\"state\":{\"storage\":null,\"dataTextScale\":\"normal\",\"rootFontSize\":\"16px\",\"normal\":{\"checked\":true,\"ariaChecked\":\"true\"},\"large\":{\"checked\":false,\"ariaChecked\":\"false\"},\"xlarge\":{\"checked\":false,\"ariaChecked\":\"false\"},\"activeTestId\":null}},{\"step\":\"focused-normal\",\"state\":{\"storage\":null,\"dataTextScale\":\"normal\",\"rootFontSize\":\"16px\",\"normal\":{\"checked\":true,\"ariaChecked\":\"true\"},\"large\":{\"checked\":false,\"ariaChecked\":\"false\"},\"xlarge\":{\"checked\":false,\"ariaChecked\":\"false\"},\"activeTestId\":\"settings-text-normal\"}},{\"step\":\"arrow-right-large\",\"state\":{\"storage\":\"large\",\"dataTextScale\":\"large\",\"rootFontSize\":\"20px\",\"normal\":{\"checked\":false,\"ariaChecked\":\"false\"},\"large\":{\"checked\":true,\"ariaChecked\":\"true\"},\"xlarge\":{\"checked\":false,\"ariaChecked\":\"false\"},\"activeTestId\":\"settings-text-large\"}},{\"step\":\"arrow-right-xlarge\",\"state\":{\"storage\":\"xlarge\",\"dataTextScale\":\"xlarge\",\"rootFontSize\":\"24px\",\"normal\":{\"checked\":false,\"ariaChecked\":\"false\"},\"large\":{\"checked\":false,\"ariaChecked\":\"false\"},\"xlarge\":{\"checked\":true,\"ariaChecked\":\"true\"},\"activeTestId\":\"settings-text-xlarge\"}}]"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "scenario": "settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-settings-1440x1000.png",
+      "afterFile": "after-settings-default-1440x1000.png",
+      "beforeSha256": "1e781593a060c467857c7dd9fa904d9de5a75e7efc1d690a7db5f5b22524f9a5",
+      "afterSha256": "44da6cd85746f01fb9e6e2d78f52233e598a6eb4c66732743b8898f06824bb5f",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "after-text-scale",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "after-settings-default-1440x1000.png",
+      "afterFile": "after-settings-xlarge-1440x1000.png",
+      "beforeSha256": "44da6cd85746f01fb9e6e2d78f52233e598a6eb4c66732743b8898f06824bb5f",
+      "afterSha256": "affdb075cf90a7dbdc4743b6ec1ca007ceb2799dd99bf81603a6825d7fdf59b5",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "settings",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-settings-320x640.png",
+      "afterFile": "after-settings-default-320x640.png",
+      "beforeSha256": "79ea28bb1f28cc9b8d9a9ba9dc70f5c42d8251be57c1adb7f9243590b6dcbc09",
+      "afterSha256": "6c4cac20e8aebd67f47585a80cb506bf0268676f4b4e68510f0f20110c668d04",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    },
+    {
+      "scenario": "after-text-scale",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "after-settings-default-320x640.png",
+      "afterFile": "after-settings-xlarge-320x640.png",
+      "beforeSha256": "6c4cac20e8aebd67f47585a80cb506bf0268676f4b4e68510f0f20110c668d04",
+      "afterSha256": "0981af894f91b844f0195a532cb42138885ea188fbe097bdbddcea986556b951",
+      "bytesIdentical": false,
+      "visibleVisualDifference": true
+    }
+  ],
+  "assertions": [
+    {
+      "name": "all six screenshots pass their DOM, layout, accessibility, keyboard and overlap assertions",
+      "pass": true,
+      "detail": "6 shots across Before default and After default / 特大 at 2 viewports"
+    },
+    {
+      "name": "Before / After default and After default / 特大 pairs all show visible differences",
+      "pass": true,
+      "detail": "settings@1440x1000: different, after-text-scale@1440x1000: different, settings@320x640: different, after-text-scale@320x640: different"
+    },
+    {
+      "name": "both After 特大 shots record the default -> large -> xlarge ArrowRight transitions",
+      "pass": true,
+      "detail": "1440x1000, 320x640"
+    }
+  ]
+}

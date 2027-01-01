@@ -413,6 +413,154 @@ describe('settings evidence index in docs/screenshots/README.md', () => {
     });
   }
 
+  it('keeps the #2397 正文大小 Before / After section indexed and consistent with its evidence report', () => {
+    const heading =
+      '## 设置页「正文大小」Before/After 来源（Issue #2397 / 子任务 t0）';
+    const section = sectionText(heading);
+    const evidenceReadme = readFileSync(
+      join(ROOT, 'evidence/plan-2397/README.md'),
+      'utf8',
+    );
+    interface TextScaleReport {
+      readonly issue: string;
+      readonly script: string;
+      readonly captureCommand: string;
+      readonly baselineCommit: string;
+      readonly baselineShort: string;
+      readonly afterProductCommit: string;
+      readonly afterProductShort: string;
+      readonly provenance: {
+        readonly before: Provenance;
+        readonly after: Provenance;
+      };
+      readonly screenshots: readonly unknown[];
+      readonly comparisons: readonly {
+        readonly bytesIdentical: boolean;
+        readonly visibleVisualDifference: boolean;
+      }[];
+    }
+    const report = JSON.parse(
+      readFileSync(join(ROOT, 'evidence/plan-2397/capture-report.json'), 'utf8'),
+    ) as TextScaleReport;
+    const beforeCommit = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
+    const beforeShort = 'd11de418';
+    const afterCommit = '448c2574c320cbfda67098056f9e624856a32b43';
+    const afterShort = '448c2574';
+    const beforeDigest =
+      '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
+    const afterDigest =
+      '43c261f3db477e1ded02b0cebb5f1794601014210adeb097bde86bd5d0ffbb2a';
+    const beforeRoot = '.plan/plan-2397-before';
+    const afterRoot = '.plan/plan-2397-after';
+    const command = captureCommand('evidence/plan-2397');
+
+    for (const expected of [
+      '本节只索引',
+      '[`evidence/plan-2397/`](../../evidence/plan-2397/README.md)',
+      '不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG',
+      '`tests/unit/evidence-plan-2397.test.ts`',
+      '`tests/unit/settings-evidence-docs.test.ts`',
+      '**不是 mockup**',
+      '不是当前工作树混采',
+    ]) {
+      expect(section, `missing required wording: ${expected}`).toContain(
+        expected,
+      );
+    }
+    expect(section, 'section must not add a Markdown table row').not.toMatch(
+      /^\|/m,
+    );
+    expect(section, 'section must not name a PNG file').not.toMatch(
+      /`[^`\n]+\.png`/,
+    );
+    const links = localLinks(section);
+    for (const link of links) {
+      expect(
+        existsSync(resolve(SCREENSHOTS_DOC_DIR, link)),
+        `relative link does not resolve: ${link}`,
+      ).toBe(true);
+    }
+    expect(links).toContain('../../evidence/plan-2397/README.md');
+    expect(links).toContain('../../evidence/plan-2397/capture-report.json');
+
+    for (const expected of [
+      beforeCommit,
+      beforeShort,
+      beforeDigest,
+      '204 个文件',
+      afterCommit,
+      afterShort,
+      afterDigest,
+      '205 个文件',
+      command,
+      `\`mkdir -p ${beforeRoot} ${afterRoot}\``,
+      `\`git archive ${beforeShort} | tar -x -C ${beforeRoot}\``,
+      `\`git archive ${afterShort} | tar -x -C ${afterRoot}\``,
+      '`npm run deps:worktree`',
+      `Before \`${beforeShort}\``,
+      `After \`${afterShort}\``,
+    ]) {
+      expect(section, `missing #2397 fact: ${expected}`).toContain(expected);
+    }
+
+    expect(report.issue).toBe('yeahdongcn-mk2/playground#2397');
+    expect(report.script).toBe('evidence/plan-2397/capture.mjs');
+    expect(report.captureCommand).toBe(command);
+    expect(report.baselineCommit).toBe(beforeCommit);
+    expect(report.baselineShort).toBe(beforeShort);
+    expect(report.afterProductCommit).toBe(afterCommit);
+    expect(report.afterProductShort).toBe(afterShort);
+    expect(report.provenance).toMatchObject({
+      before: {
+        commit: beforeCommit,
+        productTreeSha256: beforeDigest,
+        fileCount: 204,
+      },
+      after: {
+        commit: afterCommit,
+        productTreeSha256: afterDigest,
+        fileCount: 205,
+      },
+    });
+    expect(report.screenshots).toHaveLength(6);
+    expect(report.comparisons).toHaveLength(4);
+    for (const comparison of report.comparisons) {
+      expect(comparison.bytesIdentical).toBe(false);
+      expect(comparison.visibleVisualDifference).toBe(true);
+    }
+    for (const expected of [
+      beforeCommit,
+      afterCommit,
+      beforeDigest,
+      afterDigest,
+      command,
+      `git archive ${beforeCommit} | tar -x -C ${beforeRoot}`,
+      `git archive ${afterCommit} | tar -x -C ${afterRoot}`,
+      `mkdir -p ${beforeRoot} ${afterRoot}`,
+    ]) {
+      expect(
+        evidenceReadme,
+        `evidence README missing consistency fact: ${expected}`,
+      ).toContain(expected);
+    }
+    const pins = extractEvidenceReproPins(section);
+    expect(pins.map((pin) => pin.commit)).toEqual([beforeShort, afterShort]);
+    // Before must stay origin/main-reachable; After is the current task's
+    // product commit (pre-merge branch head), so only the baseline pin can be
+    // proven against origin/main before merge, matching the #2135 guard.
+    const beforePins = pins.filter((pin) => pin.commit === beforeShort);
+    expect(beforePins).toHaveLength(1);
+    const summary = assertEvidenceReproPinsReachable(beforePins, {
+      root: ROOT,
+    });
+    expect(summary.checked.length + summary.skipped.length).toBe(
+      beforePins.length,
+    );
+    for (const verdict of summary.skipped) {
+      expect(verdict.status).toBe('unknown');
+    }
+  });
+
   it('keeps the existing #2030 and #2031 settings sections and recapture recipes intact', () => {
     const existing = [
       {
