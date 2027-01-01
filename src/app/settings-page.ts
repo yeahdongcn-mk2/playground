@@ -54,6 +54,7 @@ export interface RenderedSettingsPage {
 }
 
 type MotionSetting = Settings['motion'];
+type TextScaleSetting = Settings['textScale'];
 
 /**
  * Render the lazily loaded settings page.
@@ -138,6 +139,40 @@ export function renderSettingsPage(
           </label>
         </fieldset>`,
   });
+  const textScaleCard = cardMarkup({
+    tag: 'section',
+    className: 'settings-card',
+    ariaLabelledBy: 'settings-text-scale-title',
+    content: `
+        <div class="settings-card__head">
+          <div>
+            <p class="panel-kicker">TEXT SIZE</p>
+            <h2 id="settings-text-scale-title">正文大小</h2>
+          </div>
+          <p class="settings-card__hint">会立即改变整站文字大小，并作用于六款游戏界面。</p>
+        </div>
+        <fieldset class="settings-text-scale">
+          <legend class="settings-volume__label">正文大小</legend>
+          <label class="settings-choice" for="settings-text-normal-input">
+            <input id="settings-text-normal-input" class="settings-choice__input" type="radio"
+              name="settings-text-scale" value="normal" data-testid="settings-text-normal" />
+            <span class="settings-choice__dot" aria-hidden="true"></span>
+            <span class="settings-choice__text">标准</span>
+          </label>
+          <label class="settings-choice" for="settings-text-large-input">
+            <input id="settings-text-large-input" class="settings-choice__input" type="radio"
+              name="settings-text-scale" value="large" data-testid="settings-text-large" />
+            <span class="settings-choice__dot" aria-hidden="true"></span>
+            <span class="settings-choice__text">大</span>
+          </label>
+          <label class="settings-choice" for="settings-text-xlarge-input">
+            <input id="settings-text-xlarge-input" class="settings-choice__input" type="radio"
+              name="settings-text-scale" value="xlarge" data-testid="settings-text-xlarge" />
+            <span class="settings-choice__dot" aria-hidden="true"></span>
+            <span class="settings-choice__text">特大</span>
+          </label>
+        </fieldset>`,
+  });
   const resetCard = cardMarkup({
     tag: 'section',
     className: 'settings-card',
@@ -174,6 +209,7 @@ export function renderSettingsPage(
       ${soundCard}
       ${volumeCard}
       ${motionCard}
+      ${textScaleCard}
       ${resetCard}
     </div>
     <footer class="settings-page__footer">
@@ -198,6 +234,9 @@ export function renderSettingsPage(
   const volumeValue = byId<HTMLOutputElement>('settings-volume-value');
   const motionSystem = byId<HTMLInputElement>('settings-motion-system');
   const motionReduce = byId<HTMLInputElement>('settings-motion-reduce');
+  const textNormal = byId<HTMLInputElement>('settings-text-normal');
+  const textLarge = byId<HTMLInputElement>('settings-text-large');
+  const textXlarge = byId<HTMLInputElement>('settings-text-xlarge');
   const resetButton = byId<HTMLButtonElement>('settings-reset');
   const resetConfirm = byId('settings-reset-confirm');
   const resetYes = byId<HTMLButtonElement>('settings-reset-confirm-yes');
@@ -220,6 +259,13 @@ export function renderSettingsPage(
     motionReduce.checked = motion === 'reduce';
     motionSystem.setAttribute('aria-checked', String(motionSystem.checked));
     motionReduce.setAttribute('aria-checked', String(motionReduce.checked));
+    const textScale: TextScaleSetting = snapshot.textScale;
+    textNormal.checked = textScale === 'normal';
+    textLarge.checked = textScale === 'large';
+    textXlarge.checked = textScale === 'xlarge';
+    textNormal.setAttribute('aria-checked', String(textNormal.checked));
+    textLarge.setAttribute('aria-checked', String(textLarge.checked));
+    textXlarge.setAttribute('aria-checked', String(textXlarge.checked));
   };
 
   const applyVolume = (): void => {
@@ -253,6 +299,14 @@ export function renderSettingsPage(
     syncControls();
   };
 
+  const applyTextScale = (value: TextScaleSetting): void => {
+    if (disposed) {
+      return;
+    }
+    settings.setTextScale(value);
+    syncControls();
+  };
+
   soundInput.addEventListener('change', applySound);
   volumeInput.addEventListener('input', applyVolume);
   volumeInput.addEventListener('change', applyVolume);
@@ -264,6 +318,21 @@ export function renderSettingsPage(
   motionReduce.addEventListener('change', () => {
     if (motionReduce.checked) {
       applyMotion('reduce');
+    }
+  });
+  textNormal.addEventListener('change', () => {
+    if (textNormal.checked) {
+      applyTextScale('normal');
+    }
+  });
+  textLarge.addEventListener('change', () => {
+    if (textLarge.checked) {
+      applyTextScale('large');
+    }
+  });
+  textXlarge.addEventListener('change', () => {
+    if (textXlarge.checked) {
+      applyTextScale('xlarge');
     }
   });
 

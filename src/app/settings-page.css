@@ -195,7 +195,8 @@
   font-size: 0.85rem;
 }
 
-.settings-motion {
+.settings-motion,
+.settings-text-scale {
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -204,9 +205,17 @@
   border: 0;
 }
 
-.settings-motion legend {
+.settings-motion legend,
+.settings-text-scale legend {
   margin-bottom: 4px;
   padding: 0;
+}
+
+/* The 正文大小 fieldset reuses the 44px choice rows: the native radio stretches
+   over the full border box, so the touch target and focus ring stay >=44px at
+   every width. */
+.settings-text-scale .settings-choice {
+  min-height: 44px;
 }
 
 .settings-choice {
