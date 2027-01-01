@@ -1621,9 +1621,14 @@ describe('2048 terminal overlay CSS contract', () => {
         rule.selectors.some((selector) => gameoverTarget.test(selector)),
     );
     expect(scrollerRules.length).toBeGreaterThan(0);
+    // Large / xlarge body-text adaptation (Issue #2399) intentionally turns
+    // the ready overlay into a viewport-level scroller too; those rules are
+    // scoped to the root text-scale attribute and keep the normal 16px tier
+    // gameover-only.
+    const largeTextScoped = /^html\[data-text-scale="(?:large|xlarge)"\]\s+/;
     for (const rule of scrollerRules) {
       for (const selector of rule.selectors) {
-        if (!gameoverTarget.test(selector)) {
+        if (!gameoverTarget.test(selector) || largeTextScoped.test(selector)) {
           continue;
         }
         expect(selector).toContain('[data-status="gameover"]');

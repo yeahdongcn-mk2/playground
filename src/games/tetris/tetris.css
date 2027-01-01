@@ -775,3 +775,273 @@
 .tetris-game[data-status="gameover"] [data-testid="tetris-duel-result"] {
   margin-block: auto;
 }
+
+/*
+ * Large-text adaptation (Issue #2399): keep the normal 16px rules above
+ * untouched and, at the large / xlarge root sizes, let the HUD, side panel,
+ * next-piece header, control / hint copy and difficulty selector wrap inside
+ * the 320px shell. Ready / paused overlays join the finished and duel
+ * settlement overlays as viewport-level scrollers on narrow or short screens
+ * (the stage keeps an explicit z-index because `isolation: isolate` would
+ * otherwise let the sticky header paint over the fixed layer), cards stop
+ * using the fixed 320px / 380px caps, the action groups stack into one column
+ * and every key control keeps a 44px hit target. Canvas size, rules, copy and
+ * storage keys are not touched.
+ */
+html[data-text-scale="large"] .tetris-hud,
+html[data-text-scale="xlarge"] .tetris-hud {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-stat,
+html[data-text-scale="xlarge"] .tetris-stat {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-stat dt,
+html[data-text-scale="xlarge"] .tetris-stat dt,
+html[data-text-scale="large"] .tetris-stat dd,
+html[data-text-scale="xlarge"] .tetris-stat dd {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-panel,
+html[data-text-scale="xlarge"] .tetris-panel {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-next-head,
+html[data-text-scale="xlarge"] .tetris-next-head {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-next-head > *,
+html[data-text-scale="xlarge"] .tetris-next-head > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-row,
+html[data-text-scale="xlarge"] .tetris-row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-row strong,
+html[data-text-scale="xlarge"] .tetris-row strong {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-hint,
+html[data-text-scale="xlarge"] .tetris-hint {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-difficulty,
+html[data-text-scale="xlarge"] .tetris-difficulty,
+html[data-text-scale="large"] .tetris-difficulty-selector,
+html[data-text-scale="xlarge"] .tetris-difficulty-selector {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-difficulty-button,
+html[data-text-scale="xlarge"] .tetris-difficulty-button {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+html[data-text-scale="large"] .tetris-overlay,
+html[data-text-scale="xlarge"] .tetris-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-text-scale="large"] .tetris-overlay[hidden],
+html[data-text-scale="xlarge"] .tetris-overlay[hidden] {
+  display: none;
+}
+
+html[data-text-scale="large"] .tetris-overlay-card,
+html[data-text-scale="xlarge"] .tetris-overlay-card {
+  width: 100%;
+  min-width: 0;
+  max-width: min(100%, 20rem);
+  margin-block: auto;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-overlay-card h2,
+html[data-text-scale="xlarge"] .tetris-overlay-card h2,
+html[data-text-scale="large"] .tetris-overlay-body,
+html[data-text-scale="xlarge"] .tetris-overlay-body,
+html[data-text-scale="large"] .tetris-overlay-score,
+html[data-text-scale="xlarge"] .tetris-overlay-score {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-overlay-actions,
+html[data-text-scale="xlarge"] .tetris-overlay-actions {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-overlay-actions .button,
+html[data-text-scale="xlarge"] .tetris-overlay-actions .button,
+html[data-text-scale="large"] .tetris-overlay-discard,
+html[data-text-scale="xlarge"] .tetris-overlay-discard,
+html[data-text-scale="large"] .tetris-overlay-actions .report-save-action__button,
+html[data-text-scale="xlarge"] .tetris-overlay-actions .report-save-action__button {
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: center;
+}
+
+html[data-text-scale="large"] .tetris-overlay-actions .report-save-action,
+html[data-text-scale="xlarge"] .tetris-overlay-actions .report-save-action,
+html[data-text-scale="large"] .tetris-overlay-actions .challenge-settlement,
+html[data-text-scale="xlarge"] .tetris-overlay-actions .challenge-settlement,
+html[data-text-scale="large"] .tetris-overlay-actions .achievement-settlement,
+html[data-text-scale="xlarge"] .tetris-overlay-actions .achievement-settlement {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Duel HUD / result copy scales with the root and wraps instead of widening. */
+html[data-text-scale="large"] .tetris-duel-hud,
+html[data-text-scale="xlarge"] .tetris-duel-hud,
+html[data-text-scale="large"] .tetris-duel-player,
+html[data-text-scale="xlarge"] .tetris-duel-player {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .tetris-duel-player-label,
+html[data-text-scale="xlarge"] .tetris-duel-player-label,
+html[data-text-scale="large"] .tetris-duel-player-score,
+html[data-text-scale="xlarge"] .tetris-duel-player-score,
+html[data-text-scale="large"] .tetris-duel-stat,
+html[data-text-scale="xlarge"] .tetris-duel-stat,
+html[data-text-scale="large"] .tetris-duel-stat-label,
+html[data-text-scale="xlarge"] .tetris-duel-stat-label,
+html[data-text-scale="large"] .tetris-duel-meta,
+html[data-text-scale="xlarge"] .tetris-duel-meta {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-duel-result,
+html[data-text-scale="xlarge"] .tetris-duel-result {
+  width: min(100%, 20rem);
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-duel-result-title,
+html[data-text-scale="xlarge"] .tetris-duel-result-title {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-duel-actions,
+html[data-text-scale="xlarge"] .tetris-duel-actions {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .tetris-duel-actions .button,
+html[data-text-scale="xlarge"] .tetris-duel-actions .button,
+html[data-text-scale="large"] .tetris-duel-start,
+html[data-text-scale="xlarge"] .tetris-duel-start,
+html[data-text-scale="large"] .tetris-duel-play-again,
+html[data-text-scale="xlarge"] .tetris-duel-play-again,
+html[data-text-scale="large"] .tetris-duel-back-to-lobby,
+html[data-text-scale="xlarge"] .tetris-duel-back-to-lobby,
+html[data-text-scale="large"] .tetris-duel-pause,
+html[data-text-scale="xlarge"] .tetris-duel-pause,
+html[data-text-scale="large"] .tetris-duel-restart,
+html[data-text-scale="xlarge"] .tetris-duel-restart {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: center;
+}
+
+@media (max-width: 860px), (max-height: 720px) {
+  html[data-text-scale="large"] .tetris-overlay,
+  html[data-text-scale="xlarge"] .tetris-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 12px;
+  }
+
+  html[data-text-scale="large"] .tetris-game[data-status="loading"] .tetris-stage,
+  html[data-text-scale="xlarge"] .tetris-game[data-status="loading"] .tetris-stage,
+  html[data-text-scale="large"] .tetris-game[data-status="ready"] .tetris-stage,
+  html[data-text-scale="xlarge"] .tetris-game[data-status="ready"] .tetris-stage,
+  html[data-text-scale="large"] .tetris-game[data-status="paused"] .tetris-stage,
+  html[data-text-scale="xlarge"] .tetris-game[data-status="paused"] .tetris-stage,
+  html[data-text-scale="large"] .tetris-game[data-status="gameover"] .tetris-stage,
+  html[data-text-scale="xlarge"] .tetris-game[data-status="gameover"] .tetris-stage {
+    z-index: 30;
+  }
+
+  html[data-text-scale="large"] .tetris-duel-actions,
+  html[data-text-scale="xlarge"] .tetris-duel-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
