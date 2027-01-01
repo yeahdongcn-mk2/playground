@@ -105,6 +105,23 @@ function stageElement(scale: string, status = 'playing') {
   return chain(scale, [stage], status);
 }
 
+function stageWithOverlay(
+  scale: string,
+  attributes: Readonly<Record<string, string>> = {},
+  status = 'playing',
+) {
+  const overlayNode = chain(
+    scale,
+    [stage, ['div', ['zhen-sha-overlay'], attributes]],
+    status,
+  );
+  const parent = overlayNode.parent;
+  if (parent === null) {
+    throw new Error('expected the overlay to have a stage parent');
+  }
+  return parent;
+}
+
 function overlayElement(scale: string, status = 'won') {
   return chain(scale, [stage, overlay], status);
 }
@@ -270,12 +287,6 @@ describe('Zhen-Sha large-text CSS contract', () => {
     expect(adaptation).toMatch(
       /@media \(max-width: 860px\), \(max-height: 720px\)/,
     );
-    expect(adaptation).toContain(
-      'html[data-text-scale="large"] .zhen-sha-stage:has(> .zhen-sha-overlay:not([hidden]))',
-    );
-    expect(adaptation).toContain(
-      'html[data-text-scale="xlarge"] .zhen-sha-stage:has(> .zhen-sha-overlay:not([hidden]))',
-    );
   });
 
   it('wraps the HUD, status / ghost rows, hints, tutorial and panel copy at large and xlarge', () => {
@@ -288,17 +299,31 @@ describe('Zhen-Sha large-text CSS contract', () => {
         expect(declaration(RULES, hud, context, 'min-width')).toBe('0');
         expect(declaration(RULES, hud, context, 'max-width')).toBe('100%');
 
+        for (const wrapper of [
+          chain(scale, []),
+          chain(scale, [layout]),
+          chain(scale, [['div', ['zhen-sha-main']]]),
+          chain(scale, [panel]),
+          stageElement(scale),
+        ]) {
+          expect(declaration(RULES, wrapper, context, 'min-width')).toBe('0');
+          expect(declaration(RULES, wrapper, context, 'max-width')).toBe('100%');
+        }
+
         const stat = chain(scale, [
           ['dl', ['zhen-sha-hud']],
           ['div', ['zhen-sha-stat']],
         ]);
         expect(declaration(RULES, stat, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, stat, context, 'max-width')).toBe('100%');
         for (const tag of ['dt', 'dd']) {
           const cell = chain(scale, [
             ['dl', ['zhen-sha-hud']],
             ['div', ['zhen-sha-stat']],
             [tag, []],
           ]);
+          expect(declaration(RULES, cell, context, 'min-width')).toBe('0');
+          expect(declaration(RULES, cell, context, 'max-width')).toBe('100%');
           expect(declaration(RULES, cell, context, 'white-space')).not.toBe(
             'nowrap',
           );
@@ -306,6 +331,18 @@ describe('Zhen-Sha large-text CSS contract', () => {
             'anywhere',
           );
         }
+
+        const momentum = chain(scale, [
+          ['dl', ['zhen-sha-hud']],
+          ['div', ['zhen-sha-stat']],
+          ['dd', ['zhen-sha-momentum']],
+        ]);
+        expect(declaration(RULES, momentum, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, momentum, context, 'max-width')).toBe('100%');
+        expect(declaration(RULES, momentum, context, 'overflow-wrap')).toBe(
+          'anywhere',
+        );
+        expect(declaration(RULES, momentum, context, 'flex-wrap')).toBe('wrap');
 
         const statCards = panelActionButton(scale);
         expect(declaration(RULES, statCards, context, 'height')).toBe('auto');
@@ -324,6 +361,8 @@ describe('Zhen-Sha large-text CSS contract', () => {
           ['ul', ['zhen-sha-hints']],
           ['li', []],
         ]);
+        expect(declaration(RULES, hintItem, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, hintItem, context, 'max-width')).toBe('100%');
         expect(declaration(RULES, hintItem, context, 'white-space')).not.toBe(
           'nowrap',
         );
@@ -336,6 +375,8 @@ describe('Zhen-Sha large-text CSS contract', () => {
           ['li', []],
           ['span', []],
         ]);
+        expect(declaration(RULES, hintLabel, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, hintLabel, context, 'max-width')).toBe('100%');
         expect(declaration(RULES, hintLabel, context, 'overflow-wrap')).toBe(
           'anywhere',
         );
@@ -344,6 +385,10 @@ describe('Zhen-Sha large-text CSS contract', () => {
           stage,
           ['p', ['zhen-sha-gesture-note']],
         ]);
+        expect(declaration(RULES, gestureNote, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, gestureNote, context, 'max-width')).toBe(
+          '100%',
+        );
         expect(declaration(RULES, gestureNote, context, 'white-space')).not.toBe(
           'nowrap',
         );
@@ -357,13 +402,20 @@ describe('Zhen-Sha large-text CSS contract', () => {
           ['p', ['zhen-sha-row']],
         ]);
         expect(declaration(RULES, row, context, 'flex-wrap')).toBe('wrap');
+        expect(declaration(RULES, row, context, 'gap')).toBe('4px 8px');
         expect(declaration(RULES, row, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, row, context, 'max-width')).toBe('100%');
+        expect(declaration(RULES, row, context, 'overflow-wrap')).toBe(
+          'anywhere',
+        );
         const rowValue = chain(scale, [
           panel,
           panelCard,
           ['p', ['zhen-sha-row']],
           ['strong', ['zhen-sha-row-strong']],
         ]);
+        expect(declaration(RULES, rowValue, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, rowValue, context, 'max-width')).toBe('100%');
         expect(declaration(RULES, rowValue, context, 'white-space')).not.toBe(
           'nowrap',
         );
@@ -377,6 +429,10 @@ describe('Zhen-Sha large-text CSS contract', () => {
           settlement,
           ['p', ['zhen-sha-ghost-compare']],
         ]);
+        expect(declaration(RULES, ghostCompare, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, ghostCompare, context, 'max-width')).toBe(
+          '100%',
+        );
         expect(declaration(RULES, ghostCompare, context, 'overflow-wrap')).toBe(
           'anywhere',
         );
@@ -388,6 +444,8 @@ describe('Zhen-Sha large-text CSS contract', () => {
           panel,
           ['p', ['zhen-sha-note']],
         ]);
+        expect(declaration(RULES, note, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, note, context, 'max-width')).toBe('100%');
         expect(declaration(RULES, note, context, 'overflow-wrap')).toBe(
           'anywhere',
         );
@@ -396,7 +454,11 @@ describe('Zhen-Sha large-text CSS contract', () => {
           stage,
           ['div', ['zhen-sha-tutorial']],
         ]);
+        expect(declaration(RULES, tutorial, context, 'min-width')).toBe('0');
         expect(declaration(RULES, tutorial, context, 'max-width')).toBe('100%');
+        expect(declaration(RULES, tutorial, context, 'padding-inline')).toBe(
+          '8px',
+        );
         const tutorialCopy = chain(scale, [
           stage,
           ['div', ['zhen-sha-tutorial']],
@@ -410,6 +472,12 @@ describe('Zhen-Sha large-text CSS contract', () => {
         );
         expect(declaration(RULES, tutorialCopy, context, 'max-width')).toBe(
           '100%',
+        );
+        expect(declaration(RULES, tutorialCopy, context, 'line-height')).toBe(
+          '1.4',
+        );
+        expect(declaration(RULES, tutorialCopy, context, 'letter-spacing')).toBe(
+          '0.08em',
         );
       }
     }
@@ -483,8 +551,43 @@ describe('Zhen-Sha large-text CSS contract', () => {
           'min(100%, 20rem)',
         );
         expect(declaration(RULES, card, context, 'gap')).toBe('5px');
+        expect(declaration(RULES, card, context, 'margin-block')).toBe('auto');
         expect(declaration(RULES, card, context, 'padding')).toBe('10px');
         expect(declaration(RULES, card, context, 'overflow-wrap')).toBe(
+          'anywhere',
+        );
+
+        const resumeCard = chain(
+          scale,
+          [
+            stage,
+            ['div', ['zhen-sha-overlay'], { 'data-testid': 'run-resume-prompt' }],
+            ['div', ['zhen-sha-overlay-card', 'zhen-sha-resume-card']],
+          ],
+          'playing',
+        );
+        expect(declaration(RULES, resumeCard, context, 'width')).toBe('100%');
+        expect(declaration(RULES, resumeCard, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, resumeCard, context, 'max-width')).toBe(
+          'min(100%, 20rem)',
+        );
+        expect(declaration(RULES, resumeCard, context, 'gap')).toBe('5px');
+        expect(declaration(RULES, resumeCard, context, 'margin-block')).toBe(
+          'auto',
+        );
+        expect(declaration(RULES, resumeCard, context, 'padding')).toBe('12px');
+        expect(declaration(RULES, resumeCard, context, 'overflow-wrap')).toBe(
+          'anywhere',
+        );
+
+        const body = chain(scale, [
+          stage,
+          ['div', ['zhen-sha-overlay'], { 'data-testid': 'run-resume-prompt' }],
+          ['div', ['zhen-sha-overlay-card', 'zhen-sha-resume-card']],
+          ['p', ['zhen-sha-overlay-body']],
+        ]);
+        expect(declaration(RULES, body, context, 'max-width')).toBe('100%');
+        expect(declaration(RULES, body, context, 'overflow-wrap')).toBe(
           'anywhere',
         );
 
@@ -495,6 +598,7 @@ describe('Zhen-Sha large-text CSS contract', () => {
           ['h2', []],
         ]);
         expect(declaration(RULES, title, context, 'line-height')).toBe('1.2');
+        expect(declaration(RULES, title, context, 'max-width')).toBe('100%');
         expect(declaration(RULES, title, context, 'overflow-wrap')).toBe(
           'anywhere',
         );
@@ -520,6 +624,8 @@ describe('Zhen-Sha large-text CSS contract', () => {
           'repeat(2, minmax(0, 1fr))',
         );
         expect(declaration(RULES, stats, context, 'gap')).toBe('4px 6px');
+        expect(declaration(RULES, stats, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, stats, context, 'max-width')).toBe('100%');
         const statCell = chain(scale, [
           stage,
           overlay,
@@ -531,6 +637,15 @@ describe('Zhen-Sha large-text CSS contract', () => {
           'row',
         );
         expect(declaration(RULES, statCell, context, 'flex-wrap')).toBe('wrap');
+        expect(declaration(RULES, statCell, context, 'align-items')).toBe(
+          'baseline',
+        );
+        expect(declaration(RULES, statCell, context, 'justify-content')).toBe(
+          'space-between',
+        );
+        expect(declaration(RULES, statCell, context, 'gap')).toBe('2px 6px');
+        expect(declaration(RULES, statCell, context, 'min-width')).toBe('0');
+        expect(declaration(RULES, statCell, context, 'max-width')).toBe('100%');
         expect(declaration(RULES, statCell, context, 'padding')).toBe(
           '3px 6px',
         );
@@ -543,6 +658,10 @@ describe('Zhen-Sha large-text CSS contract', () => {
             ['div', []],
             [tag, []],
           ]);
+          expect(declaration(RULES, statText, context, 'min-width')).toBe('0');
+          expect(declaration(RULES, statText, context, 'max-width')).toBe(
+            '100%',
+          );
           expect(declaration(RULES, statText, context, 'white-space')).not.toBe(
             'nowrap',
           );
@@ -662,6 +781,20 @@ describe('Zhen-Sha large-text CSS contract', () => {
         declaration(RULES, stageElement(scale, 'playing'), PHONE_320, 'z-index'),
       ).toBeUndefined();
 
+      for (const context of [PHONE_320, SHORT_DESKTOP]) {
+        const stageWithVisibleOverlay = stageWithOverlay(scale);
+        expect(
+          declaration(RULES, stageWithVisibleOverlay, context, 'z-index'),
+        ).toBe('30');
+        const stageWithHiddenOverlay = stageWithOverlay(scale, { hidden: '' });
+        expect(
+          declaration(RULES, stageWithHiddenOverlay, context, 'z-index'),
+        ).toBeUndefined();
+      }
+      expect(
+        declaration(RULES, stageWithOverlay(scale), DESKTOP_1440, 'z-index'),
+      ).toBeUndefined();
+
       const hints = chain(scale, [
         stage,
         ['ul', ['zhen-sha-hints']],
@@ -716,19 +849,21 @@ describe('Zhen-Sha large-text CSS contract', () => {
       }
     }
 
-    const xlargeLayout = chain('xlarge', [layout]);
-    expect(
-      declaration(RULES, xlargeLayout, DESKTOP_1440, 'grid-template-columns'),
-    ).toBe('minmax(0, 1fr) minmax(0, 20rem)');
-    expect(
-      declaration(RULES, xlargeLayout, PHONE_320, 'grid-template-columns'),
-    ).toBe('1fr');
-    expect(declaration(RULES, xlargeLayout, DESKTOP_1440, 'min-width')).toBe(
-      '0',
-    );
-    expect(declaration(RULES, xlargeLayout, DESKTOP_1440, 'max-width')).toBe(
-      '100%',
-    );
+    for (const scale of SCALES) {
+      const layoutElement = chain(scale, [layout]);
+      expect(
+        declaration(RULES, layoutElement, DESKTOP_1440, 'grid-template-columns'),
+      ).toBe('minmax(0, 1fr) minmax(0, 20rem)');
+      expect(
+        declaration(RULES, layoutElement, PHONE_320, 'grid-template-columns'),
+      ).toBe('1fr');
+      expect(declaration(RULES, layoutElement, DESKTOP_1440, 'min-width')).toBe(
+        '0',
+      );
+      expect(declaration(RULES, layoutElement, DESKTOP_1440, 'max-width')).toBe(
+        '100%',
+      );
+    }
 
     const normalLayout = chain('normal', [layout]);
     expect(
