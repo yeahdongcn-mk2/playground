@@ -38,3 +38,36 @@
 .report-link-action__fallback[hidden] {
   display: none;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): the copy action wraps inside the
+ * settlement overlay, the rem-based label wraps, and the manual-copy field
+ * takes its own full-width row without pushing the page wider.
+ */
+html[data-text-scale="large"] .report-link-action,
+html[data-text-scale="xlarge"] .report-link-action {
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .report-link-action__button,
+html[data-text-scale="xlarge"] .report-link-action__button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: center;
+}
+
+html[data-text-scale="large"] .report-link-action__fallback,
+html[data-text-scale="xlarge"] .report-link-action__fallback {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}

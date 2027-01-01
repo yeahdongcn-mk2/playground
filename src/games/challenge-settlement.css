@@ -53,3 +53,52 @@
   min-width: 0;
   max-width: 100%;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): the action row relayouts inside the
+ * 320px overlay, the rem-based button copy wraps, the manual-copy field takes
+ * its own full-width row and scrolls its long URL internally, and the compare
+ * mount never pushes the page wider.
+ */
+html[data-text-scale="large"] .challenge-settlement,
+html[data-text-scale="xlarge"] .challenge-settlement,
+html[data-text-scale="large"] .challenge-settlement__actions,
+html[data-text-scale="xlarge"] .challenge-settlement__actions {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .challenge-settlement__actions,
+html[data-text-scale="xlarge"] .challenge-settlement__actions {
+  align-items: stretch;
+}
+
+html[data-text-scale="large"] .challenge-settlement__button,
+html[data-text-scale="xlarge"] .challenge-settlement__button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: center;
+}
+
+html[data-text-scale="large"] .challenge-settlement__fallback,
+html[data-text-scale="xlarge"] .challenge-settlement__fallback {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .challenge-settlement__compare,
+html[data-text-scale="xlarge"] .challenge-settlement__compare {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
