@@ -20,6 +20,9 @@
   max-width: 1120px;
   min-width: 0;
   margin-inline: auto;
+  /* Inherit the 16 / 20 / 24px root text scale exactly like the shell body;
+     normal resolves to the previous 16px, so the standard tier is unchanged. */
+  font-size: 1rem;
 }
 
 .about-page__header {
@@ -77,6 +80,74 @@
   .about-page__home {
     width: 100%;
   }
+}
+
+/*
+ * Large text scale (Issue #2398): large (20px root) and xlarge (24px root)
+ * must stay readable at 320x640 and 1440x1000 without clipping long titles,
+ * card copy or step rows. Rules are scoped to the two larger tiers so normal
+ * keeps its current grid, spacing and wrapping exactly; the base 44px touch
+ * target on the return link is restated here so a scaled label can never
+ * shrink it.
+ */
+html[data-text-scale="large"] .about-page,
+html[data-text-scale="xlarge"] .about-page {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .about-page .section-heading,
+html[data-text-scale="xlarge"] .about-page .section-heading {
+  flex-wrap: wrap;
+}
+
+html[data-text-scale="large"] .about-page .section-heading > *,
+html[data-text-scale="xlarge"] .about-page .section-heading > *,
+html[data-text-scale="large"] .about-page .steps li > *,
+html[data-text-scale="xlarge"] .about-page .steps li > * {
+  min-width: 0;
+}
+
+/* Bigger copy needs wider cards: let the feature grid and the single next-game
+   placeholder card reflow to rem-sized columns, collapsing to one column when
+   100% is narrower than the rem minimum (e.g. 320px). */
+html[data-text-scale="large"] .about-page .feature-grid,
+html[data-text-scale="xlarge"] .about-page .feature-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+html[data-text-scale="large"] .about-page .about-page__next .game-grid,
+html[data-text-scale="xlarge"] .about-page .about-page__next .game-grid {
+  grid-template-columns: minmax(0, min(100%, 26rem));
+}
+
+/* The numbered step column stays 34px; the copy column may shrink and wrap. */
+html[data-text-scale="large"] .about-page .steps li,
+html[data-text-scale="xlarge"] .about-page .steps li {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+
+html[data-text-scale="large"] .about-page .feature-grid > *,
+html[data-text-scale="xlarge"] .about-page .feature-grid > *,
+html[data-text-scale="large"] .about-page .game-grid > *,
+html[data-text-scale="xlarge"] .about-page .game-grid > * {
+  min-width: 0;
+}
+
+/* The inline framework-guide link also gets a full 44px tap height once the
+   copy is scaled; normal keeps its original inline text link. */
+html[data-text-scale="large"] .about-page .section-note a,
+html[data-text-scale="xlarge"] .about-page .section-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  vertical-align: middle;
+}
+
+html[data-text-scale="large"] .about-page__home,
+html[data-text-scale="xlarge"] .about-page__home {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
 }
 
 /*
