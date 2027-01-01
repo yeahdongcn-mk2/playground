@@ -95,8 +95,8 @@ const DEFAULT_GATE_ACCEPTANCE = [
 
 /**
  * Gate-compliant acceptance that lists every non-remote verify gate
- * individually. check:budget-docs / check:score-baseline only force their own
- * generated artifacts.
+ * individually. check:budget-docs / check:score-baseline remain verify gates
+ * but no longer force scope coverage.
  */
 const NON_DOC_GATE_ACCEPTANCE = `${DEFAULT_GATE_ACCEPTANCE}、npm run test:e2e、node scripts/check-e2e-flakes.mjs`;
 
@@ -204,13 +204,11 @@ function runCli(cwd: string, args: readonly string[] = []): RunResult {
   };
 }
 
-/** The complete scope a `src/` change needs for the with-change artifacts. */
-const SRC_COMPLETE_SCOPE = [
-  'src/app/foo.ts',
-  'README.md',
-  'docs/framework.md',
-  'docs/score-baseline.json',
-];
+/** A `src/` scope that no longer needs README.md, docs/framework.md or docs/score-baseline.json. */
+const SRC_SCOPE = ['src/app/foo.ts'];
+
+/** The remaining `src/`-triggered `with-change` artifact is the Zhen Sha size snapshot. */
+const ZHEN_SHA_SOURCE_SCOPE = ['src/games/zhen-sha/foo.ts'];
 
 /** The complete scope a `tests/e2e/` change needs for the e2e count lock. */
 const E2E_COMPLETE_SCOPE = [
@@ -297,15 +295,21 @@ describe('check-plan-scope success', () => {
     expect(result.stdout).not.toContain('docs/snake-design.md 的计数即由此豁免');
   });
 
-  it('accepts a src change once the budget and baseline paths are in scope', () => {
+  it('accepts a src-only scope and prints never hints for the budget documents and baseline bytes', () => {
     const dir = makeTempDir();
-    writePlan(dir, plan([task({ scope: SRC_COMPLETE_SCOPE })]));
+    writePlan(dir, plan([task({ scope: SRC_SCOPE })]));
 
     const result = runCli(dir);
 
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('unit-test-counts');
+    expect(result.stdout).toContain('budget-docs');
+    expect(result.stdout).toContain('score-baseline-bytes');
+    expect(result.stdout).toContain('PR 不提交');
+    expect(result.stdout).toContain('npm run budget:docs:write');
+    expect(result.stdout).toContain('npm run check:budget-docs');
+    expect(result.stdout).toContain('npm run check:score-baseline');
+    expect(result.stdout).not.toContain('scope 未覆盖');
   });
 
   it('accepts a tests/e2e change once the e2e count lock is in scope', () => {
@@ -326,12 +330,7 @@ describe('check-plan-scope success', () => {
         task({
           id: 't1',
           acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
-          scope: [
-            'src/games/zhen-sha/foo.ts',
-            'README.md',
-            'docs/framework.md',
-            'docs/score-baseline.json',
-          ],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
         task({
           id: 't2',
@@ -355,12 +354,7 @@ describe('check-plan-scope success', () => {
         task({
           id: 't1',
           acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
-          scope: [
-            'src/games/zhen-sha/foo.ts',
-            'README.md',
-            'docs/framework.md',
-            'docs/score-baseline.json',
-          ],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
         task({ id: 't2', depends_on: ['t1'], scope: ['docs/snake-design.md'] }),
         task({
@@ -502,24 +496,6 @@ describe('check-plan-scope structural failures', () => {
 });
 
 describe('check-plan-scope artifact coverage failures', () => {
-  it('rejects a src change that misses the budget and baseline paths', () => {
-    const dir = makeTempDir();
-    writePlan(dir, plan([task({ scope: ['src/app/foo.ts'] })]));
-
-    const result = runCli(dir);
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('任务 t1');
-    expect(result.stderr).toContain('budget-docs');
-    expect(result.stderr).toContain('README.md');
-    expect(result.stderr).toContain('docs/framework.md');
-    expect(result.stderr).toContain('score-baseline-bytes');
-    expect(result.stderr).toContain('docs/score-baseline.json');
-    expect(result.stderr).toContain('npm run build');
-    expect(result.stderr).toContain('npm run check:budget-docs');
-    expect(result.stderr).toContain('npm run check:score-baseline');
-  });
-
   it('rejects a tests/e2e change that misses the e2e count lock', () => {
     const dir = makeTempDir();
     writePlan(dir, plan([task({ scope: ['tests/e2e/foo.spec.ts'] })]));
@@ -608,13 +584,13 @@ describe('check-plan-scope artifact coverage failures', () => {
     }
   });
 
-  it('rejects a partially covered src change and reports only the remaining paths', () => {
+  it('rejects a src change that misses only the Zhen Sha size snapshot', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
       plan([
         task({
-          scope: ['src/app/foo.ts', 'README.md', 'docs/framework.md'],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
       ]),
     );
@@ -622,11 +598,16 @@ describe('check-plan-scope artifact coverage failures', () => {
     const result = runCli(dir);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('docs/score-baseline.json');
+    expect(result.stderr).toContain('zhen-sha-production-size');
+    expect(result.stderr).toContain('docs/zhen-sha-production-size.json');
+    expect(result.stderr).not.toContain('budget-docs');
+    expect(result.stderr).not.toContain('score-baseline-bytes');
     expect(result.stderr).not.toContain('  - README.md');
+    expect(result.stderr).not.toContain('  - docs/framework.md');
+    expect(result.stderr).not.toContain('  - docs/score-baseline.json');
   });
 
-  it('does not let a sibling task cover the paths', () => {
+  it('does not let a sibling task cover the Zhen Sha size snapshot paths', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
@@ -634,11 +615,11 @@ describe('check-plan-scope artifact coverage failures', () => {
         task({
           id: 't1',
           acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
-          scope: ['src/app/foo.ts'],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
         task({
           id: 't2',
-          scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
+          scope: ['docs/zhen-sha-production-size.json'],
         }),
       ]),
     );
@@ -647,6 +628,7 @@ describe('check-plan-scope artifact coverage failures', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('zhen-sha-production-size');
   });
 
   it('reports the paths a partial finishing task still misses', () => {
@@ -657,7 +639,7 @@ describe('check-plan-scope artifact coverage failures', () => {
         task({
           id: 't1',
           acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
-          scope: ['src/app/foo.ts'],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
         task({ id: 't2', depends_on: ['t1'], scope: ['README.md'] }),
       ]),
@@ -668,23 +650,22 @@ describe('check-plan-scope artifact coverage failures', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('scopeCoverage=self-or-downstream');
     expect(result.stderr).toContain('传递闭包');
-    expect(result.stderr).toContain('docs/framework.md');
-    expect(result.stderr).toContain('docs/score-baseline.json');
+    expect(result.stderr).toContain('docs/zhen-sha-production-size.json');
     expect(result.stderr).not.toContain('  - README.md');
   });
 });
 
 describe('check-plan-scope acceptance-required checks', () => {
-  /** A finishing task that covers every src-triggered with-change path. */
+  /** A finishing task that covers the Zhen Sha size snapshot. */
   function finishingTask(): Record<string, unknown> {
     return task({
       id: 't2',
       depends_on: ['t1'],
-      scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
+      scope: ['docs/zhen-sha-production-size.json'],
     });
   }
 
-  it('forces budget-docs coverage when acceptance requires check:budget-docs despite a downstream task', () => {
+  it('keeps check:budget-docs and check:score-baseline as verify gates without forcing scope coverage', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
@@ -693,54 +674,19 @@ describe('check-plan-scope acceptance-required checks', () => {
           id: 't1',
           acceptance: acceptanceWithExemptions(
             '豁免 Unit tests（由 t2 承接）',
-            '豁免 Score baseline bytes（由 t2 承接）',
             'npm run check:budget-docs',
-          ),
-          scope: ['src/app/foo.ts'],
-        }),
-        finishingTask(),
-      ]),
-    );
-
-    const result = runCli(dir);
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('任务 t1');
-    expect(result.stderr).toContain('budget-docs');
-    expect(result.stderr).toContain('  - README.md');
-    expect(result.stderr).toContain('  - docs/framework.md');
-    expect(result.stderr).toContain('acceptance 要求跑通 check:budget-docs');
-    expect(result.stderr).toContain('不能代缴');
-    expect(result.stderr).not.toContain('score-baseline-bytes');
-  });
-
-  it('forces score-baseline-bytes coverage when acceptance requires check:score-baseline despite a downstream task', () => {
-    const dir = makeTempDir();
-    writePlan(
-      dir,
-      plan([
-        task({
-          id: 't1',
-          acceptance: acceptanceWithExemptions(
-            '豁免 Unit tests（由 t2 承接）',
-            '豁免 Budget docs（由 t2 承接）',
             'npm run check:score-baseline',
           ),
-          scope: ['src/app/foo.ts'],
+          scope: SRC_SCOPE,
         }),
-        finishingTask(),
+        task({ id: 't2', depends_on: ['t1'], scope: ['docs/snake-design.md'] }),
       ]),
     );
 
     const result = runCli(dir);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('任务 t1');
-    expect(result.stderr).toContain('score-baseline-bytes');
-    expect(result.stderr).toContain('  - docs/score-baseline.json');
-    expect(result.stderr).toContain('acceptance 要求跑通 check:score-baseline');
-    expect(result.stderr).toContain('不能代缴');
-    expect(result.stderr).not.toContain('budget-docs');
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
   });
 
   for (const { label, acceptance } of [
@@ -765,7 +711,7 @@ describe('check-plan-scope acceptance-required checks', () => {
       )}`,
     },
   ]) {
-    it(`forces every hit with-change artifact when acceptance requires ${label}`, () => {
+    it(`forces the hit with-change artifact when acceptance requires ${label}`, () => {
       const dir = makeTempDir();
       writePlan(
         dir,
@@ -773,7 +719,7 @@ describe('check-plan-scope acceptance-required checks', () => {
           task({
             id: 't1',
             acceptance,
-            scope: ['src/app/foo.ts'],
+            scope: ZHEN_SHA_SOURCE_SCOPE,
           }),
           finishingTask(),
         ]),
@@ -782,19 +728,18 @@ describe('check-plan-scope acceptance-required checks', () => {
       const result = runCli(dir);
 
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain('发现 2 处拆解范围问题');
+      expect(result.stderr).toContain('发现 1 处拆解范围问题');
       expect(result.stderr).toContain('任务 t1');
-      expect(result.stderr).toContain('budget-docs');
-      expect(result.stderr).toContain('score-baseline-bytes');
-      expect(result.stderr).toContain('  - README.md');
-      expect(result.stderr).toContain('  - docs/framework.md');
-      expect(result.stderr).toContain('  - docs/score-baseline.json');
+      expect(result.stderr).toContain('zhen-sha-production-size');
+      expect(result.stderr).toContain('  - docs/zhen-sha-production-size.json');
       expect(result.stderr).toContain('acceptance 要求跑通');
       expect(result.stderr).toContain('不能代缴');
+      expect(result.stderr).not.toContain('budget-docs');
+      expect(result.stderr).not.toContain('score-baseline-bytes');
     });
   }
 
-  it('forces hit with-change artifacts when npx vitest run covers the test:unit gate without the literal token', () => {
+  it('forces the hit with-change artifact when npx vitest run covers the test:unit gate without the literal token', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
@@ -806,7 +751,7 @@ describe('check-plan-scope acceptance-required checks', () => {
             '豁免 Score baseline bytes（由 t2 承接）',
             'npx vitest run',
           ),
-          scope: ['src/app/foo.ts'],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
         finishingTask(),
       ]),
@@ -815,27 +760,22 @@ describe('check-plan-scope acceptance-required checks', () => {
     const result = runCli(dir);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('发现 2 处拆解范围问题');
-    expect(result.stderr).toContain('budget-docs');
-    expect(result.stderr).toContain('score-baseline-bytes');
-    expect(result.stderr).toContain('  - README.md');
-    expect(result.stderr).toContain('  - docs/framework.md');
-    expect(result.stderr).toContain('  - docs/score-baseline.json');
+    expect(result.stderr).toContain('发现 1 处拆解范围问题');
+    expect(result.stderr).toContain('zhen-sha-production-size');
+    expect(result.stderr).toContain('  - docs/zhen-sha-production-size.json');
     expect(result.stderr).toContain('acceptance 要求跑通 test:unit');
     expect(result.stderr).toContain('不能代缴');
   });
 
-  it('accepts when the task own scope covers every path of the required artifacts', () => {
+  it('accepts when the task own scope covers every path of the required artifact', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
       plan([
         task({
           id: 't1',
-          acceptance:
-            '跑通 npm run check:budget-docs、npm run check:score-baseline 与 npm run test:unit；' +
-            FULL_GATE_ACCEPTANCE,
-          scope: SRC_COMPLETE_SCOPE,
+          acceptance: `跑通 npm run test:unit；${FULL_GATE_ACCEPTANCE}`,
+          scope: [...ZHEN_SHA_SOURCE_SCOPE, 'docs/zhen-sha-production-size.json'],
         }),
       ]),
     );
@@ -846,7 +786,7 @@ describe('check-plan-scope acceptance-required checks', () => {
     expect(result.status).toBe(0);
   });
 
-  it('only forces the artifact named by check:budget-docs and keeps downstream coverage for the other', () => {
+  it('keeps downstream coverage for the Zhen Sha snapshot when acceptance only requires check:budget-docs', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
@@ -858,13 +798,9 @@ describe('check-plan-scope acceptance-required checks', () => {
             '豁免 Score baseline bytes（由 t2 承接）',
             'npm run check:budget-docs',
           ),
-          scope: ['src/app/foo.ts', 'README.md', 'docs/framework.md'],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
-        task({
-          id: 't2',
-          depends_on: ['t1'],
-          scope: ['docs/score-baseline.json'],
-        }),
+        finishingTask(),
       ]),
     );
 
@@ -882,7 +818,7 @@ describe('check-plan-scope acceptance-required checks', () => {
         task({
           id: 't1',
           acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
-          scope: ['src/app/foo.ts'],
+          scope: ZHEN_SHA_SOURCE_SCOPE,
         }),
         finishingTask(),
       ]),
@@ -1387,8 +1323,6 @@ describe('check-plan-scope exported contract', () => {
   it('documents the acceptance self-coverage rules in USAGE', () => {
     for (const fragment of [
       'acceptance',
-      'check:budget-docs',
-      'check:score-baseline',
       'test:unit',
       '单测',
       'ci:container',
@@ -1397,6 +1331,22 @@ describe('check-plan-scope exported contract', () => {
     ]) {
       expect(USAGE, `USAGE 缺少 ${fragment}`).toContain(fragment);
     }
+  });
+
+  it('documents the never budget artifacts and keeps check:budget-docs/check:score-baseline as verify commands', () => {
+    for (const fragment of [
+      'budget-docs',
+      'score-baseline-bytes',
+      'commit=never',
+      'PR 不提交',
+      'npm run budget:docs:write',
+      'check:budget-docs',
+      'check:score-baseline',
+      '防漂移校验命令',
+    ]) {
+      expect(USAGE, `USAGE 缺少 ${fragment}`).toContain(fragment);
+    }
+    expect(USAGE).not.toContain('要求 check:budget-docs 时对应 budget-docs 产物');
   });
 
   it('documents the CI verify acceptance gate contract in USAGE', () => {
@@ -1430,5 +1380,15 @@ describe('check-plan-scope package wiring', () => {
       'scripts/check-plan-scope.mjs',
     ]);
     expect(existsSync(CLI)).toBe(true);
+  });
+
+  it('registers npm run budget:docs:write for the generated budget artifacts', () => {
+    const packageJson = JSON.parse(
+      readFileSync(join(ROOT, 'package.json'), 'utf8'),
+    ) as { scripts?: Record<string, string> };
+
+    expect(packageJson.scripts?.['budget:docs:write']).toBe(
+      'node scripts/sync-budget-docs.mjs',
+    );
   });
 });

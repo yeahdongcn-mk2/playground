@@ -13,19 +13,21 @@
  * The registry (`scripts/lib/generated-artifacts.mjs`) stays the single source
  * of truth: scope entries are normalized with `artifactsAffectedByScope()` and
  * paths are matched with `scopeCoversPath()`, exactly like the contract tests.
- * `commit: 'never'` artifacts (the CI-generated unit-test count lines in
- * README.md, docs/framework.md, docs/snake-design.md and
- * docs/score-baseline.json) only print an informational hint; a pull request
- * never commits those count lines. The e2e count in `docs/snake-design.md` is
- * not exempt: it stays a `with-change` artifact and must be covered by
- * `e2e-test-counts`.
+ * `commit: 'never'` artifacts (the CI-generated unit-test count lines, the
+ * generated budget documents and the exact score-baseline bytes) only print an
+ * informational hint; a pull request never commits those fragments. Budget
+ * numbers and baseline bytes are generated into the worktree by
+ * `npm run budget:docs:write` and written back after merge. The e2e count in
+ * `docs/snake-design.md` is not exempt: it stays a `with-change` artifact and
+ * must be covered by `e2e-test-counts`.
  *
  * A task's `acceptance` can additionally require its own scope to cover an
- * affected `with-change` artifact: requiring `check:budget-docs` forces the
- * `budget-docs` paths, `check:score-baseline` forces `score-baseline-bytes`,
- * and `test:unit`, `单测` or `ci:container` force every `with-change` artifact
- * the task's scope hits. Those cases use the same self-only coverage rule as
- * `scopeCoverage: 'self'`, so a downstream finishing task cannot pay instead.
+ * affected `with-change` artifact: requiring `test:unit`, `单测` or
+ * `ci:container` forces every `with-change` artifact the task's scope hits.
+ * Those cases use the same self-only coverage rule as `scopeCoverage: 'self'`,
+ * so a downstream finishing task cannot pay instead. `check:budget-docs` and
+ * `check:score-baseline` remain required verify gates, but their artifacts are
+ * `commit: 'never'`, so they no longer force scope coverage.
  *
  * A task scope that names an existing `X.mjs` or `X.js` file must also cover
  * the hand-written `X.d.mts` declaration next to it: updating the module's
@@ -99,14 +101,8 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
   scopeCoverage=self 要求命中任务自身 scope 覆盖全部 paths，依赖它的收尾
   同步任务（depends_on 传递闭包）不能代缴（e2e-test-counts 即 self）；
   scopeCoverage=self-or-downstream 可由命中任务自身或依赖它的收尾同步任务覆盖；
-- 任务验收标准 acceptance 要求跑通 check:budget-docs 时对应 budget-docs 产物，要求
-  check:score-baseline 时对应 score-baseline-bytes 产物，要求 test:unit
-  （含「单测」）或 ci:container 时对应该任务 scope 命中的全部
-  commit=with-change 产物；命中时该任务必须在自身 scope 覆盖对应产物的
-  全部 paths，与 scopeCoverage=self 同口径，不能由 depends_on 下游收尾
-  任务代缴；未要求这些检查时仍按各产物自身的 scopeCoverage 规则覆盖；
-- commit=never 的单测计数行只提示「CI 生成、PR 不提交」，无需 scope 覆盖；
-  docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步；
+- 任务验收标准 acceptance 要求跑通 test:unit（含「单测」）或 ci:container 时对应该任务 scope 命中的全部 commit=with-change 产物；命中时该任务必须在自身 scope 覆盖对应产物的全部 paths，与 scopeCoverage=self 同口径，不能由 depends_on 下游收尾任务代缴；未要求这些检查时仍按各产物自身的 scopeCoverage 规则覆盖；check:budget-docs 与 check:score-baseline 仍是防漂移校验命令（budget-docs 与 score-baseline-bytes 为 commit=never，PR 不提交、不再要求 scope 覆盖）；
+- commit=never 产物（单测计数行、预算文档与 score 基线字节）只提示「CI 生成、PR 不提交」，无需 scope 覆盖；预算文档与基线字节由 npm run budget:docs:write 生成、合并后写回，check:budget-docs 与 check:score-baseline 仍是校验命令；docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步；
 - 每条任务的 acceptance 必须覆盖 CI verify（.github/workflows/ci.yml）的
   全部必需门禁：可写明完整本地入口 ${FULL_GATE_COMMAND}（默认本地入口
   ${FULL_GATE_COMMAND_DEFAULT} 不覆盖 test:e2e 与 check:e2e-flakes），或逐项
@@ -667,11 +663,22 @@ export function validatePlan(plan, options = {}) {
     const affected = artifactsAffectedByScope(task.scope);
     for (const artifact of affected) {
       if (artifact.commit === 'never') {
-        hints.push(
-          `提示: 任务 ${task.id} 命中生成产物 ${artifact.id}（${artifact.kind}）：` +
-            '仅单测计数行由 CI 生成、PR 不提交，无需 scope 覆盖；' +
-            'docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。',
-        );
+        if (artifact.id === 'unit-test-counts') {
+          hints.push(
+            `提示: 任务 ${task.id} 命中生成产物 ${artifact.id}（${artifact.kind}）：` +
+              '仅单测计数行由 CI 生成、PR 不提交，无需 scope 覆盖；' +
+              'docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。',
+          );
+        } else {
+          hints.push(
+            `提示: 任务 ${task.id} 命中生成产物 ${artifact.id}（${artifact.kind}）：` +
+              `由 ${artifact.updateCommands.join(' && ')} 生成、合并后由统一同步任务写回，` +
+              'PR 不提交，无需 scope 覆盖；' +
+              `${artifact.verifyScripts
+                .map((script) => `npm run ${script}`)
+                .join(' / ')} 仍是防漂移校验命令。`,
+          );
+        }
         continue;
       }
 

@@ -12,11 +12,11 @@
  *   by CI or by a post-merge workflow and a pull request must not rewrite that
  *   fragment; `with-change` means every file carrying the artifact must enter
  *   the scope of the subtask that changes the inputs. One path can carry both
- *   a `never` fragment and a `with-change` fragment: README.md,
- *   docs/framework.md and docs/score-baseline.json hold CI-generated unit-test
- *   counts plus budget numbers or exact baseline bytes. For a shared path the
- *   `with-change` record governs whether the path must be in scope; the
- *   `never` record only covers its generated count.
+ *   a `never` fragment and a `with-change` fragment: README.md and
+ *   docs/framework.md hold CI-generated unit-test counts and budget numbers
+ *   plus with-change e2e counts. For a shared path the `with-change` record
+ *   governs whether the path must be in scope; the `never` record only covers
+ *   its generated fragment.
  * - `paths`: the repository-relative files that carry the artifact. Paths may
  *   appear in more than one artifact when the same file holds independent
  *   generated fragments (for example `docs/score-baseline.json` stores both
@@ -37,10 +37,11 @@
  *   bytes happen to stay the same. A task that edits only an artifact file
  *   changes no trigger and is not flagged: regenerating a lock or snapshot is
  *   handled by the artifact's own record.
- * - `updateCommands`: commands that rewrite the artifact or, when no writer
- *   exists, the build/measurement commands that print the authoritative values
- *   to paste while editing by hand. `verifyScripts` names the `package.json`
- *   scripts that check the artifact.
+ * - `updateCommands`: commands that generate or rewrite the artifact in the
+ *   working tree (for example `npm run budget:docs:write`), or the
+ *   build/measurement commands that print the authoritative values when no
+ *   writer exists. `verifyScripts` names the `package.json` scripts that check
+ *   the artifact against the build and still fail on drift.
  *
  * Nothing here reads the file system or spawns a process: the promise of the
  * contract is testable without a build, and callers (the scope CLI and the
@@ -69,14 +70,14 @@ export const ARTIFACT_KINDS = Object.freeze([
  * 'self'`, so a downstream sync task cannot pay for them instead.
  *
  * `artifactIds` names the artifacts the rule applies to; `null` means every
- * `with-change` artifact the task's scope hits. Command tokens match as whole
- * script names, so `check:budget` does not match `check:budget-docs`; the CJK
- * phrase `单测` matches as a plain substring.
+ * `with-change` artifact the task's scope hits. `check:budget-docs` and
+ * `check:score-baseline` are not rules: `budget-docs` and
+ * `score-baseline-bytes` are `commit: 'never'`, so those two commands stay
+ * required verify gates without forcing a scope cover. Command tokens match as
+ * whole script names; the CJK phrase `单测` matches as a plain substring.
  */
 export const ACCEPTANCE_SELF_COVERAGE_CHECKS = Object.freeze(
   [
-    { token: 'check:budget-docs', artifactIds: ['budget-docs'] },
-    { token: 'check:score-baseline', artifactIds: ['score-baseline-bytes'] },
     { token: 'test:unit', artifactIds: null },
     { token: '单测', artifactIds: null },
     { token: 'ci:container', artifactIds: null },
@@ -239,9 +240,13 @@ function freezeArtifact(artifact) {
  * `Generate doc test counts` step and committed afterwards by
  * `doc-counts-sync`, so a pull request never commits that fragment; only that
  * unit-test count line is exempt, while the e2e count line in
- * `docs/snake-design.md` changes with the e2e count lock. The e2e count lock,
- * the budget numbers, the exact baseline bytes and the Zhen Sha size snapshot
- * must change together with the inputs that invalidate them.
+ * `docs/snake-design.md` changes with the e2e count lock. The budget numbers
+ * and exact baseline bytes are generated from the build with
+ * `npm run budget:docs:write` and written back by the post-merge sync, so a
+ * pull request never commits them either; `check:budget-docs` and
+ * `check:score-baseline` still verify them against `dist/`. The e2e count lock
+ * and the Zhen Sha size snapshot must change together with the inputs that
+ * invalidate them.
  */
 export const GENERATED_ARTIFACTS = Object.freeze(
   [
@@ -259,7 +264,7 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       triggers: ['src/', 'tests/unit/', 'vitest.config.ts'],
       updateCommands: ['npm run docs:counts:write'],
       verifyScripts: ['verify:doc-counts'],
-      note: '单测计数由 CI 的 Generate doc test counts 生成，合并后 doc-counts-sync 只提交这四个文件的计数片段；PR 不提交计数改动。该豁免只覆盖单测计数行，docs/snake-design.md 的 e2e 计数另按 e2e-test-counts 随清单同步；docs/score-baseline.json 的 entryGzipBytes/totalJsGzipBytes 另按 score-baseline-bytes 随改动提交。',
+      note: '单测计数由 CI 的 Generate doc test counts 生成，合并后 doc-counts-sync 只提交这四个文件的计数片段；PR 不提交计数改动。该豁免只覆盖单测计数行，docs/snake-design.md 的 e2e 计数另按 e2e-test-counts 随清单同步；docs/score-baseline.json 的 entryGzipBytes/totalJsGzipBytes 另按 score-baseline-bytes 由生成流程写回，PR 不提交。',
     },
     {
       id: 'e2e-test-counts',
@@ -282,24 +287,24 @@ export const GENERATED_ARTIFACTS = Object.freeze(
     {
       id: 'budget-docs',
       kind: 'budget-docs',
-      commit: 'with-change',
+      commit: 'never',
       scopeCoverage: 'self-or-downstream',
       paths: ['README.md', 'docs/framework.md'],
       triggers: ['src/', 'index.html', 'vite.config.ts', 'public/', 'package-lock.json'],
-      updateCommands: ['npm run build', 'npm run check:budget'],
+      updateCommands: ['npm run budget:docs:write'],
       verifyScripts: ['check:budget-docs'],
-      note: '构建产物体积变化时，把 check:budget 的真实输出同步到 README「验证」段与 docs/framework.md 第 14 节；没有写入脚本，需手工改数字。',
+      note: '构建产物体积变化时，由 npm run budget:docs:write 按 dist/ 生成 README「验证」段与 docs/framework.md 第 14 节的数字，只写工作区、PR 不提交；合并后由统一同步任务写回 main，check:budget-docs 仍校验文档与 dist 一致。',
     },
     {
       id: 'score-baseline-bytes',
       kind: 'baseline-bytes',
-      commit: 'with-change',
+      commit: 'never',
       scopeCoverage: 'self-or-downstream',
       paths: ['docs/score-baseline.json'],
       triggers: ['src/', 'index.html', 'vite.config.ts', 'public/', 'package-lock.json'],
-      updateCommands: ['npm run build', 'npm run score -- --update'],
+      updateCommands: ['npm run budget:docs:write'],
       verifyScripts: ['check:score-baseline'],
-      note: 'entryGzipBytes 与 totalJsGzipBytes 必须与 dist/ 逐字节一致；unitTests 字段仍由单测计数生成器维护。',
+      note: 'entryGzipBytes 与 totalJsGzipBytes 由 npm run budget:docs:write 按 dist/ 生成，只写工作区、PR 不提交，合并后由统一同步任务写回；check:score-baseline 仍校验与 dist/ 逐字节一致；unitTests 字段仍由单测计数生成器维护。',
     },
     {
       id: 'zhen-sha-production-size',
@@ -456,10 +461,10 @@ export function acceptanceSelfCoverageChecks(acceptance) {
 /**
  * Whether a task's `acceptance` forces it to cover every path of `artifact` in
  * its own scope. Only `with-change` artifacts can be forced; `commit: 'never'`
- * fragments stay outside scope. When `acceptance` requires a concrete check
- * (`check:budget-docs`, `check:score-baseline`) only the matching artifact is
- * forced; `test:unit`, `单测` and `ci:container` force every `with-change`
- * artifact the task hits.
+ * fragments stay outside scope, so `budget-docs` and `score-baseline-bytes`
+ * never match even when `acceptance` names `check:budget-docs` or
+ * `check:score-baseline`. `test:unit`, `单测` and `ci:container` force every
+ * `with-change` artifact the task hits.
  *
  * @param {string} acceptance
  * @param {GeneratedArtifact} artifact
