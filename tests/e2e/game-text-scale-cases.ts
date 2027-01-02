@@ -51,8 +51,10 @@ import { SETTINGS_STORAGE_KEYS } from '../../src/share/settings';
  *   difficulty, ready, room entry) are at least 44x44, fit inside the viewport
  *   and keep an uncovered hit point without overlapping each other;
  * - canvas-backed games keep the exact logical canvas size, CSS box and pixel
- *   signature measured on the normal tier, and DOM boards keep their cell
- *   count;
+ *   signature measured on the normal tier, except the Zhen Sha settlement
+ *   seal, which keeps its logical size and pixels but deliberately scales its
+ *   CSS box down at `large` / `xlarge` to keep the actions on the first
+ *   screen; DOM boards keep their cell count;
  * - single-player flows and the online entry land with zero fetch / XHR /
  *   WebSocket calls, and no state emits a console or page error.
  *
@@ -88,6 +90,9 @@ const MATRIX_TIERS = ['normal', ...LARGE_TIERS] as const satisfies readonly Tier
 /** Allowed sub-pixel slack for layout and scroll comparisons. */
 const SLACK_PX = 1;
 
+/** Allowed sub-pixel slack when comparing a canvas CSS box across tiers. */
+const CSS_BOX_TOLERANCE_PX = 0.5;
+
 /** Minimum touch target in CSS pixels. */
 const MIN_TOUCH_TARGET_PX = 44;
 
@@ -109,6 +114,12 @@ interface CanvasExpectation {
   readonly selector: string;
   /** Compare the backing-store pixel hash against the normal-tier baseline. */
   readonly comparePixels: boolean;
+  /**
+   * Compare the CSS box against the normal-tier baseline. Defaults to true;
+   * the Zhen Sha settlement seal opts out because its large / xlarge rules
+   * deliberately shrink it to keep the actions on the first screen.
+   */
+  readonly compareCssBox?: boolean;
 }
 
 interface StateSpec {
@@ -687,8 +698,8 @@ async function waitForStableCanvas(
       previous !== null &&
       previous.logicalWidth === current.logicalWidth &&
       previous.logicalHeight === current.logicalHeight &&
-      Math.abs(previous.cssWidth - current.cssWidth) <= 0.5 &&
-      Math.abs(previous.cssHeight - current.cssHeight) <= 0.5 &&
+      Math.abs(previous.cssWidth - current.cssWidth) <= CSS_BOX_TOLERANCE_PX &&
+      Math.abs(previous.cssHeight - current.cssHeight) <= CSS_BOX_TOLERANCE_PX &&
       previous.signature === current.signature
     ) {
       return current;
@@ -748,6 +759,16 @@ function expectCanvasMatchesBaseline(
       after.logicalHeight,
       `${label}: ${expectation.selector} logical height`,
     ).toBe(before.logicalHeight);
+    if (expectation.compareCssBox !== false) {
+      expect(
+        Math.abs(after.cssWidth - before.cssWidth),
+        `${label}: ${expectation.selector} CSS width`,
+      ).toBeLessThanOrEqual(CSS_BOX_TOLERANCE_PX);
+      expect(
+        Math.abs(after.cssHeight - before.cssHeight),
+        `${label}: ${expectation.selector} CSS height`,
+      ).toBeLessThanOrEqual(CSS_BOX_TOLERANCE_PX);
+    }
     if (expectation.comparePixels) {
       expect(
         after.signature,
@@ -1334,6 +1355,7 @@ const ZHEN_SHA_STATES: Readonly<Record<string, StateSpec>> = {
       {
         selector: '[data-testid="settlement-canvas"]',
         comparePixels: true,
+        compareCssBox: false,
       },
     ],
   },
