@@ -421,6 +421,30 @@ describe('text-scale evidence index in docs/screenshots/README.md', () => {
         expect(section).toContain(`\`${SELF_GUARD}\``);
       });
 
+      it('attributes the index consistency guard only to the new guard', () => {
+        const guardLine = bulletLine(section, '结构守卫');
+        const clauses = guardLine.split('；');
+        const selfGuardIndex = clauses.findIndex((clause) =>
+          clause.includes(SELF_GUARD),
+        );
+        expect(
+          selfGuardIndex,
+          'guard bullet must attribute the index consistency guard to the new guard',
+        ).toBeGreaterThan(0);
+        const legacyGuardClauses = clauses.slice(0, selfGuardIndex).join('；');
+        expect(legacyGuardClauses).toContain(`\`${item.guardPath}\``);
+        expect(
+          legacyGuardClauses,
+          'old evidence guard must not claim to validate this index section',
+        ).not.toContain('本节索引');
+        const selfGuardClause = clauses[selfGuardIndex] ?? '';
+        expect(selfGuardClause).toContain('本索引');
+        expect(
+          readFileSync(join(ROOT, item.guardPath), 'utf8'),
+          `${item.guardPath} must not read docs/screenshots/README.md`,
+        ).not.toContain('docs/screenshots/README.md');
+      });
+
       it('documents the fixed-container recapture command, viewports and dark theme', () => {
         const recipeLine = bulletLine(section, '固定归档展开与复采');
         for (const expected of [
