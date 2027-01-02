@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { runtimeImportsFrom } from '../../tests/unit/import-helpers';
 import { StorageService, type KeyValueStore } from '../core/storage';
 import {
   RUN_SAVE_GAME_IDS,
@@ -168,6 +169,51 @@ function readAny(
   );
 }
 
+/** Source with comments removed, so prose cannot satisfy a guard check. */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+}
+
+const RUN_SAVE_DATE_KEY_DUPLICATE_TOKENS = [
+  'DATE_KEY_PATTERN',
+  '146_097',
+  '146097',
+  'Date.UTC',
+  '\\d{4}',
+] as const;
+
+/**
+ * Date-key reuse issues for the run-save module source; an empty list means
+ * the source imports and calls the shared helper without keeping a second copy.
+ */
+function runSaveDateKeyGuardIssues(source: string): string[] {
+  const code = stripComments(source);
+  const issues: string[] = [];
+  if (!runtimeImportsFrom(source, './date-key').includes('isCalendarDateKey')) {
+    issues.push('must import isCalendarDateKey from ./date-key');
+  }
+  if (!/\bisCalendarDateKey\s*\(/.test(code)) {
+    issues.push('must call isCalendarDateKey()');
+  }
+  if (/\b(?:function|const|let|var)\s+isCalendarDateKey\b/.test(code)) {
+    issues.push('must not define a local isCalendarDateKey');
+  }
+  if (/year\s*<\s*100/.test(code)) {
+    issues.push('must not repeat the low-year shift');
+  }
+  if (/year\s*\+\s*400/.test(code)) {
+    issues.push('must not repeat the low-year shift');
+  }
+  for (const token of RUN_SAVE_DATE_KEY_DUPLICATE_TOKENS) {
+    if (code.includes(token)) {
+      issues.push(`must not duplicate ${token}`);
+    }
+  }
+  return issues;
+}
+
 describe('run-save contract constants and keys', () => {
   it('publishes version 1, the 64 KiB byte ceiling and the six resumable games', () => {
     expect(RUN_SAVE_VERSION).toBe(1);
@@ -208,9 +254,7 @@ describe('run-save contract constants and keys', () => {
 
   it('imports only the shared validation, date-key, stored-envelope and UTF-8 helpers and keeps no duplicate date-key logic', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
-    const code = source
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\/\/.*$/gm, '');
+    const code = stripComments(source);
     const allImports = [
       ...source.matchAll(
         /^\s*import\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm,
@@ -222,26 +266,39 @@ describe('run-save contract constants and keys', () => {
       './stored-entries',
       './utf8',
     ]);
-    expect(source).toContain('utf8ByteLength(');
-    expect(source).not.toMatch(/\bfunction\s+isPlainObject\b/);
-    expect(source).not.toContain('new TextEncoder()');
-    expect(source).toMatch(
-      /^\s*import\s+\{\s*isCalendarDateKey\s*\}\s+from\s+['"]\.\/date-key['"];?\s*$/m,
-    );
-    for (const token of [
-      'DATE_KEY_PATTERN',
-      '146_097',
-      '146097',
-      'Date.UTC',
-      '\\d{4}',
-    ]) {
-      expect(code, `must not duplicate ${token}`).not.toContain(token);
-    }
-    expect(code).not.toMatch(/\bfunction\s+isCalendarDateKey\b/);
-    expect(code).not.toMatch(/\blet\s+isCalendarDateKey\b|\bconst\s+isCalendarDateKey\b/);
-    expect(code).not.toMatch(/year\s*<\s*100/);
-    expect(code).not.toMatch(/year\s*\+\s*400/);
-    expect(code).toContain('isCalendarDateKey(');
+    expect(code).toContain('utf8ByteLength(');
+    expect(code).not.toMatch(/\bfunction\s+isPlainObject\b/);
+    expect(code).not.toContain('new TextEncoder()');
+    expect(runSaveDateKeyGuardIssues(source)).toEqual([]);
+  });
+
+  it.each([
+    {
+      name: 'accepts a multi-symbol import from ./date-key',
+      candidate: [
+        "import { isCalendarDateKey, parseDateKey } from './date-key';",
+        "export const ok = isCalendarDateKey('2026-12-07') && parseDateKey('2026-12-07') !== null;",
+      ].join('\n'),
+      expected: [],
+    },
+    {
+      name: 'fails when isCalendarDateKey is not imported from ./date-key',
+      candidate: [
+        "import { parseDateKey } from './date-key';",
+        "export const ok = isCalendarDateKey('2026-12-07');",
+      ].join('\n'),
+      expected: ['must import isCalendarDateKey from ./date-key'],
+    },
+    {
+      name: 'fails when isCalendarDateKey is imported but never called',
+      candidate: [
+        "import { isCalendarDateKey } from './date-key';",
+        "export const ok = '2026-12-07';",
+      ].join('\n'),
+      expected: ['must call isCalendarDateKey()'],
+    },
+  ])('$name', ({ candidate, expected }) => {
+    expect(runSaveDateKeyGuardIssues(candidate)).toEqual(expected);
   });
 });
 

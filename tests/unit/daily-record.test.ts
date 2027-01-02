@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
+import { runtimeImportsFrom } from './import-helpers';
 import { DAILY_GAME_IDS, type DailyGameId } from '../../src/share/daily';
 import {
   REPORT_CARD_KNOWN_GAME_IDS,
@@ -658,12 +659,52 @@ describe('daily record clear', () => {
   });
 });
 
+/** Source with comments removed, so prose cannot satisfy a guard check. */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+}
+
+const DAILY_RECORD_DATE_KEY_DUPLICATE_TOKENS = [
+  'DATE_KEY_PATTERN',
+  'GREGORIAN_400_YEAR_DAYS',
+  'MS_PER_DAY',
+  'parseDayNumber',
+  '146_097',
+  '146097',
+  'Date.UTC',
+  '\\d{4}',
+] as const;
+
+/**
+ * Date-key reuse issues for a daily-record module source; an empty list means
+ * the source imports and calls the shared parser without keeping a second copy.
+ */
+function dailyRecordDateKeyGuardIssues(source: string): string[] {
+  const code = stripComments(source);
+  const issues: string[] = [];
+  if (!runtimeImportsFrom(source, './date-key').includes('parseDateKey')) {
+    issues.push('must import parseDateKey from ./date-key');
+  }
+  if (!/\bparseDateKey\s*\(/.test(code)) {
+    issues.push('must call parseDateKey()');
+  }
+  if (/\b(?:function|const|let|var)\s+parseDateKey\b/.test(code)) {
+    issues.push('must not define a local parseDateKey');
+  }
+  for (const token of DAILY_RECORD_DATE_KEY_DUPLICATE_TOKENS) {
+    if (code.includes(token)) {
+      issues.push(`must not duplicate ${token}`);
+    }
+  }
+  return issues;
+}
+
 describe('daily-record source guard', () => {
   const source = readFileSync(SOURCE_PATH, 'utf8');
   /** Source with comments removed, so prose cannot satisfy a check either. */
-  const code = source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+  const code = stripComments(source);
   const importMatches = [
     ...source.matchAll(/^\s*import\s+(type\s+)?[\s\S]*?from\s+'([^']+)';/gm),
   ];
@@ -714,23 +755,36 @@ describe('daily-record source guard', () => {
   });
 
   it('reuses the shared date-key parser instead of duplicating it', () => {
-    expect(source).toMatch(
-      /import\s*\{\s*parseDateKey\s*\}\s*from\s*'\.\/date-key';/,
-    );
-    for (const token of [
-      'DATE_KEY_PATTERN',
-      'GREGORIAN_400_YEAR_DAYS',
-      'MS_PER_DAY',
-      'parseDayNumber',
-      '146_097',
-      '146097',
-      'Date.UTC',
-      '\\d{4}',
-    ]) {
-      expect(code, `must not duplicate ${token}`).not.toContain(token);
-    }
-    expect(code).not.toMatch(/\bfunction\s+parseDateKey\b/);
-    expect(code).toContain('parseDateKey(');
+    expect(dailyRecordDateKeyGuardIssues(source)).toEqual([]);
+  });
+
+  it.each([
+    {
+      name: 'accepts a multi-symbol import from ./date-key',
+      candidate: [
+        "import { isCalendarDateKey, parseDateKey } from './date-key';",
+        "export const date = parseDateKey('2026-12-07');",
+      ].join('\n'),
+      expected: [],
+    },
+    {
+      name: 'fails when parseDateKey is not imported from ./date-key',
+      candidate: [
+        "import { isCalendarDateKey } from './date-key';",
+        "export const date = parseDateKey('2026-12-07');",
+      ].join('\n'),
+      expected: ['must import parseDateKey from ./date-key'],
+    },
+    {
+      name: 'fails when parseDateKey is imported but never called',
+      candidate: [
+        "import { parseDateKey } from './date-key';",
+        "export const date = '2026-12-07';",
+      ].join('\n'),
+      expected: ['must call parseDateKey()'],
+    },
+  ])('$name', ({ candidate, expected }) => {
+    expect(dailyRecordDateKeyGuardIssues(candidate)).toEqual(expected);
   });
 
   it('uses the shared daily and report-card game id guards instead of local copies', () => {
