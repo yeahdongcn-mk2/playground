@@ -39,6 +39,11 @@ const AFTER_TREE_SHA256 =
   '96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a';
 const BEFORE_PRODUCT_FILE_COUNT = 204;
 const AFTER_PRODUCT_FILE_COUNT = 208;
+const AFTER_PRODUCT_FILES = [
+  'src/games/snake/snake.css',
+  'src/games/snake/large-text-css-helpers.ts',
+  'src/games/breakout/breakout.css',
+] as const;
 const SHOT_COUNT = 12;
 const COMPARISON_COUNT = 6;
 const CAPTURE_IMAGE_DIGEST =
@@ -592,6 +597,14 @@ describe('evidence/plan-2399-snake-breakout inventory', () => {
     expect(readme).not.toContain('agent/plan-2399-t0');
     expect(script).toContain(BEFORE_COMMIT);
     expect(script).toContain(AFTER_PRODUCT_COMMIT);
+    expect(script).toContain(BEFORE_TREE_SHA256);
+    expect(script).toContain(AFTER_TREE_SHA256);
+    expect(script).toContain(
+      `const BEFORE_PRODUCT_FILE_COUNT = ${BEFORE_PRODUCT_FILE_COUNT};`,
+    );
+    expect(script).toContain(
+      `const AFTER_PRODUCT_FILE_COUNT = ${AFTER_PRODUCT_FILE_COUNT};`,
+    );
     expect(extractEvidenceReproPins(readme)).toEqual([
       { commit: BEFORE_COMMIT, short: 'd11de418' },
       { commit: AFTER_PRODUCT_COMMIT, short: '7d94bd1b' },
@@ -712,6 +725,9 @@ describe('evidence/plan-2399-snake-breakout screenshots', () => {
       expect(game.canvas, shot.file).not.toBeNull();
       const key = `${shot.scene}@${shot.viewportId}`;
       expect(game.canvas, shot.file).toMatchObject(EXPECTED_CANVAS[key] ?? {});
+      expect(game.canvas?.rect, shot.file).not.toBeNull();
+      expect(game.canvas?.rect?.width ?? 0, shot.file).toBeGreaterThan(0);
+      expect(game.canvas?.rect?.height ?? 0, shot.file).toBeGreaterThan(0);
       expect(game.game, shot.file).toBe(true);
       expect(
         game.snake || game.breakout,
@@ -901,10 +917,30 @@ describe('evidence/plan-2399-snake-breakout comparisons', () => {
       expect(item.canvas.after, `${item.scene}@${item.viewportId}`).toMatchObject(
         EXPECTED_CANVAS[`${item.scene}@${item.viewportId}`] ?? {},
       );
+      expect(
+        item.canvas.before?.rect,
+        `${item.scene}@${item.viewportId}`,
+      ).not.toBeNull();
+      expect(
+        item.canvas.after?.rect,
+        `${item.scene}@${item.viewportId}`,
+      ).not.toBeNull();
+      expect(
+        item.canvas.before?.rect?.width,
+        `${item.scene}@${item.viewportId}`,
+      ).toBe(item.canvas.after?.rect?.width);
+      expect(
+        item.canvas.before?.rect?.height,
+        `${item.scene}@${item.viewportId}`,
+      ).toBe(item.canvas.after?.rect?.height);
       expect(shotNamed(item.beforeFile).phase, item.beforeFile).toBe('before');
       expect(shotNamed(item.afterFile).phase, item.afterFile).toBe('after');
     }
-    expect(report.assertions).toHaveLength(3);
+    expect(report.assertions.map((item) => item.name)).toEqual([
+      'all 12 screenshots pass their per-shot DOM, layout and state assertions',
+      'every Before / After pair has different screenshot bytes',
+      'canvas backing size is unchanged by the text scale in every pair',
+    ]);
     expect(report.assertions.every((item) => item.pass)).toBe(true);
   });
 });
@@ -1050,5 +1086,21 @@ describe('evidence/plan-2399-snake-breakout provenance', () => {
       });
     },
     60_000,
+  );
+
+  it.skipIf(!afterObjectAvailable)(
+    'keeps the working-tree Snake and Breakout product files identical to the pinned After commit',
+    () => {
+      for (const path of AFTER_PRODUCT_FILES) {
+        const archived = gitAt(ROOT, [
+          'show',
+          `${AFTER_PRODUCT_COMMIT}:${path}`,
+        ]);
+        expect(archived.status, path).toBe(0);
+        expect(readFileSync(join(ROOT, path), 'utf8'), path).toBe(
+          archived.stdout,
+        );
+      }
+    },
   );
 });
