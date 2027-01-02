@@ -840,3 +840,206 @@
 html[data-motion="reduce"] .minesweeper-cell {
   transition: none;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): at `large` / `xlarge` root font sizes the
+ * game keeps every panel, hint and overlay inside the 320px shell. Panels wrap
+ * their rem-based copy, the difficulty presets and custom fields reflow instead
+ * of keeping three fixed columns, any visible overlay becomes a scrollable
+ * viewport-level layer so the resume prompt no longer paints over the hint
+ * below the stage, and every key action keeps a 44px hit target. The normal
+ * 16px rules above stay untouched.
+ */
+html[data-text-scale="large"] .minesweeper-game,
+html[data-text-scale="xlarge"] .minesweeper-game {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .minesweeper-layout,
+html[data-text-scale="xlarge"] .minesweeper-layout,
+html[data-text-scale="large"] .minesweeper-main,
+html[data-text-scale="xlarge"] .minesweeper-main,
+html[data-text-scale="large"] .minesweeper-panel,
+html[data-text-scale="xlarge"] .minesweeper-panel,
+html[data-text-scale="large"] .minesweeper-stage,
+html[data-text-scale="xlarge"] .minesweeper-stage {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .minesweeper-hud,
+html[data-text-scale="xlarge"] .minesweeper-hud {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .minesweeper-stat,
+html[data-text-scale="xlarge"] .minesweeper-stat {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-stat dt,
+html[data-text-scale="xlarge"] .minesweeper-stat dt,
+html[data-text-scale="large"] .minesweeper-stat dd,
+html[data-text-scale="xlarge"] .minesweeper-stat dd {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-summary,
+html[data-text-scale="xlarge"] .minesweeper-summary {
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-summary strong,
+html[data-text-scale="xlarge"] .minesweeper-summary strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-hint,
+html[data-text-scale="xlarge"] .minesweeper-hint,
+html[data-text-scale="large"] .minesweeper-touch-hint,
+html[data-text-scale="xlarge"] .minesweeper-touch-hint,
+html[data-text-scale="large"] .minesweeper-board-size-warning,
+html[data-text-scale="xlarge"] .minesweeper-board-size-warning,
+html[data-text-scale="large"] .minesweeper-error,
+html[data-text-scale="xlarge"] .minesweeper-error,
+html[data-text-scale="large"] .minesweeper-scores-empty,
+html[data-text-scale="xlarge"] .minesweeper-scores-empty {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-presets,
+html[data-text-scale="xlarge"] .minesweeper-presets {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+}
+
+html[data-text-scale="large"] .minesweeper-preset,
+html[data-text-scale="xlarge"] .minesweeper-preset,
+html[data-text-scale="large"] .minesweeper-custom-submit,
+html[data-text-scale="xlarge"] .minesweeper-custom-submit {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-custom-fields,
+html[data-text-scale="xlarge"] .minesweeper-custom-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+}
+
+html[data-text-scale="large"] .minesweeper-field,
+html[data-text-scale="xlarge"] .minesweeper-field {
+  min-width: 0;
+}
+
+html[data-text-scale="large"] .minesweeper-field label,
+html[data-text-scale="xlarge"] .minesweeper-field label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-field input,
+html[data-text-scale="xlarge"] .minesweeper-field input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+html[data-text-scale="large"] .minesweeper-scores,
+html[data-text-scale="xlarge"] .minesweeper-scores,
+html[data-text-scale="large"] .minesweeper-score,
+html[data-text-scale="xlarge"] .minesweeper-score {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-score,
+html[data-text-scale="xlarge"] .minesweeper-score {
+  flex-wrap: wrap;
+}
+
+html[data-text-scale="large"] .minesweeper-score dd,
+html[data-text-scale="xlarge"] .minesweeper-score dd {
+  max-width: 100%;
+}
+
+/*
+ * Any visible overlay (resume or terminal) becomes a viewport-level layer that
+ * scrolls internally, so the opening choices stay fully inside the 320x640
+ * viewport and never paint over the hint and panel below the stage. Terminal
+ * overlays keep their existing more specific compact rules above.
+ */
+html[data-text-scale="large"] .minesweeper-overlay:not([hidden]),
+html[data-text-scale="xlarge"] .minesweeper-overlay:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 0;
+}
+
+html[data-text-scale="large"] .minesweeper-overlay-card,
+html[data-text-scale="xlarge"] .minesweeper-overlay-card {
+  min-width: 0;
+  max-width: min(100%, 320px);
+  margin-block: auto;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-resume-card,
+html[data-text-scale="xlarge"] .minesweeper-resume-card {
+  max-width: min(100%, 300px);
+}
+
+html[data-text-scale="large"] .minesweeper-overlay-card h2,
+html[data-text-scale="xlarge"] .minesweeper-overlay-card h2,
+html[data-text-scale="large"] .minesweeper-overlay-body,
+html[data-text-scale="xlarge"] .minesweeper-overlay-body {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-overlay-actions,
+html[data-text-scale="xlarge"] .minesweeper-overlay-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .minesweeper-game .button,
+html[data-text-scale="xlarge"] .minesweeper-game .button,
+html[data-text-scale="large"] .minesweeper-overlay-actions .button,
+html[data-text-scale="xlarge"] .minesweeper-overlay-actions .button,
+html[data-text-scale="large"] .minesweeper-resume-actions .button,
+html[data-text-scale="xlarge"] .minesweeper-resume-actions .button,
+html[data-text-scale="large"] .minesweeper-touch-actions .button,
+html[data-text-scale="xlarge"] .minesweeper-touch-actions .button {
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .minesweeper-game .minesweeper-stage:has(> .minesweeper-overlay:not([hidden])),
+html[data-text-scale="xlarge"] .minesweeper-game .minesweeper-stage:has(> .minesweeper-overlay:not([hidden])) {
+  z-index: 30;
+}
