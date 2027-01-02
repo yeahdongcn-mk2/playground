@@ -15,10 +15,11 @@
  *   scrolling the page.
  *
  * Every helper takes the injected `Document` explicitly, so tests can drive a
- * separate document. Element identity checks use the host global
- * `HTMLElement`, matching the pre-extraction `save-import` behavior; a document
- * from another realm (for example an iframe's) is not treated as a host
- * `HTMLElement` here.
+ * separate document. `cycleFocus` compares the active element against the
+ * injected document's own `HTMLElement` constructor (`doc.defaultView`),
+ * falling back to the host global when the document has no window, so a
+ * document from another realm (for example an iframe's) still moves focus
+ * relative to the current control.
  */
 
 /**
@@ -94,8 +95,9 @@ export function cycleFocus(
     return;
   }
   const active = doc.activeElement;
+  const HtmlElement = doc.defaultView?.HTMLElement ?? HTMLElement;
   const current =
-    active instanceof HTMLElement ? controls.indexOf(active) : -1;
+    active instanceof HtmlElement ? controls.indexOf(active) : -1;
   const next =
     current === -1
       ? event.shiftKey
