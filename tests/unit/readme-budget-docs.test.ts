@@ -177,4 +177,68 @@ describe('README check:budget documentation', () => {
     expect(Number(zhenSha?.[2])).toBeLessThanOrEqual(PER_GAME_LIMIT / KB);
     expect(Number(zhenSha?.[3])).toBe(PER_GAME_LIMIT / KB);
   });
+
+  it('has exactly one budget:docs:write row that documents the commit=never post-merge contract', () => {
+    const row = commandRow('npm run budget:docs:write');
+
+    expect(PACKAGE.scripts?.['budget:docs:write']).toBe('node scripts/sync-budget-docs.mjs');
+    for (const marker of [
+      'dist/',
+      'README',
+      '「验证」段',
+      'docs/framework.md',
+      '第 14 节',
+      'docs/score-baseline.json',
+      'entryGzipBytes',
+      'totalJsGzipBytes',
+      'commit=never',
+      '生成产物',
+      'PR',
+      '只生成不提交',
+      'Generate budget docs',
+      'CI 工作区准备步骤',
+      'doc-counts-sync',
+      '写回 main',
+    ]) {
+      expect(row, `npm run budget:docs:write 的命令表行缺少：${marker}`).toContain(marker);
+    }
+  });
+
+  it('documents the working-tree budget generation and post-merge writeback', () => {
+    const verification = section(README, '## 验证');
+
+    for (const marker of [
+      'Generate budget docs',
+      'npm run budget:docs:write',
+      'commit=never',
+      'PR 只生成不提交',
+      'doc-counts-sync',
+      '写回 main',
+      'docs/score-baseline.json',
+    ]) {
+      expect(verification, `README 的「验证」段落缺少：${marker}`).toContain(marker);
+    }
+
+    const ciStart = README.indexOf('### CI 检查顺序');
+    const ciEnd = README.indexOf('\n### ', ciStart);
+    const ciSection = README.slice(ciStart, ciEnd === -1 ? undefined : ciEnd);
+    for (const marker of [
+      'Generate budget docs',
+      'npm run budget:docs:write',
+      'commit=never',
+      'PR 只生成不提交',
+      'doc-counts-sync',
+      '写回 main',
+    ]) {
+      expect(ciSection, `README 的 CI 说明缺少：${marker}`).toContain(marker);
+    }
+  });
+
+  it('no longer marks budget documents or baseline bytes as with-change artifacts', () => {
+    expect(README).not.toContain('要求跑通 `check:budget-docs` 时对应 `budget-docs` 产物');
+    expect(README).not.toContain(
+      '要求跑通 `check:score-baseline` 时对应 `score-baseline-bytes` 产物',
+    );
+    expect(README).toContain('`check:budget-docs` 与 `check:score-baseline` 仍是防漂移校验命令');
+  });
 });

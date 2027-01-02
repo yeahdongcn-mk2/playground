@@ -285,4 +285,79 @@ describe('framework check:budget documentation', () => {
     );
     expect(verification, 'README 不应再保留待 #1207 移除的旧口径').not.toContain('#1207');
   });
+
+  it('documents budget:docs:write as a commit=never generator in section 12', () => {
+    const line = uniqueLine(
+      testSection(),
+      'npm run budget:docs:write',
+      'docs/framework.md 第 12 节',
+    );
+
+    for (const marker of [
+      'dist/',
+      'README',
+      '「验证」段',
+      '第 14 节',
+      'docs/score-baseline.json',
+      'entryGzipBytes',
+      'totalJsGzipBytes',
+      'commit=never',
+      '生成产物',
+      'PR',
+      '只生成不提交',
+      'Generate budget docs',
+      'CI 工作区准备步骤',
+      'doc-counts-sync',
+      '写回 main',
+    ]) {
+      expect(line, `第 12 节的 budget:docs:write 命令行缺少：${marker}`).toContain(marker);
+    }
+  });
+
+  it('records budget:docs:write and the post-merge writeback in the section 13 CI order', () => {
+    const sequence = ciSequence();
+    const budget = sequenceIndex(sequence, 'check:budget');
+    const budgetDocsWrite = sequenceIndex(sequence, 'budget:docs:write');
+    const budgetDocs = sequenceIndex(sequence, 'check:budget-docs');
+
+    expect(
+      budgetDocsWrite,
+      '第 13 节 CI 顺序应把 budget:docs:write 放在 check:budget 之后',
+    ).toBeGreaterThan(budget);
+    expect(
+      budgetDocs,
+      '第 13 节 CI 顺序应把 check:budget-docs 放在 budget:docs:write 之后',
+    ).toBeGreaterThan(budgetDocsWrite);
+
+    const environment = environmentSection();
+    for (const marker of [
+      'npm run budget:docs:write',
+      'commit=never',
+      'PR 只生成不提交',
+      'Generate budget docs',
+      'doc-counts-sync',
+      '写回 main',
+      'entryGzipBytes',
+      'totalJsGzipBytes',
+    ]) {
+      expect(environment, `第 13 节缺少预算契约：${marker}`).toContain(marker);
+    }
+  });
+
+  it('documents the budget/baseline commit=never contract in section 14', () => {
+    const performance = performanceSection();
+
+    for (const marker of [
+      'commit=never',
+      'npm run budget:docs:write',
+      'PR 只生成不提交',
+      'Generate budget docs',
+      'doc-counts-sync',
+      '写回 main',
+      'check:budget-docs',
+      'check:score-baseline',
+    ]) {
+      expect(performance, `第 14 节缺少预算契约：${marker}`).toContain(marker);
+    }
+  });
 });
