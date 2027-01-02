@@ -957,6 +957,272 @@
 }
 
 /*
+ * Large / xlarge text-scale adaptation (Issue #2399).
+ *
+ * Every rule below is gated on `html[data-text-scale="large" | "xlarge"]`,
+ * so the normal 16px layout, canvas size and copy stay unchanged. At the
+ * larger root sizes the HUD, status / ghost rows, gesture and control lists,
+ * tutorial hint, settlement overlay and action group wrap inside the shell
+ * instead of forcing horizontal scroll or cropping. On a narrow or short
+ * viewport the result / resume overlays leave the stage as a fixed viewport
+ * scroller, the gesture hints drop below the stage so the playfield stays in
+ * the first screen, and the settlement card compacts (row-oriented stats,
+ * smaller seal, two-up ghost actions) so every action stays inside the
+ * 320x640 and 1440x1000 viewports with a 44px hit target.
+ */
+html[data-text-scale="large"] .zhen-sha-game,
+html[data-text-scale="xlarge"] .zhen-sha-game,
+html[data-text-scale="large"] .zhen-sha-layout,
+html[data-text-scale="xlarge"] .zhen-sha-layout,
+html[data-text-scale="large"] .zhen-sha-main,
+html[data-text-scale="xlarge"] .zhen-sha-main,
+html[data-text-scale="large"] .zhen-sha-panel,
+html[data-text-scale="xlarge"] .zhen-sha-panel,
+html[data-text-scale="large"] .zhen-sha-stage,
+html[data-text-scale="xlarge"] .zhen-sha-stage {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 901px) {
+  html[data-text-scale="large"] .zhen-sha-layout,
+  html[data-text-scale="xlarge"] .zhen-sha-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  }
+}
+
+html[data-text-scale="large"] .zhen-sha-hud,
+html[data-text-scale="xlarge"] .zhen-sha-hud {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .zhen-sha-stat,
+html[data-text-scale="xlarge"] .zhen-sha-stat {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .zhen-sha-stat dt,
+html[data-text-scale="xlarge"] .zhen-sha-stat dt,
+html[data-text-scale="large"] .zhen-sha-stat dd,
+html[data-text-scale="xlarge"] .zhen-sha-stat dd,
+html[data-text-scale="large"] .zhen-sha-momentum,
+html[data-text-scale="xlarge"] .zhen-sha-momentum {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-momentum,
+html[data-text-scale="xlarge"] .zhen-sha-momentum {
+  flex-wrap: wrap;
+}
+
+html[data-text-scale="large"] .zhen-sha-hints,
+html[data-text-scale="xlarge"] .zhen-sha-hints,
+html[data-text-scale="large"] .zhen-sha-gesture-note,
+html[data-text-scale="xlarge"] .zhen-sha-gesture-note {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .zhen-sha-hints li,
+html[data-text-scale="xlarge"] .zhen-sha-hints li,
+html[data-text-scale="large"] .zhen-sha-hints span,
+html[data-text-scale="xlarge"] .zhen-sha-hints span,
+html[data-text-scale="large"] .zhen-sha-gesture-note,
+html[data-text-scale="xlarge"] .zhen-sha-gesture-note {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-row,
+html[data-text-scale="xlarge"] .zhen-sha-row,
+html[data-text-scale="large"] .zhen-sha-row strong,
+html[data-text-scale="xlarge"] .zhen-sha-row strong,
+html[data-text-scale="large"] .zhen-sha-note,
+html[data-text-scale="xlarge"] .zhen-sha-note,
+html[data-text-scale="large"] .zhen-sha-ghost-compare,
+html[data-text-scale="xlarge"] .zhen-sha-ghost-compare {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-row,
+html[data-text-scale="xlarge"] .zhen-sha-row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+html[data-text-scale="large"] .zhen-sha-tutorial,
+html[data-text-scale="xlarge"] .zhen-sha-tutorial {
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: 8px;
+}
+
+html[data-text-scale="large"] .zhen-sha-tutorial-copy,
+html[data-text-scale="xlarge"] .zhen-sha-tutorial-copy {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay,
+html[data-text-scale="xlarge"] .zhen-sha-overlay {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay-card,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-card {
+  width: 100%;
+  min-width: 0;
+  max-width: min(100%, 20rem);
+  gap: 5px;
+  margin-block: auto;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay-card h2,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-card h2,
+html[data-text-scale="large"] .zhen-sha-overlay-body,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-body {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay-card h2,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-card h2 {
+  line-height: 1.2;
+}
+
+html[data-text-scale="large"] .zhen-sha-settlement,
+html[data-text-scale="xlarge"] .zhen-sha-settlement {
+  gap: 5px;
+  padding: 10px;
+}
+
+html[data-text-scale="large"] .zhen-sha-settlement-canvas,
+html[data-text-scale="xlarge"] .zhen-sha-settlement-canvas {
+  max-width: 120px;
+  height: auto;
+}
+
+html[data-text-scale="large"] .zhen-sha-settlement-stats,
+html[data-text-scale="xlarge"] .zhen-sha-settlement-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .zhen-sha-settlement-stats div,
+html[data-text-scale="xlarge"] .zhen-sha-settlement-stats div {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 6px;
+}
+
+html[data-text-scale="large"] .zhen-sha-settlement-stats dt,
+html[data-text-scale="xlarge"] .zhen-sha-settlement-stats dt,
+html[data-text-scale="large"] .zhen-sha-settlement-stats dd,
+html[data-text-scale="xlarge"] .zhen-sha-settlement-stats dd {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay-actions,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-actions {
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay-actions .button,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-actions .button,
+html[data-text-scale="large"] .zhen-sha-resume-actions .button,
+html[data-text-scale="xlarge"] .zhen-sha-resume-actions .button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .zhen-sha-overlay-actions .ghost-link-action .button,
+html[data-text-scale="xlarge"] .zhen-sha-overlay-actions .ghost-link-action .button {
+  flex: 1 1 0;
+  min-width: 44px;
+}
+
+@media (max-width: 560px) {
+  /* Keep the playfield first: the enlarged hint list moves below the stage
+     instead of pushing it almost entirely past the 320x640 first screen. */
+  html[data-text-scale="large"] .zhen-sha-hints,
+  html[data-text-scale="xlarge"] .zhen-sha-hints {
+    order: 0;
+    margin: 12px auto 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  html[data-text-scale="large"] .zhen-sha-hints li,
+  html[data-text-scale="xlarge"] .zhen-sha-hints li {
+    padding: 7px 8px;
+    font-size: 0.76rem;
+  }
+
+  /* The seal is decorative; at 24px root it shrinks so the enlarged stats,
+     challenge row, ghost actions and achievement feedback all stay inside the
+     320x640 result viewport without scrolling. */
+  html[data-text-scale="large"] .zhen-sha-settlement-canvas,
+  html[data-text-scale="xlarge"] .zhen-sha-settlement-canvas {
+    max-width: 96px;
+  }
+}
+
+@media (max-width: 860px), (max-height: 720px) {
+  html[data-text-scale="large"] .zhen-sha-overlay,
+  html[data-text-scale="xlarge"] .zhen-sha-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 10px;
+  }
+
+  /*
+   * A fixed overlay inside the stage's stacking context must outrank the
+   * sticky site header (z-index 20) while it is open: both the terminal
+   * states and the resume prompt (whose status is still playing) raise the
+   * stage only while an overlay is actually visible.
+   */
+  html[data-text-scale="large"] .zhen-sha-game[data-status="won"] .zhen-sha-stage,
+  html[data-text-scale="xlarge"] .zhen-sha-game[data-status="won"] .zhen-sha-stage,
+  html[data-text-scale="large"] .zhen-sha-game[data-status="lost"] .zhen-sha-stage,
+  html[data-text-scale="xlarge"] .zhen-sha-game[data-status="lost"] .zhen-sha-stage,
+  html[data-text-scale="large"] .zhen-sha-stage:has(> .zhen-sha-overlay:not([hidden])),
+  html[data-text-scale="xlarge"] .zhen-sha-stage:has(> .zhen-sha-overlay:not([hidden])) {
+    z-index: 30;
+  }
+}
+
+/*
  * Reduced motion (issue #249 t2): stop the mist drift, the jitter and the
  * scanline crawl, and make the scanline ink transparent. The static paper
  * wash, ink contrast, gold highlights and the pressed/judgement styling stay

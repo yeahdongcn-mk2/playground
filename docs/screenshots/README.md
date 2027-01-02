@@ -1641,6 +1641,16 @@ npm run screenshots:container -- screenshots
 - **固定归档展开与复采**：`mkdir -p .plan/plan-2397-before .plan/plan-2397-after`、`git archive d11de418 | tar -x -C .plan/plan-2397-before`、`git archive 448c2574 | tar -x -C .plan/plan-2397-after`，然后 `npm run deps:worktree` 与 `npm run screenshots:container -- evidence/plan-2397/capture.mjs`；证据来自两棵固定归档树（Before `d11de418`、After `448c2574`），不是当前工作树。
 - **结构守卫**：`tests/unit/evidence-plan-2397.test.ts` 只读校验 6 张 PNG 的清单 / 尺寸 / 字节 / sha256、证据 README 的相对链接与表格、两份固定产品树 provenance、报告中的布局 / 无障碍 / 键盘交互 / 重叠断言、固定 commit 与本节索引；本索引与证据 README / 报告的一致性另由 `tests/unit/settings-evidence-docs.test.ts` 只读校验。
 
+## 镇煞 large/xlarge 大字号 Before/After 来源索引（Issue #2399 / 子任务 t1）
+
+本节只索引 [`evidence/plan-2399-zhen-sha/`](../../evidence/plan-2399-zhen-sha/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。
+
+- **Before 基线**：`5dba1f3748054ff08e2c2bebb0c65608e2bd55c5`（`5dba1f37`，最新 `main` 基线，含 #2442 俄罗斯方块与 2048 的大字号适配）；产品树 digest `1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb`（206 个文件）。该基线已有共享 `textScale` 设置契约与其它游戏的 `html[data-text-scale]` 规则，但镇煞尚无 large / xlarge 适配规则；采集时在页面内把根字号设为 `24px` 且不写入 `textScale` 设置，复现大字号下镇煞布局的横向溢出与结算层裁切。
+- **After 产品提交**：`9b95cc3251436b8381a1244dd7572769d9fecd3f`（`9b95cc32`，本任务 rebase 到最新 `main` 后的最终产品树提交，先于后续证据、守卫与预算文档提交），产品树 digest `9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780`（207 个文件）。它基于 `main` 的 `5dba1f37`（#2442 俄罗斯方块与 2048 large/xlarge 大字号排版、样式契约测试与证据），树内包含 rebase 后 `37cfef59` / `accc0dd1` 的 `src/games/zhen-sha/zhen-sha.css` 大字号适配规则、`src/games/zhen-sha/large-text-css.test.ts` 与 `large-text-css-helpers.ts`；`9b95cc32` 为 helper 补齐 `:has(...)` / `:not(...)` 评估与可证伪断言，不改变产品行为；`docs/zhen-sha-production-size.json` 在后续文档提交中同步（该文件不属于产品树）。该提交不改变 canvas 逻辑尺寸、规则、计分、难度参数、存储键、键盘 / 手柄契约或文案。采集时在页面初始化前写入 `localStorage['playground:v1:settings.textScale'] = 'xlarge'`，由共享设置契约在 `<html>` 上写入 `data-text-scale="xlarge"` 并保持根字号 `24px`。
+- **证据**：镇煞 playing / tutorial / ghost / settlement / resume × Before / After × 320×640 / 1440×1000 共 20 张真实 Chromium 截图；固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 内由两棵固定归档树真实构建并截图，**不是 mockup**，不是当前工作树混采。断言覆盖根字号 24px、`data-text-scale` / 存储键、无 pageerror / console.error / 网络请求、announcer 视觉隐藏、canvas 后备尺寸 360×560（结算印章 1080×1440）不变、Before 的横向溢出与结算层裁切、After 无横向滚动 / 无裁切重叠 / 动作按钮与控件 ≥44px 命中区 / 覆盖层内部滚动与换行；全部 10 组配对字节不同。数据见 [`capture-report.json`](../../evidence/plan-2399-zhen-sha/capture-report.json)。
+- **固定归档展开与复采**：`mkdir -p .plan/plan-2399-zhen-sha-before .plan/plan-2399-zhen-sha-after`、`git archive 5dba1f3748054ff08e2c2bebb0c65608e2bd55c5 | tar -x -C .plan/plan-2399-zhen-sha-before`、`git archive 9b95cc3251436b8381a1244dd7572769d9fecd3f | tar -x -C .plan/plan-2399-zhen-sha-after`，然后 `npm run deps:worktree` 与 `npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs`；证据来自两棵固定归档树（Before `5dba1f37`、After `9b95cc32`），不是当前工作树。
+- **结构守卫**：`tests/unit/evidence-plan-2399-zhen-sha.test.ts` 只读校验 20 张 PNG 的清单 / 尺寸 / 字节 / sha256、证据 README 的相对链接与表格、两份固定产品树 provenance、报告中的布局 / 换行 / 滚动 / 44px 命中区 / Before 裁切断言、固定 commit 与本节索引。
+
 ## 清空本机数据 Before/After 来源索引（Issue #2137 / 子任务 t2）
 
 本节只索引 [`evidence/plan-2137/`](../../evidence/plan-2137/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。
