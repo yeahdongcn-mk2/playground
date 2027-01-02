@@ -62,9 +62,10 @@ describe('large / xlarge game text scale e2e matrix', () => {
       );
     }
 
-    expect(SHARED, 'the shared matrix never skips or focuses cases').not.toMatch(
-      /\b(?:test|it|describe)\.(?:skip|only)\b/u,
-    );
+    expect(
+      SHARED,
+      'the shared matrix never skips, focuses or marks cases fixme',
+    ).not.toMatch(/\b(?:test|it|describe)(?:\.describe)?\.(?:skip|only|fixme)\b/u);
 
     expect(
       matches(project('chromium').testIgnore, 'game-text-scale.spec.ts'),
