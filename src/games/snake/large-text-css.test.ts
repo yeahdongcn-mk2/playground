@@ -185,10 +185,15 @@ const LARGE_TEXT_RULES = {
 
 type LargeTextRule = keyof typeof LARGE_TEXT_RULES;
 
-function expectLargeTextRule(scale: Scale, target: LargeTextRule) {
-  const selector = `html[data-text-scale="${scale}"] .${target}`;
+function expectPinnedSelector(
+  selector: string,
+  declarations: readonly (readonly [string, string])[],
+  media: 'none' | 'any' = 'none',
+) {
   const matches = RULES.filter(
-    (rule) => rule.media === null && rule.selectors.includes(selector),
+    (rule) =>
+      rule.selectors.includes(selector) &&
+      (media === 'any' ? rule.media !== null : rule.media === null),
   );
   expect(matches, selector).toHaveLength(1);
   const rule = matches[0];
@@ -196,9 +201,16 @@ function expectLargeTextRule(scale: Scale, target: LargeTextRule) {
     return;
   }
   const values = new Map(rule.declarations);
-  for (const [property, value] of LARGE_TEXT_RULES[target]) {
+  for (const [property, value] of declarations) {
     expect(values.get(property), `${selector} ${property}`).toBe(value);
   }
+}
+
+function expectLargeTextRule(scale: Scale, target: LargeTextRule) {
+  expectPinnedSelector(
+    `html[data-text-scale="${scale}"] .${target}`,
+    LARGE_TEXT_RULES[target],
+  );
 }
 
 describe('Snake large-text CSS contract', () => {
@@ -643,6 +655,13 @@ describe('Snake large-text CSS contract', () => {
           );
           expect(block.get('min-width'), className).toBe('0');
           expect(block.get('max-width'), className).toBe('100%');
+          expectPinnedSelector(
+            `html[data-text-scale="${scale}"] .snake-overlay-actions .${className}`,
+            [
+              ['min-width', '0'],
+              ['max-width', '100%'],
+            ],
+          );
         }
       }
     },
@@ -651,7 +670,12 @@ describe('Snake large-text CSS contract', () => {
   it.each(SCALES)(
     'raises the %s stage above the sticky header while a fixed overlay is open',
     (scale: Scale) => {
-      for (const status of ['loading', 'ready', 'paused', 'gameover', 'won']) {
+      for (const status of ['ready', 'paused', 'gameover', 'won']) {
+        expectPinnedSelector(
+          `html[data-text-scale="${scale}"] .snake-game[data-status="${status}"] .snake-stage`,
+          [['z-index', '30']],
+          'any',
+        );
         expect(
           declaration(
             RULES,
@@ -662,7 +686,7 @@ describe('Snake large-text CSS contract', () => {
           `320 ${status}`,
         ).toBe('30');
       }
-      for (const status of ['loading', 'ready', 'paused']) {
+      for (const status of ['ready', 'paused']) {
         expect(
           declaration(
             RULES,

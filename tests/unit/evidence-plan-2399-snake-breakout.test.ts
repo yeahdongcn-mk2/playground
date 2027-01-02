@@ -65,6 +65,13 @@ const EXPECTED_CANVAS: Record<
   'breakout-gameover@320x640': { width: 292, height: 440 },
   'breakout-ready@1440x1000': { width: 428, height: 643 },
 };
+function expectedCanvas(key: string) {
+  expect(
+    Object.prototype.hasOwnProperty.call(EXPECTED_CANVAS, key),
+    `missing EXPECTED_CANVAS entry for ${key}`,
+  ).toBe(true);
+  return EXPECTED_CANVAS[key] ?? {};
+}
 
 interface BoxRect {
   readonly left: number;
@@ -724,7 +731,7 @@ describe('evidence/plan-2399-snake-breakout screenshots', () => {
       const game = shot.state.commonGame;
       expect(game.canvas, shot.file).not.toBeNull();
       const key = `${shot.scene}@${shot.viewportId}`;
-      expect(game.canvas, shot.file).toMatchObject(EXPECTED_CANVAS[key] ?? {});
+      expect(game.canvas, shot.file).toMatchObject(expectedCanvas(key));
       expect(game.canvas?.rect, shot.file).not.toBeNull();
       expect(game.canvas?.rect?.width ?? 0, shot.file).toBeGreaterThan(0);
       expect(game.canvas?.rect?.height ?? 0, shot.file).toBeGreaterThan(0);
@@ -911,12 +918,9 @@ describe('evidence/plan-2399-snake-breakout comparisons', () => {
       expect(item.canvas.sizeUnchanged, `${item.scene}@${item.viewportId}`).toBe(
         true,
       );
-      expect(item.canvas.before, `${item.scene}@${item.viewportId}`).toMatchObject(
-        EXPECTED_CANVAS[`${item.scene}@${item.viewportId}`] ?? {},
-      );
-      expect(item.canvas.after, `${item.scene}@${item.viewportId}`).toMatchObject(
-        EXPECTED_CANVAS[`${item.scene}@${item.viewportId}`] ?? {},
-      );
+      const key = `${item.scene}@${item.viewportId}`;
+      expect(item.canvas.before, key).toMatchObject(expectedCanvas(key));
+      expect(item.canvas.after, key).toMatchObject(expectedCanvas(key));
       expect(
         item.canvas.before?.rect,
         `${item.scene}@${item.viewportId}`,

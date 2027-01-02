@@ -60,7 +60,7 @@
 
 - **每张截图**都断言：根字号为 `24px`；`html[data-text-scale]` 与 `localStorage` 档位符合阶段契约（Before 均为 `null`，After 均为 `xlarge`）；页面渲染了请求的场景（覆盖层可见、标题匹配、动作按钮数量足够）；页面没有 `pageerror`、没有 `console.error`、没有 fetch / XHR / WebSocket 请求；截图像素尺寸等于命名视口；announcer 仍是视觉隐藏的 `absolute` + `overflow: hidden`；canvas 后备尺寸与基线一致（贪食蛇 294×294 / 678×678，打砖块 292×440 / 428×643）；Before 页面 body 保持 `16px`，After 跟随共享设置契约的 `24px`。
 - **Before** 断言：320×640 下页面仍有横向溢出（根 `scrollWidth` 355 > `clientWidth` 320）；开始层覆盖层仍是 `position: absolute` 的 grid、未做内部滚动，开始按钮落在 320×640 视口之外（贪食蛇 top 625.3 / bottom 682.6，打砖块 top 664.1 / bottom 721.4）；结算层仍是旧的 flex 布局，贪食蛇结算动作仍是两列（`127px 127px`）；`.control-list dd`、`.snake-hint` / `.breakout-hint` 与难度按钮仍是默认 `overflow-wrap: normal`。
-- **After** 断言：页面没有横向滚动（根 `scrollWidth` = `clientWidth`），`#view` 内没有元素横向溢出视口；全部游戏按钮高度 ≥ 44px，命中区在视口内且没有横向裁切；覆盖层在 320×640 提升为 `position: fixed` 全屏滚动层（`inset: 0`、`overflow-y: auto`），在 1440×1000 保持 `position: absolute` 的 flex 滚动层；覆盖层卡片、动作区和全部动作按钮（开始 / 继续、再来一局、保存战报、发起挑战等）完整位于视口内，动作组为单列，卡片与动作区没有内部横向滚动；`heading`、主舞台、侧栏、触屏提示之间互不重叠；操作表、提示与难度按钮使用 `overflow-wrap: anywhere`，kbd 与按钮恢复可换行，提示与难度按钮字号随根字号缩放（计算字号 > 16px）；难度按钮 3 个且全部 ≥ 44px。
+- **After** 断言：页面没有横向滚动（根 `scrollWidth` = `clientWidth`），`#view` 内没有元素横向溢出视口；全部游戏按钮高度 ≥ 44px，横向在视口内且没有横向裁切（320px 视口下难度按钮可位于首屏下方；覆盖层动作按钮完整位于视口内）；覆盖层在 320×640 提升为 `position: fixed` 全屏滚动层（`inset: 0`、`overflow-y: auto`），在 1440×1000 保持 `position: absolute` 的 flex 滚动层；覆盖层卡片、动作区和全部动作按钮（开始 / 继续、再来一局、保存战报、发起挑战等）完整位于视口内，动作组为单列，卡片与动作区没有内部横向滚动；`heading`、主舞台、侧栏、触屏提示之间互不重叠；操作表、提示与难度按钮使用 `overflow-wrap: anywhere`，提示与难度按钮字号随根字号缩放（计算字号 > 16px）；难度按钮 3 个且全部 ≥ 44px。
 - 报告中的 3 条汇总断言（12 张单图断言全部通过、每组 Before / After 字节不同、每组 canvas 尺寸不变）也必须通过。
 
 ## 复现

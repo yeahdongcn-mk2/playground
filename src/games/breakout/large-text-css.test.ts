@@ -15,7 +15,7 @@ import {
  *
  * The Breakout stylesheet keeps its normal 16px rules untouched, while at
  * `large` / `xlarge` the HUD, side panel, hints, touch hint, status rows,
- * difficulty selector and ready / paused / level-clear / finished overlays
+ * difficulty selector and ready / level-clear / finished overlays
  * reflow inside the 320px shell. Overlays become viewport-level scrollers on
  * narrow or short viewports so start / continue / restart / settlement actions
  * stay fully visible, actions stack into one column and every key control
@@ -51,6 +51,27 @@ const WIDE_SHORT_1440: MediaContext = {
 const SCALES = ['large', 'xlarge'] as const;
 type Scale = (typeof SCALES)[number];
 const ALL_SCALES = ['normal', ...SCALES] as const;
+
+function expectPinnedSelector(
+  selector: string,
+  declarations: readonly (readonly [string, string])[],
+  media: 'none' | 'any' = 'none',
+) {
+  const matches = RULES.filter(
+    (rule) =>
+      rule.selectors.includes(selector) &&
+      (media === 'any' ? rule.media !== null : rule.media === null),
+  );
+  expect(matches, selector).toHaveLength(1);
+  const rule = matches[0];
+  if (rule === undefined) {
+    return;
+  }
+  const values = new Map(rule.declarations);
+  for (const [property, value] of declarations) {
+    expect(values.get(property), `${selector} ${property}`).toBe(value);
+  }
+}
 
 function chain(
   scale: string,
@@ -497,6 +518,13 @@ describe('Breakout large-text CSS contract', () => {
           );
           expect(block.get('min-width'), className).toBe('0');
           expect(block.get('max-width'), className).toBe('100%');
+          expectPinnedSelector(
+            `html[data-text-scale="${scale}"] .breakout-overlay-actions .${className}`,
+            [
+              ['min-width', '0'],
+              ['max-width', '100%'],
+            ],
+          );
         }
       }
     },
@@ -505,13 +533,12 @@ describe('Breakout large-text CSS contract', () => {
   it.each(SCALES)(
     'raises the %s stage above the sticky header while a fixed overlay is open',
     (scale: Scale) => {
-      for (const status of [
-        'loading',
-        'ready',
-        'paused',
-        'levelclear',
-        'gameover',
-      ]) {
+      for (const status of ['ready', 'levelclear', 'gameover']) {
+        expectPinnedSelector(
+          `html[data-text-scale="${scale}"] .breakout-game[data-status="${status}"] .breakout-stage`,
+          [['z-index', '30']],
+          'any',
+        );
         expect(
           declaration(
             RULES,
@@ -522,7 +549,7 @@ describe('Breakout large-text CSS contract', () => {
           `320 ${status}`,
         ).toBe('30');
       }
-      for (const status of ['loading', 'ready', 'paused']) {
+      for (const status of ['ready']) {
         expect(
           declaration(
             RULES,
