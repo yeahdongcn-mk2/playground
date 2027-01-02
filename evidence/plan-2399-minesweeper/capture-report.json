@@ -69,6 +69,12 @@
       "label": "扫雷触屏提示与长按说明（touch hint 与触屏重开按钮）"
     },
     {
+      "id": "minesweeper-resume",
+      "kind": "minesweeper",
+      "route": "#/games/minesweeper?debug=1&seed=1&safeFirst=0&mines=0,0;0,1;0,2;0,3;0,4;0,5;0,6;0,7;0,8;1,0",
+      "label": "扫雷续玩提示覆盖层（继续上一局/重新开始按钮）"
+    },
+    {
       "id": "online-landing",
       "kind": "online",
       "route": "#/online/minesweeper",
@@ -149,6 +155,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -166,6 +173,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -183,6 +191,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -200,6 +209,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -217,6 +227,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -234,6 +245,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -251,6 +263,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -268,6 +281,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -285,6 +299,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -302,11 +317,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -477,6 +497,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -494,6 +515,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -511,6 +533,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -528,6 +551,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -545,6 +569,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -562,6 +587,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -579,6 +605,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -596,6 +623,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -613,6 +641,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -630,11 +659,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -805,6 +839,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": false,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -822,6 +857,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -839,6 +875,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -856,6 +893,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -873,6 +911,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -890,6 +929,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -907,6 +947,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -924,6 +965,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -941,6 +983,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -958,11 +1001,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -1133,6 +1181,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1150,6 +1199,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1167,6 +1217,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1184,6 +1235,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1201,6 +1253,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1218,6 +1271,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1235,6 +1289,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1252,6 +1307,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1269,6 +1325,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1286,11 +1343,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -1461,6 +1523,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1478,6 +1541,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1495,6 +1559,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1512,6 +1577,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1529,6 +1595,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1546,6 +1613,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1563,6 +1631,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1580,6 +1649,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1597,6 +1667,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1614,11 +1685,22 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"difficulty-beginner\"]",
+          "[data-testid=\"difficulty-intermediate\"]",
+          "[data-testid=\"difficulty-expert\"]",
+          "[data-testid=\"custom-rows\"]",
+          "[data-testid=\"custom-cols\"]",
+          "[data-testid=\"custom-mines\"]",
+          "[data-testid=\"custom-difficulty-submit\"]"
+        ],
+        "overlaps": [],
         "keyAction": [
           {
             "selector": "[data-testid=\"custom-difficulty-submit\"]",
@@ -1630,7 +1712,8 @@
             "width": 282,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "keyActionGroup": [],
@@ -1802,6 +1885,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1819,6 +1903,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1836,6 +1921,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1853,6 +1939,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1870,6 +1957,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1887,6 +1975,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1904,6 +1993,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1921,6 +2011,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1938,6 +2029,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1955,6 +2047,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1972,6 +2065,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -1989,6 +2083,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2006,11 +2101,18 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"overlay-primary\"]",
+          "[data-testid=\"report-save-button\"]",
+          "[data-testid=\"challenge-button\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -2023,7 +2125,8 @@
             "width": 286,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"report-save-button\"]",
@@ -2035,7 +2138,8 @@
             "width": 286,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"challenge-button\"]",
@@ -2047,7 +2151,8 @@
             "width": 286,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -2223,6 +2328,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2240,6 +2346,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2257,6 +2364,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2274,6 +2382,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2291,6 +2400,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2308,6 +2418,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2325,6 +2436,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2342,6 +2454,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2359,6 +2472,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2376,6 +2490,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2393,11 +2508,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"mobile-restart-button\"]"
+        ],
+        "overlaps": [],
         "keyAction": [
           {
             "selector": "[data-testid=\"mobile-restart-button\"]",
@@ -2409,7 +2529,8 @@
             "width": 320,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "keyActionGroup": [],
@@ -2544,6 +2665,830 @@
       ]
     },
     {
+      "file": "before-minesweeper-resume-xlarge-1440x1000.png",
+      "phase": "before",
+      "scene": "minesweeper-resume",
+      "tier": "xlarge",
+      "route": "#/games/minesweeper?debug=1&seed=1&safeFirst=0&mines=0,0;0,1;0,2;0,3;0,4;0,5;0,6;0,7;0,8;1,0",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "tier": null,
+        "rootFontSize": "24px",
+        "rootInlineFontSize": "24px",
+        "bodyFontSize": "16px",
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootOverflowX": false,
+        "viewOverflow": [],
+        "horizontalScrollContainers": [],
+        "clippedText": [],
+        "controls": [
+          {
+            "selector": "a.back-link",
+            "tag": "a",
+            "text": "← 返回大厅",
+            "left": 24,
+            "top": 134.3,
+            "right": 162.8,
+            "bottom": 186.5,
+            "width": 138.8,
+            "height": 52.3,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "tag": "button",
+            "text": "继续上一局",
+            "left": 434,
+            "top": 509.6,
+            "right": 688,
+            "bottom": 566.9,
+            "width": 254,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "tag": "button",
+            "text": "重新开始",
+            "left": 434,
+            "top": 576.9,
+            "right": 688,
+            "bottom": 634.2,
+            "width": 254,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"restart-button\"]",
+            "tag": "button",
+            "text": "重开",
+            "left": 880,
+            "top": 1109.9,
+            "right": 1138,
+            "bottom": 1167.2,
+            "width": 258,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-beginner\"]",
+            "tag": "button",
+            "text": "初级",
+            "left": 880,
+            "top": 1322.1,
+            "right": 962,
+            "bottom": 1371.6,
+            "width": 82,
+            "height": 49.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-intermediate\"]",
+            "tag": "button",
+            "text": "中级",
+            "left": 968,
+            "top": 1322.1,
+            "right": 1050,
+            "bottom": 1371.6,
+            "width": 82,
+            "height": 49.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-expert\"]",
+            "tag": "button",
+            "text": "高级",
+            "left": 1056,
+            "top": 1322.1,
+            "right": 1138,
+            "bottom": 1371.6,
+            "width": 82,
+            "height": 49.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-rows\"]",
+            "tag": "input",
+            "text": "",
+            "left": 880,
+            "top": 1410.1,
+            "right": 960.7,
+            "bottom": 1458.7,
+            "width": 80.7,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-cols\"]",
+            "tag": "input",
+            "text": "",
+            "left": 968.7,
+            "top": 1410.1,
+            "right": 1049.3,
+            "bottom": 1458.7,
+            "width": 80.7,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-mines\"]",
+            "tag": "input",
+            "text": "",
+            "left": 1057.3,
+            "top": 1410.1,
+            "right": 1138,
+            "bottom": 1458.7,
+            "width": 80.7,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-difficulty-submit\"]",
+            "tag": "button",
+            "text": "开始自定义",
+            "left": 880,
+            "top": 1466.7,
+            "right": 1138,
+            "bottom": 1524,
+            "width": 258,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"clear-scores-button\"]",
+            "tag": "button",
+            "text": "清空记录",
+            "left": 880,
+            "top": 1951.1,
+            "right": 1138,
+            "bottom": 2008.4,
+            "width": 258,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          }
+        ],
+        "hitTestableControls": [
+          "a.back-link",
+          "[data-testid=\"run-resume\"]",
+          "[data-testid=\"run-discard\"]"
+        ],
+        "overlaps": [],
+        "keyAction": [],
+        "keyActionGroup": [
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "text": "继续上一局",
+            "left": 434,
+            "top": 509.6,
+            "right": 688,
+            "bottom": 566.9,
+            "width": 254,
+            "height": 57.3,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "text": "重新开始",
+            "left": 434,
+            "top": 576.9,
+            "right": 688,
+            "bottom": 634.2,
+            "width": 254,
+            "height": 57.3,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          }
+        ],
+        "boardGeometry": {
+          "kind": "minesweeper",
+          "stage": {
+            "left": 311,
+            "top": 227.2,
+            "right": 811,
+            "bottom": 727.2,
+            "width": 500,
+            "height": 500
+          },
+          "board": {
+            "left": 324,
+            "top": 240.2,
+            "right": 798,
+            "bottom": 714.2,
+            "width": 474,
+            "height": 474
+          },
+          "cell": {
+            "left": 324,
+            "top": 240.2,
+            "right": 374,
+            "bottom": 290.2,
+            "width": 50,
+            "height": 50
+          },
+          "cells": 81
+        },
+        "sampleFonts": {
+          "statLabel": "14.4px",
+          "statValue": "29.76px",
+          "hint": "18.72px",
+          "preset": "19.68px",
+          "overlayTitle": "36px",
+          "roomTitle": null,
+          "seriesScore": null,
+          "roomHint": null,
+          "boardHint": null,
+          "flagMode": null
+        },
+        "scroll": {
+          "x": 0,
+          "y": 0
+        },
+        "sceneState": {
+          "viewClass": "view view--game",
+          "gameStatus": "ready",
+          "overlayVisible": true,
+          "overlayTitle": "棋局结束",
+          "overlayActions": 3,
+          "overlayCard": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "overlayActionsRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "difficultyPresets": 3,
+          "customFields": 3,
+          "touchHintVisible": false,
+          "pointerHintVisible": true,
+          "touchActionsDisplay": "none",
+          "onlinePhase": null,
+          "onlineRoomId": null,
+          "onlineTitle": null,
+          "onlineTurnOwner": null,
+          "onlineResult": null,
+          "onlineSeriesScore": null,
+          "onlineStats": 0,
+          "onlineJoinCountdown": null,
+          "onlineTurnCountdown": null,
+          "onlineFlagMode": null,
+          "onlineCellCount": 0,
+          "onlinePlayers": 0,
+          "onlineActions": 0
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 466820,
+      "sha256": "f191c0505547d6e91b2dfd3051314b87f5287382a1d95da1d1744937066f2b12",
+      "assertions": [
+        {
+          "name": "zero page errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "zero console errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "root font size matches the requested tier",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "baseline page sets the root font size inline",
+          "pass": true,
+          "detail": "expected inline 24px, observed 24px"
+        },
+        {
+          "name": "minesweeper board and difficulty UI render",
+          "pass": true,
+          "detail": "cells=81, presets=3, customFields=3"
+        },
+        {
+          "name": "resume overlay is visible with both action buttons",
+          "pass": true,
+          "detail": "visible=true, actions=3, keyActionGroup=2"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-minesweeper-resume-xlarge-320x640.png",
+      "phase": "before",
+      "scene": "minesweeper-resume",
+      "tier": "xlarge",
+      "route": "#/games/minesweeper?debug=1&seed=1&safeFirst=0&mines=0,0;0,1;0,2;0,3;0,4;0,5;0,6;0,7;0,8;1,0",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "tier": null,
+        "rootFontSize": "24px",
+        "rootInlineFontSize": "24px",
+        "bodyFontSize": "16px",
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootOverflowX": true,
+        "viewOverflow": [],
+        "horizontalScrollContainers": [],
+        "clippedText": [],
+        "controls": [
+          {
+            "selector": "a.back-link",
+            "tag": "a",
+            "text": "← 返回大厅",
+            "left": 0,
+            "top": 139,
+            "right": 125.5,
+            "bottom": 186.9,
+            "width": 125.5,
+            "height": 47.9,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "tag": "button",
+            "text": "继续上一局",
+            "left": 34,
+            "top": 526.8,
+            "right": 286,
+            "bottom": 584.1,
+            "width": 252,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "tag": "button",
+            "text": "重新开始",
+            "left": 34,
+            "top": 594.1,
+            "right": 286,
+            "bottom": 651.4,
+            "width": 252,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"restart-button\"]",
+            "tag": "button",
+            "text": "重开",
+            "left": 19,
+            "top": 1626.4,
+            "right": 301,
+            "bottom": 1683.8,
+            "width": 282,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-beginner\"]",
+            "tag": "button",
+            "text": "初级",
+            "left": 19,
+            "top": 1834.6,
+            "right": 109,
+            "bottom": 1884.1,
+            "width": 90,
+            "height": 49.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-intermediate\"]",
+            "tag": "button",
+            "text": "中级",
+            "left": 115,
+            "top": 1834.6,
+            "right": 205,
+            "bottom": 1884.1,
+            "width": 90,
+            "height": 49.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-expert\"]",
+            "tag": "button",
+            "text": "高级",
+            "left": 211,
+            "top": 1834.6,
+            "right": 301,
+            "bottom": 1884.1,
+            "width": 90,
+            "height": 49.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-rows\"]",
+            "tag": "input",
+            "text": "",
+            "left": 19,
+            "top": 1922.7,
+            "right": 107.7,
+            "bottom": 1971.3,
+            "width": 88.7,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-cols\"]",
+            "tag": "input",
+            "text": "",
+            "left": 115.7,
+            "top": 1922.7,
+            "right": 204.3,
+            "bottom": 1971.3,
+            "width": 88.7,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-mines\"]",
+            "tag": "input",
+            "text": "",
+            "left": 212.3,
+            "top": 1922.7,
+            "right": 301,
+            "bottom": 1971.3,
+            "width": 88.7,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-difficulty-submit\"]",
+            "tag": "button",
+            "text": "开始自定义",
+            "left": 19,
+            "top": 1979.3,
+            "right": 301,
+            "bottom": 2036.6,
+            "width": 282,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"clear-scores-button\"]",
+            "tag": "button",
+            "text": "清空记录",
+            "left": 19,
+            "top": 2459.7,
+            "right": 301,
+            "bottom": 2517,
+            "width": 282,
+            "height": 57.3,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          }
+        ],
+        "hitTestableControls": [
+          "a.back-link",
+          "[data-testid=\"run-resume\"]",
+          "[data-testid=\"run-discard\"]"
+        ],
+        "overlaps": [],
+        "keyAction": [],
+        "keyActionGroup": [
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "text": "继续上一局",
+            "left": 34,
+            "top": 526.8,
+            "right": 286,
+            "bottom": 584.1,
+            "width": 252,
+            "height": 57.3,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "text": "重新开始",
+            "left": 34,
+            "top": 594.1,
+            "right": 286,
+            "bottom": 651.4,
+            "width": 252,
+            "height": 57.3,
+            "fullyVisible": false,
+            "hitTarget44": true,
+            "hitTestable": true
+          }
+        ],
+        "boardGeometry": {
+          "kind": "minesweeper",
+          "stage": {
+            "left": 0,
+            "top": 307.2,
+            "right": 320,
+            "bottom": 627.2,
+            "width": 320,
+            "height": 320
+          },
+          "board": {
+            "left": 2,
+            "top": 309.2,
+            "right": 318,
+            "bottom": 625.2,
+            "width": 316,
+            "height": 316
+          },
+          "cell": {
+            "left": 2,
+            "top": 309.2,
+            "right": 36.2,
+            "bottom": 343.4,
+            "width": 34.2,
+            "height": 34.2
+          },
+          "cells": 81
+        },
+        "sampleFonts": {
+          "statLabel": "14.4px",
+          "statValue": "25.44px",
+          "hint": "18.72px",
+          "preset": "19.68px",
+          "overlayTitle": "31.2px",
+          "roomTitle": null,
+          "seriesScore": null,
+          "roomHint": null,
+          "boardHint": null,
+          "flagMode": null
+        },
+        "scroll": {
+          "x": 0,
+          "y": 0
+        },
+        "sceneState": {
+          "viewClass": "view view--game",
+          "gameStatus": "ready",
+          "overlayVisible": true,
+          "overlayTitle": "棋局结束",
+          "overlayActions": 3,
+          "overlayCard": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "overlayActionsRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "difficultyPresets": 3,
+          "customFields": 3,
+          "touchHintVisible": false,
+          "pointerHintVisible": true,
+          "touchActionsDisplay": "none",
+          "onlinePhase": null,
+          "onlineRoomId": null,
+          "onlineTitle": null,
+          "onlineTurnOwner": null,
+          "onlineResult": null,
+          "onlineSeriesScore": null,
+          "onlineStats": 0,
+          "onlineJoinCountdown": null,
+          "onlineTurnCountdown": null,
+          "onlineFlagMode": null,
+          "onlineCellCount": 0,
+          "onlinePlayers": 0,
+          "onlineActions": 0
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 147342,
+      "sha256": "7a719b47c8295157bf961dde0bedb37c6f2bfa300e4652a5267cc763a8ff50cf",
+      "assertions": [
+        {
+          "name": "zero page errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "zero console errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "root font size matches the requested tier",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "baseline page sets the root font size inline",
+          "pass": true,
+          "detail": "expected inline 24px, observed 24px"
+        },
+        {
+          "name": "minesweeper board and difficulty UI render",
+          "pass": true,
+          "detail": "cells=81, presets=3, customFields=3"
+        },
+        {
+          "name": "resume overlay is visible with both action buttons",
+          "pass": true,
+          "detail": "visible=true, actions=3, keyActionGroup=2"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
       "file": "before-online-landing-large-1440x1000.png",
       "phase": "before",
       "scene": "online-landing",
@@ -2586,6 +3531,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2603,6 +3549,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2620,6 +3567,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2637,6 +3585,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2654,6 +3603,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2671,11 +3621,21 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link",
+          "[data-testid=\"nickname\"]",
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -2688,7 +3648,8 @@
             "width": 632,
             "height": 51.4,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -2700,7 +3661,8 @@
             "width": 632,
             "height": 51.4,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -2836,6 +3798,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2853,6 +3816,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2870,6 +3834,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2887,6 +3852,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2904,6 +3870,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -2921,11 +3888,21 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link",
+          "[data-testid=\"nickname\"]",
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -2938,7 +3915,8 @@
             "width": 632,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -2950,7 +3928,8 @@
             "width": 632,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -3086,6 +4065,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": false,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3103,6 +4083,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3120,6 +4101,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3137,6 +4119,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3154,6 +4137,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3171,11 +4155,19 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -3188,7 +4180,8 @@
             "width": 230,
             "height": 51.4,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -3200,7 +4193,8 @@
             "width": 230,
             "height": 51.4,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -3336,6 +4330,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3353,6 +4348,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3370,6 +4366,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3387,6 +4384,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3404,6 +4402,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3421,11 +4420,19 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -3438,7 +4445,8 @@
             "width": 230,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -3450,7 +4458,8 @@
             "width": 230,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -3593,6 +4602,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3610,6 +4620,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3627,6 +4638,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3644,11 +4656,18 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"toggle-ready\"]",
+          "[data-testid=\"start-match\"]",
+          "[data-testid=\"leave-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -3661,7 +4680,8 @@
             "width": 264,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"start-match\"]",
@@ -3673,7 +4693,8 @@
             "width": 264,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"leave-room\"]",
@@ -3685,7 +4706,8 @@
             "width": 264,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -3826,6 +4848,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3843,6 +4866,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": false,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -3860,11 +4884,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"online-board-flag-mode\"]"
+        ],
+        "overlaps": [],
         "keyAction": [
           {
             "selector": "[data-testid=\"online-board-flag-mode\"]",
@@ -3876,7 +4905,8 @@
             "width": 104.8,
             "height": 43.9,
             "fullyVisible": true,
-            "hitTarget44": false
+            "hitTarget44": false,
+            "hitTestable": true
           }
         ],
         "keyActionGroup": [],
@@ -4039,6 +5069,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4056,6 +5087,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4073,11 +5105,17 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"rematch\"]",
+          "[data-testid=\"finished-lobby\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -4090,7 +5128,8 @@
             "width": 264,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"finished-lobby\"]",
@@ -4102,7 +5141,8 @@
             "width": 264,
             "height": 57.3,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -4243,6 +5283,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4260,6 +5301,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4277,6 +5319,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4294,6 +5337,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4311,6 +5355,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4328,6 +5373,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4345,6 +5391,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4362,6 +5409,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4379,6 +5427,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4396,11 +5445,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -4547,6 +5601,11 @@
           "detail": "10 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "1 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -4606,6 +5665,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4623,6 +5683,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4640,6 +5701,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4657,6 +5719,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4674,6 +5737,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4691,6 +5755,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4708,6 +5773,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4725,6 +5791,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4742,6 +5809,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4759,11 +5827,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -4910,6 +5983,11 @@
           "detail": "10 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "1 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -4969,6 +6047,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -4986,6 +6065,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5003,6 +6083,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5020,6 +6101,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5037,6 +6119,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5054,6 +6137,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5071,6 +6155,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5088,6 +6173,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5105,6 +6191,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5122,11 +6209,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -5273,6 +6365,11 @@
           "detail": "10 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "1 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -5332,6 +6429,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5349,6 +6447,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5366,6 +6465,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5383,6 +6483,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5400,6 +6501,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5417,6 +6519,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5434,6 +6537,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5451,6 +6555,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5468,6 +6573,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5485,11 +6591,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [],
         "boardGeometry": {
@@ -5636,6 +6747,11 @@
           "detail": "10 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "1 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -5695,6 +6811,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5712,6 +6829,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5729,6 +6847,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5746,6 +6865,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5763,6 +6883,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5780,6 +6901,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5797,6 +6919,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5814,6 +6937,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5831,6 +6955,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -5848,11 +6973,22 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"difficulty-beginner\"]",
+          "[data-testid=\"difficulty-intermediate\"]",
+          "[data-testid=\"difficulty-expert\"]",
+          "[data-testid=\"custom-rows\"]",
+          "[data-testid=\"custom-cols\"]",
+          "[data-testid=\"custom-mines\"]",
+          "[data-testid=\"custom-difficulty-submit\"]"
+        ],
+        "overlaps": [],
         "keyAction": [
           {
             "selector": "[data-testid=\"custom-difficulty-submit\"]",
@@ -5864,7 +7000,8 @@
             "width": 282,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "keyActionGroup": [],
@@ -6012,6 +7149,11 @@
           "detail": "10 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "7 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -6076,6 +7218,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6093,6 +7236,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6110,6 +7254,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6127,6 +7272,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6144,6 +7290,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6161,6 +7308,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6178,6 +7326,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6195,6 +7344,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6212,6 +7362,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6229,6 +7380,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6246,6 +7398,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6263,6 +7416,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6280,11 +7434,18 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"overlay-primary\"]",
+          "[data-testid=\"report-save-button\"]",
+          "[data-testid=\"challenge-button\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -6297,7 +7458,8 @@
             "width": 286,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"report-save-button\"]",
@@ -6309,7 +7471,8 @@
             "width": 286,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"challenge-button\"]",
@@ -6321,7 +7484,8 @@
             "width": 286,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -6473,6 +7637,11 @@
           "detail": "13 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "3 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "13 controls checked"
@@ -6547,6 +7716,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6564,6 +7734,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6581,6 +7752,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6598,6 +7770,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6615,6 +7788,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6632,6 +7806,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6649,6 +7824,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6666,6 +7842,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6683,6 +7860,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6700,6 +7878,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6717,11 +7896,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"mobile-restart-button\"]"
+        ],
+        "overlaps": [],
         "keyAction": [
           {
             "selector": "[data-testid=\"mobile-restart-button\"]",
@@ -6733,7 +7917,8 @@
             "width": 320,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "keyActionGroup": [],
@@ -6886,6 +8071,11 @@
           "detail": "11 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "1 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "11 controls checked"
@@ -6899,6 +8089,928 @@
           "name": "key action [data-testid=\"mobile-restart-button\"] is fully visible with a 44px hit target",
           "pass": true,
           "detail": "text=重开, box=0,366.6..320,417.3 320x50.7"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-minesweeper-resume-xlarge-1440x1000.png",
+      "phase": "after",
+      "scene": "minesweeper-resume",
+      "tier": "xlarge",
+      "route": "#/games/minesweeper?debug=1&seed=1&safeFirst=0&mines=0,0;0,1;0,2;0,3;0,4;0,5;0,6;0,7;0,8;1,0",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "rootInlineFontSize": "",
+        "bodyFontSize": "24px",
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootOverflowX": false,
+        "viewOverflow": [],
+        "horizontalScrollContainers": [],
+        "clippedText": [],
+        "controls": [
+          {
+            "selector": "a.back-link",
+            "tag": "a",
+            "text": "← 返回大厅",
+            "left": 24,
+            "top": 157.1,
+            "right": 162.8,
+            "bottom": 211.3,
+            "width": 138.8,
+            "height": 54.3,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "tag": "button",
+            "text": "继续上一局",
+            "left": 593,
+            "top": 539,
+            "right": 847,
+            "bottom": 589.7,
+            "width": 254,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "tag": "button",
+            "text": "重新开始",
+            "left": 593,
+            "top": 599.7,
+            "right": 847,
+            "bottom": 650.4,
+            "width": 254,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"restart-button\"]",
+            "tag": "button",
+            "text": "重开",
+            "left": 880,
+            "top": 1171,
+            "right": 1138,
+            "bottom": 1221.7,
+            "width": 258,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-beginner\"]",
+            "tag": "button",
+            "text": "初级",
+            "left": 880,
+            "top": 1376.6,
+            "right": 1006,
+            "bottom": 1420.6,
+            "width": 126,
+            "height": 44,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-intermediate\"]",
+            "tag": "button",
+            "text": "中级",
+            "left": 1012,
+            "top": 1376.6,
+            "right": 1138,
+            "bottom": 1420.6,
+            "width": 126,
+            "height": 44,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-expert\"]",
+            "tag": "button",
+            "text": "高级",
+            "left": 880,
+            "top": 1426.6,
+            "right": 1006,
+            "bottom": 1470.6,
+            "width": 126,
+            "height": 44,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-rows\"]",
+            "tag": "input",
+            "text": "",
+            "left": 880,
+            "top": 1509.1,
+            "right": 1138,
+            "bottom": 1557.7,
+            "width": 258,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-cols\"]",
+            "tag": "input",
+            "text": "",
+            "left": 880,
+            "top": 1594.3,
+            "right": 1138,
+            "bottom": 1642.8,
+            "width": 258,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-mines\"]",
+            "tag": "input",
+            "text": "",
+            "left": 880,
+            "top": 1679.4,
+            "right": 1138,
+            "bottom": 1727.9,
+            "width": 258,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-difficulty-submit\"]",
+            "tag": "button",
+            "text": "开始自定义",
+            "left": 880,
+            "top": 1735.9,
+            "right": 1138,
+            "bottom": 1786.6,
+            "width": 258,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"clear-scores-button\"]",
+            "tag": "button",
+            "text": "清空记录",
+            "left": 880,
+            "top": 2242.4,
+            "right": 1138,
+            "bottom": 2293.1,
+            "width": 258,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          }
+        ],
+        "hitTestableControls": [
+          "[data-testid=\"run-resume\"]",
+          "[data-testid=\"run-discard\"]"
+        ],
+        "overlaps": [],
+        "keyAction": [],
+        "keyActionGroup": [
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "text": "继续上一局",
+            "left": 593,
+            "top": 539,
+            "right": 847,
+            "bottom": 589.7,
+            "width": 254,
+            "height": 50.7,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "text": "重新开始",
+            "left": 593,
+            "top": 599.7,
+            "right": 847,
+            "bottom": 650.4,
+            "width": 254,
+            "height": 50.7,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          }
+        ],
+        "boardGeometry": {
+          "kind": "minesweeper",
+          "stage": {
+            "left": 311,
+            "top": 274.8,
+            "right": 811,
+            "bottom": 774.8,
+            "width": 500,
+            "height": 500
+          },
+          "board": {
+            "left": 324,
+            "top": 287.8,
+            "right": 798,
+            "bottom": 761.8,
+            "width": 474,
+            "height": 474
+          },
+          "cell": {
+            "left": 324,
+            "top": 287.8,
+            "right": 374,
+            "bottom": 337.8,
+            "width": 50,
+            "height": 50
+          },
+          "cells": 81
+        },
+        "sampleFonts": {
+          "statLabel": "14.4px",
+          "statValue": "29.76px",
+          "hint": "18.72px",
+          "preset": "19.68px",
+          "overlayTitle": "36px",
+          "roomTitle": null,
+          "seriesScore": null,
+          "roomHint": null,
+          "boardHint": null,
+          "flagMode": null
+        },
+        "scroll": {
+          "x": 0,
+          "y": 0
+        },
+        "sceneState": {
+          "viewClass": "view view--game",
+          "gameStatus": "ready",
+          "overlayVisible": true,
+          "overlayTitle": "棋局结束",
+          "overlayActions": 3,
+          "overlayCard": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "overlayActionsRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "difficultyPresets": 3,
+          "customFields": 3,
+          "touchHintVisible": false,
+          "pointerHintVisible": true,
+          "touchActionsDisplay": "none",
+          "onlinePhase": null,
+          "onlineRoomId": null,
+          "onlineTitle": null,
+          "onlineTurnOwner": null,
+          "onlineResult": null,
+          "onlineSeriesScore": null,
+          "onlineStats": 0,
+          "onlineJoinCountdown": null,
+          "onlineTurnCountdown": null,
+          "onlineFlagMode": null,
+          "onlineCellCount": 0,
+          "onlinePlayers": 0,
+          "onlineActions": 0
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 564924,
+      "sha256": "e22bf6019a28e5046df8bbd9504d700e31ab8d24557783f95314588fd6eca8fd",
+      "assertions": [
+        {
+          "name": "zero page errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "zero console errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "root font size matches the requested tier",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "html[data-text-scale] matches the seeded setting",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "minesweeper board and difficulty UI render",
+          "pass": true,
+          "detail": "cells=81, presets=3, customFields=3"
+        },
+        {
+          "name": "resume overlay is visible with both action buttons",
+          "pass": true,
+          "detail": "visible=true, actions=3, keyActionGroup=2"
+        },
+        {
+          "name": "document has no horizontal overflow",
+          "pass": true,
+          "detail": "scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "no element inside the game view overflows horizontally",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "no horizontal scroll container inside the game view",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "no text is clipped by an overflow-hidden ancestor",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "every visible control keeps a 44px hit target",
+          "pass": true,
+          "detail": "12 controls checked"
+        },
+        {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "2 controls checked"
+        },
+        {
+          "name": "every visible control stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "12 controls checked"
+        },
+        {
+          "name": "no visible control is clipped by an ancestor",
+          "pass": true,
+          "detail": "12 controls checked"
+        },
+        {
+          "name": "key action group item [data-testid=\"run-resume\"] is fully visible with a 44px hit target",
+          "pass": true,
+          "detail": "text=继续上一局, box=593,539..847,589.7 254x50.7"
+        },
+        {
+          "name": "key action group item [data-testid=\"run-discard\"] is fully visible with a 44px hit target",
+          "pass": true,
+          "detail": "text=重新开始, box=593,599.7..847,650.4 254x50.7"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-minesweeper-resume-xlarge-320x640.png",
+      "phase": "after",
+      "scene": "minesweeper-resume",
+      "tier": "xlarge",
+      "route": "#/games/minesweeper?debug=1&seed=1&safeFirst=0&mines=0,0;0,1;0,2;0,3;0,4;0,5;0,6;0,7;0,8;1,0",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "rootInlineFontSize": "",
+        "bodyFontSize": "24px",
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootOverflowX": false,
+        "viewOverflow": [],
+        "horizontalScrollContainers": [],
+        "clippedText": [],
+        "controls": [
+          {
+            "selector": "a.back-link",
+            "tag": "a",
+            "text": "← 返回大厅",
+            "left": 0,
+            "top": 143.5,
+            "right": 320,
+            "bottom": 195.5,
+            "width": 320,
+            "height": 51.9,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "tag": "button",
+            "text": "继续上一局",
+            "left": 29,
+            "top": 355.1,
+            "right": 291,
+            "bottom": 405.8,
+            "width": 262,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "tag": "button",
+            "text": "重新开始",
+            "left": 29,
+            "top": 415.8,
+            "right": 291,
+            "bottom": 466.5,
+            "width": 262,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": true,
+            "hitTarget44": true,
+            "hitTestable": true,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"restart-button\"]",
+            "tag": "button",
+            "text": "重开",
+            "left": 19,
+            "top": 1691,
+            "right": 301,
+            "bottom": 1741.7,
+            "width": 282,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-beginner\"]",
+            "tag": "button",
+            "text": "初级",
+            "left": 19,
+            "top": 1892.5,
+            "right": 157,
+            "bottom": 1936.5,
+            "width": 138,
+            "height": 44,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-intermediate\"]",
+            "tag": "button",
+            "text": "中级",
+            "left": 163,
+            "top": 1892.5,
+            "right": 301,
+            "bottom": 1936.5,
+            "width": 138,
+            "height": 44,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"difficulty-expert\"]",
+            "tag": "button",
+            "text": "高级",
+            "left": 19,
+            "top": 1942.5,
+            "right": 157,
+            "bottom": 1986.5,
+            "width": 138,
+            "height": 44,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-rows\"]",
+            "tag": "input",
+            "text": "",
+            "left": 19,
+            "top": 2025.1,
+            "right": 156,
+            "bottom": 2073.7,
+            "width": 137,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-cols\"]",
+            "tag": "input",
+            "text": "",
+            "left": 164,
+            "top": 2025.1,
+            "right": 301,
+            "bottom": 2073.7,
+            "width": 137,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-mines\"]",
+            "tag": "input",
+            "text": "",
+            "left": 19,
+            "top": 2110.2,
+            "right": 156,
+            "bottom": 2158.8,
+            "width": 137,
+            "height": 48.5,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"custom-difficulty-submit\"]",
+            "tag": "button",
+            "text": "开始自定义",
+            "left": 19,
+            "top": 2166.8,
+            "right": 301,
+            "bottom": 2217.5,
+            "width": 282,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          },
+          {
+            "selector": "[data-testid=\"clear-scores-button\"]",
+            "tag": "button",
+            "text": "清空记录",
+            "left": 19,
+            "top": 2669.3,
+            "right": 301,
+            "bottom": 2719.9,
+            "width": 282,
+            "height": 50.7,
+            "withinViewportX": true,
+            "withinViewportY": false,
+            "hitTarget44": true,
+            "hitTestable": false,
+            "clippedX": false,
+            "clippedY": false,
+            "clippedBy": null
+          }
+        ],
+        "hitTestableControls": [
+          "[data-testid=\"run-resume\"]",
+          "[data-testid=\"run-discard\"]"
+        ],
+        "overlaps": [],
+        "keyAction": [],
+        "keyActionGroup": [
+          {
+            "selector": "[data-testid=\"run-resume\"]",
+            "text": "继续上一局",
+            "left": 29,
+            "top": 355.1,
+            "right": 291,
+            "bottom": 405.8,
+            "width": 262,
+            "height": 50.7,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          },
+          {
+            "selector": "[data-testid=\"run-discard\"]",
+            "text": "重新开始",
+            "left": 29,
+            "top": 415.8,
+            "right": 291,
+            "bottom": 466.5,
+            "width": 262,
+            "height": 50.7,
+            "fullyVisible": true,
+            "hitTarget44": true,
+            "hitTestable": true
+          }
+        ],
+        "boardGeometry": {
+          "kind": "minesweeper",
+          "stage": {
+            "left": 0,
+            "top": 358.2,
+            "right": 320,
+            "bottom": 678.2,
+            "width": 320,
+            "height": 320
+          },
+          "board": {
+            "left": 2,
+            "top": 360.2,
+            "right": 318,
+            "bottom": 676.2,
+            "width": 316,
+            "height": 316
+          },
+          "cell": {
+            "left": 2,
+            "top": 360.2,
+            "right": 36.2,
+            "bottom": 394.4,
+            "width": 34.2,
+            "height": 34.2
+          },
+          "cells": 81
+        },
+        "sampleFonts": {
+          "statLabel": "14.4px",
+          "statValue": "25.44px",
+          "hint": "18.72px",
+          "preset": "19.68px",
+          "overlayTitle": "31.2px",
+          "roomTitle": null,
+          "seriesScore": null,
+          "roomHint": null,
+          "boardHint": null,
+          "flagMode": null
+        },
+        "scroll": {
+          "x": 0,
+          "y": 0
+        },
+        "sceneState": {
+          "viewClass": "view view--game",
+          "gameStatus": "ready",
+          "overlayVisible": true,
+          "overlayTitle": "棋局结束",
+          "overlayActions": 3,
+          "overlayCard": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "overlayActionsRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "difficultyPresets": 3,
+          "customFields": 3,
+          "touchHintVisible": false,
+          "pointerHintVisible": true,
+          "touchActionsDisplay": "none",
+          "onlinePhase": null,
+          "onlineRoomId": null,
+          "onlineTitle": null,
+          "onlineTurnOwner": null,
+          "onlineResult": null,
+          "onlineSeriesScore": null,
+          "onlineStats": 0,
+          "onlineJoinCountdown": null,
+          "onlineTurnCountdown": null,
+          "onlineFlagMode": null,
+          "onlineCellCount": 0,
+          "onlinePlayers": 0,
+          "onlineActions": 0
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 131954,
+      "sha256": "b75eeae4c8b6d1c4457fafc91031bf22b6a0d78a7b96da19d18e1692eb8da770",
+      "assertions": [
+        {
+          "name": "zero page errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "zero console errors",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "root font size matches the requested tier",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "html[data-text-scale] matches the seeded setting",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "minesweeper board and difficulty UI render",
+          "pass": true,
+          "detail": "cells=81, presets=3, customFields=3"
+        },
+        {
+          "name": "resume overlay is visible with both action buttons",
+          "pass": true,
+          "detail": "visible=true, actions=3, keyActionGroup=2"
+        },
+        {
+          "name": "document has no horizontal overflow",
+          "pass": true,
+          "detail": "scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "no element inside the game view overflows horizontally",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "no horizontal scroll container inside the game view",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "no text is clipped by an overflow-hidden ancestor",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "every visible control keeps a 44px hit target",
+          "pass": true,
+          "detail": "12 controls checked"
+        },
+        {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "2 controls checked"
+        },
+        {
+          "name": "every visible control stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "12 controls checked"
+        },
+        {
+          "name": "no visible control is clipped by an ancestor",
+          "pass": true,
+          "detail": "12 controls checked"
+        },
+        {
+          "name": "key action group item [data-testid=\"run-resume\"] is fully visible with a 44px hit target",
+          "pass": true,
+          "detail": "text=继续上一局, box=29,355.1..291,405.8 262x50.7"
+        },
+        {
+          "name": "key action group item [data-testid=\"run-discard\"] is fully visible with a 44px hit target",
+          "pass": true,
+          "detail": "text=重新开始, box=29,415.8..291,466.5 262x50.7"
         },
         {
           "name": "PNG dimensions equal the named viewport",
@@ -6950,6 +9062,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6967,6 +9080,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -6984,6 +9098,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7001,6 +9116,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7018,6 +9134,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7035,11 +9152,21 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link",
+          "[data-testid=\"nickname\"]",
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -7052,7 +9179,8 @@
             "width": 632,
             "height": 45.9,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -7064,7 +9192,8 @@
             "width": 632,
             "height": 45.9,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -7176,6 +9305,11 @@
           "detail": "6 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "6 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "6 controls checked"
@@ -7245,6 +9379,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7262,6 +9397,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7279,6 +9415,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7296,6 +9433,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7313,6 +9451,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7330,11 +9469,21 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "a.back-link",
+          "[data-testid=\"nickname\"]",
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -7347,7 +9496,8 @@
             "width": 632,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -7359,7 +9509,8 @@
             "width": 632,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -7471,6 +9622,11 @@
           "detail": "6 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "6 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "6 controls checked"
@@ -7540,6 +9696,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7557,6 +9714,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7574,6 +9732,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7591,6 +9750,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7608,6 +9768,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7625,11 +9786,19 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -7642,7 +9811,8 @@
             "width": 230,
             "height": 45.9,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -7654,7 +9824,8 @@
             "width": 230,
             "height": 45.9,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -7766,6 +9937,11 @@
           "detail": "6 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "4 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "6 controls checked"
@@ -7835,6 +10011,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7852,6 +10029,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7869,6 +10047,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7886,6 +10065,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7903,6 +10083,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -7920,11 +10101,19 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"difficulty\"]",
+          "[data-testid=\"create-room\"]",
+          "[data-testid=\"join-room-id\"]",
+          "[data-testid=\"join-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -7937,7 +10126,8 @@
             "width": 230,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"join-room\"]",
@@ -7949,7 +10139,8 @@
             "width": 230,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -8061,6 +10252,11 @@
           "detail": "6 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "4 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "6 controls checked"
@@ -8130,6 +10326,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8147,6 +10344,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8164,6 +10362,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8181,11 +10380,18 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"toggle-ready\"]",
+          "[data-testid=\"start-match\"]",
+          "[data-testid=\"leave-room\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -8198,7 +10404,8 @@
             "width": 264,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"start-match\"]",
@@ -8210,7 +10417,8 @@
             "width": 264,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"leave-room\"]",
@@ -8222,7 +10430,8 @@
             "width": 264,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -8339,6 +10548,11 @@
           "detail": "4 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "3 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "4 controls checked"
@@ -8413,6 +10627,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8430,6 +10645,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8447,11 +10663,16 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"online-board-flag-mode\"]"
+        ],
+        "overlaps": [],
         "keyAction": [
           {
             "selector": "[data-testid=\"online-board-flag-mode\"]",
@@ -8463,7 +10684,8 @@
             "width": 104.8,
             "height": 44,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "keyActionGroup": [],
@@ -8602,6 +10824,11 @@
           "detail": "3 controls checked"
         },
         {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "1 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "3 controls checked"
@@ -8666,6 +10893,7 @@
             "withinViewportX": true,
             "withinViewportY": false,
             "hitTarget44": true,
+            "hitTestable": false,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8683,6 +10911,7 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
@@ -8700,11 +10929,17 @@
             "withinViewportX": true,
             "withinViewportY": true,
             "hitTarget44": true,
+            "hitTestable": true,
             "clippedX": false,
             "clippedY": false,
             "clippedBy": null
           }
         ],
+        "hitTestableControls": [
+          "[data-testid=\"rematch\"]",
+          "[data-testid=\"finished-lobby\"]"
+        ],
+        "overlaps": [],
         "keyAction": [],
         "keyActionGroup": [
           {
@@ -8717,7 +10952,8 @@
             "width": 264,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           },
           {
             "selector": "[data-testid=\"finished-lobby\"]",
@@ -8729,7 +10965,8 @@
             "width": 264,
             "height": 50.7,
             "fullyVisible": true,
-            "hitTarget44": true
+            "hitTarget44": true,
+            "hitTestable": true
           }
         ],
         "boardGeometry": {
@@ -8844,6 +11081,11 @@
           "name": "every visible control keeps a 44px hit target",
           "pass": true,
           "detail": "3 controls checked"
+        },
+        {
+          "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "2 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -8970,6 +11212,34 @@
       "afterFile": "after-minesweeper-touch-xlarge-320x640.png",
       "beforeSha256": "b58d98a2174d727b601a49864d189014276225646230d5eb54553f004daf33f4",
       "afterSha256": "9385e3089c3e834099afc50dc9346ea8f9c506e6448bfe4d34e61a70cc486937",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "minesweeper-resume",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-minesweeper-resume-xlarge-1440x1000.png",
+      "afterFile": "after-minesweeper-resume-xlarge-1440x1000.png",
+      "beforeSha256": "f191c0505547d6e91b2dfd3051314b87f5287382a1d95da1d1744937066f2b12",
+      "afterSha256": "e22bf6019a28e5046df8bbd9504d700e31ab8d24557783f95314588fd6eca8fd",
+      "bytesDiffer": true
+    },
+    {
+      "scenario": "minesweeper-resume",
+      "tier": "xlarge",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-minesweeper-resume-xlarge-320x640.png",
+      "afterFile": "after-minesweeper-resume-xlarge-320x640.png",
+      "beforeSha256": "7a719b47c8295157bf961dde0bedb37c6f2bfa300e4652a5267cc763a8ff50cf",
+      "afterSha256": "b75eeae4c8b6d1c4457fafc91031bf22b6a0d78a7b96da19d18e1692eb8da770",
       "bytesDiffer": true
     },
     {
@@ -9507,6 +11777,130 @@
       "equal": true
     },
     {
+      "scenario": "minesweeper-resume",
+      "tier": "xlarge",
+      "viewportId": "1440x1000",
+      "before": {
+        "kind": "minesweeper",
+        "stage": {
+          "left": 311,
+          "top": 227.2,
+          "right": 811,
+          "bottom": 727.2,
+          "width": 500,
+          "height": 500
+        },
+        "board": {
+          "left": 324,
+          "top": 240.2,
+          "right": 798,
+          "bottom": 714.2,
+          "width": 474,
+          "height": 474
+        },
+        "cell": {
+          "left": 324,
+          "top": 240.2,
+          "right": 374,
+          "bottom": 290.2,
+          "width": 50,
+          "height": 50
+        },
+        "cells": 81
+      },
+      "after": {
+        "kind": "minesweeper",
+        "stage": {
+          "left": 311,
+          "top": 274.8,
+          "right": 811,
+          "bottom": 774.8,
+          "width": 500,
+          "height": 500
+        },
+        "board": {
+          "left": 324,
+          "top": 287.8,
+          "right": 798,
+          "bottom": 761.8,
+          "width": 474,
+          "height": 474
+        },
+        "cell": {
+          "left": 324,
+          "top": 287.8,
+          "right": 374,
+          "bottom": 337.8,
+          "width": 50,
+          "height": 50
+        },
+        "cells": 81
+      },
+      "equal": true
+    },
+    {
+      "scenario": "minesweeper-resume",
+      "tier": "xlarge",
+      "viewportId": "320x640",
+      "before": {
+        "kind": "minesweeper",
+        "stage": {
+          "left": 0,
+          "top": 307.2,
+          "right": 320,
+          "bottom": 627.2,
+          "width": 320,
+          "height": 320
+        },
+        "board": {
+          "left": 2,
+          "top": 309.2,
+          "right": 318,
+          "bottom": 625.2,
+          "width": 316,
+          "height": 316
+        },
+        "cell": {
+          "left": 2,
+          "top": 309.2,
+          "right": 36.2,
+          "bottom": 343.4,
+          "width": 34.2,
+          "height": 34.2
+        },
+        "cells": 81
+      },
+      "after": {
+        "kind": "minesweeper",
+        "stage": {
+          "left": 0,
+          "top": 358.2,
+          "right": 320,
+          "bottom": 678.2,
+          "width": 320,
+          "height": 320
+        },
+        "board": {
+          "left": 2,
+          "top": 360.2,
+          "right": 318,
+          "bottom": 676.2,
+          "width": 316,
+          "height": 316
+        },
+        "cell": {
+          "left": 2,
+          "top": 360.2,
+          "right": 36.2,
+          "bottom": 394.4,
+          "width": 34.2,
+          "height": 34.2
+        },
+        "cells": 81
+      },
+      "equal": true
+    },
+    {
       "scenario": "online-landing",
       "tier": "large",
       "viewportId": "1440x1000",
@@ -9691,19 +12085,19 @@
   ],
   "assertions": [
     {
-      "name": "all 28 screenshots pass their per-shot DOM, layout and state assertions",
+      "name": "all 32 screenshots pass their per-shot DOM, layout and state assertions",
       "pass": true,
-      "detail": "28 shots across 2 phases x 14 scene/tier/viewport combinations"
+      "detail": "32 shots across 2 phases x 16 scene/tier/viewport combinations"
     },
     {
       "name": "every Before / After pair has different screenshot bytes",
       "pass": true,
-      "detail": "minesweeper-ready@large/1440x1000: bytes differ, minesweeper-ready@xlarge/1440x1000: bytes differ, minesweeper-ready@large/320x640: bytes differ, minesweeper-ready@xlarge/320x640: bytes differ, minesweeper-difficulty@xlarge/320x640: bytes differ, minesweeper-result@xlarge/320x640: bytes differ, minesweeper-touch@xlarge/320x640: bytes differ, online-landing@large/1440x1000: bytes differ, online-landing@xlarge/1440x1000: bytes differ, online-landing@large/320x640: bytes differ, online-landing@xlarge/320x640: bytes differ, online-waiting@xlarge/320x640: bytes differ, online-playing@xlarge/320x640: bytes differ, online-finished@xlarge/320x640: bytes differ"
+      "detail": "minesweeper-ready@large/1440x1000: bytes differ, minesweeper-ready@xlarge/1440x1000: bytes differ, minesweeper-ready@large/320x640: bytes differ, minesweeper-ready@xlarge/320x640: bytes differ, minesweeper-difficulty@xlarge/320x640: bytes differ, minesweeper-result@xlarge/320x640: bytes differ, minesweeper-touch@xlarge/320x640: bytes differ, minesweeper-resume@xlarge/1440x1000: bytes differ, minesweeper-resume@xlarge/320x640: bytes differ, online-landing@large/1440x1000: bytes differ, online-landing@xlarge/1440x1000: bytes differ, online-landing@large/320x640: bytes differ, online-landing@xlarge/320x640: bytes differ, online-waiting@xlarge/320x640: bytes differ, online-playing@xlarge/320x640: bytes differ, online-finished@xlarge/320x640: bytes differ"
     },
     {
       "name": "the baseline reproduces clipping or overflow in the 320px scenes",
       "pass": true,
-      "detail": "before-minesweeper-ready-large-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":4,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-ready-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-difficulty-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-result-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-touch-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-landing-large-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":1,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-landing-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-waiting-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":1,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-playing-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":1,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-finished-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}"
+      "detail": "before-minesweeper-ready-large-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":4,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-ready-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-difficulty-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-result-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-touch-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-minesweeper-resume-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-landing-large-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":1,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-landing-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-waiting-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":1,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-playing-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":1,\"clippedControls\":0,\"controlsOffViewportX\":0}; before-online-finished-xlarge-320x640.png: {\"rootOverflowX\":true,\"viewOverflow\":0,\"horizontalScrollContainers\":0,\"clippedText\":0,\"below44\":0,\"clippedControls\":0,\"controlsOffViewportX\":0}"
     },
     {
       "name": "the baseline reproduces a reported in-view hit target, overflow or clipping defect in the 320px scenes",
@@ -9713,7 +12107,7 @@
     {
       "name": "board geometry is unchanged between Before and After",
       "pass": true,
-      "detail": "14 pairs identical"
+      "detail": "16 pairs identical"
     }
   ]
 }

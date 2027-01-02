@@ -347,6 +347,15 @@ const SCENES = Object.freeze({
     scrollTo: '[data-testid="touch-hint"]',
     keyAction: '[data-testid="mobile-restart-button"]',
   },
+  'minesweeper-resume': {
+    kind: 'minesweeper',
+    route: MINESWEEPER_ROUTE,
+    waitFor: '[data-testid="minesweeper-board"]',
+    prepare: 'resume',
+    label: '扫雷续玩提示覆盖层（继续上一局/重新开始按钮）',
+    scrollTo: '.minesweeper-overlay-actions',
+    keyActionGroup: '.minesweeper-overlay-actions .button',
+  },
   'online-landing': {
     kind: 'online',
     fixture: null,
@@ -395,6 +404,8 @@ const SHOTS = Object.freeze([
   { scene: 'minesweeper-difficulty', tier: 'xlarge', viewport: '320x640' },
   { scene: 'minesweeper-result', tier: 'xlarge', viewport: '320x640' },
   { scene: 'minesweeper-touch', tier: 'xlarge', viewport: '320x640' },
+  { scene: 'minesweeper-resume', tier: 'xlarge', viewport: '1440x1000' },
+  { scene: 'minesweeper-resume', tier: 'xlarge', viewport: '320x640' },
   { scene: 'online-landing', tier: 'large', viewport: '1440x1000' },
   { scene: 'online-landing', tier: 'xlarge', viewport: '1440x1000' },
   { scene: 'online-landing', tier: 'large', viewport: '320x640' },
@@ -571,6 +582,16 @@ async function prepareScene(page, scene) {
       .locator('.minesweeper-overlay-actions [data-testid="overlay-primary"]')
       .waitFor({ state: 'visible' });
   }
+  if (scene.prepare === 'resume') {
+    await page.getByTestId('cell-1-1').click();
+    await page.waitForFunction(
+      () => window.localStorage.getItem('playground:v1:minesweeper.run') !== null,
+    );
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-testid="run-resume-prompt"]', {
+      state: 'visible',
+    });
+  }
   if (scene.kind === 'online' && scene.fixture !== null) {
     await page.getByTestId('join-room').click();
     await page.waitForSelector(scene.waitFor, { state: 'visible' });
@@ -674,6 +695,23 @@ async function readPageState(page, spec, scene) {
         box.left >= -1 && box.right <= viewport.width + 1;
       const isWithinViewportY = (box) =>
         box.top >= -1 && box.bottom <= viewport.height + 1;
+      const isHitTestable = (node, box) => {
+        const centerX = box.left + box.width / 2;
+        const centerY = box.top + box.height / 2;
+        if (
+          centerX < 0 ||
+          centerX > viewport.width ||
+          centerY < 0 ||
+          centerY > viewport.height
+        ) {
+          return false;
+        }
+        const hit = document.elementFromPoint(centerX, centerY);
+        return (
+          hit !== null &&
+          (hit === node || node.contains(hit) || hit.contains(node))
+        );
+      };
 
       const controls = [];
       for (const node of document.querySelectorAll(
@@ -748,10 +786,36 @@ async function readPageState(page, spec, scene) {
           withinViewportX: isWithinViewportX(box),
           withinViewportY: isWithinViewportY(box),
           hitTarget44: box.width >= 44 && box.height >= 44,
+          hitTestable: isHitTestable(node, box),
           clippedX,
           clippedY,
           clippedBy,
         });
+      }
+
+      const hitTestableControls = controls.filter(
+        (control) => control.hitTestable,
+      );
+      const overlaps = [];
+      for (let i = 0; i < hitTestableControls.length; i += 1) {
+        for (let j = i + 1; j < hitTestableControls.length; j += 1) {
+          const left = hitTestableControls[i];
+          const right = hitTestableControls[j];
+          const overlapX =
+            Math.min(left.right, right.right) -
+            Math.max(left.left, right.left);
+          const overlapY =
+            Math.min(left.bottom, right.bottom) -
+            Math.max(left.top, right.top);
+          if (overlapX > 1 && overlapY > 1) {
+            overlaps.push({
+              a: left.selector,
+              b: right.selector,
+              overlapX: Math.round(overlapX),
+              overlapY: Math.round(overlapY),
+            });
+          }
+        }
       }
 
       const groupRects = (selector) => {
@@ -786,6 +850,7 @@ async function readPageState(page, spec, scene) {
                 box.top >= -1 &&
                 box.bottom <= viewport.height + 1,
               hitTarget44: box.width >= 44 && box.height >= 44,
+              hitTestable: isHitTestable(node, box),
             };
           })
           .filter((item) => item !== null);
@@ -907,6 +972,10 @@ async function readPageState(page, spec, scene) {
         horizontalScrollContainers,
         clippedText,
         controls,
+        hitTestableControls: hitTestableControls.map(
+          (control) => control.selector,
+        ),
+        overlaps,
         keyAction,
         keyActionGroup,
         boardGeometry,
@@ -1034,6 +1103,15 @@ function buildShotAssertions(phase, spec, scene, viewport, state, errors) {
         `touchHint=${String(state.sceneState.touchHintVisible)}, touchActions=${String(state.sceneState.touchActionsDisplay)}`,
       );
     }
+    if (scene.prepare === 'resume') {
+      add(
+        'resume overlay is visible with both action buttons',
+        state.sceneState.overlayVisible &&
+          state.sceneState.overlayActions >= 2 &&
+          state.keyActionGroup.length === 2,
+        `visible=${String(state.sceneState.overlayVisible)}, actions=${String(state.sceneState.overlayActions)}, keyActionGroup=${String(state.keyActionGroup.length)}`,
+      );
+    }
   } else {
     const expectedPhase =
       scene.fixture === null ? 'idle' : scene.fixture;
@@ -1118,6 +1196,17 @@ function buildShotAssertions(phase, spec, scene, viewport, state, errors) {
         )
         .join(', ') || `${String(state.controls.length)} controls checked`,
     );
+    add(
+      'hit-testable visible controls do not overlap',
+      state.overlaps.length === 0,
+      state.overlaps
+        .slice(0, 5)
+        .map(
+          (item) =>
+            `${item.a} x ${item.b} (${String(item.overlapX)}x${String(item.overlapY)})`,
+        )
+        .join(', ') || `${String(state.hitTestableControls.length)} controls checked`,
+    );
     const outOfXV = state.controls.filter(
       (control) => !control.withinViewportX,
     );
@@ -1149,14 +1238,14 @@ function buildShotAssertions(phase, spec, scene, viewport, state, errors) {
     for (const item of state.keyAction) {
       add(
         `key action ${item.selector} is fully visible with a 44px hit target`,
-        item.fullyVisible && item.hitTarget44,
+        item.fullyVisible && item.hitTarget44 && item.hitTestable,
         `text=${item.text}, box=${String(item.left)},${String(item.top)}..${String(item.right)},${String(item.bottom)} ${String(item.width)}x${String(item.height)}`,
       );
     }
     for (const item of state.keyActionGroup) {
       add(
         `key action group item ${item.selector} is fully visible with a 44px hit target`,
-        item.fullyVisible && item.hitTarget44,
+        item.fullyVisible && item.hitTarget44 && item.hitTestable,
         `text=${item.text}, box=${String(item.left)},${String(item.top)}..${String(item.right)},${String(item.bottom)} ${String(item.width)}x${String(item.height)}`,
       );
     }
@@ -1252,6 +1341,11 @@ async function captureShot(browser, phase, origin, spec, viewport, scene) {
       { state: 'visible' },
     );
     await prepareScene(page, scene);
+    if (phase === 'before') {
+      await page.evaluate((px) => {
+        document.documentElement.style.fontSize = `${String(px)}px`;
+      }, expectedRootFontPx(spec.tier));
+    }
     await settleCapturePaint(page);
 
     const state = await readPageState(
@@ -1278,6 +1372,7 @@ async function captureShot(browser, phase, origin, spec, viewport, scene) {
         viewOverflow: state.viewOverflow.length,
         horizontalScrollContainers: state.horizontalScrollContainers.length,
         clippedText: state.clippedText.length,
+        overlaps: state.overlaps.length,
         controls: state.controls.length,
         minControl: state.controls.reduce(
           (min, control) =>

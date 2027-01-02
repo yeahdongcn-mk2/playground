@@ -38,15 +38,16 @@ const AFTER_TREE_SHA256 =
   'cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf';
 const BEFORE_PRODUCT_FILE_COUNT = 204;
 const AFTER_PRODUCT_FILE_COUNT = 206;
-const SHOT_COUNT = 28;
-const COMPARISON_COUNT = 14;
-const SCENE_COUNT = 8;
+const SHOT_COUNT = 32;
+const COMPARISON_COUNT = 16;
+const SCENE_COUNT = 9;
 
 const SCENE_IDS = [
   'minesweeper-ready',
   'minesweeper-difficulty',
   'minesweeper-result',
   'minesweeper-touch',
+  'minesweeper-resume',
   'online-landing',
   'online-waiting',
   'online-playing',
@@ -61,6 +62,8 @@ const SHOT_SPECS = [
   ['minesweeper-difficulty', 'xlarge', '320x640'],
   ['minesweeper-result', 'xlarge', '320x640'],
   ['minesweeper-touch', 'xlarge', '320x640'],
+  ['minesweeper-resume', 'xlarge', '1440x1000'],
+  ['minesweeper-resume', 'xlarge', '320x640'],
   ['online-landing', 'large', '1440x1000'],
   ['online-landing', 'xlarge', '1440x1000'],
   ['online-landing', 'large', '320x640'],
@@ -97,6 +100,7 @@ interface ReportControl {
   readonly withinViewportX: boolean;
   readonly withinViewportY: boolean;
   readonly hitTarget44: boolean;
+  readonly hitTestable: boolean;
   readonly clippedX: boolean;
   readonly clippedY: boolean;
   readonly clippedBy: string | null;
@@ -113,6 +117,7 @@ interface ReportGroupItem {
   readonly height: number;
   readonly fullyVisible: boolean;
   readonly hitTarget44: boolean;
+  readonly hitTestable: boolean;
 }
 
 interface ReportBoardGeometry {
@@ -150,6 +155,13 @@ interface ReportState {
     readonly axis: string;
   }[];
   readonly controls: readonly ReportControl[];
+  readonly hitTestableControls: readonly string[];
+  readonly overlaps: readonly {
+    readonly a: string;
+    readonly b: string;
+    readonly overlapX: number;
+    readonly overlapY: number;
+  }[];
   readonly keyAction: readonly ReportGroupItem[];
   readonly keyActionGroup: readonly ReportGroupItem[];
   readonly boardGeometry: ReportBoardGeometry;
@@ -362,7 +374,7 @@ const beforeObjectAvailable = pinnedCommitAvailable(BEFORE_COMMIT);
 const afterObjectAvailable = pinnedCommitAvailable(AFTER_PRODUCT_COMMIT);
 
 describe('evidence/plan-2399-minesweeper inventory', () => {
-  it('commits exactly the capture script, report, README and 28 screenshots', () => {
+  it('commits exactly the capture script, report, README and 32 screenshots', () => {
     expect(readdirSync(EVIDENCE_DIR).sort()).toEqual(
       ['README.md', 'capture-report.json', 'capture.mjs', ...EXPECTED_FILES].sort(),
     );
@@ -373,6 +385,7 @@ describe('evidence/plan-2399-minesweeper inventory', () => {
     expect(readme).toContain('Issue #2399');
     expect(readme).toContain('子任务 t3');
     expect(readme).toContain('Before');
+    expect(readme).toContain('32 张');
     expect(readme).toContain('After');
     expect(readme).toContain('tests/unit/evidence-plan-2399-minesweeper.test.ts');
     expect(readme).toContain('src/games/minesweeper/large-text-css.test.ts');
@@ -413,6 +426,19 @@ describe('evidence/plan-2399-minesweeper inventory', () => {
     ]) {
       expect(readme, `README pin ${text}`).toContain(text);
     }
+    expect(readme).toContain(
+      `| Before | \`${BEFORE_COMMIT}\` | \`${BEFORE_TREE_SHA256}\` | ${String(BEFORE_PRODUCT_FILE_COUNT)} |`,
+    );
+    expect(readme).toContain(
+      `| After | \`${AFTER_PRODUCT_COMMIT}\` | \`${AFTER_TREE_SHA256}\` | ${String(AFTER_PRODUCT_FILE_COUNT)} |`,
+    );
+    expect(readme).toContain('16 张 After');
+    expect(readme).toContain('16 张 Before');
+    expect(readme).toContain('327');
+    expect(readme).toContain('355');
+    expect(readme).toContain('42.8');
+    expect(readme).toContain('342');
+    expect(readme).toContain('43.9');
     for (const text of [
       BEFORE_COMMIT,
       AFTER_PRODUCT_COMMIT,
@@ -421,7 +447,7 @@ describe('evidence/plan-2399-minesweeper inventory', () => {
     ]) {
       expect(script, `script pin ${text}`).toContain(text);
     }
-    expect(script).toContain('44');
+    expect(script).toContain('box.width >= 44 && box.height >= 44');
     expect(extractEvidenceReproPins(readme)).toEqual([
       { commit: BEFORE_COMMIT, short: 'd11de418' },
       { commit: AFTER_PRODUCT_COMMIT, short: '95bcbb8c' },
@@ -497,10 +523,10 @@ describe('evidence/plan-2399-minesweeper screenshots', () => {
     }
   });
 
-  it('covers single-player and online room scenes at 320x640 and 1440x1000', () => {
+  it('covers single-player and online room scenes at 320x640 with representative 1440x1000 shots', () => {
     expect(beforeShots).toHaveLength(SHOT_COUNT / 2);
     expect(afterShots).toHaveLength(SHOT_COUNT / 2);
-    expect(narrowShots).toHaveLength(20);
+    expect(narrowShots).toHaveLength(22);
     expect(report.comparisons).toHaveLength(COMPARISON_COUNT);
     for (const [scene, tier, viewportId] of SHOT_SPECS) {
       expect(
@@ -586,9 +612,11 @@ describe('evidence/plan-2399-minesweeper screenshots', () => {
           false,
         );
       }
+      expect(shot.state.overlaps, shot.file).toEqual([]);
       for (const item of [...shot.state.keyAction, ...shot.state.keyActionGroup]) {
         expect(item.fullyVisible, `${shot.file} ${item.selector}`).toBe(true);
         expect(item.hitTarget44, `${shot.file} ${item.selector}`).toBe(true);
+        expect(item.hitTestable, `${shot.file} ${item.selector}`).toBe(true);
       }
     }
   });
@@ -612,6 +640,21 @@ describe('evidence/plan-2399-minesweeper screenshots', () => {
     expect(touch.state.keyAction.map((item) => item.selector)).toContain(
       '[data-testid="mobile-restart-button"]',
     );
+
+    const resume = shotNamed(
+      'after-minesweeper-resume-xlarge-320x640.png',
+    );
+    expect(resume.state.sceneState.overlayVisible).toBe(true);
+    expect(resume.state.sceneState.overlayActions).toBeGreaterThanOrEqual(2);
+    expect(resume.state.keyActionGroup).toHaveLength(2);
+    for (const item of resume.state.keyActionGroup) {
+      expect(item.text).toMatch(/继续上一局|重新开始/);
+    }
+    const resumeWide = shotNamed(
+      'after-minesweeper-resume-xlarge-1440x1000.png',
+    );
+    expect(resumeWide.state.sceneState.overlayVisible).toBe(true);
+    expect(resumeWide.state.keyActionGroup).toHaveLength(2);
 
     const landing = shotNamed('after-online-landing-xlarge-320x640.png');
     expect(landing.state.sceneState.onlinePhase).toBe('idle');
