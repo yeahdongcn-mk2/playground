@@ -695,3 +695,300 @@
 .snake-game[data-status="won"] [data-testid="duel-result"] {
   margin-block: auto;
 }
+
+/*
+ * Large-text adaptation (Issue #2399): keep the normal 16px rules above
+ * untouched and, at the large / xlarge root sizes, let the HUD, side panel,
+ * control / hint copy, difficulty selector and duel HUD wrap inside the 320px
+ * shell. Ready / paused overlays join the finished and duel settlement
+ * overlays as viewport-level scrollers on narrow or short screens (the stage
+ * keeps an explicit z-index because `isolation: isolate` would otherwise let
+ * the sticky header paint over the fixed layer), cards stop using the fixed
+ * px cap, the action groups stack into one column and every key control keeps
+ * a 44px hit target. Canvas size, rules, copy and storage keys are not
+ * touched.
+ */
+html[data-text-scale="large"] .snake-layout,
+html[data-text-scale="xlarge"] .snake-layout,
+html[data-text-scale="large"] .snake-main,
+html[data-text-scale="xlarge"] .snake-main,
+html[data-text-scale="large"] .snake-hud,
+html[data-text-scale="xlarge"] .snake-hud {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .snake-hud,
+html[data-text-scale="xlarge"] .snake-hud {
+  flex-wrap: wrap;
+}
+
+html[data-text-scale="large"] .snake-stat,
+html[data-text-scale="xlarge"] .snake-stat {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .snake-stat dt,
+html[data-text-scale="xlarge"] .snake-stat dt,
+html[data-text-scale="large"] .snake-stat dd,
+html[data-text-scale="xlarge"] .snake-stat dd {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-panel,
+html[data-text-scale="xlarge"] .snake-panel {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .snake-row,
+html[data-text-scale="xlarge"] .snake-row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-row strong,
+html[data-text-scale="xlarge"] .snake-row strong {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-hint,
+html[data-text-scale="xlarge"] .snake-hint {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-touch,
+html[data-text-scale="xlarge"] .snake-touch,
+html[data-text-scale="large"] .snake-dpad,
+html[data-text-scale="xlarge"] .snake-dpad {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .snake-key,
+html[data-text-scale="xlarge"] .snake-key {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-text-scale="large"] .snake-difficulty,
+html[data-text-scale="xlarge"] .snake-difficulty,
+html[data-text-scale="large"] .snake-difficulty-selector,
+html[data-text-scale="xlarge"] .snake-difficulty-selector {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .snake-difficulty__button,
+html[data-text-scale="xlarge"] .snake-difficulty__button {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+html[data-text-scale="large"] .snake-overlay,
+html[data-text-scale="xlarge"] .snake-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-text-scale="large"] .snake-overlay[hidden],
+html[data-text-scale="xlarge"] .snake-overlay[hidden] {
+  display: none;
+}
+
+html[data-text-scale="large"] .snake-overlay-card,
+html[data-text-scale="xlarge"] .snake-overlay-card {
+  width: 100%;
+  min-width: 0;
+  max-width: min(100%, 20rem);
+  margin-block: auto;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-overlay-card h2,
+html[data-text-scale="xlarge"] .snake-overlay-card h2,
+html[data-text-scale="large"] .snake-overlay-body,
+html[data-text-scale="xlarge"] .snake-overlay-body,
+html[data-text-scale="large"] .snake-overlay-score,
+html[data-text-scale="xlarge"] .snake-overlay-score {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-overlay-actions,
+html[data-text-scale="xlarge"] .snake-overlay-actions,
+html[data-text-scale="large"] .snake-overlay-actions--split,
+html[data-text-scale="xlarge"] .snake-overlay-actions--split,
+html[data-text-scale="large"] .snake-overlay-actions--resume,
+html[data-text-scale="xlarge"] .snake-overlay-actions--resume {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-overlay-actions .button,
+html[data-text-scale="xlarge"] .snake-overlay-actions .button,
+html[data-text-scale="large"] .snake-overlay-actions .report-save-action__button,
+html[data-text-scale="xlarge"] .snake-overlay-actions .report-save-action__button {
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: center;
+}
+
+html[data-text-scale="large"] .snake-overlay-actions .report-save-action,
+html[data-text-scale="xlarge"] .snake-overlay-actions .report-save-action,
+html[data-text-scale="large"] .snake-overlay-actions .challenge-settlement,
+html[data-text-scale="xlarge"] .snake-overlay-actions .challenge-settlement,
+html[data-text-scale="large"] .snake-overlay-actions .achievement-settlement,
+html[data-text-scale="xlarge"] .snake-overlay-actions .achievement-settlement {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Duel HUD / result copy scales with the root and wraps instead of widening. */
+html[data-text-scale="large"] .snake-duel-entry,
+html[data-text-scale="xlarge"] .snake-duel-entry,
+html[data-text-scale="large"] .snake-duel-hud,
+html[data-text-scale="xlarge"] .snake-duel-hud,
+html[data-text-scale="large"] .snake-duel-player,
+html[data-text-scale="xlarge"] .snake-duel-player {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-text-scale="large"] .snake-duel-player-label,
+html[data-text-scale="xlarge"] .snake-duel-player-label,
+html[data-text-scale="large"] .snake-duel-player-score,
+html[data-text-scale="xlarge"] .snake-duel-player-score {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-duel-overlay,
+html[data-text-scale="xlarge"] .snake-duel-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-text-scale="large"] .snake-duel-overlay[hidden],
+html[data-text-scale="xlarge"] .snake-duel-overlay[hidden],
+html[data-text-scale="large"] [data-testid="duel-overlay"][hidden],
+html[data-text-scale="xlarge"] [data-testid="duel-overlay"][hidden] {
+  display: none;
+}
+
+html[data-text-scale="large"] .snake-duel-result,
+html[data-text-scale="xlarge"] .snake-duel-result {
+  width: 100%;
+  min-width: 0;
+  max-width: min(100%, 20rem);
+  margin-block: auto;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-duel-result-title,
+html[data-text-scale="xlarge"] .snake-duel-result-title {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-duel-actions,
+html[data-text-scale="xlarge"] .snake-duel-actions {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .snake-duel-actions .button,
+html[data-text-scale="xlarge"] .snake-duel-actions .button,
+html[data-text-scale="large"] .snake-duel-start,
+html[data-text-scale="xlarge"] .snake-duel-start,
+html[data-text-scale="large"] .snake-duel-play-again,
+html[data-text-scale="xlarge"] .snake-duel-play-again,
+html[data-text-scale="large"] .snake-duel-back-to-lobby,
+html[data-text-scale="xlarge"] .snake-duel-back-to-lobby,
+html[data-text-scale="large"] .snake-duel-pause,
+html[data-text-scale="xlarge"] .snake-duel-pause,
+html[data-text-scale="large"] .snake-duel-restart,
+html[data-text-scale="xlarge"] .snake-duel-restart {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: center;
+}
+
+@media (max-width: 860px), (max-height: 720px) {
+  html[data-text-scale="large"] .snake-overlay,
+  html[data-text-scale="xlarge"] .snake-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 12px;
+  }
+
+  html[data-text-scale="large"] .snake-game[data-status="loading"] .snake-stage,
+  html[data-text-scale="xlarge"] .snake-game[data-status="loading"] .snake-stage,
+  html[data-text-scale="large"] .snake-game[data-status="ready"] .snake-stage,
+  html[data-text-scale="xlarge"] .snake-game[data-status="ready"] .snake-stage,
+  html[data-text-scale="large"] .snake-game[data-status="paused"] .snake-stage,
+  html[data-text-scale="xlarge"] .snake-game[data-status="paused"] .snake-stage,
+  html[data-text-scale="large"] .snake-game[data-status="gameover"] .snake-stage,
+  html[data-text-scale="xlarge"] .snake-game[data-status="gameover"] .snake-stage,
+  html[data-text-scale="large"] .snake-game[data-status="won"] .snake-stage,
+  html[data-text-scale="xlarge"] .snake-game[data-status="won"] .snake-stage {
+    z-index: 30;
+  }
+}

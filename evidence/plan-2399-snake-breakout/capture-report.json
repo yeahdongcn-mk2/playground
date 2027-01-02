@@ -1,0 +1,5778 @@
+{
+  "script": "evidence/plan-2399-snake-breakout/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#2399",
+  "subtask": "t1",
+  "title": "Snake and Breakout large / xlarge text adaptation Before / After evidence for #2399/t1",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-2399-snake-breakout/capture.mjs",
+  "baselineCommit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
+  "baselineShort": "d11de418",
+  "afterProductCommit": "7d94bd1bce002911e14adafcc51f0ce16b380a77",
+  "afterProductShort": "7d94bd1b",
+  "rootFontPx": 24,
+  "afterTextScale": "xlarge",
+  "provenance": {
+    "before": {
+      "commit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
+      "short": "d11de418",
+      "root": ".plan/plan-2399-snake-breakout-before",
+      "productTreeSha256": "657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd",
+      "fileCount": 204
+    },
+    "after": {
+      "commit": "7d94bd1bce002911e14adafcc51f0ce16b380a77",
+      "short": "7d94bd1b",
+      "root": ".plan/plan-2399-snake-breakout-after",
+      "productTreeSha256": "96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a",
+      "fileCount": 208
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenes": [
+    {
+      "id": "snake-ready",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "label": "贪食蛇开始层（HUD、侧栏、操作表、提示、难度选择器、开始覆盖层与 announcer）"
+    },
+    {
+      "id": "snake-gameover",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "label": "贪食蛇结算覆盖层与动作组（再来一局、保存战报、挑战、成就反馈）"
+    },
+    {
+      "id": "breakout-ready",
+      "route": "#/games/breakout?debug=1&seed=99",
+      "label": "打砖块开始层（HUD、侧栏、操作表、提示、难度选择器、开始覆盖层与 announcer）"
+    },
+    {
+      "id": "breakout-gameover",
+      "route": "#/games/breakout?debug=1&lives=1&ball=240,700,0,680",
+      "label": "打砖块结算覆盖层与动作组（再来一局、保存战报、挑战、成就反馈）"
+    }
+  ],
+  "viewports": [
+    {
+      "id": "320x640",
+      "width": 320,
+      "height": 640
+    },
+    {
+      "id": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-snake-ready-320x640.png",
+      "phase": "before",
+      "scene": "snake-ready",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": null,
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": null
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "left": 12,
+            "top": 143,
+            "right": 137.5,
+            "bottom": 190.9,
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 347.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 11,
+          "minButtonHeight": 49.5,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 1944.9,
+            "width": 296,
+            "height": 1849.4
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 347.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "commonGame": {
+          "game": true,
+          "snake": true,
+          "breakout": false,
+          "canvas": {
+            "width": 294,
+            "height": 294,
+            "rect": {
+              "left": 13,
+              "top": 348.1,
+              "right": 307,
+              "bottom": 642.1,
+              "width": 294,
+              "height": 294
+            }
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 347.1,
+            "right": 308,
+            "bottom": 643.1,
+            "width": 296,
+            "height": 296
+          },
+          "overlayVisible": true,
+          "overlayTitle": "吃掉果实，别撞墙",
+          "overlayPosition": "absolute",
+          "overlayDisplay": "grid",
+          "overlayOverflowX": "visible",
+          "overlayOverflowY": "visible",
+          "overlayRect": {
+            "left": 13,
+            "top": 348.1,
+            "right": 307,
+            "bottom": 642.1,
+            "width": 294,
+            "height": 294
+          },
+          "overlayBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 294,
+            "scrollHeight": 356
+          },
+          "overlayCardRect": {
+            "left": 33,
+            "top": 368.1,
+            "right": 287,
+            "bottom": 703.6,
+            "width": 254,
+            "height": 335.5
+          },
+          "overlayCardBox": {
+            "clientWidth": 252,
+            "scrollWidth": 252,
+            "clientHeight": 334,
+            "scrollHeight": 334
+          },
+          "overlayActionsRect": {
+            "left": 50,
+            "top": 625.3,
+            "right": 270,
+            "bottom": 682.6,
+            "width": 220,
+            "height": 57.3
+          },
+          "overlayActionsBox": {
+            "clientWidth": 220,
+            "scrollWidth": 220,
+            "clientHeight": 57,
+            "scrollHeight": 57
+          },
+          "overlayActionsColumns": "220px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 50,
+              "top": 625.3,
+              "right": 270,
+              "bottom": 682.6,
+              "width": 220,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 0,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1461.1,
+              "right": 111.7,
+              "bottom": 1510.6,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1461.1,
+              "right": 200.3,
+              "bottom": 1510.6,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1461.1,
+              "right": 289,
+              "bottom": 1510.6,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "暂停",
+              "left": 31,
+              "top": 1758,
+              "right": 156,
+              "bottom": 1815.3,
+              "width": 125,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "重开",
+              "left": 164,
+              "top": 1758,
+              "right": 289,
+              "bottom": 1815.3,
+              "width": 125,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "↑",
+              "left": 134,
+              "top": 661.1,
+              "right": 186,
+              "bottom": 713.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "←",
+              "left": 74,
+              "top": 721.1,
+              "right": 126,
+              "bottom": 773.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "●",
+              "left": 134,
+              "top": 721.1,
+              "right": 186,
+              "bottom": 773.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "→",
+              "left": 194,
+              "top": 721.1,
+              "right": 246,
+              "bottom": 773.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "↓",
+              "left": 134,
+              "top": 781.1,
+              "right": 186,
+              "bottom": 833.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+            "overflowWrap": "normal",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "normal",
+          "difficultyButton": {
+            "height": 49.5,
+            "whitespace": "normal",
+            "overflowWrap": "normal",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 347.1,
+            "right": 308,
+            "bottom": 833.1,
+            "width": 296,
+            "height": 486
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 851.1,
+            "right": 308,
+            "bottom": 1904.9,
+            "width": 296,
+            "height": 1053.8
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 347.1,
+            "right": 308,
+            "bottom": 643.1,
+            "width": 296,
+            "height": 296
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 661.1,
+            "right": 308,
+            "bottom": 833.1,
+            "width": 296,
+            "height": 172
+          },
+          "auxDisplay": "flex",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 172,
+            "scrollHeight": 172
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1846.3,
+            "right": 308,
+            "bottom": 1904.9,
+            "width": 296,
+            "height": 58.6
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 59,
+            "scrollHeight": 59
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 135877,
+      "sha256": "345a204ce0130122eac44e5732945632cb36e9da7007045daccb59ef61e0e93f",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"吃掉果实，别撞墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":294,\"height\":294,\"rect\":{\"left\":13,\"top\":348.1,\"right\":307,\"bottom\":642.1,\"width\":294,\"height\":294}},\"stage\":{\"left\":12,\"top\":347.1,\"right\":308,\"bottom\":643.1,\"width\":296,\"height\":296}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"normal\",\"kbd\":\"normal\",\"hint\":\"normal\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "baseline overlay keeps the pre-adaptation layout",
+          "pass": true,
+          "detail": "{\"display\":\"grid\",\"overflowY\":\"visible\",\"position\":\"absolute\"}"
+        },
+        {
+          "name": "baseline settlement action row keeps its pre-adaptation columns",
+          "pass": true,
+          "detail": "columns=220px"
+        },
+        {
+          "name": "baseline game buttons keep the compact pre-adaptation wrapping",
+          "pass": true,
+          "detail": "{\"difficulty\":{\"height\":49.5,\"whitespace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"19.68px\"},\"hint\":\"normal\",\"dd\":\"normal\"}"
+        },
+        {
+          "name": "baseline reproduces the narrow-viewport overflow / clipping",
+          "pass": true,
+          "detail": "{\"rootScrollWidth\":355,\"rootClientWidth\":320,\"actions\":[{\"text\":\"开始游戏\",\"left\":50,\"top\":625.3,\"right\":270,\"bottom\":682.6,\"width\":220,\"height\":57.3,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false}]}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-snake-gameover-320x640.png",
+      "phase": "before",
+      "scene": "snake-gameover",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": null,
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": null
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "left": 12,
+            "top": 141,
+            "right": 137.5,
+            "bottom": 188.9,
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingRect": {
+            "left": 12,
+            "top": 93.5,
+            "right": 308,
+            "bottom": 345.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 13,
+          "minButtonHeight": 49.5,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 93.5,
+            "right": 308,
+            "bottom": 1942.9,
+            "width": 296,
+            "height": 1849.4
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 93.5,
+            "right": 308,
+            "bottom": 345.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "commonGame": {
+          "game": true,
+          "snake": true,
+          "breakout": false,
+          "canvas": {
+            "width": 294,
+            "height": 294,
+            "rect": {
+              "left": 13,
+              "top": 346.1,
+              "right": 307,
+              "bottom": 640.1,
+              "width": 294,
+              "height": 294
+            }
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 345.1,
+            "right": 308,
+            "bottom": 641.1,
+            "width": 296,
+            "height": 296
+          },
+          "overlayVisible": true,
+          "overlayTitle": "撞上了",
+          "overlayPosition": "fixed",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "width": 320,
+            "height": 640
+          },
+          "overlayBox": {
+            "clientWidth": 320,
+            "scrollWidth": 320,
+            "clientHeight": 640,
+            "scrollHeight": 640
+          },
+          "overlayCardRect": {
+            "left": 12,
+            "top": 90.6,
+            "right": 308,
+            "bottom": 549.4,
+            "width": 296,
+            "height": 458.8
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 457,
+            "scrollHeight": 457
+          },
+          "overlayActionsRect": {
+            "left": 29,
+            "top": 299.1,
+            "right": 291,
+            "bottom": 528.4,
+            "width": 262,
+            "height": 229.3
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 229,
+            "scrollHeight": 229
+          },
+          "overlayActionsColumns": "127px 127px",
+          "overlayActionsColumnCount": 2,
+          "actionButtons": [
+            {
+              "text": "再来一局",
+              "left": 29,
+              "top": 299.1,
+              "right": 156,
+              "bottom": 354.1,
+              "width": 127,
+              "height": 55,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "保存战报",
+              "left": 164,
+              "top": 299.1,
+              "right": 291,
+              "bottom": 354.1,
+              "width": 127,
+              "height": 55,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "发起挑战",
+              "left": 29,
+              "top": 362.1,
+              "right": 291,
+              "bottom": 417.1,
+              "width": 262,
+              "height": 55,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 3,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1459.1,
+              "right": 111.7,
+              "bottom": 1508.6,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1459.1,
+              "right": 200.3,
+              "bottom": 1508.6,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1459.1,
+              "right": 289,
+              "bottom": 1508.6,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "暂停",
+              "left": 31,
+              "top": 1756,
+              "right": 156,
+              "bottom": 1813.3,
+              "width": 125,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "重开",
+              "left": 164,
+              "top": 1756,
+              "right": 289,
+              "bottom": 1813.3,
+              "width": 125,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "↑",
+              "left": 134,
+              "top": 659.1,
+              "right": 186,
+              "bottom": 711.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "←",
+              "left": 74,
+              "top": 719.1,
+              "right": 126,
+              "bottom": 771.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "●",
+              "left": 134,
+              "top": 719.1,
+              "right": 186,
+              "bottom": 771.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "→",
+              "left": 194,
+              "top": 719.1,
+              "right": 246,
+              "bottom": 771.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "↓",
+              "left": 134,
+              "top": 779.1,
+              "right": 186,
+              "bottom": 831.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+            "overflowWrap": "normal",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "normal",
+          "difficultyButton": {
+            "height": 49.5,
+            "whitespace": "normal",
+            "overflowWrap": "normal",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 345.1,
+            "right": 308,
+            "bottom": 831.1,
+            "width": 296,
+            "height": 486
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 849.1,
+            "right": 308,
+            "bottom": 1902.9,
+            "width": 296,
+            "height": 1053.8
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 345.1,
+            "right": 308,
+            "bottom": 641.1,
+            "width": 296,
+            "height": 296
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 659.1,
+            "right": 308,
+            "bottom": 831.1,
+            "width": 296,
+            "height": 172
+          },
+          "auxDisplay": "flex",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 172,
+            "scrollHeight": 172
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1844.3,
+            "right": 308,
+            "bottom": 1902.9,
+            "width": 296,
+            "height": 58.6
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 59,
+            "scrollHeight": 59
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 125197,
+      "sha256": "4ef3604528579652a0b2b924aef33ed1421ea1394968334936b190591fef4a03",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"撞上了\",\"overlayVisible\":true,\"actionButtons\":3}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":294,\"height\":294,\"rect\":{\"left\":13,\"top\":346.1,\"right\":307,\"bottom\":640.1,\"width\":294,\"height\":294}},\"stage\":{\"left\":12,\"top\":345.1,\"right\":308,\"bottom\":641.1,\"width\":296,\"height\":296}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"normal\",\"kbd\":\"normal\",\"hint\":\"normal\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "baseline overlay keeps the pre-adaptation layout",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflowY\":\"auto\",\"position\":\"fixed\"}"
+        },
+        {
+          "name": "baseline settlement action row keeps its pre-adaptation columns",
+          "pass": true,
+          "detail": "columns=127px 127px"
+        },
+        {
+          "name": "baseline game buttons keep the compact pre-adaptation wrapping",
+          "pass": true,
+          "detail": "{\"difficulty\":{\"height\":49.5,\"whitespace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"19.68px\"},\"hint\":\"normal\",\"dd\":\"normal\"}"
+        },
+        {
+          "name": "baseline reproduces the narrow-viewport overflow / clipping",
+          "pass": true,
+          "detail": "{\"rootScrollWidth\":355,\"rootClientWidth\":320,\"actions\":[{\"text\":\"再来一局\",\"left\":29,\"top\":299.1,\"right\":156,\"bottom\":354.1,\"width\":127,\"height\":55,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"保存战报\",\"left\":164,\"top\":299.1,\"right\":291,\"bottom\":354.1,\"width\":127,\"height\":55,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"发起挑战\",\"left\":29,\"top\":362.1,\"right\":291,\"bottom\":417.1,\"width\":262,\"height\":55,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}]}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-snake-ready-1440x1000.png",
+      "phase": "before",
+      "scene": "snake-ready",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": null,
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": null
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "left": 24,
+            "top": 134.3,
+            "right": 162.8,
+            "bottom": 186.5,
+            "width": 138.8,
+            "height": 52.3
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "headingColumns": "138.781px 959.219px 250px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 7,
+          "minButtonHeight": 49.5,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 1333.1,
+            "width": 1392,
+            "height": 1223.5
+          },
+          "gameHeadingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "maxPanelCardRight": 1219,
+          "maxButtonRight": 1198
+        },
+        "commonGame": {
+          "game": true,
+          "snake": true,
+          "breakout": false,
+          "canvas": {
+            "width": 678,
+            "height": 678,
+            "rect": {
+              "left": 222,
+              "top": 228.2,
+              "right": 900,
+              "bottom": 906.2,
+              "width": 678,
+              "height": 678
+            }
+          },
+          "stageRect": {
+            "left": 221,
+            "top": 227.2,
+            "right": 901,
+            "bottom": 907.2,
+            "width": 680,
+            "height": 680
+          },
+          "overlayVisible": true,
+          "overlayTitle": "吃掉果实，别撞墙",
+          "overlayPosition": "absolute",
+          "overlayDisplay": "grid",
+          "overlayOverflowX": "visible",
+          "overlayOverflowY": "visible",
+          "overlayRect": {
+            "left": 222,
+            "top": 228.2,
+            "right": 900,
+            "bottom": 906.2,
+            "width": 678,
+            "height": 678
+          },
+          "overlayBox": {
+            "clientWidth": 678,
+            "scrollWidth": 678,
+            "clientHeight": 678,
+            "scrollHeight": 678
+          },
+          "overlayCardRect": {
+            "left": 381,
+            "top": 378.9,
+            "right": 741,
+            "bottom": 755.5,
+            "width": 360,
+            "height": 376.6
+          },
+          "overlayCardBox": {
+            "clientWidth": 358,
+            "scrollWidth": 358,
+            "clientHeight": 375,
+            "scrollHeight": 375
+          },
+          "overlayActionsRect": {
+            "left": 406,
+            "top": 601.9,
+            "right": 716,
+            "bottom": 659.2,
+            "width": 310,
+            "height": 57.3
+          },
+          "overlayActionsBox": {
+            "clientWidth": 310,
+            "scrollWidth": 310,
+            "clientHeight": 57,
+            "scrollHeight": 57
+          },
+          "overlayActionsColumns": "310px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 406,
+              "top": 601.9,
+              "right": 716,
+              "bottom": 659.2,
+              "width": 310,
+              "height": 57.3,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 1,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 940,
+              "top": 843.2,
+              "right": 1020.7,
+              "bottom": 892.7,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 1028.7,
+              "top": 843.2,
+              "right": 1109.3,
+              "bottom": 892.7,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 1117.3,
+              "top": 843.2,
+              "right": 1198,
+              "bottom": 892.7,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "暂停",
+              "left": 940,
+              "top": 1144.1,
+              "right": 1065,
+              "bottom": 1201.4,
+              "width": 125,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "重开",
+              "left": 1073,
+              "top": 1144.1,
+              "right": 1198,
+              "bottom": 1201.4,
+              "width": 125,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+            "overflowWrap": "normal",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "300px",
+          "rowOverflowWrap": "normal",
+          "difficultyButton": {
+            "height": 49.5,
+            "whitespace": "normal",
+            "overflowWrap": "normal",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 221,
+            "top": 227.2,
+            "right": 901,
+            "bottom": 907.2,
+            "width": 680,
+            "height": 680
+          },
+          "panelRect": {
+            "left": 919,
+            "top": 227.2,
+            "right": 1219,
+            "bottom": 1293.1,
+            "width": 300,
+            "height": 1065.8
+          },
+          "stageRect": {
+            "left": 221,
+            "top": 227.2,
+            "right": 901,
+            "bottom": 907.2,
+            "width": 680,
+            "height": 680
+          },
+          "auxRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "auxDisplay": "none",
+          "auxBox": {
+            "clientWidth": 0,
+            "scrollWidth": 0,
+            "clientHeight": 0,
+            "scrollHeight": 0
+          },
+          "hintRect": {
+            "left": 919,
+            "top": 1234.4,
+            "right": 1219,
+            "bottom": 1293.1,
+            "width": 300,
+            "height": 58.6
+          },
+          "hintBox": {
+            "clientWidth": 300,
+            "scrollWidth": 300,
+            "clientHeight": 59,
+            "scrollHeight": 59
+          }
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 454200,
+      "sha256": "b49452e46e2e3e97a7fca8d9688fdf19b3605b0b3009a4d27ed0630b737ae430",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"吃掉果实，别撞墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":678,\"height\":678,\"rect\":{\"left\":222,\"top\":228.2,\"right\":900,\"bottom\":906.2,\"width\":678,\"height\":678}},\"stage\":{\"left\":221,\"top\":227.2,\"right\":901,\"bottom\":907.2,\"width\":680,\"height\":680}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"normal\",\"kbd\":\"normal\",\"hint\":\"normal\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "baseline overlay keeps the pre-adaptation layout",
+          "pass": true,
+          "detail": "{\"display\":\"grid\",\"overflowY\":\"visible\",\"position\":\"absolute\"}"
+        },
+        {
+          "name": "baseline settlement action row keeps its pre-adaptation columns",
+          "pass": true,
+          "detail": "columns=310px"
+        },
+        {
+          "name": "baseline game buttons keep the compact pre-adaptation wrapping",
+          "pass": true,
+          "detail": "{\"difficulty\":{\"height\":49.5,\"whitespace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"19.68px\"},\"hint\":\"normal\",\"dd\":\"normal\"}"
+        },
+        {
+          "name": "baseline reproduces the narrow-viewport overflow / clipping",
+          "pass": true,
+          "detail": "{\"rootScrollWidth\":1440,\"rootClientWidth\":1440,\"actions\":[{\"text\":\"开始游戏\",\"left\":406,\"top\":601.9,\"right\":716,\"bottom\":659.2,\"width\":310,\"height\":57.3,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}]}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "before-breakout-ready-320x640.png",
+      "phase": "before",
+      "scene": "breakout-ready",
+      "route": "#/games/breakout?debug=1&seed=99",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "打砖块 · Playground Arcade",
+        "tier": null,
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": null
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "打砖块 Breakout",
+          "backLinkRect": {
+            "left": 12,
+            "top": 143,
+            "right": 137.5,
+            "bottom": 190.9,
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 347.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 5,
+          "minButtonHeight": 49.5,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 2046,
+            "width": 296,
+            "height": 1950.4
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 347.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 289
+        },
+        "commonGame": {
+          "game": true,
+          "snake": false,
+          "breakout": true,
+          "canvas": {
+            "width": 292,
+            "height": 440,
+            "rect": {
+              "left": 13.8,
+              "top": 348.1,
+              "right": 306.2,
+              "bottom": 787.7,
+              "width": 292.4,
+              "height": 439.6
+            }
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 347.1,
+            "right": 307.2,
+            "bottom": 788.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "overlayVisible": true,
+          "overlayTitle": "击碎整面砖墙",
+          "overlayPosition": "absolute",
+          "overlayDisplay": "grid",
+          "overlayOverflowX": "visible",
+          "overlayOverflowY": "visible",
+          "overlayRect": {
+            "left": 13.8,
+            "top": 348.1,
+            "right": 306.2,
+            "bottom": 787.7,
+            "width": 292.4,
+            "height": 439.6
+          },
+          "overlayBox": {
+            "clientWidth": 292,
+            "scrollWidth": 292,
+            "clientHeight": 440,
+            "scrollHeight": 440
+          },
+          "overlayCardRect": {
+            "left": 29.8,
+            "top": 393.3,
+            "right": 290.2,
+            "bottom": 742.4,
+            "width": 260.4,
+            "height": 349.1
+          },
+          "overlayCardBox": {
+            "clientWidth": 258,
+            "scrollWidth": 258,
+            "clientHeight": 347,
+            "scrollHeight": 347
+          },
+          "overlayActionsRect": {
+            "left": 46.8,
+            "top": 664.1,
+            "right": 273.2,
+            "bottom": 721.4,
+            "width": 226.4,
+            "height": 57.3
+          },
+          "overlayActionsBox": {
+            "clientWidth": 226,
+            "scrollWidth": 226,
+            "clientHeight": 57,
+            "scrollHeight": 57
+          },
+          "overlayActionsColumns": "226.391px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 46.8,
+              "top": 664.1,
+              "right": 273.2,
+              "bottom": 721.4,
+              "width": 226.4,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 0,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1488.6,
+              "right": 111.7,
+              "bottom": 1538.1,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1488.6,
+              "right": 200.3,
+              "bottom": 1538.1,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1488.6,
+              "right": 289,
+              "bottom": 1538.1,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "重开",
+              "left": 31,
+              "top": 1829.7,
+              "right": 289,
+              "bottom": 1887,
+              "width": 258,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "在球场上拖动或按住左右两侧，挡板会跟着移动。",
+              "left": 12,
+              "top": 800.7,
+              "right": 308,
+              "bottom": 860.5,
+              "width": 296,
+              "height": 59.9,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。",
+            "overflowWrap": "normal",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "normal",
+          "difficultyButton": {
+            "height": 49.5,
+            "whitespace": "normal",
+            "overflowWrap": "normal",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 347.1,
+            "right": 308,
+            "bottom": 860.5,
+            "width": 296,
+            "height": 513.5
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 878.5,
+            "right": 308,
+            "bottom": 2006,
+            "width": 296,
+            "height": 1127.4
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 347.1,
+            "right": 307.2,
+            "bottom": 788.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 800.7,
+            "right": 308,
+            "bottom": 860.5,
+            "width": 296,
+            "height": 59.9
+          },
+          "auxDisplay": "block",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 60,
+            "scrollHeight": 60
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1918,
+            "right": 308,
+            "bottom": 2006,
+            "width": 296,
+            "height": 87.9
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 88,
+            "scrollHeight": 88
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 142201,
+      "sha256": "5067ba5d9de6a6fc71b8f1af6cf03ec2c4091db8b7b54523dfb736b9ab2f47ac",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"击碎整面砖墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":292,\"height\":440,\"rect\":{\"left\":13.8,\"top\":348.1,\"right\":306.2,\"bottom\":787.7,\"width\":292.4,\"height\":439.6}},\"stage\":{\"left\":12.8,\"top\":347.1,\"right\":307.2,\"bottom\":788.7,\"width\":294.4,\"height\":441.6}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"normal\",\"kbd\":\"normal\",\"hint\":\"normal\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "baseline overlay keeps the pre-adaptation layout",
+          "pass": true,
+          "detail": "{\"display\":\"grid\",\"overflowY\":\"visible\",\"position\":\"absolute\"}"
+        },
+        {
+          "name": "baseline settlement action row keeps its pre-adaptation columns",
+          "pass": true,
+          "detail": "columns=226.391px"
+        },
+        {
+          "name": "baseline game buttons keep the compact pre-adaptation wrapping",
+          "pass": true,
+          "detail": "{\"difficulty\":{\"height\":49.5,\"whitespace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"19.68px\"},\"hint\":\"normal\",\"dd\":\"normal\"}"
+        },
+        {
+          "name": "baseline reproduces the narrow-viewport overflow / clipping",
+          "pass": true,
+          "detail": "{\"rootScrollWidth\":355,\"rootClientWidth\":320,\"actions\":[{\"text\":\"开始游戏\",\"left\":46.8,\"top\":664.1,\"right\":273.2,\"bottom\":721.4,\"width\":226.4,\"height\":57.3,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false}]}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-breakout-gameover-320x640.png",
+      "phase": "before",
+      "scene": "breakout-gameover",
+      "route": "#/games/breakout?debug=1&lives=1&ball=240,700,0,680",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "打砖块 · Playground Arcade",
+        "tier": null,
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 355,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 355,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": false,
+        "overflowingElements": [
+          {
+            "selector": "nav.site-nav",
+            "left": 211.7,
+            "right": 354.9,
+            "width": 143.2,
+            "withinGame": false
+          },
+          {
+            "selector": "a.nav-link.nav-link--settings",
+            "left": 295.7,
+            "right": 354.9,
+            "width": 59.2,
+            "withinGame": false
+          }
+        ],
+        "storage": {
+          "textScale": null
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "打砖块 Breakout",
+          "backLinkRect": {
+            "left": 12,
+            "top": 143,
+            "right": 137.5,
+            "bottom": 190.9,
+            "width": 125.5,
+            "height": 47.9
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 347.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "headingColumns": "125.516px 158.484px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 7,
+          "minButtonHeight": 49.5,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 2046,
+            "width": 296,
+            "height": 1950.4
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 95.5,
+            "right": 308,
+            "bottom": 347.1,
+            "width": 296,
+            "height": 251.5
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "commonGame": {
+          "game": true,
+          "snake": false,
+          "breakout": true,
+          "canvas": {
+            "width": 292,
+            "height": 440,
+            "rect": {
+              "left": 13.8,
+              "top": 348.1,
+              "right": 306.2,
+              "bottom": 787.7,
+              "width": 292.4,
+              "height": 439.6
+            }
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 347.1,
+            "right": 307.2,
+            "bottom": 788.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "overlayVisible": true,
+          "overlayTitle": "生命用完了",
+          "overlayPosition": "fixed",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "width": 320,
+            "height": 640
+          },
+          "overlayBox": {
+            "clientWidth": 320,
+            "scrollWidth": 320,
+            "clientHeight": 640,
+            "scrollHeight": 640
+          },
+          "overlayCardRect": {
+            "left": 12,
+            "top": 36.8,
+            "right": 308,
+            "bottom": 603.2,
+            "width": 296,
+            "height": 566.5
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 564,
+            "scrollHeight": 564
+          },
+          "overlayActionsRect": {
+            "left": 29,
+            "top": 277,
+            "right": 291,
+            "bottom": 582.2,
+            "width": 262,
+            "height": 305.2
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 305,
+            "scrollHeight": 305
+          },
+          "overlayActionsColumns": "262px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "再来一局",
+              "left": 29,
+              "top": 277,
+              "right": 291,
+              "bottom": 334.3,
+              "width": 262,
+              "height": 57.3,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "保存战报",
+              "left": 29,
+              "top": 344.3,
+              "right": 291,
+              "bottom": 401.7,
+              "width": 262,
+              "height": 57.3,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "发起挑战",
+              "left": 29,
+              "top": 411.7,
+              "right": 291,
+              "bottom": 469,
+              "width": 262,
+              "height": 57.3,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 3,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1488.6,
+              "right": 111.7,
+              "bottom": 1538.1,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1488.6,
+              "right": 200.3,
+              "bottom": 1538.1,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1488.6,
+              "right": 289,
+              "bottom": 1538.1,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "重开",
+              "left": 31,
+              "top": 1829.7,
+              "right": 289,
+              "bottom": 1887,
+              "width": 258,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "在球场上拖动或按住左右两侧，挡板会跟着移动。",
+              "left": 12,
+              "top": 800.7,
+              "right": 308,
+              "bottom": 860.5,
+              "width": 296,
+              "height": 59.9,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。",
+            "overflowWrap": "normal",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "normal",
+          "difficultyButton": {
+            "height": 49.5,
+            "whitespace": "normal",
+            "overflowWrap": "normal",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 347.1,
+            "right": 308,
+            "bottom": 860.5,
+            "width": 296,
+            "height": 513.5
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 878.5,
+            "right": 308,
+            "bottom": 2006,
+            "width": 296,
+            "height": 1127.4
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 347.1,
+            "right": 307.2,
+            "bottom": 788.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 800.7,
+            "right": 308,
+            "bottom": 860.5,
+            "width": 296,
+            "height": 59.9
+          },
+          "auxDisplay": "block",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 60,
+            "scrollHeight": 60
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1918,
+            "right": 308,
+            "bottom": 2006,
+            "width": 296,
+            "height": 87.9
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 88,
+            "scrollHeight": 88
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 125133,
+      "sha256": "ff0c36e8c9e691184ec3d29dd617a112542e03691587f38014ad7a02e1e78d6f",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"生命用完了\",\"overlayVisible\":true,\"actionButtons\":3}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":292,\"height\":440,\"rect\":{\"left\":13.8,\"top\":348.1,\"right\":306.2,\"bottom\":787.7,\"width\":292.4,\"height\":439.6}},\"stage\":{\"left\":12.8,\"top\":347.1,\"right\":307.2,\"bottom\":788.7,\"width\":294.4,\"height\":441.6}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"normal\",\"kbd\":\"normal\",\"hint\":\"normal\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "baseline overlay keeps the pre-adaptation layout",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflowY\":\"auto\",\"position\":\"fixed\"}"
+        },
+        {
+          "name": "baseline settlement action row keeps its pre-adaptation columns",
+          "pass": true,
+          "detail": "columns=262px"
+        },
+        {
+          "name": "baseline game buttons keep the compact pre-adaptation wrapping",
+          "pass": true,
+          "detail": "{\"difficulty\":{\"height\":49.5,\"whitespace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"19.68px\"},\"hint\":\"normal\",\"dd\":\"normal\"}"
+        },
+        {
+          "name": "baseline reproduces the narrow-viewport overflow / clipping",
+          "pass": true,
+          "detail": "{\"rootScrollWidth\":355,\"rootClientWidth\":320,\"actions\":[{\"text\":\"再来一局\",\"left\":29,\"top\":277,\"right\":291,\"bottom\":334.3,\"width\":262,\"height\":57.3,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"保存战报\",\"left\":29,\"top\":344.3,\"right\":291,\"bottom\":401.7,\"width\":262,\"height\":57.3,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"发起挑战\",\"left\":29,\"top\":411.7,\"right\":291,\"bottom\":469,\"width\":262,\"height\":57.3,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}]}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "before-breakout-ready-1440x1000.png",
+      "phase": "before",
+      "scene": "breakout-ready",
+      "route": "#/games/breakout?debug=1&seed=99",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "打砖块 · Playground Arcade",
+        "tier": null,
+        "rootFontSize": "24px",
+        "bodyFontSize": "16px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": null
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "打砖块 Breakout",
+          "backLinkRect": {
+            "left": 24,
+            "top": 134.3,
+            "right": 162.8,
+            "bottom": 186.5,
+            "width": 138.8,
+            "height": 52.3
+          },
+          "backLinkWhiteSpace": "nowrap",
+          "headingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "headingColumns": "138.781px 873.219px 336px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "visible",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "normal",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 5,
+          "minButtonHeight": 49.5,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 1406.6,
+            "width": 1392,
+            "height": 1297.1
+          },
+          "gameHeadingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "maxPanelCardRight": 1159,
+          "maxButtonRight": 1138
+        },
+        "commonGame": {
+          "game": true,
+          "snake": false,
+          "breakout": true,
+          "canvas": {
+            "width": 428,
+            "height": 643,
+            "rect": {
+              "left": 347,
+              "top": 228.2,
+              "right": 775,
+              "bottom": 871.2,
+              "width": 428,
+              "height": 643
+            }
+          },
+          "stageRect": {
+            "left": 346,
+            "top": 227.2,
+            "right": 776,
+            "bottom": 872.2,
+            "width": 430,
+            "height": 645
+          },
+          "overlayVisible": true,
+          "overlayTitle": "击碎整面砖墙",
+          "overlayPosition": "absolute",
+          "overlayDisplay": "grid",
+          "overlayOverflowX": "visible",
+          "overlayOverflowY": "visible",
+          "overlayRect": {
+            "left": 347,
+            "top": 228.2,
+            "right": 775,
+            "bottom": 871.2,
+            "width": 428,
+            "height": 643
+          },
+          "overlayBox": {
+            "clientWidth": 428,
+            "scrollWidth": 428,
+            "clientHeight": 643,
+            "scrollHeight": 643
+          },
+          "overlayCardRect": {
+            "left": 401,
+            "top": 382.4,
+            "right": 721,
+            "bottom": 717.1,
+            "width": 320,
+            "height": 334.7
+          },
+          "overlayCardBox": {
+            "clientWidth": 318,
+            "scrollWidth": 318,
+            "clientHeight": 333,
+            "scrollHeight": 333
+          },
+          "overlayActionsRect": {
+            "left": 424,
+            "top": 632.8,
+            "right": 698,
+            "bottom": 690.1,
+            "width": 274,
+            "height": 57.3
+          },
+          "overlayActionsBox": {
+            "clientWidth": 274,
+            "scrollWidth": 274,
+            "clientHeight": 57,
+            "scrollHeight": 57
+          },
+          "overlayActionsColumns": "274px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 424,
+              "top": 632.8,
+              "right": 698,
+              "bottom": 690.1,
+              "width": 274,
+              "height": 57.3,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 1,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 880,
+              "top": 843.2,
+              "right": 960.7,
+              "bottom": 892.7,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 968.7,
+              "top": 843.2,
+              "right": 1049.3,
+              "bottom": 892.7,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 1057.3,
+              "top": 843.2,
+              "right": 1138,
+              "bottom": 892.7,
+              "width": 80.7,
+              "height": 49.5,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "重开",
+              "left": 880,
+              "top": 1188.4,
+              "right": 1138,
+              "bottom": 1245.7,
+              "width": 258,
+              "height": 57.3,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。",
+            "overflowWrap": "normal",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "300px",
+          "rowOverflowWrap": "normal",
+          "difficultyButton": {
+            "height": 49.5,
+            "whitespace": "normal",
+            "overflowWrap": "normal",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 281,
+            "top": 227.2,
+            "right": 841,
+            "bottom": 872.2,
+            "width": 560,
+            "height": 645
+          },
+          "panelRect": {
+            "left": 859,
+            "top": 227.2,
+            "right": 1159,
+            "bottom": 1366.6,
+            "width": 300,
+            "height": 1139.4
+          },
+          "stageRect": {
+            "left": 346,
+            "top": 227.2,
+            "right": 776,
+            "bottom": 872.2,
+            "width": 430,
+            "height": 645
+          },
+          "auxRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "auxDisplay": "none",
+          "auxBox": {
+            "clientWidth": 0,
+            "scrollWidth": 0,
+            "clientHeight": 0,
+            "scrollHeight": 0
+          },
+          "hintRect": {
+            "left": 859,
+            "top": 1278.7,
+            "right": 1159,
+            "bottom": 1366.6,
+            "width": 300,
+            "height": 87.9
+          },
+          "hintBox": {
+            "clientWidth": 300,
+            "scrollWidth": 300,
+            "clientHeight": 88,
+            "scrollHeight": 88
+          }
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 430001,
+      "sha256": "2c3531a281e65ce0de9fafb4050873cc0fed358594d39a3408e6bfb7592e91fc",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected null, observed null"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"击碎整面砖墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":428,\"height\":643,\"rect\":{\"left\":347,\"top\":228.2,\"right\":775,\"bottom\":871.2,\"width\":428,\"height\":643}},\"stage\":{\"left\":346,\"top\":227.2,\"right\":776,\"bottom\":872.2,\"width\":430,\"height\":645}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"normal\",\"kbd\":\"normal\",\"hint\":\"normal\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "baseline overlay keeps the pre-adaptation layout",
+          "pass": true,
+          "detail": "{\"display\":\"grid\",\"overflowY\":\"visible\",\"position\":\"absolute\"}"
+        },
+        {
+          "name": "baseline settlement action row keeps its pre-adaptation columns",
+          "pass": true,
+          "detail": "columns=274px"
+        },
+        {
+          "name": "baseline game buttons keep the compact pre-adaptation wrapping",
+          "pass": true,
+          "detail": "{\"difficulty\":{\"height\":49.5,\"whitespace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"19.68px\"},\"hint\":\"normal\",\"dd\":\"normal\"}"
+        },
+        {
+          "name": "baseline reproduces the narrow-viewport overflow / clipping",
+          "pass": true,
+          "detail": "{\"rootScrollWidth\":1440,\"rootClientWidth\":1440,\"actions\":[{\"text\":\"开始游戏\",\"left\":424,\"top\":632.8,\"right\":698,\"bottom\":690.1,\"width\":274,\"height\":57.3,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}]}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-ready-320x640.png",
+      "phase": "after",
+      "scene": "snake-ready",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "left": 12,
+            "top": 147.5,
+            "right": 308,
+            "bottom": 199.5,
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 11,
+          "minButtonHeight": 44,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 2057.5,
+            "width": 296,
+            "height": 1916
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "commonGame": {
+          "game": true,
+          "snake": true,
+          "breakout": false,
+          "canvas": {
+            "width": 294,
+            "height": 294,
+            "rect": {
+              "left": 13,
+              "top": 395.1,
+              "right": 307,
+              "bottom": 689.1,
+              "width": 294,
+              "height": 294
+            }
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 690.1,
+            "width": 296,
+            "height": 296
+          },
+          "overlayVisible": true,
+          "overlayTitle": "吃掉果实，别撞墙",
+          "overlayPosition": "fixed",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "width": 320,
+            "height": 640
+          },
+          "overlayBox": {
+            "clientWidth": 320,
+            "scrollWidth": 320,
+            "clientHeight": 640,
+            "scrollHeight": 640
+          },
+          "overlayCardRect": {
+            "left": 12,
+            "top": 181.5,
+            "right": 308,
+            "bottom": 458.5,
+            "width": 296,
+            "height": 277
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 275,
+            "scrollHeight": 275
+          },
+          "overlayActionsRect": {
+            "left": 29,
+            "top": 386.8,
+            "right": 291,
+            "bottom": 437.5,
+            "width": 262,
+            "height": 50.7
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 51,
+            "scrollHeight": 51
+          },
+          "overlayActionsColumns": "262px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 29,
+              "top": 386.8,
+              "right": 291,
+              "bottom": 437.5,
+              "width": 262,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 1,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1527.2,
+              "right": 111.7,
+              "bottom": 1571.2,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1527.2,
+              "right": 200.3,
+              "bottom": 1571.2,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1527.2,
+              "right": 289,
+              "bottom": 1571.2,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "暂停",
+              "left": 31,
+              "top": 1818.5,
+              "right": 289,
+              "bottom": 1869.2,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "重开",
+              "left": 31,
+              "top": 1877.2,
+              "right": 289,
+              "bottom": 1927.9,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "↑",
+              "left": 134,
+              "top": 708.1,
+              "right": 186,
+              "bottom": 760.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "←",
+              "left": 74,
+              "top": 768.1,
+              "right": 126,
+              "bottom": 820.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "●",
+              "left": 134,
+              "top": 768.1,
+              "right": 186,
+              "bottom": 820.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "→",
+              "left": 194,
+              "top": 768.1,
+              "right": 246,
+              "bottom": 820.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "↓",
+              "left": 134,
+              "top": 828.1,
+              "right": 186,
+              "bottom": 880.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+            "overflowWrap": "anywhere",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "anywhere",
+          "difficultyButton": {
+            "height": 44,
+            "whitespace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 880.1,
+            "width": 296,
+            "height": 486
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 898.1,
+            "right": 308,
+            "bottom": 2017.5,
+            "width": 296,
+            "height": 1119.4
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 690.1,
+            "width": 296,
+            "height": 296
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 708.1,
+            "right": 308,
+            "bottom": 880.1,
+            "width": 296,
+            "height": 172
+          },
+          "auxDisplay": "flex",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 172,
+            "scrollHeight": 172
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1958.9,
+            "right": 308,
+            "bottom": 2017.5,
+            "width": 296,
+            "height": 58.6
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 59,
+            "scrollHeight": 59
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 119787,
+      "sha256": "0c4829869f2a9b55fa6e59377e7ef81fc424b220f78d259d27588b53736d4b39",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"吃掉果实，别撞墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":294,\"height\":294,\"rect\":{\"left\":13,\"top\":395.1,\"right\":307,\"bottom\":689.1,\"width\":294,\"height\":294}},\"stage\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":690.1,\"width\":296,\"height\":296}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":\"anywhere\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "page has no horizontal scroll",
+          "pass": true,
+          "detail": "root scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "no element inside the game view overflows the viewport",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "every game button stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "outside=0, clipped=0"
+        },
+        {
+          "name": "every game button keeps a 44px hit target",
+          "pass": true,
+          "detail": "min height=44"
+        },
+        {
+          "name": "game shell and panel cards stay inside the viewport",
+          "pass": true,
+          "detail": "{\"shell\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":2057.5,\"width\":296,\"height\":1916},\"panelRight\":308,\"buttonRight\":291}"
+        },
+        {
+          "name": "overlay is a wrapping column scroller with wrapped cards",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflow\":\"hidden/auto\",\"card\":{\"left\":12,\"top\":181.5,\"right\":308,\"bottom\":458.5,\"width\":296,\"height\":277},\"cardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":275,\"scrollHeight\":275},\"actions\":{\"left\":29,\"top\":386.8,\"right\":291,\"bottom\":437.5,\"width\":262,\"height\":50.7},\"actionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":51,\"scrollHeight\":51}}"
+        },
+        {
+          "name": "overlay action groups stack into one column",
+          "pass": true,
+          "detail": "columns=262px"
+        },
+        {
+          "name": "overlay action buttons keep 44px targets and stay fully visible",
+          "pass": true,
+          "detail": "{\"actions\":[{\"text\":\"开始游戏\",\"left\":29,\"top\":386.8,\"right\":291,\"bottom\":437.5,\"width\":262,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"difficulty\":[{\"text\":\"简单\",\"left\":31,\"top\":1527.2,\"right\":111.7,\"bottom\":1571.2,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"普通\",\"left\":119.7,\"top\":1527.2,\"right\":200.3,\"bottom\":1571.2,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"困难\",\"left\":208.3,\"top\":1527.2,\"right\":289,\"bottom\":1571.2,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"card\":{\"left\":12,\"top\":181.5,\"right\":308,\"bottom\":458.5,\"width\":296,\"height\":277}}"
+        },
+        {
+          "name": "wrapping copy uses overflow-wrap:anywhere and scales with the root",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":{\"text\":\"每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。\",\"overflowWrap\":\"anywhere\",\"whiteSpace\":\"normal\",\"fontSize\":\"17.76px\"},\"difficulty\":{\"height\":44,\"whitespace\":\"normal\",\"overflowWrap\":\"anywhere\",\"fontSize\":\"19.68px\"}}"
+        },
+        {
+          "name": "narrow and short viewports promote the overlay to a fixed scroller",
+          "pass": true,
+          "detail": "position=fixed"
+        },
+        {
+          "name": "heading, main stage, side panel and touch hint do not overlap",
+          "pass": true,
+          "detail": "{\"heading\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":394.1,\"width\":296,\"height\":252.6},\"main\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":880.1,\"width\":296,\"height\":486},\"panel\":{\"left\":12,\"top\":898.1,\"right\":308,\"bottom\":2017.5,\"width\":296,\"height\":1119.4},\"stage\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":690.1,\"width\":296,\"height\":296},\"aux\":{\"left\":12,\"top\":708.1,\"right\":308,\"bottom\":880.1,\"width\":296,\"height\":172},\"auxDisplay\":\"flex\",\"hint\":{\"left\":12,\"top\":1958.9,\"right\":308,\"bottom\":2017.5,\"width\":296,\"height\":58.6}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-gameover-320x640.png",
+      "phase": "after",
+      "scene": "snake-gameover",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "left": 12,
+            "top": 147.5,
+            "right": 308,
+            "bottom": 199.5,
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 13,
+          "minButtonHeight": 44,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 2057.5,
+            "width": 296,
+            "height": 1916
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "commonGame": {
+          "game": true,
+          "snake": true,
+          "breakout": false,
+          "canvas": {
+            "width": 294,
+            "height": 294,
+            "rect": {
+              "left": 13,
+              "top": 395.1,
+              "right": 307,
+              "bottom": 689.1,
+              "width": 294,
+              "height": 294
+            }
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 690.1,
+            "width": 296,
+            "height": 296
+          },
+          "overlayVisible": true,
+          "overlayTitle": "撞上了",
+          "overlayPosition": "fixed",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "width": 320,
+            "height": 640
+          },
+          "overlayBox": {
+            "clientWidth": 320,
+            "scrollWidth": 320,
+            "clientHeight": 640,
+            "scrollHeight": 640
+          },
+          "overlayCardRect": {
+            "left": 12,
+            "top": 62,
+            "right": 308,
+            "bottom": 578,
+            "width": 296,
+            "height": 516.1
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 514,
+            "scrollHeight": 514
+          },
+          "overlayActionsRect": {
+            "left": 29,
+            "top": 283.3,
+            "right": 291,
+            "bottom": 557,
+            "width": 262,
+            "height": 273.8
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 274,
+            "scrollHeight": 274
+          },
+          "overlayActionsColumns": "262px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "再来一局",
+              "left": 29,
+              "top": 283.3,
+              "right": 291,
+              "bottom": 332.1,
+              "width": 262,
+              "height": 48.8,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "保存战报",
+              "left": 29,
+              "top": 340.1,
+              "right": 291,
+              "bottom": 388.9,
+              "width": 262,
+              "height": 48.8,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "发起挑战",
+              "left": 29,
+              "top": 395.9,
+              "right": 291,
+              "bottom": 444.8,
+              "width": 262,
+              "height": 48.8,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 3,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1527.2,
+              "right": 111.7,
+              "bottom": 1571.2,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1527.2,
+              "right": 200.3,
+              "bottom": 1571.2,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1527.2,
+              "right": 289,
+              "bottom": 1571.2,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "暂停",
+              "left": 31,
+              "top": 1818.5,
+              "right": 289,
+              "bottom": 1869.2,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "重开",
+              "left": 31,
+              "top": 1877.2,
+              "right": 289,
+              "bottom": 1927.9,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "↑",
+              "left": 134,
+              "top": 708.1,
+              "right": 186,
+              "bottom": 760.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "←",
+              "left": 74,
+              "top": 768.1,
+              "right": 126,
+              "bottom": 820.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "●",
+              "left": 134,
+              "top": 768.1,
+              "right": 186,
+              "bottom": 820.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "→",
+              "left": 194,
+              "top": 768.1,
+              "right": 246,
+              "bottom": 820.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "↓",
+              "left": 134,
+              "top": 828.1,
+              "right": 186,
+              "bottom": 880.1,
+              "width": 52,
+              "height": 52,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+            "overflowWrap": "anywhere",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "anywhere",
+          "difficultyButton": {
+            "height": 44,
+            "whitespace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 880.1,
+            "width": 296,
+            "height": 486
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 898.1,
+            "right": 308,
+            "bottom": 2017.5,
+            "width": 296,
+            "height": 1119.4
+          },
+          "stageRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 690.1,
+            "width": 296,
+            "height": 296
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 708.1,
+            "right": 308,
+            "bottom": 880.1,
+            "width": 296,
+            "height": 172
+          },
+          "auxDisplay": "flex",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 172,
+            "scrollHeight": 172
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1958.9,
+            "right": 308,
+            "bottom": 2017.5,
+            "width": 296,
+            "height": 58.6
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 59,
+            "scrollHeight": 59
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 122708,
+      "sha256": "32963118e4cc88750b9b0877c54ea87cb6a3522e72e8096cfe97b1bf14eac4c8",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"撞上了\",\"overlayVisible\":true,\"actionButtons\":3}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":294,\"height\":294,\"rect\":{\"left\":13,\"top\":395.1,\"right\":307,\"bottom\":689.1,\"width\":294,\"height\":294}},\"stage\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":690.1,\"width\":296,\"height\":296}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":\"anywhere\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "page has no horizontal scroll",
+          "pass": true,
+          "detail": "root scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "no element inside the game view overflows the viewport",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "every game button stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "outside=0, clipped=0"
+        },
+        {
+          "name": "every game button keeps a 44px hit target",
+          "pass": true,
+          "detail": "min height=44"
+        },
+        {
+          "name": "game shell and panel cards stay inside the viewport",
+          "pass": true,
+          "detail": "{\"shell\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":2057.5,\"width\":296,\"height\":1916},\"panelRight\":308,\"buttonRight\":291}"
+        },
+        {
+          "name": "overlay is a wrapping column scroller with wrapped cards",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflow\":\"hidden/auto\",\"card\":{\"left\":12,\"top\":62,\"right\":308,\"bottom\":578,\"width\":296,\"height\":516.1},\"cardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":514,\"scrollHeight\":514},\"actions\":{\"left\":29,\"top\":283.3,\"right\":291,\"bottom\":557,\"width\":262,\"height\":273.8},\"actionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":274,\"scrollHeight\":274}}"
+        },
+        {
+          "name": "overlay action groups stack into one column",
+          "pass": true,
+          "detail": "columns=262px"
+        },
+        {
+          "name": "overlay action buttons keep 44px targets and stay fully visible",
+          "pass": true,
+          "detail": "{\"actions\":[{\"text\":\"再来一局\",\"left\":29,\"top\":283.3,\"right\":291,\"bottom\":332.1,\"width\":262,\"height\":48.8,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"保存战报\",\"left\":29,\"top\":340.1,\"right\":291,\"bottom\":388.9,\"width\":262,\"height\":48.8,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"发起挑战\",\"left\":29,\"top\":395.9,\"right\":291,\"bottom\":444.8,\"width\":262,\"height\":48.8,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"difficulty\":[{\"text\":\"简单\",\"left\":31,\"top\":1527.2,\"right\":111.7,\"bottom\":1571.2,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"普通\",\"left\":119.7,\"top\":1527.2,\"right\":200.3,\"bottom\":1571.2,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"困难\",\"left\":208.3,\"top\":1527.2,\"right\":289,\"bottom\":1571.2,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"card\":{\"left\":12,\"top\":62,\"right\":308,\"bottom\":578,\"width\":296,\"height\":516.1}}"
+        },
+        {
+          "name": "wrapping copy uses overflow-wrap:anywhere and scales with the root",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":{\"text\":\"每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。\",\"overflowWrap\":\"anywhere\",\"whiteSpace\":\"normal\",\"fontSize\":\"17.76px\"},\"difficulty\":{\"height\":44,\"whitespace\":\"normal\",\"overflowWrap\":\"anywhere\",\"fontSize\":\"19.68px\"}}"
+        },
+        {
+          "name": "narrow and short viewports promote the overlay to a fixed scroller",
+          "pass": true,
+          "detail": "position=fixed"
+        },
+        {
+          "name": "heading, main stage, side panel and touch hint do not overlap",
+          "pass": true,
+          "detail": "{\"heading\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":394.1,\"width\":296,\"height\":252.6},\"main\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":880.1,\"width\":296,\"height\":486},\"panel\":{\"left\":12,\"top\":898.1,\"right\":308,\"bottom\":2017.5,\"width\":296,\"height\":1119.4},\"stage\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":690.1,\"width\":296,\"height\":296},\"aux\":{\"left\":12,\"top\":708.1,\"right\":308,\"bottom\":880.1,\"width\":296,\"height\":172},\"auxDisplay\":\"flex\",\"hint\":{\"left\":12,\"top\":1958.9,\"right\":308,\"bottom\":2017.5,\"width\":296,\"height\":58.6}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-snake-ready-1440x1000.png",
+      "phase": "after",
+      "scene": "snake-ready",
+      "route": "#/games/snake?debug=1&seed=1&food=0,0",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "贪食蛇 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "贪食蛇 Snake",
+          "backLinkRect": {
+            "left": 24,
+            "top": 133.3,
+            "right": 162.8,
+            "bottom": 187.5,
+            "width": 138.8,
+            "height": 54.3
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "headingColumns": "138.781px 1018.38px 210.844px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 7,
+          "minButtonHeight": 44,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 1398.6,
+            "width": 1392,
+            "height": 1289.1
+          },
+          "gameHeadingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "maxPanelCardRight": 1219,
+          "maxButtonRight": 1198
+        },
+        "commonGame": {
+          "game": true,
+          "snake": true,
+          "breakout": false,
+          "canvas": {
+            "width": 678,
+            "height": 678,
+            "rect": {
+              "left": 222,
+              "top": 228.2,
+              "right": 900,
+              "bottom": 906.2,
+              "width": 678,
+              "height": 678
+            }
+          },
+          "stageRect": {
+            "left": 221,
+            "top": 227.2,
+            "right": 901,
+            "bottom": 907.2,
+            "width": 680,
+            "height": 680
+          },
+          "overlayVisible": true,
+          "overlayTitle": "吃掉果实，别撞墙",
+          "overlayPosition": "absolute",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 222,
+            "top": 228.2,
+            "right": 900,
+            "bottom": 906.2,
+            "width": 678,
+            "height": 678
+          },
+          "overlayBox": {
+            "clientWidth": 678,
+            "scrollWidth": 678,
+            "clientHeight": 678,
+            "scrollHeight": 678
+          },
+          "overlayCardRect": {
+            "left": 321,
+            "top": 402.8,
+            "right": 801,
+            "bottom": 731.7,
+            "width": 480,
+            "height": 328.9
+          },
+          "overlayCardBox": {
+            "clientWidth": 478,
+            "scrollWidth": 478,
+            "clientHeight": 327,
+            "scrollHeight": 327
+          },
+          "overlayActionsRect": {
+            "left": 346,
+            "top": 591.3,
+            "right": 776,
+            "bottom": 642,
+            "width": 430,
+            "height": 50.7
+          },
+          "overlayActionsBox": {
+            "clientWidth": 430,
+            "scrollWidth": 430,
+            "clientHeight": 51,
+            "scrollHeight": 51
+          },
+          "overlayActionsColumns": "430px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 346,
+              "top": 591.3,
+              "right": 776,
+              "bottom": 642,
+              "width": 430,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 1,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 940,
+              "top": 862.3,
+              "right": 1020.7,
+              "bottom": 906.3,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 1028.7,
+              "top": 862.3,
+              "right": 1109.3,
+              "bottom": 906.3,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 1117.3,
+              "top": 862.3,
+              "right": 1198,
+              "bottom": 906.3,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "暂停",
+              "left": 940,
+              "top": 1157.6,
+              "right": 1198,
+              "bottom": 1208.3,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "重开",
+              "left": 940,
+              "top": 1216.3,
+              "right": 1198,
+              "bottom": 1267,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。",
+            "overflowWrap": "anywhere",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "300px",
+          "rowOverflowWrap": "anywhere",
+          "difficultyButton": {
+            "height": 44,
+            "whitespace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 221,
+            "top": 227.2,
+            "right": 901,
+            "bottom": 907.2,
+            "width": 680,
+            "height": 680
+          },
+          "panelRect": {
+            "left": 919,
+            "top": 227.2,
+            "right": 1219,
+            "bottom": 1358.6,
+            "width": 300,
+            "height": 1131.4
+          },
+          "stageRect": {
+            "left": 221,
+            "top": 227.2,
+            "right": 901,
+            "bottom": 907.2,
+            "width": 680,
+            "height": 680
+          },
+          "auxRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "auxDisplay": "none",
+          "auxBox": {
+            "clientWidth": 0,
+            "scrollWidth": 0,
+            "clientHeight": 0,
+            "scrollHeight": 0
+          },
+          "hintRect": {
+            "left": 919,
+            "top": 1300,
+            "right": 1219,
+            "bottom": 1358.6,
+            "width": 300,
+            "height": 58.6
+          },
+          "hintBox": {
+            "clientWidth": 300,
+            "scrollWidth": 300,
+            "clientHeight": 59,
+            "scrollHeight": 59
+          }
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 437307,
+      "sha256": "75dbcfb6eadc35d4bee76c3e9e89dde31f0459f19308945c8f8ebc4f2439e2f6",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"吃掉果实，别撞墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":678,\"height\":678,\"rect\":{\"left\":222,\"top\":228.2,\"right\":900,\"bottom\":906.2,\"width\":678,\"height\":678}},\"stage\":{\"left\":221,\"top\":227.2,\"right\":901,\"bottom\":907.2,\"width\":680,\"height\":680}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":\"anywhere\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "page has no horizontal scroll",
+          "pass": true,
+          "detail": "root scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "no element inside the game view overflows the viewport",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "every game button stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "outside=0, clipped=0"
+        },
+        {
+          "name": "every game button keeps a 44px hit target",
+          "pass": true,
+          "detail": "min height=44"
+        },
+        {
+          "name": "game shell and panel cards stay inside the viewport",
+          "pass": true,
+          "detail": "{\"shell\":{\"left\":24,\"top\":109.5,\"right\":1416,\"bottom\":1398.6,\"width\":1392,\"height\":1289.1},\"panelRight\":1219,\"buttonRight\":1198}"
+        },
+        {
+          "name": "overlay is a wrapping column scroller with wrapped cards",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflow\":\"hidden/auto\",\"card\":{\"left\":321,\"top\":402.8,\"right\":801,\"bottom\":731.7,\"width\":480,\"height\":328.9},\"cardBox\":{\"clientWidth\":478,\"scrollWidth\":478,\"clientHeight\":327,\"scrollHeight\":327},\"actions\":{\"left\":346,\"top\":591.3,\"right\":776,\"bottom\":642,\"width\":430,\"height\":50.7},\"actionsBox\":{\"clientWidth\":430,\"scrollWidth\":430,\"clientHeight\":51,\"scrollHeight\":51}}"
+        },
+        {
+          "name": "overlay action groups stack into one column",
+          "pass": true,
+          "detail": "columns=430px"
+        },
+        {
+          "name": "overlay action buttons keep 44px targets and stay fully visible",
+          "pass": true,
+          "detail": "{\"actions\":[{\"text\":\"开始游戏\",\"left\":346,\"top\":591.3,\"right\":776,\"bottom\":642,\"width\":430,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"difficulty\":[{\"text\":\"简单\",\"left\":940,\"top\":862.3,\"right\":1020.7,\"bottom\":906.3,\"width\":80.7,\"height\":44,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"普通\",\"left\":1028.7,\"top\":862.3,\"right\":1109.3,\"bottom\":906.3,\"width\":80.7,\"height\":44,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"困难\",\"left\":1117.3,\"top\":862.3,\"right\":1198,\"bottom\":906.3,\"width\":80.7,\"height\":44,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"card\":{\"left\":321,\"top\":402.8,\"right\":801,\"bottom\":731.7,\"width\":480,\"height\":328.9}}"
+        },
+        {
+          "name": "wrapping copy uses overflow-wrap:anywhere and scales with the root",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":{\"text\":\"每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。\",\"overflowWrap\":\"anywhere\",\"whiteSpace\":\"normal\",\"fontSize\":\"17.76px\"},\"difficulty\":{\"height\":44,\"whitespace\":\"normal\",\"overflowWrap\":\"anywhere\",\"fontSize\":\"19.68px\"}}"
+        },
+        {
+          "name": "narrow and short viewports promote the overlay to a fixed scroller",
+          "pass": true,
+          "detail": "position=absolute"
+        },
+        {
+          "name": "heading, main stage, side panel and touch hint do not overlap",
+          "pass": true,
+          "detail": "{\"heading\":{\"left\":24,\"top\":109.5,\"right\":1416,\"bottom\":227.2,\"width\":1392,\"height\":117.7},\"main\":{\"left\":221,\"top\":227.2,\"right\":901,\"bottom\":907.2,\"width\":680,\"height\":680},\"panel\":{\"left\":919,\"top\":227.2,\"right\":1219,\"bottom\":1358.6,\"width\":300,\"height\":1131.4},\"stage\":{\"left\":221,\"top\":227.2,\"right\":901,\"bottom\":907.2,\"width\":680,\"height\":680},\"aux\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"auxDisplay\":\"none\",\"hint\":{\"left\":919,\"top\":1300,\"right\":1219,\"bottom\":1358.6,\"width\":300,\"height\":58.6}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    },
+    {
+      "file": "after-breakout-ready-320x640.png",
+      "phase": "after",
+      "scene": "breakout-ready",
+      "route": "#/games/breakout?debug=1&seed=99",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "打砖块 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "打砖块 Breakout",
+          "backLinkRect": {
+            "left": 12,
+            "top": 147.5,
+            "right": 308,
+            "bottom": 199.5,
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 5,
+          "minButtonHeight": 44,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 2099.9,
+            "width": 296,
+            "height": 1958.3
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "commonGame": {
+          "game": true,
+          "snake": false,
+          "breakout": true,
+          "canvas": {
+            "width": 292,
+            "height": 440,
+            "rect": {
+              "left": 13.8,
+              "top": 395.1,
+              "right": 306.2,
+              "bottom": 834.7,
+              "width": 292.4,
+              "height": 439.6
+            }
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 394.1,
+            "right": 307.2,
+            "bottom": 835.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "overlayVisible": true,
+          "overlayTitle": "击碎整面砖墙",
+          "overlayPosition": "fixed",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "width": 320,
+            "height": 640
+          },
+          "overlayBox": {
+            "clientWidth": 320,
+            "scrollWidth": 320,
+            "clientHeight": 640,
+            "scrollHeight": 640
+          },
+          "overlayCardRect": {
+            "left": 12,
+            "top": 165.8,
+            "right": 308,
+            "bottom": 474.2,
+            "width": 296,
+            "height": 308.4
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 306,
+            "scrollHeight": 306
+          },
+          "overlayActionsRect": {
+            "left": 29,
+            "top": 402.5,
+            "right": 291,
+            "bottom": 453.2,
+            "width": 262,
+            "height": 50.7
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 51,
+            "scrollHeight": 51
+          },
+          "overlayActionsColumns": "262px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 29,
+              "top": 402.5,
+              "right": 291,
+              "bottom": 453.2,
+              "width": 262,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 1,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1554.6,
+              "right": 111.7,
+              "bottom": 1598.6,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1554.6,
+              "right": 200.3,
+              "bottom": 1598.6,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1554.6,
+              "right": 289,
+              "bottom": 1598.6,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "重开",
+              "left": 31,
+              "top": 1890.3,
+              "right": 289,
+              "bottom": 1940.9,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "在球场上拖动或按住左右两侧，挡板会跟着移动。",
+              "left": 12,
+              "top": 847.7,
+              "right": 308,
+              "bottom": 907.6,
+              "width": 296,
+              "height": 59.9,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。",
+            "overflowWrap": "anywhere",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "anywhere",
+          "difficultyButton": {
+            "height": 44,
+            "whitespace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 907.6,
+            "width": 296,
+            "height": 513.5
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 925.6,
+            "right": 308,
+            "bottom": 2059.9,
+            "width": 296,
+            "height": 1134.3
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 394.1,
+            "right": 307.2,
+            "bottom": 835.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 847.7,
+            "right": 308,
+            "bottom": 907.6,
+            "width": 296,
+            "height": 59.9
+          },
+          "auxDisplay": "block",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 60,
+            "scrollHeight": 60
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1971.9,
+            "right": 308,
+            "bottom": 2059.9,
+            "width": 296,
+            "height": 87.9
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 88,
+            "scrollHeight": 88
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 123074,
+      "sha256": "f6bad665d771f0b486d0d3901d9f86b76538ed1651beff9c837570824ec86894",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"击碎整面砖墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":292,\"height\":440,\"rect\":{\"left\":13.8,\"top\":395.1,\"right\":306.2,\"bottom\":834.7,\"width\":292.4,\"height\":439.6}},\"stage\":{\"left\":12.8,\"top\":394.1,\"right\":307.2,\"bottom\":835.7,\"width\":294.4,\"height\":441.6}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":\"anywhere\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "page has no horizontal scroll",
+          "pass": true,
+          "detail": "root scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "no element inside the game view overflows the viewport",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "every game button stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "outside=0, clipped=0"
+        },
+        {
+          "name": "every game button keeps a 44px hit target",
+          "pass": true,
+          "detail": "min height=44"
+        },
+        {
+          "name": "game shell and panel cards stay inside the viewport",
+          "pass": true,
+          "detail": "{\"shell\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":2099.9,\"width\":296,\"height\":1958.3},\"panelRight\":308,\"buttonRight\":291}"
+        },
+        {
+          "name": "overlay is a wrapping column scroller with wrapped cards",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflow\":\"hidden/auto\",\"card\":{\"left\":12,\"top\":165.8,\"right\":308,\"bottom\":474.2,\"width\":296,\"height\":308.4},\"cardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":306,\"scrollHeight\":306},\"actions\":{\"left\":29,\"top\":402.5,\"right\":291,\"bottom\":453.2,\"width\":262,\"height\":50.7},\"actionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":51,\"scrollHeight\":51}}"
+        },
+        {
+          "name": "overlay action groups stack into one column",
+          "pass": true,
+          "detail": "columns=262px"
+        },
+        {
+          "name": "overlay action buttons keep 44px targets and stay fully visible",
+          "pass": true,
+          "detail": "{\"actions\":[{\"text\":\"开始游戏\",\"left\":29,\"top\":402.5,\"right\":291,\"bottom\":453.2,\"width\":262,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"difficulty\":[{\"text\":\"简单\",\"left\":31,\"top\":1554.6,\"right\":111.7,\"bottom\":1598.6,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"普通\",\"left\":119.7,\"top\":1554.6,\"right\":200.3,\"bottom\":1598.6,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"困难\",\"left\":208.3,\"top\":1554.6,\"right\":289,\"bottom\":1598.6,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"card\":{\"left\":12,\"top\":165.8,\"right\":308,\"bottom\":474.2,\"width\":296,\"height\":308.4}}"
+        },
+        {
+          "name": "wrapping copy uses overflow-wrap:anywhere and scales with the root",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":{\"text\":\"挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。\",\"overflowWrap\":\"anywhere\",\"whiteSpace\":\"normal\",\"fontSize\":\"17.76px\"},\"difficulty\":{\"height\":44,\"whitespace\":\"normal\",\"overflowWrap\":\"anywhere\",\"fontSize\":\"19.68px\"}}"
+        },
+        {
+          "name": "narrow and short viewports promote the overlay to a fixed scroller",
+          "pass": true,
+          "detail": "position=fixed"
+        },
+        {
+          "name": "heading, main stage, side panel and touch hint do not overlap",
+          "pass": true,
+          "detail": "{\"heading\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":394.1,\"width\":296,\"height\":252.6},\"main\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":907.6,\"width\":296,\"height\":513.5},\"panel\":{\"left\":12,\"top\":925.6,\"right\":308,\"bottom\":2059.9,\"width\":296,\"height\":1134.3},\"stage\":{\"left\":12.8,\"top\":394.1,\"right\":307.2,\"bottom\":835.7,\"width\":294.4,\"height\":441.6},\"aux\":{\"left\":12,\"top\":847.7,\"right\":308,\"bottom\":907.6,\"width\":296,\"height\":59.9},\"auxDisplay\":\"block\",\"hint\":{\"left\":12,\"top\":1971.9,\"right\":308,\"bottom\":2059.9,\"width\":296,\"height\":87.9}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-breakout-gameover-320x640.png",
+      "phase": "after",
+      "scene": "breakout-gameover",
+      "route": "#/games/breakout?debug=1&lives=1&ball=240,700,0,680",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "打砖块 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "rootScrollWidth": 320,
+        "rootClientWidth": 320,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "打砖块 Breakout",
+          "backLinkRect": {
+            "left": 12,
+            "top": 147.5,
+            "right": 308,
+            "bottom": 199.5,
+            "width": 296,
+            "height": 51.9
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "headingColumns": "296px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 7,
+          "minButtonHeight": 44,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 2099.9,
+            "width": 296,
+            "height": 1958.3
+          },
+          "gameHeadingRect": {
+            "left": 12,
+            "top": 141.5,
+            "right": 308,
+            "bottom": 394.1,
+            "width": 296,
+            "height": 252.6
+          },
+          "maxPanelCardRight": 308,
+          "maxButtonRight": 291
+        },
+        "commonGame": {
+          "game": true,
+          "snake": false,
+          "breakout": true,
+          "canvas": {
+            "width": 292,
+            "height": 440,
+            "rect": {
+              "left": 13.8,
+              "top": 395.1,
+              "right": 306.2,
+              "bottom": 834.7,
+              "width": 292.4,
+              "height": 439.6
+            }
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 394.1,
+            "right": 307.2,
+            "bottom": 835.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "overlayVisible": true,
+          "overlayTitle": "生命用完了",
+          "overlayPosition": "fixed",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "width": 320,
+            "height": 640
+          },
+          "overlayBox": {
+            "clientWidth": 320,
+            "scrollWidth": 320,
+            "clientHeight": 640,
+            "scrollHeight": 640
+          },
+          "overlayCardRect": {
+            "left": 12,
+            "top": 40.3,
+            "right": 308,
+            "bottom": 599.7,
+            "width": 296,
+            "height": 559.4
+          },
+          "overlayCardBox": {
+            "clientWidth": 294,
+            "scrollWidth": 294,
+            "clientHeight": 557,
+            "scrollHeight": 557
+          },
+          "overlayActionsRect": {
+            "left": 29,
+            "top": 293.4,
+            "right": 291,
+            "bottom": 578.7,
+            "width": 262,
+            "height": 285.3
+          },
+          "overlayActionsBox": {
+            "clientWidth": 262,
+            "scrollWidth": 262,
+            "clientHeight": 285,
+            "scrollHeight": 285
+          },
+          "overlayActionsColumns": "262px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "再来一局",
+              "left": 29,
+              "top": 293.4,
+              "right": 291,
+              "bottom": 344,
+              "width": 262,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "保存战报",
+              "left": 29,
+              "top": 354,
+              "right": 291,
+              "bottom": 404.7,
+              "width": 262,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "发起挑战",
+              "left": 29,
+              "top": 414.7,
+              "right": 291,
+              "bottom": 465.4,
+              "width": 262,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 3,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 31,
+              "top": 1554.6,
+              "right": 111.7,
+              "bottom": 1598.6,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 119.7,
+              "top": 1554.6,
+              "right": 200.3,
+              "bottom": 1598.6,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 208.3,
+              "top": 1554.6,
+              "right": 289,
+              "bottom": 1598.6,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "重开",
+              "left": 31,
+              "top": 1890.3,
+              "right": 289,
+              "bottom": 1940.9,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [
+            {
+              "text": "在球场上拖动或按住左右两侧，挡板会跟着移动。",
+              "left": 12,
+              "top": 847.7,
+              "right": 308,
+              "bottom": 907.6,
+              "width": 296,
+              "height": 59.9,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。",
+            "overflowWrap": "anywhere",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "296px",
+          "rowOverflowWrap": "anywhere",
+          "difficultyButton": {
+            "height": 44,
+            "whitespace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 12,
+            "top": 394.1,
+            "right": 308,
+            "bottom": 907.6,
+            "width": 296,
+            "height": 513.5
+          },
+          "panelRect": {
+            "left": 12,
+            "top": 925.6,
+            "right": 308,
+            "bottom": 2059.9,
+            "width": 296,
+            "height": 1134.3
+          },
+          "stageRect": {
+            "left": 12.8,
+            "top": 394.1,
+            "right": 307.2,
+            "bottom": 835.7,
+            "width": 294.4,
+            "height": 441.6
+          },
+          "auxRect": {
+            "left": 12,
+            "top": 847.7,
+            "right": 308,
+            "bottom": 907.6,
+            "width": 296,
+            "height": 59.9
+          },
+          "auxDisplay": "block",
+          "auxBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 60,
+            "scrollHeight": 60
+          },
+          "hintRect": {
+            "left": 12,
+            "top": 1971.9,
+            "right": 308,
+            "bottom": 2059.9,
+            "width": 296,
+            "height": 87.9
+          },
+          "hintBox": {
+            "clientWidth": 296,
+            "scrollWidth": 296,
+            "clientHeight": 88,
+            "scrollHeight": 88
+          }
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        }
+      },
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 124680,
+      "sha256": "1f461bf09ec0d99c48ff901ca1d1694a5c08a1d4b108ad5d6cd748eef16fcde9",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"生命用完了\",\"overlayVisible\":true,\"actionButtons\":3}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "320x640"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":292,\"height\":440,\"rect\":{\"left\":13.8,\"top\":395.1,\"right\":306.2,\"bottom\":834.7,\"width\":292.4,\"height\":439.6}},\"stage\":{\"left\":12.8,\"top\":394.1,\"right\":307.2,\"bottom\":835.7,\"width\":294.4,\"height\":441.6}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":\"anywhere\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "page has no horizontal scroll",
+          "pass": true,
+          "detail": "root scrollWidth=320, clientWidth=320"
+        },
+        {
+          "name": "no element inside the game view overflows the viewport",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "every game button stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "outside=0, clipped=0"
+        },
+        {
+          "name": "every game button keeps a 44px hit target",
+          "pass": true,
+          "detail": "min height=44"
+        },
+        {
+          "name": "game shell and panel cards stay inside the viewport",
+          "pass": true,
+          "detail": "{\"shell\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":2099.9,\"width\":296,\"height\":1958.3},\"panelRight\":308,\"buttonRight\":291}"
+        },
+        {
+          "name": "overlay is a wrapping column scroller with wrapped cards",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflow\":\"hidden/auto\",\"card\":{\"left\":12,\"top\":40.3,\"right\":308,\"bottom\":599.7,\"width\":296,\"height\":559.4},\"cardBox\":{\"clientWidth\":294,\"scrollWidth\":294,\"clientHeight\":557,\"scrollHeight\":557},\"actions\":{\"left\":29,\"top\":293.4,\"right\":291,\"bottom\":578.7,\"width\":262,\"height\":285.3},\"actionsBox\":{\"clientWidth\":262,\"scrollWidth\":262,\"clientHeight\":285,\"scrollHeight\":285}}"
+        },
+        {
+          "name": "overlay action groups stack into one column",
+          "pass": true,
+          "detail": "columns=262px"
+        },
+        {
+          "name": "overlay action buttons keep 44px targets and stay fully visible",
+          "pass": true,
+          "detail": "{\"actions\":[{\"text\":\"再来一局\",\"left\":29,\"top\":293.4,\"right\":291,\"bottom\":344,\"width\":262,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"保存战报\",\"left\":29,\"top\":354,\"right\":291,\"bottom\":404.7,\"width\":262,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"发起挑战\",\"left\":29,\"top\":414.7,\"right\":291,\"bottom\":465.4,\"width\":262,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"difficulty\":[{\"text\":\"简单\",\"left\":31,\"top\":1554.6,\"right\":111.7,\"bottom\":1598.6,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"普通\",\"left\":119.7,\"top\":1554.6,\"right\":200.3,\"bottom\":1598.6,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"困难\",\"left\":208.3,\"top\":1554.6,\"right\":289,\"bottom\":1598.6,\"width\":80.7,\"height\":44,\"insideViewport\":false,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"card\":{\"left\":12,\"top\":40.3,\"right\":308,\"bottom\":599.7,\"width\":296,\"height\":559.4}}"
+        },
+        {
+          "name": "wrapping copy uses overflow-wrap:anywhere and scales with the root",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":{\"text\":\"挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。\",\"overflowWrap\":\"anywhere\",\"whiteSpace\":\"normal\",\"fontSize\":\"17.76px\"},\"difficulty\":{\"height\":44,\"whitespace\":\"normal\",\"overflowWrap\":\"anywhere\",\"fontSize\":\"19.68px\"}}"
+        },
+        {
+          "name": "narrow and short viewports promote the overlay to a fixed scroller",
+          "pass": true,
+          "detail": "position=fixed"
+        },
+        {
+          "name": "heading, main stage, side panel and touch hint do not overlap",
+          "pass": true,
+          "detail": "{\"heading\":{\"left\":12,\"top\":141.5,\"right\":308,\"bottom\":394.1,\"width\":296,\"height\":252.6},\"main\":{\"left\":12,\"top\":394.1,\"right\":308,\"bottom\":907.6,\"width\":296,\"height\":513.5},\"panel\":{\"left\":12,\"top\":925.6,\"right\":308,\"bottom\":2059.9,\"width\":296,\"height\":1134.3},\"stage\":{\"left\":12.8,\"top\":394.1,\"right\":307.2,\"bottom\":835.7,\"width\":294.4,\"height\":441.6},\"aux\":{\"left\":12,\"top\":847.7,\"right\":308,\"bottom\":907.6,\"width\":296,\"height\":59.9},\"auxDisplay\":\"block\",\"hint\":{\"left\":12,\"top\":1971.9,\"right\":308,\"bottom\":2059.9,\"width\":296,\"height\":87.9}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 320x640, observed 320x640"
+        }
+      ]
+    },
+    {
+      "file": "after-breakout-ready-1440x1000.png",
+      "phase": "after",
+      "scene": "breakout-ready",
+      "route": "#/games/breakout?debug=1&seed=99",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "dpr": 1,
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "state": {
+        "title": "打砖块 · Playground Arcade",
+        "tier": "xlarge",
+        "rootFontSize": "24px",
+        "bodyFontSize": "24px",
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440,
+        "rootScrollWidth": 1440,
+        "rootClientWidth": 1440,
+        "overflowWithinViewport": true,
+        "overflowingElements": [],
+        "storage": {
+          "textScale": "xlarge"
+        },
+        "common": {
+          "viewClass": "view view--game",
+          "headingText": "打砖块 Breakout",
+          "backLinkRect": {
+            "left": 24,
+            "top": 133.3,
+            "right": 162.8,
+            "bottom": 187.5,
+            "width": 138.8,
+            "height": 54.3
+          },
+          "backLinkWhiteSpace": "normal",
+          "headingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "headingColumns": "138.781px 950.703px 278.516px",
+          "panelCardCount": 3,
+          "panelCardOverflowX": "auto",
+          "controlListCount": 1,
+          "controlListDdOverflowWrap": "anywhere",
+          "controlListKbdWhiteSpace": "normal",
+          "panelActionCount": 1,
+          "buttonCount": 5,
+          "minButtonHeight": 44,
+          "buttonsOutsideViewportHorizontally": 0,
+          "buttonsClippedHorizontally": 0,
+          "gameShellRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 1413.5,
+            "width": 1392,
+            "height": 1304
+          },
+          "gameHeadingRect": {
+            "left": 24,
+            "top": 109.5,
+            "right": 1416,
+            "bottom": 227.2,
+            "width": 1392,
+            "height": 117.7
+          },
+          "maxPanelCardRight": 1159,
+          "maxButtonRight": 1138
+        },
+        "commonGame": {
+          "game": true,
+          "snake": false,
+          "breakout": true,
+          "canvas": {
+            "width": 428,
+            "height": 643,
+            "rect": {
+              "left": 347,
+              "top": 228.2,
+              "right": 775,
+              "bottom": 871.2,
+              "width": 428,
+              "height": 643
+            }
+          },
+          "stageRect": {
+            "left": 346,
+            "top": 227.2,
+            "right": 776,
+            "bottom": 872.2,
+            "width": 430,
+            "height": 645
+          },
+          "overlayVisible": true,
+          "overlayTitle": "击碎整面砖墙",
+          "overlayPosition": "absolute",
+          "overlayDisplay": "flex",
+          "overlayOverflowX": "hidden",
+          "overlayOverflowY": "auto",
+          "overlayRect": {
+            "left": 347,
+            "top": 228.2,
+            "right": 775,
+            "bottom": 871.2,
+            "width": 428,
+            "height": 643
+          },
+          "overlayBox": {
+            "clientWidth": 428,
+            "scrollWidth": 428,
+            "clientHeight": 643,
+            "scrollHeight": 643
+          },
+          "overlayCardRect": {
+            "left": 363,
+            "top": 402.7,
+            "right": 759,
+            "bottom": 696.7,
+            "width": 396,
+            "height": 294
+          },
+          "overlayCardBox": {
+            "clientWidth": 394,
+            "scrollWidth": 394,
+            "clientHeight": 292,
+            "scrollHeight": 292
+          },
+          "overlayActionsRect": {
+            "left": 386,
+            "top": 619,
+            "right": 736,
+            "bottom": 669.7,
+            "width": 350,
+            "height": 50.7
+          },
+          "overlayActionsBox": {
+            "clientWidth": 350,
+            "scrollWidth": 350,
+            "clientHeight": 51,
+            "scrollHeight": 51
+          },
+          "overlayActionsColumns": "350px",
+          "overlayActionsColumnCount": 1,
+          "actionButtons": [
+            {
+              "text": "开始游戏",
+              "left": 386,
+              "top": 619,
+              "right": 736,
+              "bottom": 669.7,
+              "width": 350,
+              "height": 50.7,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "actionButtonsInsideViewport": 1,
+          "difficultyButtons": [
+            {
+              "text": "简单",
+              "left": 880,
+              "top": 862.3,
+              "right": 960.7,
+              "bottom": 906.3,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "普通",
+              "left": 968.7,
+              "top": 862.3,
+              "right": 1049.3,
+              "bottom": 906.3,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            },
+            {
+              "text": "困难",
+              "left": 1057.3,
+              "top": 862.3,
+              "right": 1138,
+              "bottom": 906.3,
+              "width": 80.7,
+              "height": 44,
+              "insideViewport": true,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "panelButtons": [
+            {
+              "text": "重开",
+              "left": 880,
+              "top": 1201.9,
+              "right": 1138,
+              "bottom": 1252.6,
+              "width": 258,
+              "height": 50.7,
+              "insideViewport": false,
+              "insideHorizontally": true,
+              "horizontalOverflow": false
+            }
+          ],
+          "touchButtons": [],
+          "announcer": {
+            "exists": true,
+            "position": "absolute",
+            "width": "1px",
+            "height": "1px",
+            "overflow": "hidden"
+          },
+          "hint": {
+            "text": "挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。",
+            "overflowWrap": "anywhere",
+            "whiteSpace": "normal",
+            "fontSize": "17.76px"
+          },
+          "panelGridColumns": "300px",
+          "rowOverflowWrap": "anywhere",
+          "difficultyButton": {
+            "height": 44,
+            "whitespace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "19.68px"
+          }
+        },
+        "layout": {
+          "mainRect": {
+            "left": 281,
+            "top": 227.2,
+            "right": 841,
+            "bottom": 872.2,
+            "width": 560,
+            "height": 645
+          },
+          "panelRect": {
+            "left": 859,
+            "top": 227.2,
+            "right": 1159,
+            "bottom": 1373.5,
+            "width": 300,
+            "height": 1146.3
+          },
+          "stageRect": {
+            "left": 346,
+            "top": 227.2,
+            "right": 776,
+            "bottom": 872.2,
+            "width": 430,
+            "height": 645
+          },
+          "auxRect": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "width": 0,
+            "height": 0
+          },
+          "auxDisplay": "none",
+          "auxBox": {
+            "clientWidth": 0,
+            "scrollWidth": 0,
+            "clientHeight": 0,
+            "scrollHeight": 0
+          },
+          "hintRect": {
+            "left": 859,
+            "top": 1285.6,
+            "right": 1159,
+            "bottom": 1373.5,
+            "width": 300,
+            "height": 87.9
+          },
+          "hintBox": {
+            "clientWidth": 300,
+            "scrollWidth": 300,
+            "clientHeight": 88,
+            "scrollHeight": 88
+          }
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        }
+      },
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 430594,
+      "sha256": "83bb633f9f31437024e1ce62da223265be80008af8a6b3c1d81581b030d97b0b",
+      "assertions": [
+        {
+          "name": "root font size is pinned to the 24px xlarge baseline",
+          "pass": true,
+          "detail": "expected 24px, observed 24px"
+        },
+        {
+          "name": "phase text-scale attribute matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "phase text-scale storage matches the capture contract",
+          "pass": true,
+          "detail": "expected xlarge, observed xlarge"
+        },
+        {
+          "name": "page rendered the requested scene state",
+          "pass": true,
+          "detail": "{\"game\":true,\"overlayTitle\":\"击碎整面砖墙\",\"overlayVisible\":true,\"actionButtons\":1}"
+        },
+        {
+          "name": "page emitted no pageerror",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page emitted no console.error",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "page made no fetch, XHR or WebSocket requests",
+          "pass": true,
+          "detail": "none"
+        },
+        {
+          "name": "viewport matches the named capture size",
+          "pass": true,
+          "detail": "1440x1000"
+        },
+        {
+          "name": "canvas backing store is sized from the unchanged stage",
+          "pass": true,
+          "detail": "{\"canvas\":{\"width\":428,\"height\":643,\"rect\":{\"left\":347,\"top\":228.2,\"right\":775,\"bottom\":871.2,\"width\":428,\"height\":643}},\"stage\":{\"left\":346,\"top\":227.2,\"right\":776,\"bottom\":872.2,\"width\":430,\"height\":645}}"
+        },
+        {
+          "name": "long copy controls wrap instead of widening the game view",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":\"anywhere\"}"
+        },
+        {
+          "name": "announcer stays visually hidden",
+          "pass": true,
+          "detail": "{\"exists\":true,\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\"}"
+        },
+        {
+          "name": "page has no horizontal scroll",
+          "pass": true,
+          "detail": "root scrollWidth=1440, clientWidth=1440"
+        },
+        {
+          "name": "no element inside the game view overflows the viewport",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "every game button stays inside the viewport horizontally",
+          "pass": true,
+          "detail": "outside=0, clipped=0"
+        },
+        {
+          "name": "every game button keeps a 44px hit target",
+          "pass": true,
+          "detail": "min height=44"
+        },
+        {
+          "name": "game shell and panel cards stay inside the viewport",
+          "pass": true,
+          "detail": "{\"shell\":{\"left\":24,\"top\":109.5,\"right\":1416,\"bottom\":1413.5,\"width\":1392,\"height\":1304},\"panelRight\":1159,\"buttonRight\":1138}"
+        },
+        {
+          "name": "overlay is a wrapping column scroller with wrapped cards",
+          "pass": true,
+          "detail": "{\"display\":\"flex\",\"overflow\":\"hidden/auto\",\"card\":{\"left\":363,\"top\":402.7,\"right\":759,\"bottom\":696.7,\"width\":396,\"height\":294},\"cardBox\":{\"clientWidth\":394,\"scrollWidth\":394,\"clientHeight\":292,\"scrollHeight\":292},\"actions\":{\"left\":386,\"top\":619,\"right\":736,\"bottom\":669.7,\"width\":350,\"height\":50.7},\"actionsBox\":{\"clientWidth\":350,\"scrollWidth\":350,\"clientHeight\":51,\"scrollHeight\":51}}"
+        },
+        {
+          "name": "overlay action groups stack into one column",
+          "pass": true,
+          "detail": "columns=350px"
+        },
+        {
+          "name": "overlay action buttons keep 44px targets and stay fully visible",
+          "pass": true,
+          "detail": "{\"actions\":[{\"text\":\"开始游戏\",\"left\":386,\"top\":619,\"right\":736,\"bottom\":669.7,\"width\":350,\"height\":50.7,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"difficulty\":[{\"text\":\"简单\",\"left\":880,\"top\":862.3,\"right\":960.7,\"bottom\":906.3,\"width\":80.7,\"height\":44,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"普通\",\"left\":968.7,\"top\":862.3,\"right\":1049.3,\"bottom\":906.3,\"width\":80.7,\"height\":44,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false},{\"text\":\"困难\",\"left\":1057.3,\"top\":862.3,\"right\":1138,\"bottom\":906.3,\"width\":80.7,\"height\":44,\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false}],\"card\":{\"left\":363,\"top\":402.7,\"right\":759,\"bottom\":696.7,\"width\":396,\"height\":294}}"
+        },
+        {
+          "name": "wrapping copy uses overflow-wrap:anywhere and scales with the root",
+          "pass": true,
+          "detail": "{\"dd\":\"anywhere\",\"kbd\":\"normal\",\"hint\":{\"text\":\"挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。\",\"overflowWrap\":\"anywhere\",\"whiteSpace\":\"normal\",\"fontSize\":\"17.76px\"},\"difficulty\":{\"height\":44,\"whitespace\":\"normal\",\"overflowWrap\":\"anywhere\",\"fontSize\":\"19.68px\"}}"
+        },
+        {
+          "name": "narrow and short viewports promote the overlay to a fixed scroller",
+          "pass": true,
+          "detail": "position=absolute"
+        },
+        {
+          "name": "heading, main stage, side panel and touch hint do not overlap",
+          "pass": true,
+          "detail": "{\"heading\":{\"left\":24,\"top\":109.5,\"right\":1416,\"bottom\":227.2,\"width\":1392,\"height\":117.7},\"main\":{\"left\":281,\"top\":227.2,\"right\":841,\"bottom\":872.2,\"width\":560,\"height\":645},\"panel\":{\"left\":859,\"top\":227.2,\"right\":1159,\"bottom\":1373.5,\"width\":300,\"height\":1146.3},\"stage\":{\"left\":346,\"top\":227.2,\"right\":776,\"bottom\":872.2,\"width\":430,\"height\":645},\"aux\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"auxDisplay\":\"none\",\"hint\":{\"left\":859,\"top\":1285.6,\"right\":1159,\"bottom\":1373.5,\"width\":300,\"height\":87.9}}"
+        },
+        {
+          "name": "PNG dimensions equal the named viewport",
+          "pass": true,
+          "detail": "expected 1440x1000, observed 1440x1000"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "scene": "snake-ready",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-snake-ready-320x640.png",
+      "afterFile": "after-snake-ready-320x640.png",
+      "beforeSha256": "345a204ce0130122eac44e5732945632cb36e9da7007045daccb59ef61e0e93f",
+      "afterSha256": "0c4829869f2a9b55fa6e59377e7ef81fc424b220f78d259d27588b53736d4b39",
+      "bytesDiffer": true,
+      "canvas": {
+        "before": {
+          "width": 294,
+          "height": 294,
+          "rect": {
+            "left": 13,
+            "top": 348.1,
+            "right": 307,
+            "bottom": 642.1,
+            "width": 294,
+            "height": 294
+          }
+        },
+        "after": {
+          "width": 294,
+          "height": 294,
+          "rect": {
+            "left": 13,
+            "top": 395.1,
+            "right": 307,
+            "bottom": 689.1,
+            "width": 294,
+            "height": 294
+          }
+        },
+        "sizeUnchanged": true
+      }
+    },
+    {
+      "scene": "snake-gameover",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-snake-gameover-320x640.png",
+      "afterFile": "after-snake-gameover-320x640.png",
+      "beforeSha256": "4ef3604528579652a0b2b924aef33ed1421ea1394968334936b190591fef4a03",
+      "afterSha256": "32963118e4cc88750b9b0877c54ea87cb6a3522e72e8096cfe97b1bf14eac4c8",
+      "bytesDiffer": true,
+      "canvas": {
+        "before": {
+          "width": 294,
+          "height": 294,
+          "rect": {
+            "left": 13,
+            "top": 346.1,
+            "right": 307,
+            "bottom": 640.1,
+            "width": 294,
+            "height": 294
+          }
+        },
+        "after": {
+          "width": 294,
+          "height": 294,
+          "rect": {
+            "left": 13,
+            "top": 395.1,
+            "right": 307,
+            "bottom": 689.1,
+            "width": 294,
+            "height": 294
+          }
+        },
+        "sizeUnchanged": true
+      }
+    },
+    {
+      "scene": "snake-ready",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-snake-ready-1440x1000.png",
+      "afterFile": "after-snake-ready-1440x1000.png",
+      "beforeSha256": "b49452e46e2e3e97a7fca8d9688fdf19b3605b0b3009a4d27ed0630b737ae430",
+      "afterSha256": "75dbcfb6eadc35d4bee76c3e9e89dde31f0459f19308945c8f8ebc4f2439e2f6",
+      "bytesDiffer": true,
+      "canvas": {
+        "before": {
+          "width": 678,
+          "height": 678,
+          "rect": {
+            "left": 222,
+            "top": 228.2,
+            "right": 900,
+            "bottom": 906.2,
+            "width": 678,
+            "height": 678
+          }
+        },
+        "after": {
+          "width": 678,
+          "height": 678,
+          "rect": {
+            "left": 222,
+            "top": 228.2,
+            "right": 900,
+            "bottom": 906.2,
+            "width": 678,
+            "height": 678
+          }
+        },
+        "sizeUnchanged": true
+      }
+    },
+    {
+      "scene": "breakout-ready",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-breakout-ready-320x640.png",
+      "afterFile": "after-breakout-ready-320x640.png",
+      "beforeSha256": "5067ba5d9de6a6fc71b8f1af6cf03ec2c4091db8b7b54523dfb736b9ab2f47ac",
+      "afterSha256": "f6bad665d771f0b486d0d3901d9f86b76538ed1651beff9c837570824ec86894",
+      "bytesDiffer": true,
+      "canvas": {
+        "before": {
+          "width": 292,
+          "height": 440,
+          "rect": {
+            "left": 13.8,
+            "top": 348.1,
+            "right": 306.2,
+            "bottom": 787.7,
+            "width": 292.4,
+            "height": 439.6
+          }
+        },
+        "after": {
+          "width": 292,
+          "height": 440,
+          "rect": {
+            "left": 13.8,
+            "top": 395.1,
+            "right": 306.2,
+            "bottom": 834.7,
+            "width": 292.4,
+            "height": 439.6
+          }
+        },
+        "sizeUnchanged": true
+      }
+    },
+    {
+      "scene": "breakout-gameover",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "viewportId": "320x640",
+      "beforeFile": "before-breakout-gameover-320x640.png",
+      "afterFile": "after-breakout-gameover-320x640.png",
+      "beforeSha256": "ff0c36e8c9e691184ec3d29dd617a112542e03691587f38014ad7a02e1e78d6f",
+      "afterSha256": "1f461bf09ec0d99c48ff901ca1d1694a5c08a1d4b108ad5d6cd748eef16fcde9",
+      "bytesDiffer": true,
+      "canvas": {
+        "before": {
+          "width": 292,
+          "height": 440,
+          "rect": {
+            "left": 13.8,
+            "top": 348.1,
+            "right": 306.2,
+            "bottom": 787.7,
+            "width": 292.4,
+            "height": 439.6
+          }
+        },
+        "after": {
+          "width": 292,
+          "height": 440,
+          "rect": {
+            "left": 13.8,
+            "top": 395.1,
+            "right": 306.2,
+            "bottom": 834.7,
+            "width": 292.4,
+            "height": 439.6
+          }
+        },
+        "sizeUnchanged": true
+      }
+    },
+    {
+      "scene": "breakout-ready",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "viewportId": "1440x1000",
+      "beforeFile": "before-breakout-ready-1440x1000.png",
+      "afterFile": "after-breakout-ready-1440x1000.png",
+      "beforeSha256": "2c3531a281e65ce0de9fafb4050873cc0fed358594d39a3408e6bfb7592e91fc",
+      "afterSha256": "83bb633f9f31437024e1ce62da223265be80008af8a6b3c1d81581b030d97b0b",
+      "bytesDiffer": true,
+      "canvas": {
+        "before": {
+          "width": 428,
+          "height": 643,
+          "rect": {
+            "left": 347,
+            "top": 228.2,
+            "right": 775,
+            "bottom": 871.2,
+            "width": 428,
+            "height": 643
+          }
+        },
+        "after": {
+          "width": 428,
+          "height": 643,
+          "rect": {
+            "left": 347,
+            "top": 228.2,
+            "right": 775,
+            "bottom": 871.2,
+            "width": 428,
+            "height": 643
+          }
+        },
+        "sizeUnchanged": true
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "all 12 screenshots pass their per-shot DOM, layout and state assertions",
+      "pass": true,
+      "detail": "12 shots across 2 phases x 6 scene/viewport combinations"
+    },
+    {
+      "name": "every Before / After pair has different screenshot bytes",
+      "pass": true,
+      "detail": "snake-ready@320x640: bytes differ, snake-gameover@320x640: bytes differ, snake-ready@1440x1000: bytes differ, breakout-ready@320x640: bytes differ, breakout-gameover@320x640: bytes differ, breakout-ready@1440x1000: bytes differ"
+    },
+    {
+      "name": "canvas backing size is unchanged by the text scale in every pair",
+      "pass": true,
+      "detail": "snake-ready@320x640: unchanged, snake-gameover@320x640: unchanged, snake-ready@1440x1000: unchanged, breakout-ready@320x640: unchanged, breakout-gameover@320x640: unchanged, breakout-ready@1440x1000: unchanged"
+    }
+  ]
+}
