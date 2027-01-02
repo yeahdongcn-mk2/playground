@@ -234,6 +234,29 @@ describe('README check:budget documentation', () => {
     }
   });
 
+  it('keeps check:budget-docs between Generate budget docs and check:score-baseline in the verify note', () => {
+    const verification = section(README, '## 验证');
+    const note = verification
+      .split('\n\n')
+      .find((paragraph) => paragraph.startsWith('CI 的 `verify` job'));
+    expect(note, 'README 的「验证」段落缺少 CI verify 顺序说明').toBeDefined();
+    if (note === undefined) {
+      throw new Error('README 的「验证」段落缺少 CI verify 顺序说明');
+    }
+
+    const generate = note.indexOf('`Generate budget docs`');
+    const budgetDocs = note.indexOf('`npm run check:budget-docs`');
+    const scoreBaseline = note.indexOf('`npm run check:score-baseline`');
+    const score = note.indexOf('`npm run score`');
+
+    expect(generate, 'CI 顺序说明应提及 Generate budget docs').toBeGreaterThanOrEqual(0);
+    expect(budgetDocs, 'CI 顺序说明应提及 npm run check:budget-docs').toBeGreaterThan(generate);
+    expect(scoreBaseline, 'CI 顺序说明应提及 npm run check:score-baseline').toBeGreaterThan(
+      budgetDocs,
+    );
+    expect(score, 'CI 顺序说明应提及 npm run score').toBeGreaterThan(scoreBaseline);
+  });
+
   it('no longer marks budget documents or baseline bytes as with-change artifacts', () => {
     expect(README).not.toContain('要求跑通 `check:budget-docs` 时对应 `budget-docs` 产物');
     expect(README).not.toContain(
