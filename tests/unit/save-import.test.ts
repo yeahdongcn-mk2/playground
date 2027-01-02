@@ -333,9 +333,14 @@ describe('importSaveFile confirmation', () => {
     if (frameDocument === null) {
       throw new Error('iframe document is unavailable');
     }
-    // Guard the premise: the injected document's HTMLElement must come from a
-    // different realm than the host global, or this test proves nothing.
-    expect(frameDocument.defaultView?.HTMLElement).not.toBe(HTMLElement);
+    // Guard the premise: the injected document must have its own window and
+    // HTMLElement constructor from a different realm than the host global, or
+    // this test proves nothing.
+    const frameWindow = frameDocument.defaultView;
+    if (frameWindow === null) {
+      throw new Error('iframe window is unavailable');
+    }
+    expect(frameWindow.HTMLElement).not.toBe(HTMLElement);
 
     const opener = frameDocument.createElement('button');
     frameDocument.body.append(opener);
@@ -361,6 +366,37 @@ describe('importSaveFile confirmation', () => {
 
     expect(result).toMatchObject({ ok: false, code: 'cancelled' });
     expect(frameDocument.activeElement).toBe(opener);
+  });
+
+  it('opens and cancels in an injected document without a window', async () => {
+    const storage = new MemoryStorage();
+    const windowless = document.implementation.createHTMLDocument('windowless');
+    expect(windowless.defaultView).toBeNull();
+    // The no-window fallback records the host-realm active element (body) as
+    // the focus to restore; losing it would throw and surface as invalid-input.
+    const restoreFocus = vi.spyOn(windowless.body, 'focus');
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage, { document: windowless }),
+    );
+    await vi.waitFor(() => {
+      if (windowless.querySelector('[role="alertdialog"]') === null) {
+        throw new Error('confirmation layer is not open');
+      }
+    });
+    const cancel = windowless.querySelector<HTMLElement>(
+      '[data-testid="save-import-cancel"]',
+    );
+    expect(cancel).not.toBeNull();
+
+    cancel?.click();
+    const result = await pending;
+
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' });
+    expect(windowless.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(restoreFocus).toHaveBeenCalledTimes(1);
+    expect(storage.mutations).toEqual([]);
   });
 
   it('Escape cancels without writing', async () => {
