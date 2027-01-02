@@ -185,4 +185,35 @@ describe('README score documentation', () => {
     expect(seven).toContain('npm run check:score-baseline');
     expect(seven).toContain('docs/score-baseline.json');
   });
+
+  it('documents budget numbers and exact baseline bytes as commit=never generated artifacts', () => {
+    const verification = section(README, '## 验证');
+    for (const marker of [
+      'commit=never',
+      'npm run budget:docs:write',
+      'Generate budget docs',
+      'PR 只生成不提交',
+      'doc-counts-sync',
+      '写回 main',
+    ]) {
+      expect(verification, `README 的「验证」段落缺少：${marker}`).toContain(marker);
+    }
+
+    const seven = section(ADR, '## 7. 本地开发 / 构建 / 测试命令');
+    for (const marker of [
+      'npm run budget:docs:write',
+      'commit=never',
+      'entryGzipBytes',
+      'totalJsGzipBytes',
+      'PR 只生成不提交',
+      'Generate budget docs',
+      'doc-counts-sync',
+      '写回 main',
+    ]) {
+      expect(seven, `docs/tech-stack-decision.md §7 缺少：${marker}`).toContain(marker);
+    }
+    expect(seven).not.toContain(
+      '要求跑通 `check:budget-docs` 时对应 `budget-docs` 产物',
+    );
+  });
 });
