@@ -15,35 +15,35 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
 import { extractEvidenceReproPins } from '../../scripts/lib/evidence-provenance-pin.mjs';
 
 /**
- * Read-only structural guard for the Issue #2399 / t1 Zhen-Sha large-text
+ * Read-only structural guard for the Issue #2399 / t3 Zhen-Sha large-text
  * Before / After evidence.
  *
  * It pins the fixed Before / After product commits, their product-tree digests
  * and file counts, every screenshot's bytes / dimensions / sha256, the README
- * table and relative links, the report's per-shot and summary assertions, the
- * fixed container capture context, and the index section in
- * docs/screenshots/README.md. It never launches a browser, runs the capture
- * script, or writes to the evidence directory.
+ * table and relative links, the report's per-shot and summary assertions, and
+ * the fixed container capture context. It never launches a browser, runs the
+ * capture script, or writes to the evidence directory. The
+ * docs/screenshots/README.md index entry is owned by the separate index task,
+ * so this guard deliberately does not assert it.
  */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-2399-zhen-sha');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
-const DOCS_INDEX_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 
 const SCRIPT_NAME = 'evidence/plan-2399-zhen-sha/capture.mjs';
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs';
-const BEFORE_COMMIT = '5dba1f3748054ff08e2c2bebb0c65608e2bd55c5';
-const BEFORE_SHORT = '5dba1f37';
-const AFTER_PRODUCT_COMMIT = '9b95cc3251436b8381a1244dd7572769d9fecd3f';
-const AFTER_PRODUCT_SHORT = '9b95cc32';
+const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
+const BEFORE_SHORT = 'd11de418';
+const AFTER_PRODUCT_COMMIT = '62ddcc839ffd90dd210a540f6d35352a88231ac7';
+const AFTER_PRODUCT_SHORT = '62ddcc83';
 const BEFORE_TREE_SHA256 =
-  '1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb';
+  '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
 const AFTER_TREE_SHA256 =
   '9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780';
-const BEFORE_PRODUCT_FILE_COUNT = 206;
+const BEFORE_PRODUCT_FILE_COUNT = 204;
 const AFTER_PRODUCT_FILE_COUNT = 207;
 const CAPTURE_IMAGE_DIGEST =
   'sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
@@ -401,7 +401,6 @@ interface Report {
 const readme = readFileSync(README_PATH, 'utf8');
 const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as Report;
 const script = readFileSync(SCRIPT_PATH, 'utf8');
-const docsIndex = readFileSync(DOCS_INDEX_PATH, 'utf8');
 const actualPngFiles = readdirSync(EVIDENCE_DIR)
   .filter((name) => name.endsWith('.png'))
   .sort();
@@ -510,8 +509,9 @@ type CommitReachability =
 /**
  * Classify whether the pinned After commit can be proven reachable.
  *
- * A PR is squash-merged, so the product commit never enters `main`. A commit
- * object that only survives in a stale local store or a deleted branch (no
+ * The After commit may be a main commit (as with 62ddcc83) or a squash-merged
+ * branch commit that no longer exists in a fresh clone. A commit object that
+ * only survives in a stale local store or a deleted branch (no
  * `refs/remotes/origin/*` ref contains it) carries no reachability proof, so
  * the guard skips the ancestry assertion. Once an origin ref still contains
  * the commit, it must be an ancestor of `HEAD` or `origin/main`; a still
@@ -644,7 +644,7 @@ describe('evidence/plan-2399-zhen-sha inventory', () => {
   it('pins the Before baseline and After product commit with their tree digests', () => {
     expect(report.script).toBe(SCRIPT_NAME);
     expect(report.issue).toBe('yeahdongcn-mk2/playground#2399');
-    expect(report.subtask).toBe('t1');
+    expect(report.subtask).toBe('t3');
     expect(report.title).toContain('Zhen-Sha');
     expect(report.captureCommand).toBe(CAPTURE_COMMAND);
     expect(report.baselineCommit).toBe(BEFORE_COMMIT);
@@ -674,7 +674,6 @@ describe('evidence/plan-2399-zhen-sha inventory', () => {
     expect(readme).toContain(CAPTURE_COMMAND);
     expect(readme).toContain('npm run deps:worktree');
     expect(readme).toContain('settings.textScale');
-    expect(readme).toContain('docs/screenshots/README.md');
     expect(readme).toContain('tests/unit/evidence-plan-2399-zhen-sha.test.ts');
     expect(script).toContain(BEFORE_COMMIT);
     expect(script).toContain(AFTER_PRODUCT_COMMIT);
@@ -724,25 +723,9 @@ describe('evidence/plan-2399-zhen-sha inventory', () => {
     );
   });
 
-  it('indexes the evidence directory from docs/screenshots/README.md', () => {
-    expect(docsIndex).toContain('Issue #2399 / 子任务 t1');
-    expect(docsIndex).toContain(
-      '[`evidence/plan-2399-zhen-sha/`](../../evidence/plan-2399-zhen-sha/README.md)',
-    );
-    const sectionStart = docsIndex.indexOf(
-      '## 镇煞 large/xlarge 大字号 Before/After 来源索引（Issue #2399 / 子任务 t1）',
-    );
-    expect(sectionStart).toBeGreaterThanOrEqual(0);
-    const section = docsIndex.slice(sectionStart, sectionStart + 4_000);
-    expect(section).toContain(BEFORE_COMMIT);
-    expect(section).toContain(AFTER_PRODUCT_COMMIT);
-    expect(section).toContain(BEFORE_TREE_SHA256);
-    expect(section).toContain(AFTER_TREE_SHA256);
-    expect(section).toContain('evidence/plan-2399-zhen-sha/capture.mjs');
-    expect(section).toContain(
-      'tests/unit/evidence-plan-2399-zhen-sha.test.ts',
-    );
+  it('documents that the separate index task owns the docs/screenshots index entry', () => {
     expect(readme).toContain('docs/screenshots/README.md');
+    expect(readme).toContain('汇总索引任务');
   });
 });
 
@@ -793,6 +776,23 @@ describe('evidence/plan-2399-zhen-sha screenshots', () => {
       ]) {
         expect(names, `${shot.file} ${required}`).toContain(required);
       }
+      if (shot.phase === 'after') {
+        for (const required of [
+          'heading, stage, hints, main and panel do not overlap',
+          'gesture / control / tutorial / note copy wraps at the enlarged root',
+          'page has no horizontal scroll',
+        ]) {
+          expect(names, `${shot.file} ${required}`).toContain(required);
+        }
+        if (shot.scene === 'settlement' || shot.scene === 'resume') {
+          expect(
+            names,
+            `${shot.file} overlay card fits the viewport and its content wraps without scrolling`,
+          ).toContain(
+            'overlay card fits the viewport and its content wraps without scrolling',
+          );
+        }
+      }
       const row = readmeRow(shot.file);
       expect(row, shot.file).toContain(`| ${String(shot.bytes)} |`);
       expect(row, shot.file).toContain(`\`${shot.sha256}\``);
@@ -808,7 +808,16 @@ describe('evidence/plan-2399-zhen-sha screenshots', () => {
     expect(afterShots).toHaveLength(SHOT_COUNT / 2);
     for (const shot of beforeShots) {
       expect(shot.state.rootFontSize, shot.file).toBe('24px');
-      expect(shot.state.tier, shot.file).toBe('normal');
+      if (shot.viewport.width <= 560) {
+        expect(shot.state.rootScrollWidth, shot.file).toBeGreaterThan(
+          shot.state.rootClientWidth + 1,
+        );
+      } else {
+        expect(shot.state.rootScrollWidth, shot.file).toBeLessThanOrEqual(
+          shot.state.rootClientWidth + 1,
+        );
+      }
+      expect(shot.state.tier, shot.file).toBeNull();
       expect(shot.state.storage.textScale, shot.file).toBeNull();
       expect(shot.state.storage.tutorial, shot.file).toBeNull();
       expect(shot.state.game.overlay.visible, shot.file).toBe(
@@ -951,6 +960,8 @@ describe('evidence/plan-2399-zhen-sha screenshots', () => {
         Number.parseFloat(shot.state.game.gestureNote.fontSize ?? '0'),
         shot.file,
       ).toBeGreaterThan(16);
+      expect(shot.state.game.note.overflowWrap, shot.file).toBe('anywhere');
+      expect(shot.state.game.note.whiteSpace, shot.file).toBe('normal');
       expect(shot.state.common.panelCards, shot.file).toHaveLength(2);
       for (const card of shot.state.common.panelCards) {
         expect(card.overflowX, shot.file).toBe('auto');
@@ -1009,6 +1020,10 @@ describe('evidence/plan-2399-zhen-sha screenshots', () => {
         expect(card.exists, shot.file).toBe(true);
         expect(card.overflowWrap, shot.file).toBe('anywhere');
         expect(card.maxWidth, shot.file).toMatch(/^min\(100%, [\d.]+px\)$/);
+        const cardBox = requireBox(card.box, `${shot.file} overlay card box`);
+        expect(cardBox.scrollHeight, shot.file).toBeLessThanOrEqual(
+          cardBox.clientHeight + 1,
+        );
         const cardRect = requireRect(card.rect, `${shot.file} overlay card`);
         expect(cardRect.top, shot.file).toBeGreaterThanOrEqual(-1);
         expect(cardRect.bottom, shot.file).toBeLessThanOrEqual(shot.viewport.height + 1);

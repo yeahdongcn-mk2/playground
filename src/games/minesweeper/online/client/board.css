@@ -212,3 +212,28 @@
 html[data-motion="reduce"] .online-board__cell {
   transition: none;
 }
+
+/*
+ * Large-text adaptation (Issue 2399): the board toolbar and flag-mode control
+ * wrap inside the 320px shell and keep a 44px hit target once the root font
+ * grows. The cell font size above stays rem / vmin based, so the board's
+ * logical geometry and cell rendering are unchanged.
+ */
+html[data-text-scale="large"] .online-board__toolbar,
+html[data-text-scale="xlarge"] .online-board__toolbar,
+html[data-text-scale="large"] .online-board__hint,
+html[data-text-scale="xlarge"] .online-board__hint {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale="large"] .online-board__flag-mode,
+html[data-text-scale="xlarge"] .online-board__flag-mode {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -11,8 +11,8 @@
 
 - **Before 基线**：`d11de418ed4fbd340b3dc2888e278b8d7804f26d`（`d11de418`）。该基线还没有 `html[data-text-scale]` 规则与设置页的 `textScale` 契约；采集时正常打开页面后，在页面内把 `document.documentElement` 根字号设为 `24px`（xlarge 档根字号），复现当前大字号下的裁切与溢出。
 - **After 产品提交**：`7d94bd1bce002911e14adafcc51f0ce16b380a77`（`7d94bd1b`，基于当时最新 `main`（`d36ba5ff`，含 #2442 与镇煞大字号 #2450）的本任务产品提交，先于证据与守卫提交）。本任务在该提交中为 `src/games/snake/snake.css` 与 `src/games/breakout/breakout.css` 追加 `html[data-text-scale="large" | "xlarge"]` 适配规则，并新增两款游戏的 CSS 契约测试（含宽矮 1440×700 的 overlay / stage 分支断言）。采集时在页面初始化前写入 `localStorage['playground:v1:settings.textScale'] = 'xlarge'`，由共享设置契约在 `<html>` 上写入 `data-text-scale="xlarge"` 并保持根字号 `24px`。
-- **最终 head 产品树**：本任务后续的证据、守卫、测试与预算文档提交只改 `evidence/`、`tests/`（以及 `src/games/{snake,breakout}/` 下被产品树排除的 `*.test.ts`）和 `README.md`、`docs/framework.md`、`docs/score-baseline.json` 的预算数字 / 基线字节（不提交 CI 生成的单测计数片段），不触及 `scripts/lib/product-tree-provenance.mjs` 定义的产品树根（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src` 与受控构建脚本），因此本任务分支最终 head 的产品树与 After 产品提交逐字节一致（`96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a` / 208 个文件）。
-- **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；证据提交不改变产品树，因此最终 head 产品树与 After 产品提交逐字节一致。PR 描述中的 Before / After 证据链接必须固定到本目录证据提交的完整 commit SHA 或 `main` 并验证返回 200。
+- **后续分支 head**：本任务后续的证据、守卫与测试提交只改 `evidence/`、`tests/`（以及 `src/games/{snake,breakout}/` 下被产品树排除的 `*.test.ts`），不触及 `scripts/lib/product-tree-provenance.mjs` 定义的产品树根（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src` 与受控构建脚本）。证据提交时的产品树与 After 产品提交逐字节一致（`96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a` / 208 个文件）。随后分支合入最新 `main` 时带入了其他游戏的大字号样式（如扫雷 CSS），因此合入后的分支 head 产品树不再与 After 产品提交逐字节相同，但 `src/games/snake/` 与 `src/games/breakout/` 的产品文件未改变，本目录的证据与采集报告仍对应上表固定的两棵产品树；PR 不提交 `README.md`、`docs/framework.md`、`docs/score-baseline.json` 的生成计数与预算数字。
+- **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；证据提交不改变产品树。PR 描述中的 Before / After 证据链接必须固定到包含本目录的完整 commit SHA 或 `main` 并验证返回 200。
 - **重采审计**：本目录的 12 张截图、`capture-report.json` 与 `capture.mjs` 已在固定容器内按本 README 的复采命令从两棵固定归档树重新构建并采集（构建日志显示 `building before (d11de418)` 与 `building after (7d94bd1b)`）。`7d94bd1b` 基于 `d36ba5ff`（含俄罗斯方块与 2048 大字号提交 #2442 与镇煞大字号 #2450），产品树 digest 为 `96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a` / 208 个文件。采集环境与场景完全固定；当前报告与截图来自 `7d94bd1b` 归档。
 
 ## 采集环境与场景
@@ -75,7 +75,7 @@ npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2399-snake-breakout/capture.mjs
 ```
 
-脚本先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a` / 208 个文件），再在容器中分别构建并启动本地 preview，按固定场景重新生成 12 张 PNG 与 `capture-report.json`。Before 基线提交已在 `main` 历史中；After 产品提交是本任务分支上的产品提交（本任务合入后与最终 head 产品树等价），复现时需要该提交对象在当前仓库对象库中可用。
+脚本先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `96d2f7a26124c3753244c2b281af2fbb87e80cef3ea6c9fa04e47246e475999a` / 208 个文件），再在容器中分别构建并启动本地 preview，按固定场景重新生成 12 张 PNG 与 `capture-report.json`。Before 基线提交已在 `main` 历史中；After 产品提交是本任务分支上的产品提交（当前 PR 分支历史保留该提交），复现时需要该提交对象在当前仓库对象库中可用。
 
 只读证据守卫单测：
 
@@ -87,4 +87,4 @@ npm run test:unit -- tests/unit/evidence-plan-2399-snake-breakout.test.ts
 
 ## 目录边界
 
-本目录只包含 `capture.mjs`、`capture-report.json`、本 README 与 12 张应用截图；不向 `docs/screenshots/` 复制 PNG、不新增该目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。`docs/screenshots/README.md` 的索引登记由 t5 统一承接，本任务不改该文件，证据守卫也不断言该索引章节；本任务不提交 CI 生成的单测计数片段（`README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 的计数行由 CI 生成并在工作树中校验）；`README.md`、`docs/framework.md` 的预算数字与 `docs/score-baseline.json` 的基线字节按实测构建同步提交。守卫单测位于 `tests/unit/evidence-plan-2399-snake-breakout.test.ts`，只读校验本目录证据、固定产品树与复采命令。
+本目录只包含 `capture.mjs`、`capture-report.json`、本 README 与 12 张应用截图；不向 `docs/screenshots/` 复制 PNG、不新增该目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。`docs/screenshots/README.md` 的索引登记由 t5 统一承接，本任务不改该文件，证据守卫也不断言该索引章节；本任务不提交 CI 生成的单测计数片段（`README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 的计数行由 CI 生成并在工作树中校验），也不提交 `README.md`、`docs/framework.md` 的预算数字与 `docs/score-baseline.json` 的基线字节（由 CI 在构建后生成到工作树并校验，合并后由统一同步任务写回 `main`）。守卫单测位于 `tests/unit/evidence-plan-2399-snake-breakout.test.ts`，只读校验本目录证据、固定产品树与复采命令。
