@@ -32,6 +32,7 @@
  *   -> npm run check:pages-build
  *   -> npm run check:pwa
  *   -> npm run check:budget
+ *   -> npm run budget:docs:write
  *   -> npm run check:budget-docs
  *   -> npm run check:score-baseline
  *   -> npm run score
@@ -76,7 +77,10 @@
  * the remote job, the local entry verifies the committed doc counts instead of
  * first running `docs:counts:write`: after changing the unit-test count, sync
  * the working tree with `npm run docs:counts:write` and do not commit the
- * generated counts (the remote CI regenerates them).
+ * generated counts (the remote CI regenerates them). It does run
+ * `budget:docs:write` after the build (Issue #2307), matching the remote
+ * `Generate budget docs` preparation step: only the working-tree budget lines
+ * are refreshed, and nothing is committed.
  * `--e2e` appends `npm run test:e2e` and then
  * `node scripts/check-e2e-flakes.mjs`, which reads the
  * `test-results/e2e-report.json` Playwright writes because the container sets
@@ -85,10 +89,12 @@
  * `--steps` runs only the listed steps, but an explicit `verify:doc-counts`
  * also adds the `test:unit` step that produces its report, so no generated
  * script can reference a report that was never written. An explicit
- * `pre-commit` adds its `install:pre-commit` step, so the run step never uses
- * a binary the container did not install. `check:e2e-flakes` is not widened
- * into a full e2e run; selected alone it reads the report of an existing run,
- * and its CLI fails readably when that report is missing.
+ * `check:budget-docs` or `check:score-baseline` adds its `budget:docs:write`
+ * producer so the gates never measure documents the step did not generate. An
+ * explicit `pre-commit` adds its `install:pre-commit` step, so the run step
+ * never uses a binary the container did not install. `check:e2e-flakes` is not
+ * widened into a full e2e run; selected alone it reads the report of an
+ * existing run, and its CLI fails readably when that report is missing.
  * `--dry-run` prints the `docker run` argv without touching Docker. Docker
  * being unavailable, a locally cached image built for another platform, or an
  * unknown step name is reported as a readable error with a non-zero exit code.
@@ -144,6 +150,7 @@ export const CI_STEPS = Object.freeze({
   'check:pages-build': 'check:pages-build',
   'check:pwa': 'check:pwa',
   'check:budget': 'check:budget',
+  'budget:docs:write': 'budget:docs:write',
   'check:budget-docs': 'check:budget-docs',
   'check:score-baseline': 'check:score-baseline',
   score: 'score',
@@ -154,7 +161,11 @@ export const CI_STEPS = Object.freeze({
 /** Canonical step names in execution order. */
 export const CI_STEP_NAMES = Object.freeze(Object.keys(CI_STEPS));
 
-/** Steps a normal run executes, before the optional e2e steps. */
+/**
+ * Default requested steps in canonical order, before prerequisite preparation
+ * steps are expanded and before the optional e2e steps. `resolveCiSteps()` is
+ * the full sequence a run executes.
+ */
 export const CI_DEFAULT_STEP_NAMES = Object.freeze([
   'install',
   'install:pre-commit',
@@ -195,12 +206,16 @@ const DEFAULT_PRE_COMMIT_SOURCE_DIR = `${CONTAINER_WORKDIR}/${PRE_COMMIT_ASSET_D
 const PRE_COMMIT_RUN_COMMAND = `${PRE_COMMIT_BIN} run --all-files --show-diff-on-failure`;
 
 /**
- * Steps whose command needs an earlier producer. An explicit `--steps`
- * selection adds it too, so the consumer never points at a report that was
- * never written or a pre-commit binary that was never installed.
+ * Steps whose command needs an earlier producer. Both the default run and an
+ * explicit `--steps` selection add it, so the budget gates never read
+ * documents that were not generated from this build, and a consumer never
+ * points at a report that was never written or a pre-commit binary that was
+ * never installed.
  */
 const CI_STEP_PREREQUISITES = Object.freeze({
   'verify:doc-counts': Object.freeze(['test:unit']),
+  'check:budget-docs': Object.freeze(['budget:docs:write']),
+  'check:score-baseline': Object.freeze(['budget:docs:write']),
   'pre-commit': Object.freeze(['install:pre-commit']),
 });
 
@@ -275,11 +290,14 @@ export function parseCiArgs(argv = process.argv.slice(2)) {
 }
 
 /**
- * Expand explicit step names with the producer each report consumer needs.
+ * Expand step names with the producer each consumer needs.
  *
  * `--steps verify:doc-counts` alone would otherwise run a gate whose report was
  * never written; adding `test:unit` keeps the generated script self-contained.
- * The result is a set because the canonical order is applied afterwards.
+ * `budget:docs:write` is a prerequisite of the two budget gates, so the default
+ * run also generates the working-tree budget documents after the build and
+ * before either gate. The result is a set because the canonical order is
+ * applied afterwards.
  */
 function withStepPrerequisites(steps, required = new Set()) {
   for (const step of steps) {
@@ -296,19 +314,18 @@ function withStepPrerequisites(steps, required = new Set()) {
  * Resolve the step sequence.
  *
  * The canonical order always wins so `--steps build,lint` still lints before
- * building. An explicit selection adds the producer of any report it reads.
- * `--e2e` appends the e2e step and its flake gate, including when `--steps` is
- * given.
+ * building. Every selection adds the producer of any report or working-tree
+ * artifact it reads. `--e2e` appends the e2e step and its flake gate,
+ * including when `--steps` is given.
  */
 export function resolveCiSteps({ e2e = false, steps = null } = {}) {
   const e2eSteps = e2e ? [CI_E2E_STEP, CI_E2E_FLAKES_STEP] : [];
-  const requested =
-    steps === null
-      ? [...CI_DEFAULT_STEP_NAMES, ...e2eSteps]
-      : [
-          ...withStepPrerequisites(steps.map(canonicalStepName)),
-          ...e2eSteps,
-        ];
+  const requested = [
+    ...withStepPrerequisites(
+      steps === null ? CI_DEFAULT_STEP_NAMES : steps.map(canonicalStepName),
+    ),
+    ...e2eSteps,
+  ];
 
   const selected = CI_STEP_NAMES.filter((name) => requested.includes(name));
   if (selected.length === 0) {

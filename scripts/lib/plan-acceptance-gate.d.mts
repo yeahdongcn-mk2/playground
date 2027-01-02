@@ -75,6 +75,7 @@ export const ACCEPTANCE_GATES: readonly AcceptanceGate[];
 export const GATE_IDS: readonly AcceptanceGateId[];
 export const REMOTE_ONLY_GATE_IDS: readonly AcceptanceGateId[];
 export const VERIFY_PREPARATION_STEPS: readonly string[];
+export const LOCAL_PREPARATION_STEPS: readonly string[];
 export const LOCAL_ONLY_STEPS: readonly string[];
 
 export function parseAcceptanceGates(
