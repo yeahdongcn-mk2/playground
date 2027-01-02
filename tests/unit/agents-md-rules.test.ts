@@ -157,7 +157,9 @@ describe('AGENTS.md worktree rules', () => {
 
   it('leaves the CI-generated unit-test counts to doc-counts-sync', () => {
     const rules = section(GENERATED_ARTIFACTS_HEADING);
-    const neverLine = rules.split('\n').find((line) => line.includes('`commit=never`')) ?? '';
+    const neverLine =
+      rules.split('\n').find((line) => line.includes('Generate doc test counts')) ?? '';
+    expect(neverLine).toContain('`commit=never`');
     expect(neverLine).toContain('CI 生成、PR 不提交');
     expect(neverLine).toContain('Generate doc test counts');
     expect(neverLine).toContain('doc-counts-sync');
@@ -169,5 +171,70 @@ describe('AGENTS.md worktree rules', () => {
     for (const generatedPath of artifactPaths('never')) {
       expect(neverLine).toContain(`\`${generatedPath}\``);
     }
+  });
+
+  it('classifies budget documents and exact baseline bytes as commit=never generated artifacts', () => {
+    const rules = section(GENERATED_ARTIFACTS_HEADING);
+    const budgetArtifacts = GENERATED_ARTIFACTS.filter(
+      (artifact) => artifact.kind === 'budget-docs' || artifact.kind === 'baseline-bytes',
+    );
+    expect(budgetArtifacts.map((artifact) => artifact.id).sort()).toEqual([
+      'budget-docs',
+      'score-baseline-bytes',
+    ]);
+    for (const artifact of budgetArtifacts) {
+      expect(artifact.commit, `${artifact.id} 应为 commit=never`).toBe('never');
+      expect(artifact.updateCommands).toContain('npm run budget:docs:write');
+      if (artifact.id === 'budget-docs') {
+        expect(artifact.paths).toEqual(['README.md', 'docs/framework.md']);
+        expect(artifact.verifyScripts).toEqual(['check:budget-docs']);
+      } else {
+        expect(artifact.paths).toEqual(['docs/score-baseline.json']);
+        expect(artifact.verifyScripts).toEqual(['check:score-baseline']);
+      }
+    }
+
+    const withChangeList =
+      rules.split('\n').find((line) => line.includes('`with-change` 产物涉及')) ?? '';
+    expect(withChangeList, 'with-change 清单段落不应消失').not.toBe('');
+    expect(withChangeList, 'with-change 清单不应再把预算数字标为 with-change').not.toContain(
+      '预算',
+    );
+    expect(withChangeList, 'with-change 清单不应再列 docs/score-baseline.json').not.toContain(
+      'docs/score-baseline.json',
+    );
+    for (const generatedPath of artifactPaths('with-change')) {
+      expect(withChangeList, `with-change 清单缺少 ${generatedPath}`).toContain(
+        `\`${generatedPath}\``,
+      );
+    }
+
+    const budgetLine =
+      rules.split('\n').find((line) => line.includes('Generate budget docs')) ?? '';
+    expect(budgetLine).toContain('`commit=never`');
+    expect(budgetLine).toContain('npm run budget:docs:write');
+    expect(budgetLine).toContain('Generate budget docs');
+    expect(budgetLine).toContain('PR');
+    expect(budgetLine).toContain('只生成不提交');
+    expect(budgetLine).toContain('doc-counts-sync');
+    expect(budgetLine).toContain('写回 main');
+    expect(budgetLine).toContain('check:budget-docs');
+    expect(budgetLine).toContain('check:score-baseline');
+    expect(budgetLine).toContain('防漂移');
+    expect(budgetLine).toContain('不再要求任务 scope 覆盖');
+    expect(budgetLine).toContain('「验证」段');
+    expect(budgetLine).toContain('第 14 节');
+    expect(budgetLine).toContain('entryGzipBytes');
+    expect(budgetLine).toContain('totalJsGzipBytes');
+    expect(budgetLine).toContain('dist/');
+    for (const path of ['README.md', 'docs/framework.md', 'docs/score-baseline.json']) {
+      expect(budgetLine, `预算/基线契约缺少 ${path}`).toContain(path);
+    }
+    expect(rules).not.toMatch(
+      /要求(?:跑通)?\s*`check:budget-docs`\s*时对应\s*`budget-docs` 产物/,
+    );
+    expect(rules).not.toMatch(
+      /要求(?:跑通)?\s*`check:score-baseline`\s*时对应\s*`score-baseline-bytes` 产物/,
+    );
   });
 });
