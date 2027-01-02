@@ -272,6 +272,64 @@ describe('cycleFocus', () => {
     expect(backward.defaultPrevented).toBe(true);
     expect(frameDocument.activeElement).toBe(cancel);
   });
+
+  it('falls back to the host HTMLElement in a document without a window', () => {
+    const windowless = document.implementation.createHTMLDocument('windowless');
+    expect(windowless.defaultView).toBeNull();
+    const container = windowless.createElement('div');
+    container.innerHTML = `
+      <button id="first" type="button">first</button>
+      <button id="second" type="button">second</button>
+    `;
+    windowless.body.append(container);
+    const first = container.querySelector<HTMLButtonElement>('#first');
+    const second = container.querySelector<HTMLButtonElement>('#second');
+    if (first === null || second === null) {
+      throw new Error('missing windowless fixture controls');
+    }
+    // jsdom still creates host-realm nodes here but never focuses elements in a
+    // document without a window, so track focus through the getter and focus
+    // methods cycleFocus reads and calls.
+    expect(first instanceof HTMLElement).toBe(true);
+    let active: Element = first;
+    vi.spyOn(windowless, 'activeElement', 'get').mockImplementation(
+      () => active,
+    );
+    vi.spyOn(first, 'focus').mockImplementation(() => {
+      active = first;
+    });
+    vi.spyOn(second, 'focus').mockImplementation(() => {
+      active = second;
+    });
+
+    const tab = (shiftKey = false): KeyboardEvent =>
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+
+    const forward = tab();
+    cycleFocus(windowless, container, forward);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(windowless.activeElement).toBe(second);
+
+    const wrapForward = tab();
+    cycleFocus(windowless, container, wrapForward);
+    expect(wrapForward.defaultPrevented).toBe(true);
+    expect(windowless.activeElement).toBe(first);
+
+    const wrapBackward = tab(true);
+    cycleFocus(windowless, container, wrapBackward);
+    expect(wrapBackward.defaultPrevented).toBe(true);
+    expect(windowless.activeElement).toBe(second);
+
+    const backward = tab(true);
+    cycleFocus(windowless, container, backward);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(windowless.activeElement).toBe(first);
+  });
 });
 
 describe('bindModalKeyboard', () => {
