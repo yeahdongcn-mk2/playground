@@ -198,6 +198,24 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
+ * Whether `node` is an HTML element belonging to `doc`'s realm.
+ *
+ * `instanceof HTMLElement` compares against the host's global constructor, so
+ * it rejects every element of an injected document from another realm (for
+ * example an iframe's `contentDocument`). Resolve the constructor from the
+ * document's own window instead. A document without a window
+ * (`createHTMLDocument()`) creates host-realm nodes, so it falls back to the
+ * host constructor there.
+ */
+function isHtmlElementIn(
+  doc: Document,
+  node: Element | null,
+): node is HTMLElement {
+  const HtmlElement = doc.defaultView?.HTMLElement ?? HTMLElement;
+  return node instanceof HtmlElement;
+}
+
+/**
  * Build, mount and wait on the `role="alertdialog"` confirmation layer.
  *
  * The layer is mounted into the injected document's body before focus moves, so
@@ -226,8 +244,10 @@ function openConfirmation(
   const sequence = confirmationSequence;
   const titleId = `save-import-title-${sequence}`;
   const messageId = `save-import-message-${sequence}`;
-  const previousFocus =
-    doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
+  const activeElement = doc.activeElement;
+  const previousFocus = isHtmlElementIn(doc, activeElement)
+    ? activeElement
+    : null;
 
   const overlay = element(
     doc,

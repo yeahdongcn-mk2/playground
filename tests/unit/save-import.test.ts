@@ -325,6 +325,44 @@ describe('importSaveFile confirmation', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('restores focus in an injected cross-realm document', async () => {
+    const storage = new MemoryStorage();
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument;
+    if (frameDocument === null) {
+      throw new Error('iframe document is unavailable');
+    }
+    // Guard the premise: the injected document's HTMLElement must come from a
+    // different realm than the host global, or this test proves nothing.
+    expect(frameDocument.defaultView?.HTMLElement).not.toBe(HTMLElement);
+
+    const opener = frameDocument.createElement('button');
+    frameDocument.body.append(opener);
+    opener.focus();
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage, { document: frameDocument }),
+    );
+    await vi.waitFor(() => {
+      if (frameDocument.querySelector('[role="alertdialog"]') === null) {
+        throw new Error('confirmation layer is not open');
+      }
+    });
+    const cancel = frameDocument.querySelector<HTMLElement>(
+      '[data-testid="save-import-cancel"]',
+    );
+    expect(cancel).not.toBeNull();
+    expect(frameDocument.activeElement).toBe(cancel);
+
+    cancel?.click();
+    const result = await pending;
+
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' });
+    expect(frameDocument.activeElement).toBe(opener);
+  });
+
   it('Escape cancels without writing', async () => {
     const storage = new MemoryStorage();
     storage.setItem(`${PREFIX}keep`, 'same');
