@@ -218,6 +218,60 @@ describe('cycleFocus', () => {
 
     expect(event.defaultPrevented).toBe(true);
   });
+
+  it('moves focus relative to the current control in a cross-realm iframe document', () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const frameDocument = iframe.contentDocument;
+    const frameWindow = frameDocument?.defaultView ?? null;
+    if (frameDocument === null || frameWindow === null) {
+      throw new Error('iframe did not expose a cross-realm document');
+    }
+    expect(frameWindow.HTMLElement).not.toBe(HTMLElement);
+
+    frameDocument.body.innerHTML = `
+      <button id="cancel" type="button">取消</button>
+      <button id="confirm" type="button">确认导入</button>
+    `;
+    const cancel = frameDocument.querySelector<HTMLButtonElement>('#cancel');
+    const confirm = frameDocument.querySelector<HTMLButtonElement>('#confirm');
+    if (cancel === null || confirm === null) {
+      throw new Error('missing cross-realm fixture controls');
+    }
+    expect(cancel instanceof HTMLElement).toBe(false);
+    expect(cancel instanceof frameWindow.HTMLElement).toBe(true);
+
+    const tab = (shiftKey = false): KeyboardEvent =>
+      new frameWindow.KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+
+    cancel.focus();
+    expect(frameDocument.activeElement).toBe(cancel);
+
+    const forward = tab();
+    cycleFocus(frameDocument, frameDocument.body, forward);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(frameDocument.activeElement).toBe(confirm);
+
+    const wrapForward = tab();
+    cycleFocus(frameDocument, frameDocument.body, wrapForward);
+    expect(wrapForward.defaultPrevented).toBe(true);
+    expect(frameDocument.activeElement).toBe(cancel);
+
+    const wrapBackward = tab(true);
+    cycleFocus(frameDocument, frameDocument.body, wrapBackward);
+    expect(wrapBackward.defaultPrevented).toBe(true);
+    expect(frameDocument.activeElement).toBe(confirm);
+
+    const backward = tab(true);
+    cycleFocus(frameDocument, frameDocument.body, backward);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(frameDocument.activeElement).toBe(cancel);
+  });
 });
 
 describe('bindModalKeyboard', () => {
