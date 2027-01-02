@@ -1,26 +1,26 @@
 {
   "script": "evidence/plan-2399-zhen-sha/capture.mjs",
   "issue": "yeahdongcn-mk2/playground#2399",
-  "subtask": "t1",
-  "title": "Zhen-Sha large / xlarge text adaptation Before / After evidence for #2399/t1",
+  "subtask": "t3",
+  "title": "Zhen-Sha large / xlarge text adaptation Before / After evidence for #2399/t3",
   "captureCommand": "npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs",
-  "baselineCommit": "5dba1f3748054ff08e2c2bebb0c65608e2bd55c5",
-  "baselineShort": "5dba1f37",
-  "afterProductCommit": "9b95cc3251436b8381a1244dd7572769d9fecd3f",
-  "afterProductShort": "9b95cc32",
+  "baselineCommit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
+  "baselineShort": "d11de418",
+  "afterProductCommit": "62ddcc839ffd90dd210a540f6d35352a88231ac7",
+  "afterProductShort": "62ddcc83",
   "rootFontPx": 24,
   "afterTextScale": "xlarge",
   "provenance": {
     "before": {
-      "commit": "5dba1f3748054ff08e2c2bebb0c65608e2bd55c5",
-      "short": "5dba1f37",
+      "commit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
+      "short": "d11de418",
       "root": ".plan/plan-2399-zhen-sha-before",
-      "productTreeSha256": "1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb",
-      "fileCount": 206
+      "productTreeSha256": "657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd",
+      "fileCount": 204
     },
     "after": {
-      "commit": "9b95cc3251436b8381a1244dd7572769d9fecd3f",
-      "short": "9b95cc32",
+      "commit": "62ddcc839ffd90dd210a540f6d35352a88231ac7",
+      "short": "62ddcc83",
       "root": ".plan/plan-2399-zhen-sha-after",
       "productTreeSha256": "9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780",
       "fileCount": 207
@@ -100,8 +100,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -110,7 +110,7 @@
           "width": 320,
           "height": 640
         },
-        "rootScrollWidth": 366,
+        "rootScrollWidth": 355,
         "rootClientWidth": 320,
         "documentScrollHeight": 2350,
         "overflow": {
@@ -821,8 +821,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 155350,
-      "sha256": "b236926450cec81cc7760a2bf233d304c556b5c32b783055abec7dceeb576bb6",
+      "bytes": 155990,
+      "sha256": "259aa215b8993725617cf4a2406887dcf96ffc0c6957f350c99537e9ba33da12",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -832,7 +832,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -909,8 +909,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -1630,8 +1630,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 651664,
-      "sha256": "26d4fced3e56034b55866fa7d7fceb8e3bf829337b6ffa33388ef980dfeabe71",
+      "bytes": 650837,
+      "sha256": "d1c97710db652546ab10c192899e2fadd6c02e662223dd0dab6de989c48eaf80",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -1641,7 +1641,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -1718,8 +1718,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -1728,7 +1728,7 @@
           "width": 320,
           "height": 640
         },
-        "rootScrollWidth": 366,
+        "rootScrollWidth": 355,
         "rootClientWidth": 320,
         "documentScrollHeight": 2150,
         "overflow": {
@@ -2439,8 +2439,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 155598,
-      "sha256": "e98cde71427cdbf0749040bde8874d16d9af1c0b93777f5608b3fcb0a09882f5",
+      "bytes": 156307,
+      "sha256": "da27debb19380e44c1303d47eebac67ebced98b7e011099746422cfe7794fc6f",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -2450,7 +2450,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -2527,8 +2527,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -3248,8 +3248,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 690965,
-      "sha256": "78e110156e0816c90d729a91be747dcbfcb6f7360416b8c2c9de653e297a6546",
+      "bytes": 690347,
+      "sha256": "5b7fcd93bddea222c40e0178f5e1dd09101853ec76125544e1e859e7d19c4cf1",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -3259,7 +3259,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -3336,8 +3336,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -3346,7 +3346,7 @@
           "width": 320,
           "height": 640
         },
-        "rootScrollWidth": 366,
+        "rootScrollWidth": 355,
         "rootClientWidth": 320,
         "documentScrollHeight": 2393,
         "overflow": {
@@ -4074,8 +4074,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 156035,
-      "sha256": "85eafaa2807cb03b58f09f60142f462cfcc775ed94deb4b64d455a0567a2ca06",
+      "bytes": 156721,
+      "sha256": "e21bbceb8d275e74a48cfbe70c8bcd6f1cf9d1cd4e58aab4f0c5844596568a1b",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -4085,7 +4085,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -4167,8 +4167,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -4905,8 +4905,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 651844,
-      "sha256": "b2b22e30f54aa728e37742d7a2924cabbac8d3c2f0af1c50d7bf8be993aa9c04",
+      "bytes": 650370,
+      "sha256": "0037539e1eea9db5958ee5f6dd9d98f16bc3028d048f1cccacfa3c9e16811ddc",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -4916,7 +4916,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -4998,8 +4998,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -5008,7 +5008,7 @@
           "width": 320,
           "height": 640
         },
-        "rootScrollWidth": 366,
+        "rootScrollWidth": 355,
         "rootClientWidth": 320,
         "documentScrollHeight": 2350,
         "overflow": {
@@ -5327,7 +5327,7 @@
             "whiteSpace": "nowrap",
             "clip": "rect(0px, 0px, 0px, 0px)",
             "clientWidth": 1,
-            "scrollWidth": 192
+            "scrollWidth": 128
           }
         },
         "game": {
@@ -6056,8 +6056,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 70421,
-      "sha256": "3a7bdf78ad998bc89d0484bbba54591a4044fb481bfc7409b9cfd233bbff4e46",
+      "bytes": 70693,
+      "sha256": "381bcad4095f601f6d272eae3f15b125025b105f5260b84c774f388c0d4b5f39",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -6067,7 +6067,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -6107,7 +6107,7 @@
         {
           "name": "announcer stays visually hidden",
           "pass": true,
-          "detail": "{\"exists\":true,\"text\":\"你赢了，一棍定魂\",\"rect\":{\"left\":11,\"top\":1102.2,\"right\":12,\"bottom\":1103.2,\"width\":1,\"height\":1},\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\",\"whiteSpace\":\"nowrap\",\"clip\":\"rect(0px, 0px, 0px, 0px)\",\"clientWidth\":1,\"scrollWidth\":192}"
+          "detail": "{\"exists\":true,\"text\":\"你赢了，一棍定魂\",\"rect\":{\"left\":11,\"top\":1102.2,\"right\":12,\"bottom\":1103.2,\"width\":1,\"height\":1},\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\",\"whiteSpace\":\"nowrap\",\"clip\":\"rect(0px, 0px, 0px, 0px)\",\"clientWidth\":1,\"scrollWidth\":128}"
         },
         {
           "name": "baseline overlay keeps the pre-adaptation position and padding",
@@ -6127,7 +6127,7 @@
         {
           "name": "baseline phone page still has horizontal overflow",
           "pass": true,
-          "detail": "root scrollWidth=366, clientWidth=320"
+          "detail": "root scrollWidth=355, clientWidth=320"
         },
         {
           "name": "PNG dimensions equal the named viewport",
@@ -6154,8 +6154,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -6483,7 +6483,7 @@
             "whiteSpace": "nowrap",
             "clip": "rect(0px, 0px, 0px, 0px)",
             "clientWidth": 1,
-            "scrollWidth": 192
+            "scrollWidth": 128
           }
         },
         "game": {
@@ -7212,8 +7212,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 418206,
-      "sha256": "278b562b0035383afff030c5d6ad98b8c31d362050b952092a14bfd62b883a6f",
+      "bytes": 417425,
+      "sha256": "2685988eb129bd7de0bd6a079850474a4c4e077150171d951620b8a4b905a431",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -7223,7 +7223,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -7263,7 +7263,7 @@
         {
           "name": "announcer stays visually hidden",
           "pass": true,
-          "detail": "{\"exists\":true,\"text\":\"你赢了，一棍定魂\",\"rect\":{\"left\":1115,\"top\":226.2,\"right\":1116,\"bottom\":227.2,\"width\":1,\"height\":1},\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\",\"whiteSpace\":\"nowrap\",\"clip\":\"rect(0px, 0px, 0px, 0px)\",\"clientWidth\":1,\"scrollWidth\":192}"
+          "detail": "{\"exists\":true,\"text\":\"你赢了，一棍定魂\",\"rect\":{\"left\":1115,\"top\":226.2,\"right\":1116,\"bottom\":227.2,\"width\":1,\"height\":1},\"position\":\"absolute\",\"width\":\"1px\",\"height\":\"1px\",\"overflow\":\"hidden\",\"whiteSpace\":\"nowrap\",\"clip\":\"rect(0px, 0px, 0px, 0px)\",\"clientWidth\":1,\"scrollWidth\":128}"
         },
         {
           "name": "baseline overlay keeps the pre-adaptation position and padding",
@@ -7310,8 +7310,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -7320,7 +7320,7 @@
           "width": 320,
           "height": 640
         },
-        "rootScrollWidth": 366,
+        "rootScrollWidth": 355,
         "rootClientWidth": 320,
         "documentScrollHeight": 2350,
         "overflow": {
@@ -7467,11 +7467,11 @@
                 "text": "继续上一局",
                 "testId": "run-resume",
                 "rect": {
-                  "left": 33,
-                  "top": 385.1,
+                  "left": 49.5,
+                  "top": 359.5,
                   "right": 157,
-                  "bottom": 433,
-                  "width": 124,
+                  "bottom": 407.4,
+                  "width": 107.5,
                   "height": 47.9
                 },
                 "insideViewport": true,
@@ -7490,10 +7490,10 @@
                 "testId": "run-discard",
                 "rect": {
                   "left": 163,
-                  "top": 385.1,
-                  "right": 287,
-                  "bottom": 433,
-                  "width": 124,
+                  "top": 359.5,
+                  "right": 270.5,
+                  "bottom": 407.4,
+                  "width": 107.5,
                   "height": 47.9
                 },
                 "insideViewport": true,
@@ -7904,20 +7904,20 @@
           "overlayCard": {
             "exists": true,
             "rect": {
-              "left": 10,
-              "top": 184,
-              "right": 310,
-              "bottom": 456,
-              "width": 300,
-              "height": 272
+              "left": 26.5,
+              "top": 209.6,
+              "right": 293.5,
+              "bottom": 430.4,
+              "width": 267.1,
+              "height": 220.8
             },
             "box": {
-              "clientWidth": 298,
-              "scrollWidth": 298,
-              "clientHeight": 270,
-              "scrollHeight": 270
+              "clientWidth": 265,
+              "scrollWidth": 265,
+              "clientHeight": 219,
+              "scrollHeight": 219
             },
-            "width": "300px",
+            "width": "267.078px",
             "maxWidth": "300px",
             "gap": "6px",
             "padding": "22px",
@@ -8086,11 +8086,11 @@
                 "text": "继续上一局",
                 "testId": "run-resume",
                 "rect": {
-                  "left": 33,
-                  "top": 385.1,
+                  "left": 49.5,
+                  "top": 359.5,
                   "right": 157,
-                  "bottom": 433,
-                  "width": 124,
+                  "bottom": 407.4,
+                  "width": 107.5,
                   "height": 47.9
                 },
                 "insideViewport": true,
@@ -8109,10 +8109,10 @@
                 "testId": "run-discard",
                 "rect": {
                   "left": 163,
-                  "top": 385.1,
-                  "right": 287,
-                  "bottom": 433,
-                  "width": 124,
+                  "top": 359.5,
+                  "right": 270.5,
+                  "bottom": 407.4,
+                  "width": 107.5,
                   "height": 47.9
                 },
                 "insideViewport": true,
@@ -8146,18 +8146,18 @@
             },
             "card": {
               "rect": {
-                "left": 10,
-                "top": 184,
-                "right": 310,
-                "bottom": 456,
-                "width": 300,
-                "height": 272
+                "left": 26.5,
+                "top": 209.6,
+                "right": 293.5,
+                "bottom": 430.4,
+                "width": 267.1,
+                "height": 220.8
               },
               "box": {
-                "clientWidth": 298,
-                "scrollWidth": 298,
-                "clientHeight": 270,
-                "scrollHeight": 270
+                "clientWidth": 265,
+                "scrollWidth": 265,
+                "clientHeight": 219,
+                "scrollHeight": 219
               },
               "maxWidth": "300px"
             }
@@ -8168,8 +8168,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 85027,
-      "sha256": "31561ed26ea1db92767ba99318f5b5962fd4cb63285b6486afab8ee275052ddb",
+      "bytes": 90642,
+      "sha256": "f623a15211e721b6ed0608e2f74354804bd474b725f0965816c70c394fa1c69a",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -8179,7 +8179,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -8229,17 +8229,17 @@
         {
           "name": "baseline settlement keeps its pre-adaptation seal, wrapping and action layout",
           "pass": true,
-          "detail": "{\"settlement\":{\"visible\":false,\"cardMaxWidth\":\"340px\",\"cardPadding\":\"10px\",\"cardGap\":\"5px\",\"canvas\":{\"maxWidth\":\"150px\",\"cssHeight\":\"auto\",\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"backingWidth\":1080,\"backingHeight\":1440},\"stats\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gridTemplateColumns\":\"repeat(2, minmax(0px, 1fr))\",\"gap\":\"6px 8px\",\"cells\":[{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"}]},\"actions\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gap\":\"6px\",\"minWidth\":\"0px\",\"maxWidth\":\"none\",\"overflowWrap\":\"normal\"},\"wrappers\":{\"challenge\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"ghostLink\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"achievement\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null}},\"actionItems\":[{\"tag\":\"button\",\"text\":\"继续上一局\",\"testId\":\"run-resume\",\"rect\":{\"left\":33,\"top\":385.1,\"right\":157,\"bottom\":433,\"width\":124,\"height\":47.9},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"47.9375px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"18.72px\"},{\"tag\":\"button\",\"text\":\"重新开始\",\"testId\":\"run-discard\",\"rect\":{\"left\":163,\"top\":385.1,\"right\":287,\"bottom\":433,\"width\":124,\"height\":47.9},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"47.9375px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"18.72px\"}]},\"hud\":\"nowrap\",\"rows\":[\"nowrap\",\"nowrap\",\"nowrap\"]}"
+          "detail": "{\"settlement\":{\"visible\":false,\"cardMaxWidth\":\"340px\",\"cardPadding\":\"10px\",\"cardGap\":\"5px\",\"canvas\":{\"maxWidth\":\"150px\",\"cssHeight\":\"auto\",\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"backingWidth\":1080,\"backingHeight\":1440},\"stats\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gridTemplateColumns\":\"repeat(2, minmax(0px, 1fr))\",\"gap\":\"6px 8px\",\"cells\":[{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"}]},\"actions\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gap\":\"6px\",\"minWidth\":\"0px\",\"maxWidth\":\"none\",\"overflowWrap\":\"normal\"},\"wrappers\":{\"challenge\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"ghostLink\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"achievement\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null}},\"actionItems\":[{\"tag\":\"button\",\"text\":\"继续上一局\",\"testId\":\"run-resume\",\"rect\":{\"left\":49.5,\"top\":359.5,\"right\":157,\"bottom\":407.4,\"width\":107.5,\"height\":47.9},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"47.9375px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"18.72px\"},{\"tag\":\"button\",\"text\":\"重新开始\",\"testId\":\"run-discard\",\"rect\":{\"left\":163,\"top\":359.5,\"right\":270.5,\"bottom\":407.4,\"width\":107.5,\"height\":47.9},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"47.9375px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"18.72px\"}]},\"hud\":\"nowrap\",\"rows\":[\"nowrap\",\"nowrap\",\"nowrap\"]}"
         },
         {
           "name": "baseline settlement clips its actions outside the viewport",
           "pass": true,
-          "detail": "{\"overlayBox\":{\"clientWidth\":320,\"scrollWidth\":320,\"clientHeight\":640,\"scrollHeight\":640},\"card\":{\"left\":10,\"top\":184,\"right\":310,\"bottom\":456,\"width\":300,\"height\":272},\"actionsOutside\":[]}"
+          "detail": "{\"overlayBox\":{\"clientWidth\":320,\"scrollWidth\":320,\"clientHeight\":640,\"scrollHeight\":640},\"card\":{\"left\":26.5,\"top\":209.6,\"right\":293.5,\"bottom\":430.4,\"width\":267.1,\"height\":220.8},\"actionsOutside\":[]}"
         },
         {
           "name": "baseline phone page still has horizontal overflow",
           "pass": true,
-          "detail": "root scrollWidth=366, clientWidth=320"
+          "detail": "root scrollWidth=355, clientWidth=320"
         },
         {
           "name": "PNG dimensions equal the named viewport",
@@ -8266,8 +8266,8 @@
       "timezone": "UTC",
       "state": {
         "rootFontSize": "24px",
-        "bodyFontSize": "24px",
-        "tier": "normal",
+        "bodyFontSize": "16px",
+        "tier": null,
         "storage": {
           "textScale": null,
           "tutorial": null
@@ -8423,19 +8423,19 @@
                 "text": "继续上一局",
                 "testId": "run-resume",
                 "rect": {
-                  "left": 434,
-                  "top": 617.8,
+                  "left": 444.3,
+                  "top": 576.1,
                   "right": 557,
-                  "bottom": 668.1,
-                  "width": 123,
-                  "height": 50.3
+                  "bottom": 658.6,
+                  "width": 112.7,
+                  "height": 82.5
                 },
                 "insideViewport": true,
                 "insideHorizontally": true,
                 "horizontalOverflow": false,
                 "minHeight": "44px",
                 "minWidth": "0px",
-                "height": "50.25px",
+                "height": "82.5px",
                 "whiteSpace": "normal",
                 "overflowWrap": "normal",
                 "fontSize": "20.16px"
@@ -8446,18 +8446,18 @@
                 "testId": "run-discard",
                 "rect": {
                   "left": 565,
-                  "top": 617.8,
-                  "right": 688,
-                  "bottom": 668.1,
-                  "width": 123,
-                  "height": 50.3
+                  "top": 576.1,
+                  "right": 677.7,
+                  "bottom": 658.6,
+                  "width": 112.7,
+                  "height": 82.5
                 },
                 "insideViewport": true,
                 "insideHorizontally": true,
                 "horizontalOverflow": false,
                 "minHeight": "44px",
                 "minWidth": "0px",
-                "height": "50.25px",
+                "height": "82.5px",
                 "whiteSpace": "normal",
                 "overflowWrap": "normal",
                 "fontSize": "20.16px"
@@ -8485,7 +8485,7 @@
                 "fontSize": "22.08px"
               }
             ],
-            "minHeight": 50.3,
+            "minHeight": 52.3,
             "outsideHorizontally": 0,
             "clippedHorizontally": 0
           },
@@ -8860,20 +8860,20 @@
           "overlayCard": {
             "exists": true,
             "rect": {
-              "left": 411,
-              "top": 416.7,
-              "right": 711,
-              "bottom": 691.1,
-              "width": 300,
-              "height": 274.3
+              "left": 421.3,
+              "top": 426.2,
+              "right": 700.7,
+              "bottom": 681.6,
+              "width": 279.4,
+              "height": 255.4
             },
             "box": {
-              "clientWidth": 298,
-              "scrollWidth": 298,
-              "clientHeight": 272,
-              "scrollHeight": 272
+              "clientWidth": 277,
+              "scrollWidth": 277,
+              "clientHeight": 253,
+              "scrollHeight": 253
             },
-            "width": "300px",
+            "width": "279.406px",
             "maxWidth": "300px",
             "gap": "6px",
             "padding": "22px",
@@ -9042,19 +9042,19 @@
                 "text": "继续上一局",
                 "testId": "run-resume",
                 "rect": {
-                  "left": 434,
-                  "top": 617.8,
+                  "left": 444.3,
+                  "top": 576.1,
                   "right": 557,
-                  "bottom": 668.1,
-                  "width": 123,
-                  "height": 50.3
+                  "bottom": 658.6,
+                  "width": 112.7,
+                  "height": 82.5
                 },
                 "insideViewport": true,
                 "insideHorizontally": true,
                 "horizontalOverflow": false,
                 "minHeight": "44px",
                 "minWidth": "0px",
-                "height": "50.25px",
+                "height": "82.5px",
                 "whiteSpace": "normal",
                 "overflowWrap": "normal",
                 "fontSize": "20.16px"
@@ -9065,18 +9065,18 @@
                 "testId": "run-discard",
                 "rect": {
                   "left": 565,
-                  "top": 617.8,
-                  "right": 688,
-                  "bottom": 668.1,
-                  "width": 123,
-                  "height": 50.3
+                  "top": 576.1,
+                  "right": 677.7,
+                  "bottom": 658.6,
+                  "width": 112.7,
+                  "height": 82.5
                 },
                 "insideViewport": true,
                 "insideHorizontally": true,
                 "horizontalOverflow": false,
                 "minHeight": "44px",
                 "minWidth": "0px",
-                "height": "50.25px",
+                "height": "82.5px",
                 "whiteSpace": "normal",
                 "overflowWrap": "normal",
                 "fontSize": "20.16px"
@@ -9102,18 +9102,18 @@
             },
             "card": {
               "rect": {
-                "left": 411,
-                "top": 416.7,
-                "right": 711,
-                "bottom": 691.1,
-                "width": 300,
-                "height": 274.3
+                "left": 421.3,
+                "top": 426.2,
+                "right": 700.7,
+                "bottom": 681.6,
+                "width": 279.4,
+                "height": 255.4
               },
               "box": {
-                "clientWidth": 298,
-                "scrollWidth": 298,
-                "clientHeight": 272,
-                "scrollHeight": 272
+                "clientWidth": 277,
+                "scrollWidth": 277,
+                "clientHeight": 253,
+                "scrollHeight": 253
               },
               "maxWidth": "300px"
             }
@@ -9124,8 +9124,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 437675,
-      "sha256": "ea6c0f118695bb2d100c2a2eef4d83e7f1318115a7fb55fee3c2e1713fb280da",
+      "bytes": 442670,
+      "sha256": "b9787a7ac362860bf2c49c0739ac9c5af44347f7cf6661ca7b356dfe3d74c2b1",
       "assertions": [
         {
           "name": "root font size is pinned to the 24px xlarge baseline",
@@ -9135,7 +9135,7 @@
         {
           "name": "phase text-scale attribute matches the capture contract",
           "pass": true,
-          "detail": "expected normal, observed normal"
+          "detail": "expected null, observed null"
         },
         {
           "name": "phase text-scale storage matches the capture contract",
@@ -9185,12 +9185,12 @@
         {
           "name": "baseline settlement keeps its pre-adaptation seal, wrapping and action layout",
           "pass": true,
-          "detail": "{\"settlement\":{\"visible\":false,\"cardMaxWidth\":\"340px\",\"cardPadding\":\"12px\",\"cardGap\":\"7px\",\"canvas\":{\"maxWidth\":\"260px\",\"cssHeight\":\"auto\",\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"backingWidth\":1080,\"backingHeight\":1440},\"stats\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gridTemplateColumns\":\"repeat(2, minmax(0px, 1fr))\",\"gap\":\"6px 8px\",\"cells\":[{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"}]},\"actions\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gap\":\"8px\",\"minWidth\":\"0px\",\"maxWidth\":\"none\",\"overflowWrap\":\"normal\"},\"wrappers\":{\"challenge\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"ghostLink\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"achievement\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null}},\"actionItems\":[{\"tag\":\"button\",\"text\":\"继续上一局\",\"testId\":\"run-resume\",\"rect\":{\"left\":434,\"top\":617.8,\"right\":557,\"bottom\":668.1,\"width\":123,\"height\":50.3},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"50.25px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"20.16px\"},{\"tag\":\"button\",\"text\":\"重新开始\",\"testId\":\"run-discard\",\"rect\":{\"left\":565,\"top\":617.8,\"right\":688,\"bottom\":668.1,\"width\":123,\"height\":50.3},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"50.25px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"20.16px\"}]},\"hud\":\"nowrap\",\"rows\":[\"nowrap\",\"nowrap\",\"nowrap\"]}"
+          "detail": "{\"settlement\":{\"visible\":false,\"cardMaxWidth\":\"340px\",\"cardPadding\":\"12px\",\"cardGap\":\"7px\",\"canvas\":{\"maxWidth\":\"260px\",\"cssHeight\":\"auto\",\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"backingWidth\":1080,\"backingHeight\":1440},\"stats\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gridTemplateColumns\":\"repeat(2, minmax(0px, 1fr))\",\"gap\":\"6px 8px\",\"cells\":[{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"},{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"flexDirection\":\"column\",\"flexWrap\":\"nowrap\",\"padding\":\"5px 8px\",\"dtWhiteSpace\":\"normal\",\"dtOverflowWrap\":\"normal\",\"ddWhiteSpace\":\"normal\",\"ddOverflowWrap\":\"normal\"}]},\"actions\":{\"rect\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0,\"width\":0,\"height\":0},\"box\":{\"clientWidth\":0,\"scrollWidth\":0,\"clientHeight\":0,\"scrollHeight\":0},\"gap\":\"8px\",\"minWidth\":\"0px\",\"maxWidth\":\"none\",\"overflowWrap\":\"normal\"},\"wrappers\":{\"challenge\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"ghostLink\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null},\"achievement\":{\"exists\":false,\"visible\":false,\"rect\":null,\"box\":null,\"overflowWrap\":null,\"minWidth\":null,\"maxWidth\":null}},\"actionItems\":[{\"tag\":\"button\",\"text\":\"继续上一局\",\"testId\":\"run-resume\",\"rect\":{\"left\":444.3,\"top\":576.1,\"right\":557,\"bottom\":658.6,\"width\":112.7,\"height\":82.5},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"82.5px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"20.16px\"},{\"tag\":\"button\",\"text\":\"重新开始\",\"testId\":\"run-discard\",\"rect\":{\"left\":565,\"top\":576.1,\"right\":677.7,\"bottom\":658.6,\"width\":112.7,\"height\":82.5},\"insideViewport\":true,\"insideHorizontally\":true,\"horizontalOverflow\":false,\"minHeight\":\"44px\",\"minWidth\":\"0px\",\"height\":\"82.5px\",\"whiteSpace\":\"normal\",\"overflowWrap\":\"normal\",\"fontSize\":\"20.16px\"}]},\"hud\":\"nowrap\",\"rows\":[\"nowrap\",\"nowrap\",\"nowrap\"]}"
         },
         {
           "name": "baseline settlement clips its actions outside the viewport",
           "pass": true,
-          "detail": "{\"overlayBox\":{\"clientWidth\":418,\"scrollWidth\":418,\"clientHeight\":651,\"scrollHeight\":651},\"card\":{\"left\":411,\"top\":416.7,\"right\":711,\"bottom\":691.1,\"width\":300,\"height\":274.3},\"actionsOutside\":[]}"
+          "detail": "{\"overlayBox\":{\"clientWidth\":418,\"scrollWidth\":418,\"clientHeight\":651,\"scrollHeight\":651},\"card\":{\"left\":421.3,\"top\":426.2,\"right\":700.7,\"bottom\":681.6,\"width\":279.4,\"height\":255.4},\"actionsOutside\":[]}"
         },
         {
           "name": "baseline phone page still has horizontal overflow",
@@ -18757,7 +18757,7 @@
       "viewportId": "320x640",
       "beforeFile": "before-playing-320x640.png",
       "afterFile": "after-playing-320x640.png",
-      "beforeSha256": "b236926450cec81cc7760a2bf233d304c556b5c32b783055abec7dceeb576bb6",
+      "beforeSha256": "259aa215b8993725617cf4a2406887dcf96ffc0c6957f350c99537e9ba33da12",
       "afterSha256": "37a9f5d5e24abc49fce50f24a5f300c871f8c6e18d22770ef826326b07090ce8",
       "bytesDiffer": true,
       "canvas": {
@@ -18801,7 +18801,7 @@
       "viewportId": "1440x1000",
       "beforeFile": "before-playing-1440x1000.png",
       "afterFile": "after-playing-1440x1000.png",
-      "beforeSha256": "26d4fced3e56034b55866fa7d7fceb8e3bf829337b6ffa33388ef980dfeabe71",
+      "beforeSha256": "d1c97710db652546ab10c192899e2fadd6c02e662223dd0dab6de989c48eaf80",
       "afterSha256": "970fa4a68716958a32325c88d2c0dee1ca03d5d27d10139a897a103106595e18",
       "bytesDiffer": true,
       "canvas": {
@@ -18845,7 +18845,7 @@
       "viewportId": "320x640",
       "beforeFile": "before-tutorial-320x640.png",
       "afterFile": "after-tutorial-320x640.png",
-      "beforeSha256": "e98cde71427cdbf0749040bde8874d16d9af1c0b93777f5608b3fcb0a09882f5",
+      "beforeSha256": "da27debb19380e44c1303d47eebac67ebced98b7e011099746422cfe7794fc6f",
       "afterSha256": "90eaf9122ae5eaebc6f2058367cd6025e3f231e5910edd983d17e379c0dc139a",
       "bytesDiffer": true,
       "canvas": {
@@ -18889,7 +18889,7 @@
       "viewportId": "1440x1000",
       "beforeFile": "before-tutorial-1440x1000.png",
       "afterFile": "after-tutorial-1440x1000.png",
-      "beforeSha256": "78e110156e0816c90d729a91be747dcbfcb6f7360416b8c2c9de653e297a6546",
+      "beforeSha256": "5b7fcd93bddea222c40e0178f5e1dd09101853ec76125544e1e859e7d19c4cf1",
       "afterSha256": "c4dd69abe5215876e41f4c0cea54e74d68cf398eac7d6702835e8be283f317b7",
       "bytesDiffer": true,
       "canvas": {
@@ -18933,7 +18933,7 @@
       "viewportId": "320x640",
       "beforeFile": "before-ghost-320x640.png",
       "afterFile": "after-ghost-320x640.png",
-      "beforeSha256": "85eafaa2807cb03b58f09f60142f462cfcc775ed94deb4b64d455a0567a2ca06",
+      "beforeSha256": "e21bbceb8d275e74a48cfbe70c8bcd6f1cf9d1cd4e58aab4f0c5844596568a1b",
       "afterSha256": "675b7a6f2f679138464749093e5e57147e6da7653b75b7e3fec4acfc0eba55f4",
       "bytesDiffer": true,
       "canvas": {
@@ -18977,7 +18977,7 @@
       "viewportId": "1440x1000",
       "beforeFile": "before-ghost-1440x1000.png",
       "afterFile": "after-ghost-1440x1000.png",
-      "beforeSha256": "b2b22e30f54aa728e37742d7a2924cabbac8d3c2f0af1c50d7bf8be993aa9c04",
+      "beforeSha256": "0037539e1eea9db5958ee5f6dd9d98f16bc3028d048f1cccacfa3c9e16811ddc",
       "afterSha256": "8afe31f4796af7dfc8505a2ccc303257aaae9aedd6744b88fe176e760ed9ba1b",
       "bytesDiffer": true,
       "canvas": {
@@ -19021,7 +19021,7 @@
       "viewportId": "320x640",
       "beforeFile": "before-settlement-320x640.png",
       "afterFile": "after-settlement-320x640.png",
-      "beforeSha256": "3a7bdf78ad998bc89d0484bbba54591a4044fb481bfc7409b9cfd233bbff4e46",
+      "beforeSha256": "381bcad4095f601f6d272eae3f15b125025b105f5260b84c774f388c0d4b5f39",
       "afterSha256": "504308dc4ff3a1381ed4bc47757b920389a8f3c74007a0d5412b714939ab6023",
       "bytesDiffer": true,
       "canvas": {
@@ -19065,7 +19065,7 @@
       "viewportId": "1440x1000",
       "beforeFile": "before-settlement-1440x1000.png",
       "afterFile": "after-settlement-1440x1000.png",
-      "beforeSha256": "278b562b0035383afff030c5d6ad98b8c31d362050b952092a14bfd62b883a6f",
+      "beforeSha256": "2685988eb129bd7de0bd6a079850474a4c4e077150171d951620b8a4b905a431",
       "afterSha256": "187722069602cd7d5c27dbf0a840e61ad934d12fd1fcb2e05f1e1f8567c14eca",
       "bytesDiffer": true,
       "canvas": {
@@ -19109,7 +19109,7 @@
       "viewportId": "320x640",
       "beforeFile": "before-resume-320x640.png",
       "afterFile": "after-resume-320x640.png",
-      "beforeSha256": "31561ed26ea1db92767ba99318f5b5962fd4cb63285b6486afab8ee275052ddb",
+      "beforeSha256": "f623a15211e721b6ed0608e2f74354804bd474b725f0965816c70c394fa1c69a",
       "afterSha256": "06fbec9c2d9e9af61181426e5d4313b23c064c56ff19198024fa8ea1e6e433c2",
       "bytesDiffer": true,
       "canvas": {
@@ -19153,7 +19153,7 @@
       "viewportId": "1440x1000",
       "beforeFile": "before-resume-1440x1000.png",
       "afterFile": "after-resume-1440x1000.png",
-      "beforeSha256": "ea6c0f118695bb2d100c2a2eef4d83e7f1318115a7fb55fee3c2e1713fb280da",
+      "beforeSha256": "b9787a7ac362860bf2c49c0739ac9c5af44347f7cf6661ca7b356dfe3d74c2b1",
       "afterSha256": "44fd3aeff299a8b635a4fbabba4720ba15a4f2c6f35f30bdf70e0a8cb2691ddd",
       "bytesDiffer": true,
       "canvas": {
