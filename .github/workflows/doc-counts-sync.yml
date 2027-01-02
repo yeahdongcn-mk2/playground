@@ -1,10 +1,13 @@
-name: Sync doc test counts
+name: Sync generated docs
 
 # Issue #426: a task that adds tests no longer has to commit the four shared
 # bookkeeping files. PR CI only generates them in the working tree so the
 # count checks pass; this workflow commits the regenerated files after the
 # change lands on main, keeping the committed values correct without putting
 # every PR through the same four-path diff.
+# Issue #2307: the same post-merge sync also rebuilds dist/ and regenerates the
+# budget figures and exact score baseline bytes, then verifies both before
+# committing, so no PR branch has to commit those shared lines either.
 on:
   push:
     branches: [main]
@@ -21,9 +24,9 @@ concurrency:
 
 jobs:
   sync:
-    name: sync doc test counts
+    name: sync generated docs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -46,53 +49,61 @@ jobs:
       - name: Verify doc test counts
         run: npm run verify:doc-counts -- --report "$RUNNER_TEMP/vitest-report.json"
 
-      - name: Commit generated counts
+      # Issue #2307: merge candidates no longer carry the exact budget numbers
+      # or baseline bytes, so main rebuilds dist/ and regenerates them from the
+      # same measurement the PR verify job compares against.
+      - name: Production build
+        run: npm run build
+
+      - name: Generate budget docs
+        run: npm run budget:docs:write
+
+      # Same guards as the PR verify job: the regenerated budget docs and
+      # baseline bytes must match the freshly built dist/ before committing.
+      - name: Budget docs
+        run: npm run check:budget-docs
+
+      - name: Score baseline bytes
+        run: npm run check:score-baseline
+
+      - name: Commit generated docs
         shell: bash
         run: |
           set -euo pipefail
 
           if git diff --quiet; then
-            echo "Doc test counts already up to date; nothing to commit."
+            echo "Generated docs already up to date; nothing to commit."
             exit 0
           fi
 
-          documents="$(printf '%s\n' \
-            README.md \
-            docs/framework.md \
-            docs/snake-design.md | sort)"
           expected="$(printf '%s\n' \
             README.md \
             docs/framework.md \
             docs/snake-design.md \
             docs/score-baseline.json | sort)"
           changed="$(git diff --name-only | sort)"
-          # Issue #426: a hand-edited subset of the count files must not be
-          # committed, so a diff that is neither shape below still fails.
-          # Issue #711: the baseline can already match the measured count while
-          # the three documents are still behind (for example a rebase lands the
-          # baseline first). Accept exactly that document-only diff; a baseline
-          # change still requires all four paths.
-          if [ "$changed" = "$expected" ]; then
-            git add -- README.md docs/framework.md docs/snake-design.md docs/score-baseline.json
-          elif [ "$changed" = "$documents" ]; then
-            git add -- README.md docs/framework.md docs/snake-design.md
-          else
-            echo "error: generated counts changed unexpected paths:" >&2
-            printf '%s\n' "$changed" >&2
-            echo "expected either all four count paths:" >&2
+          # Issue #426: only the four generated docs may be committed.
+          # Issue #2307: unit counts and budget/baseline bytes can change in any
+          # combination, and the verification steps above already validated
+          # their content, so any non-empty subset of those four paths is valid.
+          unexpected="$(comm -23 <(printf '%s\n' "$changed") <(printf '%s\n' "$expected"))"
+          if [ -n "$unexpected" ]; then
+            echo "error: generated docs changed unexpected paths:" >&2
+            printf '%s\n' "$unexpected" >&2
+            echo "allowed generated docs paths:" >&2
             printf '%s\n' "$expected" >&2
-            echo "or, when docs/score-baseline.json already matches the measured count, only:" >&2
-            printf '%s\n' "$documents" >&2
-            echo "hint: run 'npm run docs:counts:write' locally and commit every changed count path." >&2
+            echo "hint: run 'npm run docs:counts:write' and 'npm run build && npm run budget:docs:write' locally, then commit only the changed generated docs." >&2
             exit 1
           fi
 
+          git add -- README.md docs/framework.md docs/snake-design.md docs/score-baseline.json
+
           if git diff --cached --quiet; then
-            echo "Doc test counts already up to date; nothing to commit."
+            echo "Generated docs already up to date; nothing to commit."
             exit 0
           fi
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'docs: sync generated unit test counts [skip ci]'
+          git commit -m 'docs: sync generated counts and budget docs [skip ci]'
           git push origin HEAD:main

@@ -18,10 +18,16 @@ const UNIT_TEST_REPORT = '"$RUNNER_TEMP/vitest-report.json"';
 const UNIT_TEST_COMMAND = `npm run test:unit -- --reporter=default --reporter=json --outputFile=${UNIT_TEST_REPORT}`;
 const GENERATE_COMMAND = `npm run docs:counts:write -- --report ${UNIT_TEST_REPORT}`;
 const VERIFY_COMMAND = `npm run verify:doc-counts -- --report ${UNIT_TEST_REPORT}`;
+const BUILD_COMMAND = 'npm run build';
+const BUDGET_WRITE_COMMAND = 'npm run budget:docs:write';
+const BUDGET_DOCS_CHECK_COMMAND = 'npm run check:budget-docs';
+const SCORE_BASELINE_CHECK_COMMAND = 'npm run check:score-baseline';
+const SYNC_COMMIT_MESSAGE = 'docs: sync generated counts and budget docs [skip ci]';
 /**
- * The exact files the generator may rewrite: the documents that repeat the
- * count plus the baseline. Derived from the generator's own constants so a
- * scope change fails this workflow contract instead of silently drifting.
+ * The exact generated docs the post-merge sync may rewrite: the documents that
+ * repeat the unit count and budget figures plus the baseline. Derived from the
+ * generator's own constants so a scope change fails this workflow contract
+ * instead of silently drifting.
  */
 const COUNT_FILE_PATHS = [...DOCUMENT_COUNT_PATHS, BASELINE_RELATIVE_PATH];
 
@@ -93,6 +99,13 @@ function requireStep(
 const isUnitTests = (step: WorkflowStep): boolean => (step.run ?? '').trim() === UNIT_TEST_COMMAND;
 const isGenerate = (step: WorkflowStep): boolean => (step.run ?? '').trim() === GENERATE_COMMAND;
 const isVerify = (step: WorkflowStep): boolean => (step.run ?? '').trim() === VERIFY_COMMAND;
+const isBuild = (step: WorkflowStep): boolean => (step.run ?? '').trim() === BUILD_COMMAND;
+const isBudgetWrite = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === BUDGET_WRITE_COMMAND;
+const isBudgetDocsCheck = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === BUDGET_DOCS_CHECK_COMMAND;
+const isScoreBaselineCheck = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === SCORE_BASELINE_CHECK_COMMAND;
 const isInstall = (step: WorkflowStep): boolean => (step.run ?? '').trim() === 'npm ci';
 const isCommit = (step: WorkflowStep): boolean =>
   (step.run ?? '').includes('git push origin HEAD:main');
@@ -156,7 +169,7 @@ describe('doc test count generation and sync workflows', () => {
     expect((syncSteps[unitTestsIndex]?.run ?? '').trim()).toBe(UNIT_TEST_COMMAND);
   });
 
-  it('generates from the unit-test report and verifies it before committing', () => {
+  it('generates counts, builds, writes budget docs and verifies both before committing', () => {
     const generate = requireStep(syncSteps, isGenerate, 'a doc test count generation step');
     expect((generate.run ?? '').trim()).toBe(GENERATE_COMMAND);
     expect((generate.run ?? '').trim()).toContain('--report');
@@ -166,14 +179,46 @@ describe('doc test count generation and sync workflows', () => {
     expect((verify.run ?? '').trim()).toBe(VERIFY_COMMAND);
     expect(verify['continue-on-error']).toBeUndefined();
 
+    const build = requireStep(syncSteps, isBuild, 'a production build step');
+    expect(build.name).toBe('Production build');
+    expect((build.run ?? '').trim()).toBe(BUILD_COMMAND);
+    expect(build['continue-on-error']).toBeUndefined();
+
+    const budgetWrite = requireStep(syncSteps, isBudgetWrite, 'a budget docs generation step');
+    expect(budgetWrite.name).toBe('Generate budget docs');
+    expect((budgetWrite.run ?? '').trim()).toBe(BUDGET_WRITE_COMMAND);
+    expect(budgetWrite['continue-on-error']).toBeUndefined();
+
+    const budgetCheck = requireStep(syncSteps, isBudgetDocsCheck, 'a budget docs verify step');
+    expect(budgetCheck.name).toBe('Budget docs');
+    expect((budgetCheck.run ?? '').trim()).toBe(BUDGET_DOCS_CHECK_COMMAND);
+    expect(budgetCheck['continue-on-error']).toBeUndefined();
+
+    const baselineCheck = requireStep(
+      syncSteps,
+      isScoreBaselineCheck,
+      'a score baseline verify step',
+    );
+    expect(baselineCheck.name).toBe('Score baseline bytes');
+    expect((baselineCheck.run ?? '').trim()).toBe(SCORE_BASELINE_CHECK_COMMAND);
+    expect(baselineCheck['continue-on-error']).toBeUndefined();
+
     const unitTestsIndex = stepIndex(syncSteps, isUnitTests);
     const generateIndex = stepIndex(syncSteps, isGenerate);
     const verifyIndex = stepIndex(syncSteps, isVerify);
+    const buildIndex = stepIndex(syncSteps, isBuild);
+    const budgetWriteIndex = stepIndex(syncSteps, isBudgetWrite);
+    const budgetCheckIndex = stepIndex(syncSteps, isBudgetDocsCheck);
+    const baselineCheckIndex = stepIndex(syncSteps, isScoreBaselineCheck);
     const commitIndex = stepIndex(syncSteps, isCommit);
     expect(unitTestsIndex).toBeGreaterThanOrEqual(0);
     expect(generateIndex).toBeGreaterThan(unitTestsIndex);
     expect(verifyIndex).toBeGreaterThan(generateIndex);
-    expect(commitIndex).toBeGreaterThan(verifyIndex);
+    expect(buildIndex).toBeGreaterThan(verifyIndex);
+    expect(budgetWriteIndex).toBeGreaterThan(buildIndex);
+    expect(budgetCheckIndex).toBeGreaterThan(budgetWriteIndex);
+    expect(baselineCheckIndex).toBeGreaterThan(budgetCheckIndex);
+    expect(commitIndex).toBeGreaterThan(baselineCheckIndex);
 
     for (const step of syncSteps) {
       expect(step['continue-on-error']).toBeUndefined();
@@ -183,35 +228,25 @@ describe('doc test count generation and sync workflows', () => {
     }
   });
 
-  it('stages the four count files, or only the three stale documents, and does nothing when current', () => {
+  it('stages only the four generated paths and rejects any other changed path', () => {
     const commit = requireStep(syncSteps, isCommit, 'a commit step');
     const run = commit.run ?? '';
     expect(commit.shell).toBe('bash');
 
-    // Nothing to commit: the generator reported the committed counts as fresh.
+    // Nothing to commit: a run with no diff exits before staging.
     expect(run).toContain('if git diff --quiet; then');
     expect(run).toContain('exit 0');
 
-    // Any non-empty diff must be one of the two complete count updates.
+    // Any non-empty diff is checked against the allowed generated docs, then
+    // staged by explicit path; a diff outside them fails with exit 1.
     expect(run).toContain('git diff --name-only');
-    expect(run).toMatch(/if \[ "\$changed" = "\$expected" \]; then/);
-    expect(run).toMatch(/elif \[ "\$changed" = "\$documents" \]; then/);
     expect(run).toContain('exit 1');
+    expect(run).toContain('git add --');
 
-    // The comparison sets themselves must name every path: the `git add`
-    // lines below also list paths, so checking only the whole script would not
-    // catch a dropped path in either comparison.
-    const documentsStart = run.indexOf('documents="$(printf');
     const expectedStart = run.indexOf('expected="$(printf');
     const changedStart = run.indexOf('changed="$(git diff');
-    expect(documentsStart).toBeGreaterThanOrEqual(0);
-    expect(expectedStart).toBeGreaterThan(documentsStart);
+    expect(expectedStart).toBeGreaterThanOrEqual(0);
     expect(changedStart).toBeGreaterThan(expectedStart);
-
-    const documentPaths =
-      run.slice(documentsStart, expectedStart).match(/[A-Za-z0-9_./-]+\.(?:md|json)/g) ?? [];
-    expect(documentPaths).toHaveLength(DOCUMENT_COUNT_PATHS.length);
-    expect(new Set(documentPaths)).toEqual(new Set(DOCUMENT_COUNT_PATHS));
 
     const expectedPaths =
       run.slice(expectedStart, changedStart).match(/[A-Za-z0-9_./-]+\.(?:md|json)/g) ?? [];
@@ -219,15 +254,12 @@ describe('doc test count generation and sync workflows', () => {
     expect(new Set(expectedPaths)).toEqual(new Set(COUNT_FILE_PATHS));
 
     const addCommands = commandsOf(commit).filter((command) => /^git add\b/.test(command));
-    expect(addCommands).toEqual([
-      `git add -- ${COUNT_FILE_PATHS.join(' ')}`,
-      `git add -- ${DOCUMENT_COUNT_PATHS.join(' ')}`,
-    ]);
+    expect(addCommands).toEqual([`git add -- ${COUNT_FILE_PATHS.join(' ')}`]);
 
     expect(run).toContain('git diff --cached --quiet');
     expect(run).toContain('github-actions[bot]');
     expect(run).toContain('41898282+github-actions[bot]@users.noreply.github.com');
-    expect(run).toContain('[skip ci]');
+    expect(run).toContain(SYNC_COMMIT_MESSAGE);
     expect(run).toContain('git push origin HEAD:main');
 
     // No force push: a rejected main push should fail instead of overwriting.
@@ -241,11 +273,12 @@ describe('doc test count generation and sync workflows', () => {
 
 /**
  * The commit step is the only runtime logic in the sync workflow: it decides
- * whether the regenerated counts are committable, stages either all four
- * generated paths or the three stale documents when the baseline is already
- * current, commits and pushes. Text assertions cannot falsify those branches,
- * so every case below executes the YAML `run` block itself against a throwaway
- * git repository and a local bare remote.
+ * whether the regenerated docs are committable, stages any non-empty subset of
+ * the four generated paths (unit counts and budget/baseline bytes can change
+ * independently or together), rejects any other path, commits and pushes. Text
+ * assertions cannot falsify those branches, so every case below executes the
+ * YAML `run` block itself against a throwaway git repository and a local bare
+ * remote.
  */
 const commitStepScript = requireStep(syncSteps, isCommit, 'a commit step').run ?? '';
 
@@ -325,7 +358,7 @@ function createScratchRepository(): ScratchRepository {
   return { root, work, remote, env };
 }
 
-function regenerateCountFile(scratch: ScratchRepository, relativePath: string): void {
+function regenerateGeneratedDoc(scratch: ScratchRepository, relativePath: string): void {
   writeFileSync(join(scratch.work, relativePath), `regenerated ${relativePath}\n`);
 }
 
@@ -334,7 +367,7 @@ function runCommitStep(scratch: ScratchRepository): {
   stdout: string;
   stderr: string;
 } {
-  const scriptPath = join(scratch.root, 'commit-counts.sh');
+  const scriptPath = join(scratch.root, 'commit-generated-docs.sh');
   writeFileSync(scriptPath, commitStepScript);
   const result = spawnSync('bash', ['--noprofile', '--norc', scriptPath], {
     cwd: scratch.work,
@@ -372,7 +405,7 @@ function remoteChangedPaths(scratch: ScratchRepository): string[] {
  */
 const FORCE_PUSH_GUARD_TEST_TIMEOUT_MS = 30_000;
 
-describe('doc test count sync commit step in a scratch repository', () => {
+describe('generated docs sync commit step in a scratch repository', () => {
   it('exits 0 without committing when the generated counts are already current', () => {
     const scratch = createScratchRepository();
     const before = remoteMainHead(scratch);
@@ -386,12 +419,12 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(remoteMainCommitCount(scratch)).toBe(1);
   });
 
-  it('commits and pushes exactly the four regenerated count files', () => {
+  it('commits and pushes all four generated docs when unit counts and budget docs change together', () => {
     const scratch = createScratchRepository();
     const before = remoteMainHead(scratch);
 
     for (const relativePath of COUNT_FILE_PATHS) {
-      regenerateCountFile(scratch, relativePath);
+      regenerateGeneratedDoc(scratch, relativePath);
     }
     const result = runCommitStep(scratch);
 
@@ -402,7 +435,7 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(remoteChangedPaths(scratch)).toEqual([...COUNT_FILE_PATHS].sort());
     expect(
       gitOk(scratch.remote, ['log', '-1', '--format=%s', 'main'], scratch.env).trim(),
-    ).toBe('docs: sync generated unit test counts [skip ci]');
+    ).toBe(SYNC_COMMIT_MESSAGE);
     expect(gitOk(scratch.remote, ['log', '-1', '--format=%an', 'main'], scratch.env).trim()).toBe(
       'github-actions[bot]',
     );
@@ -412,12 +445,41 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(gitOk(scratch.work, ['status', '--porcelain'], scratch.env).trim()).toBe('');
   });
 
-  it('commits and pushes only the three stale documents when the baseline already matches', () => {
+  it('commits and pushes only the budget docs and baseline when unit counts are unchanged', () => {
+    const scratch = createScratchRepository();
+    const before = remoteMainHead(scratch);
+    const budgetDocPaths = [
+      ...DOCUMENT_COUNT_PATHS.filter((path) => path !== 'docs/snake-design.md'),
+      BASELINE_RELATIVE_PATH,
+    ];
+
+    for (const relativePath of budgetDocPaths) {
+      regenerateGeneratedDoc(scratch, relativePath);
+    }
+    const result = runCommitStep(scratch);
+
+    expect(result.status).toBe(0);
+    expect(remoteMainHead(scratch)).not.toBe(before);
+    expect(workHead(scratch)).toBe(remoteMainHead(scratch));
+    expect(remoteMainCommitCount(scratch)).toBe(2);
+    expect(remoteChangedPaths(scratch)).toEqual([...budgetDocPaths].sort());
+    // docs/snake-design.md only carries the unit-test count, which stayed the
+    // same, so the budget-only sync must leave it untouched.
+    expect(gitOk(scratch.remote, ['show', 'main:docs/snake-design.md'], scratch.env)).toBe(
+      'counts for docs/snake-design.md\n',
+    );
+    expect(
+      gitOk(scratch.remote, ['log', '-1', '--format=%s', 'main'], scratch.env).trim(),
+    ).toBe(SYNC_COMMIT_MESSAGE);
+    expect(gitOk(scratch.work, ['status', '--porcelain'], scratch.env).trim()).toBe('');
+  });
+
+  it('commits and pushes only the three changed documents when the baseline is already current', () => {
     const scratch = createScratchRepository();
     const before = remoteMainHead(scratch);
 
     for (const relativePath of DOCUMENT_COUNT_PATHS) {
-      regenerateCountFile(scratch, relativePath);
+      regenerateGeneratedDoc(scratch, relativePath);
     }
     const result = runCommitStep(scratch);
 
@@ -433,21 +495,34 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(gitOk(scratch.work, ['status', '--porcelain'], scratch.env).trim()).toBe('');
   });
 
-  it('refuses a partial regeneration instead of committing half the set', () => {
+  it('commits and pushes a baseline-only change without requiring the other generated docs', () => {
     const scratch = createScratchRepository();
     const before = remoteMainHead(scratch);
 
-    const [firstCountFile] = COUNT_FILE_PATHS;
-    if (!firstCountFile) throw new Error('the generator has no count documents');
-    regenerateCountFile(scratch, firstCountFile);
+    regenerateGeneratedDoc(scratch, BASELINE_RELATIVE_PATH);
     const result = runCommitStep(scratch);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('unexpected paths');
-    expect(result.stderr).toContain(firstCountFile);
-    expect(remoteMainHead(scratch)).toBe(before);
-    expect(workHead(scratch)).toBe(before);
-    expect(remoteMainCommitCount(scratch)).toBe(1);
+    expect(result.status).toBe(0);
+    expect(remoteMainHead(scratch)).not.toBe(before);
+    expect(workHead(scratch)).toBe(remoteMainHead(scratch));
+    expect(remoteMainCommitCount(scratch)).toBe(2);
+    expect(remoteChangedPaths(scratch)).toEqual([BASELINE_RELATIVE_PATH]);
+    expect(gitOk(scratch.work, ['status', '--porcelain'], scratch.env).trim()).toBe('');
+  });
+
+  it('commits and pushes a single changed document without touching the other three', () => {
+    const scratch = createScratchRepository();
+    const before = remoteMainHead(scratch);
+
+    regenerateGeneratedDoc(scratch, 'README.md');
+    const result = runCommitStep(scratch);
+
+    expect(result.status).toBe(0);
+    expect(remoteMainHead(scratch)).not.toBe(before);
+    expect(workHead(scratch)).toBe(remoteMainHead(scratch));
+    expect(remoteMainCommitCount(scratch)).toBe(2);
+    expect(remoteChangedPaths(scratch)).toEqual(['README.md']);
+    expect(gitOk(scratch.work, ['status', '--porcelain'], scratch.env).trim()).toBe('');
   });
 
   it('refuses a diff that touches an extra tracked path next to the four', () => {
@@ -455,7 +530,7 @@ describe('doc test count sync commit step in a scratch repository', () => {
     const before = remoteMainHead(scratch);
 
     for (const relativePath of COUNT_FILE_PATHS) {
-      regenerateCountFile(scratch, relativePath);
+      regenerateGeneratedDoc(scratch, relativePath);
     }
     writeFileSync(join(scratch.work, 'package.json'), '{"name":"scratch","extra":true}\n');
     const result = runCommitStep(scratch);
@@ -472,7 +547,7 @@ describe('doc test count sync commit step in a scratch repository', () => {
     const before = remoteMainHead(scratch);
 
     for (const relativePath of DOCUMENT_COUNT_PATHS) {
-      regenerateCountFile(scratch, relativePath);
+      regenerateGeneratedDoc(scratch, relativePath);
     }
     writeFileSync(join(scratch.work, 'package.json'), '{"name":"scratch","extra":true}\n');
     const result = runCommitStep(scratch);
@@ -480,20 +555,6 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('unexpected paths');
     expect(result.stderr).toContain('package.json');
-    expect(remoteMainHead(scratch)).toBe(before);
-    expect(remoteMainCommitCount(scratch)).toBe(1);
-  });
-
-  it('refuses a baseline-only diff instead of committing it without the documents', () => {
-    const scratch = createScratchRepository();
-    const before = remoteMainHead(scratch);
-
-    regenerateCountFile(scratch, BASELINE_RELATIVE_PATH);
-    const result = runCommitStep(scratch);
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('unexpected paths');
-    expect(result.stderr).toContain(BASELINE_RELATIVE_PATH);
     expect(remoteMainHead(scratch)).toBe(before);
     expect(remoteMainCommitCount(scratch)).toBe(1);
   });
@@ -525,7 +586,7 @@ describe('doc test count sync commit step in a scratch repository', () => {
     expect(remoteMainCommitCount(scratch)).toBe(2);
 
     for (const relativePath of COUNT_FILE_PATHS) {
-      regenerateCountFile(scratch, relativePath);
+      regenerateGeneratedDoc(scratch, relativePath);
     }
     const result = runCommitStep(scratch);
 
