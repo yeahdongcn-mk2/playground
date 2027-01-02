@@ -6,14 +6,14 @@
 
 | 阶段 | 产品提交 | 产品树 sha256 | 产品文件数 |
 | --- | --- | --- | --- |
-| Before | `d11de418ed4fbd340b3dc2888e278b8d7804f26d` | `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` | 204 |
-| After | `08d0b954b0e9da04c8afe654346b165207603db2` | `c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d` | 206 |
+| Before | `5dba1f3748054ff08e2c2bebb0c65608e2bd55c5` | `1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb` | 206 |
+| After | `9b95cc3251436b8381a1244dd7572769d9fecd3f` | `9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780` | 207 |
 
-- **Before 基线**：`d11de418ed4fbd340b3dc2888e278b8d7804f26d`（`d11de418`，`main` 基线）。该基线还没有 `html[data-text-scale]` 规则与设置页的 `textScale` 契约；采集时正常打开页面后，在页面内把 `document.documentElement` 根字号设为 `24px`（xlarge 档根字号），复现当前大字号下镇煞的横向溢出与结算层裁切。
-- **After 产品提交**：`08d0b954b0e9da04c8afe654346b165207603db2`（`08d0b954`，本任务 rebase 到最新 `main` 后的最终产品树提交，先于证据、守卫与体积快照同步提交）。它基于 `main` 的 `de4a4461`（#2408 镇煞引擎复用 `core/validation` 校验辅助函数），树内包含 rebase 后 `c93400b5` / `bbc539d0` 的 `html[data-text-scale="large" | "xlarge"]` CSS 适配、`src/games/zhen-sha/large-text-css.test.ts` 与 `large-text-css-helpers.ts`；`08d0b954` 为 helper 补齐 `:has(...)` / `:not(...)` 评估与可证伪断言，不改变产品行为。该提交不改变 canvas 逻辑尺寸、规则、计分、难度参数、存储键、键盘 / 手柄契约或文案。采集时在页面初始化前写入 `localStorage['playground:v1:settings.textScale'] = 'xlarge'`，由共享设置契约在 `<html>` 上写入 `data-text-scale="xlarge"` 并保持根字号 `24px`。
-- **最终 head 产品树**：本任务后续的证据、守卫与预算文档提交只改 `evidence/`、`tests/`、`docs/`、`README.md`，不触及 `scripts/lib/product-tree-provenance.mjs` 定义的产品树根（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src` 与受控构建脚本），因此本任务最终 head 的产品树与 After 产品提交逐字节一致（`c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d` / 206 个文件）。
+- **Before 基线**：`5dba1f3748054ff08e2c2bebb0c65608e2bd55c5`（`5dba1f37`，最新 `main` 基线，含 #2442 俄罗斯方块与 2048 的大字号适配）。该基线已有共享 `textScale` 设置契约与其它游戏的 `html[data-text-scale]` 规则，但镇煞尚无 large / xlarge 适配规则；采集时正常打开页面后，在页面内把 `document.documentElement` 根字号设为 `24px`（xlarge 档根字号），不写入 `textScale` 设置，复现当前大字号下镇煞的横向溢出与结算层裁切。
+- **After 产品提交**：`9b95cc3251436b8381a1244dd7572769d9fecd3f`（`9b95cc32`，本任务 rebase 到最新 `main` 后的最终产品树提交，先于后续证据、守卫与预算文档提交）。它基于 `main` 的 `5dba1f37`（#2442 俄罗斯方块与 2048 large/xlarge 大字号排版、样式契约测试与证据），树内包含 rebase 后 `37cfef59` / `accc0dd1` 的 `html[data-text-scale="large" | "xlarge"]` CSS 适配、`src/games/zhen-sha/large-text-css.test.ts` 与 `large-text-css-helpers.ts`；`9b95cc32` 为 helper 补齐 `:has(...)` / `:not(...)` 评估与可证伪断言，不改变产品行为。该提交不改变 canvas 逻辑尺寸、规则、计分、难度参数、存储键、键盘 / 手柄契约或文案。采集时在页面初始化前写入 `localStorage['playground:v1:settings.textScale'] = 'xlarge'`，由共享设置契约在 `<html>` 上写入 `data-text-scale="xlarge"` 并保持根字号 `24px`。
+- **最终 head 产品树**：本任务后续的证据、守卫与预算文档提交只改 `evidence/`、`tests/`、`docs/`、`README.md`，不触及 `scripts/lib/product-tree-provenance.mjs` 定义的产品树根（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src` 与受控构建脚本），因此本任务最终 head 的产品树与 After 产品提交逐字节一致（`9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780` / 207 个文件）。
 - **证据提交**：本目录、采集报告与只读守卫在后续证据提交入库；证据提交不改变产品树，因此最终 head 产品树与 After 产品提交逐字节一致。PR 描述中的 Before / After 证据链接固定到本目录证据提交的完整 commit SHA 或 `main`，并验证返回 200。
-- **当前报告来源**：当前 `capture-report.json` 与 20 张 PNG 由本 README 的复采命令从两棵固定归档树重新构建并采集（构建日志显示 `building before (d11de418)` 与 `building after (08d0b954)`）；教程场景没有 debug seam，脚本在提示显示并完成首帧绘制后停止其墙钟 `requestAnimationFrame` 调度并用定时器等待稳定，再截图；该稳定性处理不改变应用 DOM、样式或状态。
+- **当前报告来源**：当前 `capture-report.json` 与 20 张 PNG 由本 README 的复采命令从两棵固定归档树重新构建并采集（构建日志显示 `building before (5dba1f37)` 与 `building after (9b95cc32)`）；教程场景没有 debug seam，脚本在提示显示并完成首帧绘制后停止其墙钟 `requestAnimationFrame` 调度并用定时器等待稳定，再截图；该稳定性处理不改变应用 DOM、样式或状态。
 
 ## 采集环境与场景
 
@@ -33,16 +33,16 @@
 
 | 文件 | 阶段 | 场景 | 视口 | 字节 | sha256 |
 | --- | --- | --- | --- | ---: | --- |
-| [`before-playing-320x640.png`](before-playing-320x640.png) | Before | `playing` | 320×640 | 155990 | `259aa215b8993725617cf4a2406887dcf96ffc0c6957f350c99537e9ba33da12` |
-| [`before-playing-1440x1000.png`](before-playing-1440x1000.png) | Before | `playing` | 1440×1000 | 650837 | `d1c97710db652546ab10c192899e2fadd6c02e662223dd0dab6de989c48eaf80` |
-| [`before-tutorial-320x640.png`](before-tutorial-320x640.png) | Before | `tutorial` | 320×640 | 156307 | `da27debb19380e44c1303d47eebac67ebced98b7e011099746422cfe7794fc6f` |
-| [`before-tutorial-1440x1000.png`](before-tutorial-1440x1000.png) | Before | `tutorial` | 1440×1000 | 690347 | `5b7fcd93bddea222c40e0178f5e1dd09101853ec76125544e1e859e7d19c4cf1` |
-| [`before-ghost-320x640.png`](before-ghost-320x640.png) | Before | `ghost` | 320×640 | 156721 | `e21bbceb8d275e74a48cfbe70c8bcd6f1cf9d1cd4e58aab4f0c5844596568a1b` |
-| [`before-ghost-1440x1000.png`](before-ghost-1440x1000.png) | Before | `ghost` | 1440×1000 | 650370 | `0037539e1eea9db5958ee5f6dd9d98f16bc3028d048f1cccacfa3c9e16811ddc` |
-| [`before-settlement-320x640.png`](before-settlement-320x640.png) | Before | `settlement` | 320×640 | 70693 | `381bcad4095f601f6d272eae3f15b125025b105f5260b84c774f388c0d4b5f39` |
-| [`before-settlement-1440x1000.png`](before-settlement-1440x1000.png) | Before | `settlement` | 1440×1000 | 417425 | `2685988eb129bd7de0bd6a079850474a4c4e077150171d951620b8a4b905a431` |
-| [`before-resume-320x640.png`](before-resume-320x640.png) | Before | `resume` | 320×640 | 90642 | `f623a15211e721b6ed0608e2f74354804bd474b725f0965816c70c394fa1c69a` |
-| [`before-resume-1440x1000.png`](before-resume-1440x1000.png) | Before | `resume` | 1440×1000 | 442670 | `b9787a7ac362860bf2c49c0739ac9c5af44347f7cf6661ca7b356dfe3d74c2b1` |
+| [`before-playing-320x640.png`](before-playing-320x640.png) | Before | `playing` | 320×640 | 155350 | `b236926450cec81cc7760a2bf233d304c556b5c32b783055abec7dceeb576bb6` |
+| [`before-playing-1440x1000.png`](before-playing-1440x1000.png) | Before | `playing` | 1440×1000 | 651664 | `26d4fced3e56034b55866fa7d7fceb8e3bf829337b6ffa33388ef980dfeabe71` |
+| [`before-tutorial-320x640.png`](before-tutorial-320x640.png) | Before | `tutorial` | 320×640 | 155598 | `e98cde71427cdbf0749040bde8874d16d9af1c0b93777f5608b3fcb0a09882f5` |
+| [`before-tutorial-1440x1000.png`](before-tutorial-1440x1000.png) | Before | `tutorial` | 1440×1000 | 690965 | `78e110156e0816c90d729a91be747dcbfcb6f7360416b8c2c9de653e297a6546` |
+| [`before-ghost-320x640.png`](before-ghost-320x640.png) | Before | `ghost` | 320×640 | 156035 | `85eafaa2807cb03b58f09f60142f462cfcc775ed94deb4b64d455a0567a2ca06` |
+| [`before-ghost-1440x1000.png`](before-ghost-1440x1000.png) | Before | `ghost` | 1440×1000 | 651844 | `b2b22e30f54aa728e37742d7a2924cabbac8d3c2f0af1c50d7bf8be993aa9c04` |
+| [`before-settlement-320x640.png`](before-settlement-320x640.png) | Before | `settlement` | 320×640 | 70421 | `3a7bdf78ad998bc89d0484bbba54591a4044fb481bfc7409b9cfd233bbff4e46` |
+| [`before-settlement-1440x1000.png`](before-settlement-1440x1000.png) | Before | `settlement` | 1440×1000 | 418206 | `278b562b0035383afff030c5d6ad98b8c31d362050b952092a14bfd62b883a6f` |
+| [`before-resume-320x640.png`](before-resume-320x640.png) | Before | `resume` | 320×640 | 85027 | `31561ed26ea1db92767ba99318f5b5962fd4cb63285b6486afab8ee275052ddb` |
+| [`before-resume-1440x1000.png`](before-resume-1440x1000.png) | Before | `resume` | 1440×1000 | 437675 | `ea6c0f118695bb2d100c2a2eef4d83e7f1318115a7fb55fee3c2e1713fb280da` |
 | [`after-playing-320x640.png`](after-playing-320x640.png) | After | `playing` | 320×640 | 154227 | `37a9f5d5e24abc49fce50f24a5f300c871f8c6e18d22770ef826326b07090ce8` |
 | [`after-playing-1440x1000.png`](after-playing-1440x1000.png) | After | `playing` | 1440×1000 | 650496 | `970fa4a68716958a32325c88d2c0dee1ca03d5d27d10139a897a103106595e18` |
 | [`after-tutorial-320x640.png`](after-tutorial-320x640.png) | After | `tutorial` | 320×640 | 157451 | `90eaf9122ae5eaebc6f2058367cd6025e3f231e5910edd983d17e379c0dc139a` |
@@ -82,13 +82,13 @@
 
 ```sh
 mkdir -p .plan/plan-2399-zhen-sha-before .plan/plan-2399-zhen-sha-after
-git archive d11de418ed4fbd340b3dc2888e278b8d7804f26d | tar -x -C .plan/plan-2399-zhen-sha-before
-git archive 08d0b954b0e9da04c8afe654346b165207603db2 | tar -x -C .plan/plan-2399-zhen-sha-after
+git archive 5dba1f3748054ff08e2c2bebb0c65608e2bd55c5 | tar -x -C .plan/plan-2399-zhen-sha-before
+git archive 9b95cc3251436b8381a1244dd7572769d9fecd3f | tar -x -C .plan/plan-2399-zhen-sha-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs
 ```
 
-脚本先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d` / 206 个文件），再在容器中分别构建并启动本地 preview，按固定场景重新生成 20 张 PNG 与 `capture-report.json`。Before 基线提交已在 `main` 历史中；After 产品提交是分支上的产品提交（本任务合入后与最终 head 产品树等价），复现时需要该提交对象在当前仓库对象库中可用；若 squash 合并后默认 clone 不再包含该对象，守卫单测会自动跳过归档重建与可达性断言，只校验已提交的 PNG / 报告 / README。
+脚本先按固定 sha256 与文件数校验两棵树（Before `1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb` / 206 个文件，After `9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780` / 207 个文件），再在容器中分别构建并启动本地 preview，按固定场景重新生成 20 张 PNG 与 `capture-report.json`。Before 基线提交已在 `main` 历史中；After 产品提交是分支上的产品提交（本任务合入后与最终 head 产品树等价），复现时需要该提交对象在当前仓库对象库中可用；若 squash 合并后默认 clone 不再包含该对象，守卫单测会自动跳过归档重建与可达性断言，只校验已提交的 PNG / 报告 / README。
 
 只读证据守卫单测：
 

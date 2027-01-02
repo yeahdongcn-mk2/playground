@@ -3,11 +3,12 @@
  * Before / After evidence for Issue #2399 task t1: Zhen-Sha large / xlarge
  * text-scale adaptation.
  *
- * Before: d11de418, the task baseline where Zhen-Sha has no
- *         `html[data-text-scale]` rules. The page is opened normally and the
- *         root font size is set to 24px in the page (the xlarge root size) so
- *         the pre-adaptation clipping / overflow is reproduced without
- *         depending on the later settings contract.
+ * Before: 5dba1f37, the latest main baseline where Zhen-Sha has no
+ *         `html[data-text-scale]` rules (the shared setting contract already
+ *         exists for other games). The page is opened normally and the root
+ *         font size is set to 24px in the page (the xlarge root size) so the
+ *         pre-adaptation clipping / overflow is reproduced without changing
+ *         the stored text-scale setting.
  * After:  this task's product commit (see AFTER_PRODUCT_COMMIT below), built
  *         from the same frozen archive with `settings.textScale = "xlarge"`,
  *         which the shell mirrors to `html[data-text-scale="xlarge"]` and a
@@ -41,7 +42,7 @@
  * in the fixed container):
  *
  *   mkdir -p .plan/plan-2399-zhen-sha-before .plan/plan-2399-zhen-sha-after
- *   git archive d11de418ed4fbd340b3dc2888e278b8d7804f26d | tar -x -C .plan/plan-2399-zhen-sha-before
+ *   git archive 5dba1f3748054ff08e2c2bebb0c65608e2bd55c5 | tar -x -C .plan/plan-2399-zhen-sha-before
  *   git archive <AFTER_PRODUCT_COMMIT> | tar -x -C .plan/plan-2399-zhen-sha-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs
@@ -95,15 +96,16 @@ const BEFORE_ROOT = '.plan/plan-2399-zhen-sha-before';
 const AFTER_ROOT = '.plan/plan-2399-zhen-sha-after';
 const DEFAULT_PREVIEW_PORT = 4809;
 
-const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
-const BEFORE_SHORT = 'd11de418';
-const AFTER_PRODUCT_COMMIT = '08d0b954b0e9da04c8afe654346b165207603db2';
-const AFTER_PRODUCT_SHORT = '08d0b954';
+const BEFORE_COMMIT = '5dba1f3748054ff08e2c2bebb0c65608e2bd55c5';
+const BEFORE_SHORT = '5dba1f37';
+const AFTER_PRODUCT_COMMIT = '9b95cc3251436b8381a1244dd7572769d9fecd3f';
+const AFTER_PRODUCT_SHORT = '9b95cc32';
 const BEFORE_PRODUCT_TREE_SHA256 =
-  '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
-const AFTER_PRODUCT_TREE_SHA256 = 'c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d';
-const BEFORE_PRODUCT_FILE_COUNT = 204;
-const AFTER_PRODUCT_FILE_COUNT = 206;
+  '1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780';
+const BEFORE_PRODUCT_FILE_COUNT = 206;
+const AFTER_PRODUCT_FILE_COUNT = 207;
 
 const DPR = 1;
 const SCHEME = 'dark';
@@ -112,6 +114,7 @@ const LOCALE = 'zh-CN';
 const TIMEZONE = 'UTC';
 const FIXED_NOW_MS = Date.parse('2026-12-28T12:00:00.000Z');
 const TARGET_ROOT_PX = '24px';
+const BEFORE_TIER = 'normal';
 const AFTER_TIER = 'xlarge';
 const VIEWPORTS = Object.freeze([
   { id: '320x640', width: 320, height: 640 },
@@ -1028,9 +1031,9 @@ function buildAssertions(
       name: 'phase text-scale attribute matches the capture contract',
       pass:
         phase === 'before'
-          ? state.tier === null
+          ? state.tier === BEFORE_TIER
           : state.tier === AFTER_TIER,
-      detail: `expected ${phase === 'before' ? 'null' : AFTER_TIER}, observed ${String(state.tier)}`,
+      detail: `expected ${phase === 'before' ? BEFORE_TIER : AFTER_TIER}, observed ${String(state.tier)}`,
     },
     {
       name: 'phase text-scale storage matches the capture contract',

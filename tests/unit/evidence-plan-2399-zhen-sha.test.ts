@@ -35,16 +35,16 @@ const DOCS_INDEX_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 const SCRIPT_NAME = 'evidence/plan-2399-zhen-sha/capture.mjs';
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-2399-zhen-sha/capture.mjs';
-const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
-const BEFORE_SHORT = 'd11de418';
-const AFTER_PRODUCT_COMMIT = '08d0b954b0e9da04c8afe654346b165207603db2';
-const AFTER_PRODUCT_SHORT = '08d0b954';
+const BEFORE_COMMIT = '5dba1f3748054ff08e2c2bebb0c65608e2bd55c5';
+const BEFORE_SHORT = '5dba1f37';
+const AFTER_PRODUCT_COMMIT = '9b95cc3251436b8381a1244dd7572769d9fecd3f';
+const AFTER_PRODUCT_SHORT = '9b95cc32';
 const BEFORE_TREE_SHA256 =
-  '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
+  '1ff50d5cfea59cf6716c140aa1342cd4dba7df89e277727b1111588e5a19e6cb';
 const AFTER_TREE_SHA256 =
-  'c68179b778629e27c3afa68a0058f55d0251af7e6d8b1c881718b356ff6d090d';
-const BEFORE_PRODUCT_FILE_COUNT = 204;
-const AFTER_PRODUCT_FILE_COUNT = 206;
+  '9102526e503bb1c30c0bae4d6bbf49ea7be20ccd2415b93c38e2220545a06780';
+const BEFORE_PRODUCT_FILE_COUNT = 206;
+const AFTER_PRODUCT_FILE_COUNT = 207;
 const CAPTURE_IMAGE_DIGEST =
   'sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
 const EXPECTED_NODE_VERSION = 'v26.13.0';
@@ -808,7 +808,7 @@ describe('evidence/plan-2399-zhen-sha screenshots', () => {
     expect(afterShots).toHaveLength(SHOT_COUNT / 2);
     for (const shot of beforeShots) {
       expect(shot.state.rootFontSize, shot.file).toBe('24px');
-      expect(shot.state.tier, shot.file).toBeNull();
+      expect(shot.state.tier, shot.file).toBe('normal');
       expect(shot.state.storage.textScale, shot.file).toBeNull();
       expect(shot.state.storage.tutorial, shot.file).toBeNull();
       expect(shot.state.game.overlay.visible, shot.file).toBe(
