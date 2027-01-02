@@ -491,6 +491,15 @@ const SHARED_MOBILE_ENTRIES = [
     shared: 'tests/e2e/text-scale-cases.ts',
     define: 'defineTextScaleCases',
   },
+  {
+    name: 'game large / xlarge text scale matrix',
+    chromium: 'tests/e2e/game-text-scale.mobile.spec.ts',
+    webkit: 'tests/e2e/game-text-scale.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/game-text-scale.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/game-text-scale-cases.ts',
+    define: 'defineGameTextScaleCases',
+  },
 ] as const;
 
 /** The shared keyboard-only classic game module and all twelve wiring entries. */
@@ -774,6 +783,7 @@ describe('browser coverage documentation', () => {
       'clear-local-data.mobile.webkit.spec.ts',
       'daily.mobile.webkit.spec.ts',
       'framework.mobile.webkit.spec.ts',
+      'game-text-scale.mobile.webkit.spec.ts',
       'gamepad.mobile.webkit.spec.ts',
       'ghosts.mobile.webkit.spec.ts',
       'hub-today.mobile.webkit.spec.ts',
@@ -1492,9 +1502,9 @@ describe('browser coverage documentation', () => {
     // case (entry hidden, 320x640 no overflow), the tetris duel phone case
     // (entry hidden, 320x640 no overflow) and the zhen-sha settlement /
     // first-screen / seal-download cases, the shared large / xlarge text-scale
-    // matrix and the clear-local-data closed loop on top of the contract /
-    // smoke cases.
-    expect(webkit).toBe(208);
+    // matrix, the shared game large / xlarge text-scale matrix and the
+    // clear-local-data closed loop on top of the contract / smoke cases.
+    expect(webkit).toBe(215);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
