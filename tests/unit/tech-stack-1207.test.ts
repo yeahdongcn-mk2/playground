@@ -192,4 +192,21 @@ describe('ADR-001 re-evaluation for Issue #1207', () => {
       '`score` 继续对比基线且不运行 `--update`',
     );
   });
+
+  it('documents the budget docs and exact baseline bytes commit=never contract', () => {
+    for (const marker of [
+      'npm run budget:docs:write',
+      'commit=never',
+      'entryGzipBytes',
+      'totalJsGzipBytes',
+      'Generate budget docs',
+      'PR 只生成不提交',
+      'doc-counts-sync',
+      '写回 main',
+      'check:budget-docs',
+      'check:score-baseline',
+    ]) {
+      expect(COMMANDS, `第 7 节预算契约缺少：${marker}`).toContain(marker);
+    }
+  });
 });

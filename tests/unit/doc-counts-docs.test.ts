@@ -225,4 +225,36 @@ describe('doc test count documentation', () => {
       }
     }
   });
+
+  it('documents the budget docs and baseline bytes as commit=never generated artifacts', () => {
+    const ci = readmeCiSection();
+    const verification = section(README, '## 验证', '\n## ');
+    const thirteen = frameworkSectionThirteen();
+    const seven = adrSectionSeven();
+
+    for (const [label, text] of [
+      ['README CI 段', ci],
+      ['README 验证段', verification],
+      ['docs/framework.md §13', thirteen],
+      ['docs/tech-stack-decision.md §7', seven],
+    ] as const) {
+      expect(text, `${label} 缺少 budget:docs:write`).toContain('npm run budget:docs:write');
+      expect(text, `${label} 缺少 commit=never`).toContain('commit=never');
+      expect(text, `${label} 缺少 PR 只生成不提交`).toContain('PR 只生成不提交');
+      expect(text, `${label} 缺少 doc-counts-sync`).toContain('doc-counts-sync');
+      expect(text, `${label} 缺少写回 main`).toContain('写回 main');
+    }
+    expect(ci).toContain('Generate budget docs');
+    expect(thirteen).toContain('Generate budget docs');
+    expect(thirteen).toContain('entryGzipBytes');
+    expect(thirteen).toContain('totalJsGzipBytes');
+    expect(seven).toContain('Generate budget docs');
+    for (const path of COUNT_PATHS) {
+      expect(ci, `README CI 段缺少计数文件 ${path}`).toContain(path);
+      expect(thirteen, `docs/framework.md §13 缺少计数文件 ${path}`).toContain(path);
+      expect(seven, `docs/tech-stack-decision.md §7 缺少计数文件 ${path}`).toContain(path);
+    }
+    expect(README).not.toContain('要求跑通 `check:budget-docs` 时对应 `budget-docs` 产物');
+    expect(FRAMEWORK).not.toContain('要求跑通 `check:budget-docs` 时对应 `budget-docs` 产物');
+  });
 });

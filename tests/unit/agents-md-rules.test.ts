@@ -170,4 +170,49 @@ describe('AGENTS.md worktree rules', () => {
       expect(neverLine).toContain(`\`${generatedPath}\``);
     }
   });
+
+  it('classifies budget documents and exact baseline bytes as commit=never generated artifacts', () => {
+    const rules = section(GENERATED_ARTIFACTS_HEADING);
+    const budgetArtifacts = GENERATED_ARTIFACTS.filter(
+      (artifact) => artifact.kind === 'budget-docs' || artifact.kind === 'baseline-bytes',
+    );
+    expect(budgetArtifacts.map((artifact) => artifact.id).sort()).toEqual([
+      'budget-docs',
+      'score-baseline-bytes',
+    ]);
+    for (const artifact of budgetArtifacts) {
+      expect(artifact.commit, `${artifact.id} 应为 commit=never`).toBe('never');
+      expect(artifact.updateCommands).toContain('npm run budget:docs:write');
+    }
+
+    const withChangeList =
+      rules.split('\n').find((line) => line.includes('`with-change` 产物涉及')) ?? '';
+    expect(withChangeList, 'with-change 清单不应再把预算数字标为 with-change').not.toContain(
+      '预算',
+    );
+    expect(withChangeList, 'with-change 清单不应再列 docs/score-baseline.json').not.toContain(
+      'docs/score-baseline.json',
+    );
+
+    const budgetLine =
+      rules.split('\n').find((line) => line.includes('`npm run budget:docs:write`')) ?? '';
+    expect(budgetLine).toContain('`commit=never`');
+    expect(budgetLine).toContain('npm run budget:docs:write');
+    expect(budgetLine).toContain('Generate budget docs');
+    expect(budgetLine).toContain('PR');
+    expect(budgetLine).toContain('只生成不提交');
+    expect(budgetLine).toContain('doc-counts-sync');
+    expect(budgetLine).toContain('写回 main');
+    expect(budgetLine).toContain('check:budget-docs');
+    expect(budgetLine).toContain('check:score-baseline');
+    for (const path of ['README.md', 'docs/framework.md', 'docs/score-baseline.json']) {
+      expect(budgetLine, `预算/基线契约缺少 ${path}`).toContain(path);
+    }
+    expect(rules).not.toContain(
+      '要求跑通 `check:budget-docs` 时对应 `budget-docs` 产物',
+    );
+    expect(rules).not.toContain(
+      '要求跑通 `check:score-baseline` 时对应 `score-baseline-bytes` 产物',
+    );
+  });
 });

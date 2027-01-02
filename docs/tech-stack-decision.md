@@ -197,6 +197,7 @@ npm run verify:doc-counts           # 校验三份文档计数（基线 unitTest
 npm run build                       # typecheck + vite build → dist/
 npm run check:pwa                   # 构建后校验 dist/sw.js 与 dist/pwa-build.json 同当前 dist/ 扫描一致、sw.js 无未替换的 `__PWA_` 占位符
 npm run check:budget                # 入口 chunk 无引擎 + gzip 预算
+npm run budget:docs:write           # 构建后按 dist/ 生成 README 预算数字、framework 第 14 节预算数字与 docs/score-baseline.json 精确字节（commit=never；PR 只生成不提交，合并后 doc-counts-sync 写回 main）
 npm run check:budget-docs           # 构建后比对 README「验证」段与 framework 第 14 节，非 0 退出
 npm run check:score-baseline        # 构建后校验 docs/score-baseline.json 的精确字节与 dist 实测一致
 npm run preview                     # 本地预览生产构建
@@ -205,9 +206,9 @@ npm run test:e2e                    # 先 build；webServer 只拉起 preview
 
 上述 npm scripts（含 `lint`、`check:budget`）由 t2 落地时写入 `package.json`；`test:e2e` 前需先 `build`，Playwright `webServer` 只启动 `preview`。端到端最低覆盖：进入/退出、暂停/重开、最高分持久化、快速切换不残留 canvas/RAF、触屏/移动视口、基本可访问性、用可控延迟的假 `GameModule` 覆盖 abort 后晚到 mount；e2e 覆盖 Chromium 桌面、Pixel 7 手机视口与 mobile-webkit（iPhone SE (3rd gen)），Firefox 暂不纳入 v1。
 
-单测计数是生成产物：`npm run docs:counts:write` 只把实测 `numTotalTests` 写进 `README.md`、`docs/framework.md`、`docs/snake-design.md` 与 `docs/score-baseline.json` 的 `unitTests`，其余字节不变，重复跑无 diff；PR 只生成不提交，合入 main 后由 `doc-counts-sync` 提交这四个文件，子任务不再修改计数。`verify:doc-counts` 校验三份文档，`score` 继续对比基线且不运行 `--update`。
+单测计数是生成产物：`npm run docs:counts:write` 只把实测 `numTotalTests` 写进 `README.md`、`docs/framework.md`、`docs/snake-design.md` 与 `docs/score-baseline.json` 的 `unitTests`，其余字节不变，重复跑无 diff；PR 只生成不提交，合入 main 后由 `doc-counts-sync` 提交这四个文件，子任务不再修改计数。README「验证」段与 `docs/framework.md` 第 14 节的预算数字、`docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 精确字节同样是 `commit=never` 生成产物：由 `npm run budget:docs:write` 按 `dist/` 生成，PR 的 CI 工作区准备步骤 `Generate budget docs` 只生成不提交（PR 只生成不提交），合并后由 `doc-counts-sync` 写回 main，子任务不再修改这些生成数字；`check:budget-docs` 与 `check:score-baseline` 仍校验文档 / 基线与 `dist/` 一致。`verify:doc-counts` 校验三份文档，`score` 继续对比基线且不运行 `--update`。
 
-TypeScript 7 为原生编译器，`tsc --noEmit` 是唯一类型门禁；Vite/Vitest 只转译，不做类型检查。CI 的检查顺序不在本文维护第三份副本：以 [README.md](../README.md) 的「### CI 检查顺序」为单一事实源，该列表与 `.github/workflows/ci.yml` 的 `verify` 门禁步骤逐项对应（`Generate doc test counts` 是工作区准备步骤，不在该列表中）；`npm ci` 在这个检查序列之前执行，当前 workflow 没有归档构建产物的步骤。
+TypeScript 7 为原生编译器，`tsc --noEmit` 是唯一类型门禁；Vite/Vitest 只转译，不做类型检查。CI 的检查顺序不在本文维护第三份副本：以 [README.md](../README.md) 的「### CI 检查顺序」为单一事实源，该列表与 `.github/workflows/ci.yml` 的 `verify` 门禁步骤逐项对应（`Generate doc test counts` 是工作区准备步骤，不在该列表中；`Generate budget docs` 同样是工作区准备步骤，不在该列表中）；`npm ci` 在这个检查序列之前执行，当前 workflow 没有归档构建产物的步骤。
 
 ## 8. 风险与复核条件
 
