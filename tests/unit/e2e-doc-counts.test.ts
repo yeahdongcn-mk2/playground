@@ -42,10 +42,10 @@ const E2E_DOC_PATHS = [
  * this lock agree with the `playwright test --list` output.
  */
 const EXPECTED_E2E_COUNTS = {
-  total: 752,
-  chromium: 328,
-  mobile: 216,
-  mobileWebkit: 208,
+  total: 773,
+  chromium: 335,
+  mobile: 223,
+  mobileWebkit: 215,
 } as const;
 
 function projectCount(measurement: PlaywrightListCounts, project: string): number {
