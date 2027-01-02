@@ -533,23 +533,34 @@ describe('Breakout large-text CSS contract', () => {
   it.each(SCALES)(
     'raises the %s stage above the sticky header while a fixed overlay is open',
     (scale: Scale) => {
-      for (const status of ['ready', 'levelclear', 'gameover']) {
+      for (const status of [
+        'loading',
+        'ready',
+        'paused',
+        'levelclear',
+        'gameover',
+      ]) {
         expectPinnedSelector(
           `html[data-text-scale="${scale}"] .breakout-game[data-status="${status}"] .breakout-stage`,
           [['z-index', '30']],
           'any',
         );
-        expect(
-          declaration(
-            RULES,
-            chain(scale, [stage], status),
-            PHONE_320,
-            'z-index',
-          ),
-          `320 ${status}`,
-        ).toBe('30');
+        for (const [context, label] of [
+          [PHONE_320, '320'],
+          [WIDE_SHORT_1440, 'wide-short'],
+        ] as const) {
+          expect(
+            declaration(
+              RULES,
+              chain(scale, [stage], status),
+              context,
+              'z-index',
+            ),
+            `${label} ${status}`,
+          ).toBe('30');
+        }
       }
-      for (const status of ['ready']) {
+      for (const status of ['loading', 'ready', 'paused']) {
         expect(
           declaration(
             RULES,
@@ -559,15 +570,6 @@ describe('Breakout large-text CSS contract', () => {
           ),
           `desktop ${status}`,
         ).toBeUndefined();
-        expect(
-          declaration(
-            RULES,
-            chain(scale, [stage], status),
-            WIDE_SHORT_1440,
-            'z-index',
-          ),
-          `wide-short ${status}`,
-        ).toBe('30');
       }
       for (const status of ['levelclear', 'gameover']) {
         expect(
@@ -578,17 +580,6 @@ describe('Breakout large-text CSS contract', () => {
             'z-index',
           ),
           `desktop ${status}`,
-        ).toBe('30');
-      }
-      for (const status of ['levelclear', 'gameover']) {
-        expect(
-          declaration(
-            RULES,
-            chain(scale, [stage], status),
-            WIDE_SHORT_1440,
-            'z-index',
-          ),
-          `wide-short ${status}`,
         ).toBe('30');
       }
     },
