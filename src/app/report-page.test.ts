@@ -506,7 +506,76 @@ describe('report page error state', () => {
   });
 });
 
+describe('report page shared game-id predicate', () => {
+  it('accepts every legal report-summary game id', () => {
+    for (const fixture of FIXTURES) {
+      const card = cardFor(fixture);
+      const state = resolveReportPageState(
+        `#/report/${fixture.gameId}/${encodeReportLink(card)}`,
+      );
+
+      expect(state).toMatchObject({
+        kind: 'ready',
+        card: { gameId: fixture.gameId },
+      });
+    }
+  });
+
+  it('keeps unknown ids on the existing error paths', () => {
+    // An id outside the report-card registry still fails while decoding.
+    const unknownPayload = rawCode({ ...VALID_PAYLOAD, gameId: 'pacman' });
+    expect(resolveReportPageState(`#/report/pacman/${unknownPayload}`)).toEqual({
+      kind: 'error',
+      reason: 'unreadable-link',
+      message: '战报链接中的游戏暂不支持战报。',
+    });
+
+    // A known id with no report summary still reaches the shared predicate.
+    expect(
+      resolveReportPageState(
+        `#/report/blank/${encodeReportLink(BLANK_CARD)}`,
+      ),
+    ).toEqual({
+      kind: 'error',
+      reason: 'unsupported-game',
+      message: '战报链接中的游戏暂不支持战报。',
+    });
+  });
+
+  it('keeps a non-string game id as an unreadable link', () => {
+    for (const gameId of [42, null, true, ['snake'], { id: 'snake' }]) {
+      const payload = rawCode({ ...VALID_PAYLOAD, gameId });
+
+      expect(
+        resolveReportPageState(`#/report/snake/${payload}`),
+      ).toEqual({
+        kind: 'error',
+        reason: 'unreadable-link',
+        message: '战报链接内容不完整或格式有误。',
+      });
+    }
+  });
+});
+
 describe('report page shared helpers', () => {
+  it('imports and calls the shared report-summary game-id predicate', () => {
+    const sharedImport =
+      /import\s*\{([^}]*)\}\s*from\s*'\.\.\/share\/report-summary';/.exec(
+        REPORT_PAGE_SOURCE,
+      );
+    expect(sharedImport, 'report-page.ts must import ../share/report-summary')
+      .not.toBeNull();
+    expect(sharedImport?.[1] ?? '').toMatch(/\bisReportSummaryGameId\b/);
+    expect(REPORT_PAGE_SOURCE).not.toMatch(
+      /\bfunction\s+isReportSummaryGameId\b/,
+    );
+    // The imported predicate must guard the resolved card, not merely appear
+    // in the import list.
+    expect(REPORT_PAGE_SOURCE).toMatch(
+      /\bif\s*\(\s*!isReportSummaryGameId\s*\(\s*card\.gameId\s*\)\s*\)/,
+    );
+  });
+
   it('imports and calls the shared page helpers instead of local templates', () => {
     const sharedImport =
       /import\s*\{([^}]*)\}\s*from\s*'\.\/page-shared';/.exec(
