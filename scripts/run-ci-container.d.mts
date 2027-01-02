@@ -4,7 +4,11 @@ import type { ContainerMount } from './lib/container-run.mjs';
 export const CI_STEPS: Readonly<Record<string, string | null>>;
 /** Canonical step names in execution order. */
 export const CI_STEP_NAMES: readonly string[];
-/** Steps a normal run executes, before the optional e2e step. */
+/**
+ * Default requested steps in canonical order, before prerequisite preparation
+ * steps are expanded and before the optional e2e step. `resolveCiSteps()` is
+ * the full sequence a run executes.
+ */
 export const CI_DEFAULT_STEP_NAMES: readonly string[];
 /** The step `--e2e` appends. */
 export const CI_E2E_STEP: string;

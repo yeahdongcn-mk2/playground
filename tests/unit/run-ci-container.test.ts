@@ -73,6 +73,7 @@ const DOC_COUNTS_COMMAND = `npm run verify:doc-counts -- --report ${VITEST_REPOR
 const DOC_DIMS_COMMAND = 'npm run verify:screenshots:doc-dims';
 const SHA256_COMMAND = 'npm run verify:screenshots:sha256';
 const WEBKIT_COMMAND = 'npm run verify:screenshots:webkit';
+const BUDGET_DOCS_WRITE_COMMAND = 'npm run budget:docs:write';
 const SCORE_COMMAND = 'npm run score';
 const E2E_STEP_COMMAND = 'npm run test:e2e';
 const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
@@ -104,6 +105,7 @@ const DEFAULT_NPM_COMMANDS = [
   'npm run check:pages-build',
   'npm run check:pwa',
   'npm run check:budget',
+  BUDGET_DOCS_WRITE_COMMAND,
   'npm run check:budget-docs',
   'npm run check:score-baseline',
   SCORE_COMMAND,
@@ -546,7 +548,6 @@ describe('parseCiArgs', () => {
 
 describe('resolveCiSteps', () => {
   it('runs pre-commit, typecheck, lint, unit tests, the report gates, build and the dist gates by default', () => {
-    expect(resolveCiSteps()).toEqual([...CI_DEFAULT_STEP_NAMES]);
     expect(resolveCiSteps()).toEqual([
       'install',
       'install:pre-commit',
@@ -562,15 +563,31 @@ describe('resolveCiSteps', () => {
       'check:pages-build',
       'check:pwa',
       'check:budget',
+      'budget:docs:write',
       'check:budget-docs',
       'check:score-baseline',
       'score',
     ]);
+    expect(CI_STEPS['budget:docs:write']).toBe('budget:docs:write');
+    expect(CI_STEP_NAMES).toContain('budget:docs:write');
+    // Issue #2307: budget:docs:write is a preparation prerequisite of the two
+    // budget gates, so the default run generates the working-tree budget
+    // documents after build and before check:budget-docs.
+    const defaultSteps = resolveCiSteps();
+    const buildIndex = defaultSteps.indexOf('build');
+    const generateIndex = defaultSteps.indexOf('budget:docs:write');
+    const budgetDocsIndex = defaultSteps.indexOf('check:budget-docs');
+    expect(generateIndex).toBeGreaterThan(buildIndex);
+    expect(generateIndex).toBeLessThan(budgetDocsIndex);
+    expect(
+      CI_DEFAULT_STEP_NAMES.every((step) => defaultSteps.includes(step)),
+      'the resolved default run keeps every documented default step',
+    ).toBe(true);
   });
 
   it('appends the e2e run and its flake gate only when asked', () => {
     expect(resolveCiSteps({ e2e: true })).toEqual([
-      ...CI_DEFAULT_STEP_NAMES,
+      ...resolveCiSteps(),
       CI_E2E_STEP,
       'check:e2e-flakes',
     ]);
@@ -602,6 +619,18 @@ describe('resolveCiSteps', () => {
     // widened into a full e2e run; its CLI reports a missing report itself.
     expect(resolveCiSteps({ steps: ['check:e2e-flakes'] })).toEqual([
       'check:e2e-flakes',
+    ]);
+
+    // Issue #2307: both budget gates read workspaces produced by
+    // budget:docs:write, so an explicit selection adds that preparation step
+    // first and keeps the existing gate commands and order unchanged.
+    expect(resolveCiSteps({ steps: ['check:budget-docs'] })).toEqual([
+      'budget:docs:write',
+      'check:budget-docs',
+    ]);
+    expect(resolveCiSteps({ steps: ['check:score-baseline'] })).toEqual([
+      'budget:docs:write',
+      'check:score-baseline',
     ]);
   });
 
@@ -641,7 +670,7 @@ describe('resolveCiSteps', () => {
 
   it('rejects an unknown step name with the valid list', () => {
     expect(() => resolveCiSteps({ steps: ['deploy'] })).toThrow(
-      /Unknown CI step "deploy".*install, install:pre-commit, pre-commit, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, verify:screenshots:webkit, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
+      /Unknown CI step "deploy".*install, install:pre-commit, pre-commit, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, verify:screenshots:webkit, build, check:pages-build, check:pwa, check:budget, budget:docs:write, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
     );
   });
 
@@ -996,7 +1025,7 @@ describe('buildCiDockerArgs', () => {
     const script = commandScript(
       buildCiDockerArgs({
         repoRoot: REPO_ROOT,
-        steps: [...CI_DEFAULT_STEP_NAMES],
+        steps: resolveCiSteps(),
         uid: UID,
         gid: GID,
         lockHash: LOCK_HASH,
@@ -1157,7 +1186,7 @@ describe('buildCiDockerArgs', () => {
     const script = commandScript(
       buildCiDockerArgs({
         repoRoot: REPO_ROOT,
-        steps: [...CI_DEFAULT_STEP_NAMES],
+        steps: resolveCiSteps(),
         uid: UID,
         gid: GID,
         lockHash: LOCK_HASH,
@@ -1187,6 +1216,9 @@ describe('buildCiDockerArgs', () => {
       SHA256_COMMAND,
       WEBKIT_COMMAND,
       'npm run build',
+      'npm run check:budget',
+      BUDGET_DOCS_WRITE_COMMAND,
+      'npm run check:budget-docs',
       'npm run check:score-baseline',
       SCORE_COMMAND,
     ];

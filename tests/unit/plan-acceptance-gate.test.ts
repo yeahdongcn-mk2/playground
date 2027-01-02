@@ -11,6 +11,7 @@ import {
   FULL_GATE_COMMAND_DEFAULT,
   GATE_IDS,
   LOCAL_ONLY_STEPS,
+  LOCAL_PREPARATION_STEPS,
   REMOTE_ONLY_GATE_IDS,
   VERIFY_PREPARATION_STEPS,
   parseAcceptanceGates,
@@ -240,10 +241,23 @@ describe('plan acceptance gate registry', () => {
     );
     expect(VERIFY_PREPARATION_STEPS).toEqual(expectedPreparation);
     expect(VERIFY_PREPARATION_STEPS).toContain('Generate doc test counts');
+    expect(VERIFY_PREPARATION_STEPS).toContain('Generate budget docs');
+    expect(
+      ACCEPTANCE_GATES.some((gate) => gate.remoteStep === 'Generate budget docs'),
+      'Generate budget docs is working-tree preparation, not a new gate',
+    ).toBe(false);
     expect(
       VERIFY_PREPARATION_STEPS,
       'the retired #632 evidence fetch step must not be registered again',
     ).not.toContain('Fetch frozen');
+
+    // Issue #2307: the budget documents are generated after Production build
+    // and before the Budget docs gate.
+    const buildIndex = runStepNames.indexOf('Production build');
+    const generateBudgetDocsIndex = runStepNames.indexOf('Generate budget docs');
+    const budgetDocsIndex = runStepNames.indexOf('Budget docs');
+    expect(generateBudgetDocsIndex).toBeGreaterThan(buildIndex);
+    expect(generateBudgetDocsIndex).toBeLessThan(budgetDocsIndex);
   });
 
   it('maps every gate to the local container entry step by step', () => {
@@ -271,6 +285,7 @@ describe('plan acceptance gate registry', () => {
         step !== 'install' &&
         step !== 'install:pre-commit' &&
         !LOCAL_ONLY_STEPS.includes(step) &&
+        !LOCAL_PREPARATION_STEPS.includes(step) &&
         !defaultGateIds.map((id) => gateById(id).localStep).includes(step),
     );
     expect(e2eLocalSteps).toEqual(e2eGateIds.map((id) => gateById(id).localStep));
@@ -281,9 +296,30 @@ describe('plan acceptance gate registry', () => {
     for (const step of LOCAL_ONLY_STEPS) {
       expect(CI_DEFAULT_STEP_NAMES).toContain(step);
     }
-    expect(resolveCiSteps()).toEqual([...CI_DEFAULT_STEP_NAMES]);
+    // Issue #2307: the local budget-docs preparation step is not a gate and
+    // runs after build, before the local budget docs gate.
+    expect(LOCAL_PREPARATION_STEPS).toEqual(['budget:docs:write']);
+    for (const step of LOCAL_PREPARATION_STEPS) {
+      expect(CI_STEP_NAMES).toContain(step);
+    }
+    expect(
+      ACCEPTANCE_GATES.some((gate) => gate.localStep === 'budget:docs:write'),
+      'budget:docs:write must stay a preparation step, not a gate',
+    ).toBe(false);
+    const expectedDefault = [...CI_DEFAULT_STEP_NAMES];
+    expectedDefault.splice(
+      expectedDefault.indexOf('check:budget-docs'),
+      0,
+      ...LOCAL_PREPARATION_STEPS,
+    );
+    expect(resolveCiSteps()).toEqual(expectedDefault);
+    const buildIndex = expectedDefault.indexOf('build');
+    const budgetDocsWriteIndex = expectedDefault.indexOf('budget:docs:write');
+    const budgetDocsIndex = expectedDefault.indexOf('check:budget-docs');
+    expect(budgetDocsWriteIndex).toBeGreaterThan(buildIndex);
+    expect(budgetDocsWriteIndex).toBeLessThan(budgetDocsIndex);
     expect(resolveCiSteps({ e2e: true })).toEqual([
-      ...CI_DEFAULT_STEP_NAMES,
+      ...expectedDefault,
       ...e2eGateIds.map((id) => gateById(id).localStep),
     ]);
   });

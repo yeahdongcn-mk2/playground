@@ -259,7 +259,18 @@ export const VERIFY_PREPARATION_STEPS = Object.freeze([
   'Install dependencies',
   'Install pre-commit',
   'Generate doc test counts',
+  'Generate budget docs',
 ]);
+
+/**
+ * Local `scripts/run-ci-container.mjs` steps that prepare the working tree
+ * instead of gating it. `budget:docs:write` mirrors the remote `Generate budget
+ * docs` preparation step above; it writes the budget lines into the working
+ * tree only, runs as a prerequisite of both budget gates in the default and
+ * explicit selections, and leaves the `check:budget-docs` /
+ * `check:score-baseline` gates unchanged.
+ */
+export const LOCAL_PREPARATION_STEPS = Object.freeze(['budget:docs:write']);
 
 /**
  * Local steps that have no dedicated remote `verify` step. The local entry

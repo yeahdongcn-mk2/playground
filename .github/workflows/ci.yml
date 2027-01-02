@@ -181,6 +181,18 @@ jobs:
         if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
         run: npm run check:budget
 
+      # Issue #2307: write the freshly measured budget numbers into README.md,
+      # docs/framework.md and docs/score-baseline.json in the working tree only;
+      # nothing is committed here. The committed values are written back after a
+      # push to main, so concurrent pull requests no longer edit the same
+      # generated lines. It keeps the Unit tests failure continuation and never
+      # tolerates its own failure; the Budget docs and Score baseline bytes
+      # commands, order and non-zero failure semantics stay unchanged and check
+      # the freshly generated working-tree documents.
+      - name: Generate budget docs
+        if: ${{ success() || steps.unit_tests.outcome == 'failure' }}
+        run: npm run budget:docs:write
+
       # The docs gate reads the same dist/ measurement as Bundle budget and
       # compares README's "验证" block and docs/framework.md section 14 with it.
       - name: Budget docs

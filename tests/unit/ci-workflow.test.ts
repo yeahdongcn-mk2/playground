@@ -256,6 +256,9 @@ const UNIT_TEST_REPORT = '"$RUNNER_TEMP/vitest-report.json"';
 const UNIT_TEST_COMMAND = `npm run test:unit -- --reporter=default --reporter=json --outputFile=${UNIT_TEST_REPORT}`;
 const DOC_COUNTS_COMMAND = `npm run verify:doc-counts -- --report ${UNIT_TEST_REPORT}`;
 const DOC_COUNTS_GENERATE_COMMAND = `npm run docs:counts:write -- --report ${UNIT_TEST_REPORT}`;
+const BUDGET_DOCS_GENERATE_COMMAND = 'npm run budget:docs:write';
+const isBudgetDocsGenerate = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === BUDGET_DOCS_GENERATE_COMMAND;
 const isUnitTests = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === UNIT_TEST_COMMAND;
 const UNIT_TESTS_STEP_ID = 'unit_tests';
@@ -276,6 +279,7 @@ const UNIT_TESTS_FAILURE_CONTINUATION_STEPS = [
   'Pages build check',
   'PWA artifacts',
   'Bundle budget',
+  'Generate budget docs',
   'Budget docs',
   'Score baseline bytes',
   'Score baseline',
@@ -373,6 +377,7 @@ describe('CI workflow', () => {
       'npm run build',
       'npm run check:pwa',
       'npm run check:budget',
+      BUDGET_DOCS_GENERATE_COMMAND,
       'npm run check:budget-docs',
       'npm run check:score-baseline',
       'npm run test:e2e',
@@ -421,12 +426,15 @@ describe('CI workflow', () => {
       ).toBeUndefined();
     }
 
-    // Generating the counts is preparation, not a numbered gate; the other
-    // steps keep the existing documented gate order exactly.
+    // Generating the counts and the budget docs is working-tree preparation,
+    // not a numbered gate; the gates keep the existing documented order exactly.
     expect(UNIT_TESTS_FAILURE_CONTINUATION_STEPS[0]).toBe('Generate doc test counts');
-    expect(UNIT_TESTS_FAILURE_CONTINUATION_STEPS.slice(1)).toEqual(
-      VERIFY_CHECK_ORDER.slice(VERIFY_CHECK_ORDER.indexOf('Unit tests') + 1),
-    );
+    expect(UNIT_TESTS_FAILURE_CONTINUATION_STEPS).toContain('Generate budget docs');
+    expect(
+      UNIT_TESTS_FAILURE_CONTINUATION_STEPS.filter((name) =>
+        VERIFY_CHECK_ORDER.includes(name),
+      ),
+    ).toEqual(VERIFY_CHECK_ORDER.slice(VERIFY_CHECK_ORDER.indexOf('Unit tests') + 1));
   });
 
   it('runs the verify job in the pinned official Playwright image', () => {
@@ -682,6 +690,19 @@ describe('CI workflow', () => {
     expect(budgetIndex).toBeGreaterThan(buildIndex);
     expect(budgetDocsIndex).toBeGreaterThan(budgetIndex);
     expect(scoreIndex).toBeGreaterThan(budgetDocsIndex);
+
+    // Issue #2307: the freshly measured budget numbers are written into the
+    // working-tree documents after the build and before either budget gate;
+    // the step keeps the Unit tests failure continuation and cannot tolerate
+    // its own failure.
+    const generate = requireStep(isBudgetDocsGenerate, 'a Generate budget docs step');
+    expect(generate.name).toBe('Generate budget docs');
+    expect((generate.run ?? '').trim()).toBe(BUDGET_DOCS_GENERATE_COMMAND);
+    expect(generate.if).toBe(UNIT_TESTS_FAILURE_CONTINUATION_CONDITION);
+    expect(generate['continue-on-error']).toBeUndefined();
+    const generateIndex = stepIndex(isBudgetDocsGenerate);
+    expect(generateIndex).toBeGreaterThan(buildIndex);
+    expect(generateIndex).toBeLessThan(budgetDocsIndex);
     expect(verify?.['timeout-minutes']).toBe(45);
   });
 
@@ -704,6 +725,14 @@ describe('CI workflow', () => {
     expect(budgetDocsIndex).toBeGreaterThanOrEqual(0);
     expect(bytesIndex).toBeGreaterThan(budgetDocsIndex);
     expect(scoreIndex).toBeGreaterThan(bytesIndex);
+
+    // The working-tree budget docs are generated after the build and before
+    // the exact-byte baseline gate; both gates keep their non-zero failure
+    // semantics.
+    const generateIndex = stepIndex(isBudgetDocsGenerate);
+    expect(generateIndex).toBeGreaterThan(stepIndex(isBuild));
+    expect(generateIndex).toBeLessThan(bytesIndex);
+    expect(step['continue-on-error']).toBeUndefined();
     expect(verify?.['timeout-minutes']).toBe(45);
   });
 
