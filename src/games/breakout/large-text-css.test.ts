@@ -189,9 +189,23 @@ describe('Breakout large-text CSS contract', () => {
   });
 
   it.each(SCALES)(
-    'wraps the %s HUD, panel, rows, hints and difficulty selector at 320x640',
+    'wraps the %s HUD, panel, rows, hints and difficulty selector at 320x640 and 1440x1000',
     (scale: Scale) => {
       for (const context of [PHONE_320, DESKTOP_1440]) {
+        const layoutContainer = effectiveDeclarations(
+          RULES,
+          chain(scale, [['div', ['breakout-layout']]]),
+          context,
+        );
+        expect(
+          layoutContainer.get('min-width'),
+          `${context.width} layout container`,
+        ).toBe('0');
+        expect(
+          layoutContainer.get('max-width'),
+          `${context.width} layout container`,
+        ).toBe('100%');
+
         const layout = effectiveDeclarations(
           RULES,
           chain(scale, [
@@ -211,6 +225,19 @@ describe('Breakout large-text CSS contract', () => {
         expect(hud.get('flex-wrap')).toBe('wrap');
         expect(hud.get('min-width')).toBe('0');
         expect(hud.get('max-width')).toBe('100%');
+
+        const statBox = effectiveDeclarations(
+          RULES,
+          chain(scale, [
+            ['dl', ['breakout-hud']],
+            ['div', ['breakout-stat']],
+          ]),
+          context,
+        );
+        expect(statBox.get('min-width'), `${context.width} stat box`).toBe('0');
+        expect(statBox.get('max-width'), `${context.width} stat box`).toBe(
+          '100%',
+        );
 
         const stat = effectiveDeclarations(
           RULES,
@@ -567,4 +594,33 @@ describe('Breakout large-text CSS contract', () => {
       }
     },
   );
+
+  it('scopes every adaptation rule to the large / xlarge root with matching tiers', () => {
+    const adaptation = readRules('src/games/breakout/breakout.css').filter(
+      (rule) =>
+        rule.selectors.some((selector) => selector.includes('data-text-scale')),
+    );
+    expect(adaptation.length).toBeGreaterThan(0);
+    for (const rule of adaptation) {
+      for (const selector of rule.selectors) {
+        expect(selector).toMatch(
+          /^html\[data-text-scale="(?:large|xlarge)"\]\s+/,
+        );
+      }
+    }
+
+    const selectorsFor = (tier: Scale): string[] => {
+      const prefix = `html[data-text-scale="${tier}"] `;
+      return [
+        ...new Set(
+          readRules('src/games/breakout/breakout.css').flatMap((rule) =>
+            rule.selectors
+              .filter((selector) => selector.startsWith(prefix))
+              .map((selector) => selector.slice(prefix.length)),
+          ),
+        ),
+      ].sort();
+    };
+    expect(selectorsFor('large')).toEqual(selectorsFor('xlarge'));
+  });
 });

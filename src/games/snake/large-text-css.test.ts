@@ -124,6 +124,83 @@ function duelResult(
   );
 }
 
+/*
+ * Several large/xlarge selectors restate bounds the normal tier already
+ * provides, so an effective-declaration check alone would stay green if one of
+ * those selectors were deleted. Pin the rule declarations as well: every
+ * large/xlarge selector named in the contract must keep its own rule, while
+ * the product stylesheet stays untouched so the measured bundle bytes do not
+ * drift.
+ */
+const LARGE_TEXT_RULES = {
+  'snake-layout': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+  ],
+  'snake-stat': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+  ],
+  'snake-touch': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+  ],
+  'snake-dpad': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+  ],
+  'snake-duel-entry': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+  ],
+  'snake-duel-hud': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+  ],
+  'snake-duel-player-score': [
+    ['min-width', '0'],
+    ['max-width', '100%'],
+    ['white-space', 'normal'],
+    ['overflow-wrap', 'anywhere'],
+  ],
+  'snake-duel-overlay': [
+    ['display', 'flex'],
+    ['flex-direction', 'column'],
+    ['align-items', 'center'],
+    ['justify-content', 'flex-start'],
+    ['min-width', '0'],
+    ['max-width', '100%'],
+    ['overflow-x', 'hidden'],
+    ['overflow-y', 'auto'],
+    ['overscroll-behavior', 'contain'],
+  ],
+  'snake-duel-result': [
+    ['width', '100%'],
+    ['min-width', '0'],
+    ['max-width', 'min(100%, 20rem)'],
+    ['margin-block', 'auto'],
+    ['overflow-wrap', 'anywhere'],
+  ],
+} as const;
+
+type LargeTextRule = keyof typeof LARGE_TEXT_RULES;
+
+function expectLargeTextRule(scale: Scale, target: LargeTextRule) {
+  const selector = `html[data-text-scale="${scale}"] .${target}`;
+  const matches = RULES.filter(
+    (rule) => rule.media === null && rule.selectors.includes(selector),
+  );
+  expect(matches, selector).toHaveLength(1);
+  const rule = matches[0];
+  if (rule === undefined) {
+    return;
+  }
+  const values = new Map(rule.declarations);
+  for (const [property, value] of LARGE_TEXT_RULES[target]) {
+    expect(values.get(property), `${selector} ${property}`).toBe(value);
+  }
+}
+
 describe('Snake large-text CSS contract', () => {
   it('leaves the normal 16px layout, overlay and action rules unchanged', () => {
     for (const context of [PHONE_320, DESKTOP_1440]) {
@@ -223,10 +300,18 @@ describe('Snake large-text CSS contract', () => {
   });
 
   it.each(SCALES)(
-    'wraps the %s HUD, panel, controls and difficulty selector at 320x640',
+    'wraps the %s HUD, panel, controls and difficulty selector at 320x640 and 1440x1000',
     (scale: Scale) => {
       for (const context of [PHONE_320, DESKTOP_1440]) {
         const layout = effectiveDeclarations(
+          RULES,
+          chain(scale, [['div', ['snake-layout']]]),
+          context,
+        );
+        expect(layout.get('min-width'), `${context.width} layout`).toBe('0');
+        expect(layout.get('max-width'), `${context.width} layout`).toBe('100%');
+
+        const main = effectiveDeclarations(
           RULES,
           chain(scale, [
             ['div', ['snake-layout']],
@@ -234,8 +319,8 @@ describe('Snake large-text CSS contract', () => {
           ]),
           context,
         );
-        expect(layout.get('min-width')).toBe('0');
-        expect(layout.get('max-width')).toBe('100%');
+        expect(main.get('min-width'), `${context.width} main`).toBe('0');
+        expect(main.get('max-width'), `${context.width} main`).toBe('100%');
 
         const hud = effectiveDeclarations(
           RULES,
@@ -251,14 +336,25 @@ describe('Snake large-text CSS contract', () => {
           chain(scale, [
             ['dl', ['snake-hud']],
             ['div', ['snake-stat']],
+          ]),
+          context,
+        );
+        expect(stat.get('min-width'), `${context.width} stat`).toBe('0');
+        expect(stat.get('max-width'), `${context.width} stat`).toBe('100%');
+
+        const statLabel = effectiveDeclarations(
+          RULES,
+          chain(scale, [
+            ['dl', ['snake-hud']],
+            ['div', ['snake-stat']],
             ['dt', []],
           ]),
           context,
         );
-        expect(stat.get('min-width')).toBe('0');
-        expect(stat.get('max-width')).toBe('100%');
-        expect(stat.get('white-space')).toBe('normal');
-        expect(stat.get('overflow-wrap')).toBe('anywhere');
+        expect(statLabel.get('min-width')).toBe('0');
+        expect(statLabel.get('max-width')).toBe('100%');
+        expect(statLabel.get('white-space')).toBe('normal');
+        expect(statLabel.get('overflow-wrap')).toBe('anywhere');
 
         const dd = effectiveDeclarations(
           RULES,
@@ -345,6 +441,34 @@ describe('Snake large-text CSS contract', () => {
         expect(pixelsAtLeast44(button.get('min-height'))).toBeGreaterThanOrEqual(
           44,
         );
+
+        const touch = effectiveDeclarations(
+          RULES,
+          chain(scale, [['div', ['snake-touch']]]),
+          context,
+        );
+        expect(touch.get('min-width'), `${context.width} touch`).toBe('0');
+        expect(touch.get('max-width'), `${context.width} touch`).toBe('100%');
+
+        const dpad = effectiveDeclarations(
+          RULES,
+          chain(scale, [
+            ['div', ['snake-touch']],
+            ['div', ['snake-dpad']],
+          ]),
+          context,
+        );
+        expect(dpad.get('min-width'), `${context.width} dpad`).toBe('0');
+        expect(dpad.get('max-width'), `${context.width} dpad`).toBe('100%');
+      }
+
+      for (const target of [
+        'snake-layout',
+        'snake-stat',
+        'snake-touch',
+        'snake-dpad',
+      ] as const) {
+        expectLargeTextRule(scale, target);
       }
 
       const dpadKey = effectiveDeclarations(
@@ -587,7 +711,76 @@ describe('Snake large-text CSS contract', () => {
     'wraps the %s duel HUD / result and keeps its actions tappable',
     (scale: Scale) => {
       for (const context of [PHONE_320, DESKTOP_1440]) {
-        const hud = effectiveDeclarations(
+        const duelOverlay = effectiveDeclarations(
+          RULES,
+          chain(
+            scale,
+            [
+              stage,
+              ['div', ['snake-duel-overlay'], { 'data-testid': 'duel-overlay' }],
+            ],
+            'gameover',
+          ),
+          context,
+        );
+        expect(
+          duelOverlay.get('display'),
+          `${context.width} duel overlay display`,
+        ).toBe('flex');
+        expect(
+          duelOverlay.get('flex-direction'),
+          `${context.width} duel overlay flex-direction`,
+        ).toBe('column');
+        expect(
+          duelOverlay.get('align-items'),
+          `${context.width} duel overlay align-items`,
+        ).toBe('center');
+        expect(
+          duelOverlay.get('justify-content'),
+          `${context.width} duel overlay justify-content`,
+        ).toBe('flex-start');
+        expect(
+          duelOverlay.get('min-width'),
+          `${context.width} duel overlay min-width`,
+        ).toBe('0');
+        expect(
+          duelOverlay.get('max-width'),
+          `${context.width} duel overlay max-width`,
+        ).toBe('100%');
+        expect(
+          duelOverlay.get('overflow-x'),
+          `${context.width} duel overlay overflow-x`,
+        ).toBe('hidden');
+        expect(
+          duelOverlay.get('overflow-y'),
+          `${context.width} duel overlay overflow-y`,
+        ).toBe('auto');
+        expect(
+          duelOverlay.get('overscroll-behavior'),
+          `${context.width} duel overlay overscroll-behavior`,
+        ).toBe('contain');
+
+        const entry = effectiveDeclarations(
+          RULES,
+          chain(scale, [['div', ['snake-duel-entry']]]),
+          context,
+        );
+        expect(entry.get('min-width'), `${context.width} duel entry`).toBe('0');
+        expect(entry.get('max-width'), `${context.width} duel entry`).toBe(
+          '100%',
+        );
+
+        const duelHud = effectiveDeclarations(
+          RULES,
+          chain(scale, [['div', ['snake-duel-hud']]]),
+          context,
+        );
+        expect(duelHud.get('min-width'), `${context.width} duel hud`).toBe('0');
+        expect(duelHud.get('max-width'), `${context.width} duel hud`).toBe(
+          '100%',
+        );
+
+        const player = effectiveDeclarations(
           RULES,
           chain(scale, [
             ['div', ['snake-duel-hud'], { 'data-testid': 'duel-hud' }],
@@ -599,8 +792,8 @@ describe('Snake large-text CSS contract', () => {
           ]),
           context,
         );
-        expect(hud.get('min-width')).toBe('0');
-        expect(hud.get('max-width')).toBe('100%');
+        expect(player.get('min-width')).toBe('0');
+        expect(player.get('max-width')).toBe('100%');
 
         const label = effectiveDeclarations(
           RULES,
@@ -613,6 +806,35 @@ describe('Snake large-text CSS contract', () => {
         );
         expect(label.get('white-space')).toBe('normal');
         expect(label.get('overflow-wrap')).toBe('anywhere');
+
+        const score = effectiveDeclarations(
+          RULES,
+          chain(scale, [
+            ['div', ['snake-duel-hud']],
+            ['div', ['snake-duel-player']],
+            ['span', ['snake-duel-player-score']],
+          ]),
+          context,
+        );
+        expect(score.get('min-width'), `${context.width} score`).toBe('0');
+        expect(score.get('max-width'), `${context.width} score`).toBe('100%');
+        expect(score.get('white-space'), `${context.width} score`).toBe('normal');
+        expect(score.get('overflow-wrap'), `${context.width} score`).toBe(
+          'anywhere',
+        );
+
+        const result = effectiveDeclarations(RULES, duelResult(scale), context);
+        expect(result.get('width'), `${context.width} result`).toBe('100%');
+        expect(result.get('min-width'), `${context.width} result`).toBe('0');
+        expect(result.get('max-width'), `${context.width} result`).toBe(
+          'min(100%, 20rem)',
+        );
+        expect(result.get('margin-block'), `${context.width} result`).toBe(
+          'auto',
+        );
+        expect(result.get('overflow-wrap'), `${context.width} result`).toBe(
+          'anywhere',
+        );
 
         const title = effectiveDeclarations(
           RULES,
@@ -630,6 +852,7 @@ describe('Snake large-text CSS contract', () => {
         expect(actions.get('grid-template-columns')).toBe('minmax(0, 1fr)');
         expect(actions.get('min-width')).toBe('0');
         expect(actions.get('max-width')).toBe('100%');
+        expect(actions.get('overflow-wrap')).toBe('anywhere');
 
         for (const [tag, classes] of [
           ['button', ['snake-duel-play-again']],
@@ -673,6 +896,16 @@ describe('Snake large-text CSS contract', () => {
           `${context.width} hidden duel overlay`,
         ).toBe('none');
       }
+
+      for (const target of [
+        'snake-duel-entry',
+        'snake-duel-hud',
+        'snake-duel-player-score',
+        'snake-duel-overlay',
+        'snake-duel-result',
+      ] as const) {
+        expectLargeTextRule(scale, target);
+      }
     },
   );
 
@@ -703,4 +936,32 @@ describe('Snake large-text CSS contract', () => {
       }
     },
   );
+
+  it('scopes every adaptation rule to the large / xlarge root with matching tiers', () => {
+    const adaptation = readRules('src/games/snake/snake.css').filter((rule) =>
+      rule.selectors.some((selector) => selector.includes('data-text-scale')),
+    );
+    expect(adaptation.length).toBeGreaterThan(0);
+    for (const rule of adaptation) {
+      for (const selector of rule.selectors) {
+        expect(selector).toMatch(
+          /^html\[data-text-scale="(?:large|xlarge)"\]\s+/,
+        );
+      }
+    }
+
+    const selectorsFor = (tier: Scale): string[] => {
+      const prefix = `html[data-text-scale="${tier}"] `;
+      return [
+        ...new Set(
+          readRules('src/games/snake/snake.css').flatMap((rule) =>
+            rule.selectors
+              .filter((selector) => selector.startsWith(prefix))
+              .map((selector) => selector.slice(prefix.length)),
+          ),
+        ),
+      ].sort();
+    };
+    expect(selectorsFor('large')).toEqual(selectorsFor('xlarge'));
+  });
 });
