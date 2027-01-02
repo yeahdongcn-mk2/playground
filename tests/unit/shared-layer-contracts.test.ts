@@ -515,6 +515,29 @@ describe('shared game id guards', () => {
       expect(isDailyGameId(value), String(value)).toBe(false);
     }
   });
+
+  it('keeps the report summary dispatcher and report page on the shared guard', () => {
+    for (const path of [
+      'src/games/report-summary.ts',
+      'src/app/report-page.ts',
+    ] as const) {
+      const source = read(path);
+      expect(
+        source,
+        `${path} should import isReportSummaryGameId from share/report-summary`,
+      ).toMatch(
+        /import\s*\{[^}]*\bisReportSummaryGameId\b[^}]*\}\s*from\s*'\.\.\/share\/report-summary';/,
+      );
+      expect(
+        source,
+        `${path} should not define a local isReportSummaryGameId`,
+      ).not.toMatch(/\b(?:function|const|let|var)\s+isReportSummaryGameId\b/);
+      expect(
+        source,
+        `${path} should call the shared isReportSummaryGameId`,
+      ).toMatch(/\bisReportSummaryGameId\s*\(/);
+    }
+  });
 });
 
 describe('shared game title table', () => {
