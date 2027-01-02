@@ -1043,11 +1043,11 @@ export async function mountSnake(
     }
 
     if (result === 'ate') {
-      services.audio.play('blip');
+      services.audio.play('eat');
     } else if (result === 'died') {
-      services.audio.play('reset');
+      services.audio.play('die');
     } else if (result === 'won') {
-      services.audio.play('start');
+      services.audio.play('win');
     }
   }
 
@@ -1144,7 +1144,6 @@ export async function mountSnake(
   function pauseGame(): void {
     blurActiveElement();
     engine.pause();
-    services.audio.play('blip');
     sync();
   }
 

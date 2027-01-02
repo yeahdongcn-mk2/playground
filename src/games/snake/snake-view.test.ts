@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AudioService } from '../../core/audio';
+import type { AudioService, SoundEvent } from '../../core/audio';
 import type { Canvas2DConfig } from '../../engine/canvas2d';
 import type {
   GamepadEvent,
@@ -562,24 +562,42 @@ let mounted: MountedView | null = null;
 let clickedAnchors: HTMLAnchorElement[] = [];
 let services: GameServices;
 let store: MemoryStore;
+let audio: RecordingAudio;
 
-function createServices(): GameServices {
-  const audio = {
-    get enabled(): boolean {
-      throw new Error('the snake view must not read audio.enabled');
-    },
-    play: vi.fn(),
-    unlock: vi.fn(),
-  } as unknown as AudioService;
+/** Observable AudioService double: records every event the view plays. */
+class RecordingAudio {
+  readonly played: SoundEvent[] = [];
+  readonly unlock = vi.fn();
+  readonly play = vi.fn((event: SoundEvent) => {
+    this.played.push(event);
+  });
+  get enabled(): boolean {
+    throw new Error('the snake view must not read audio.enabled');
+  }
+}
+
+function createServices(current: RecordingAudio = audio): GameServices {
   return {
     storage: new StorageService(store),
-    audio,
+    audio: current as unknown as AudioService,
     reduceMotion: true,
   };
 }
 
 function createServicesWithGamepad(gamepad: GamepadRuntime): GameServices {
-  return { ...createServices(), gamepad };
+  return { ...createServices(audio), gamepad };
+}
+
+/** Every sound event the mounted view asked the AudioService stub to play. */
+function playedEvents(): SoundEvent[] {
+  return [...audio.played];
+}
+
+/** Forget earlier sounds so a later action is the only recorded event. */
+function clearPlayedEvents(): void {
+  audio.played.length = 0;
+  audio.play.mockClear();
+  audio.unlock.mockClear();
 }
 
 function sceneState(): CapturedScene {
@@ -894,7 +912,8 @@ beforeEach(() => {
   sharedTemplateCalls.difficulty.length = 0;
   sharedTemplateCalls.announcer = 0;
   store = new MemoryStore();
-  services = createServices();
+  audio = new RecordingAudio();
+  services = createServices(audio);
   resetBestScoreLockStatus();
 
   // jsdom has no object URL support, and a real anchor click would attempt a
@@ -6311,5 +6330,163 @@ describe('snake shared page template wiring', () => {
     ]) {
       expect(viewSource).not.toContain(removed);
     }
+  });
+});
+
+describe('snake semantic action sounds', () => {
+  const LEGACY_ACTION_EVENTS = ['blip', 'reset'] as const;
+
+  function expectNoLegacyActionEvents(events: readonly SoundEvent[]): void {
+    for (const legacy of LEGACY_ACTION_EVENTS) {
+      expect(events).not.toContain(legacy);
+    }
+  }
+
+  /** Start a fresh round and drop its opening start tone. */
+  async function mountStarted(
+    hash = '#/games/snake?debug=1&food=11,10&seed=7',
+  ): Promise<MountedView> {
+    clearPlayedEvents();
+    const view = await mount(hash);
+    press(
+      button(view.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(playedEvents()).toEqual(['start']);
+    clearPlayedEvents();
+    return view;
+  }
+
+  it('plays eat when eating fruit instead of blip', async () => {
+    const { scene } = await mountStarted();
+    expect(stepOnce(scene)).toBe('ate');
+    expect(playedEvents()).toEqual(['eat']);
+    expectNoLegacyActionEvents(playedEvents());
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(audio.play).toHaveBeenCalledWith('eat');
+    expect(audio.play).not.toHaveBeenCalledWith('blip');
+  });
+
+  it('plays die on a fatal collision instead of reset', async () => {
+    const { scene } = await mountStarted('#/games/snake?debug=1&food=0,0');
+    dieAgainstTopWall(scene);
+    expect(playedEvents()).toEqual(['die']);
+    expectNoLegacyActionEvents(playedEvents());
+    expect(audio.play).toHaveBeenCalledWith('die');
+    expect(audio.play).not.toHaveBeenCalledWith('reset');
+  });
+
+  it('plays win for a won round instead of start', async () => {
+    const { scene } = await mountStarted();
+    const won: SnakeSnapshot = {
+      ...scene.engine.state,
+      status: 'won',
+      score: 40,
+    };
+    Object.defineProperty(scene.engine, 'state', {
+      configurable: true,
+      get: () => won,
+    });
+    scene.callbacks.onStep('won');
+    expect(playedEvents()).toEqual(['win']);
+    expect(playedEvents()).not.toContain('start');
+    expectNoLegacyActionEvents(playedEvents());
+  });
+
+  it('keeps start for starting, continuing and restarting a run', async () => {
+    const started = await mountStarted();
+    expect(stepOnce(started.scene)).toBe('ate');
+    const beforeState = started.scene.engine.state;
+    await flushBestScoreWrites();
+    started.handle.destroy();
+    started.root.remove();
+    mounted = null;
+
+    // Reloading offers the saved round; continuing it replays start.
+    const resumed = await mount('#/games/snake?debug=1&food=11,10&seed=7');
+    expect(
+      resumed.root.querySelector('[data-testid="run-resume"]'),
+    ).not.toBeNull();
+    clearPlayedEvents();
+    press(button(resumed.root, '[data-testid="run-resume"]'));
+    expect(sceneState().engine.state).toEqual(beforeState);
+    expect(playedEvents()).toEqual(['start']);
+
+    clearPlayedEvents();
+    press(button(resumed.root, '[data-action="restart"]'));
+    expect(sceneState().engine.currentStatus).toBe('running');
+    expect(playedEvents()).toEqual(['start']);
+    expectNoLegacyActionEvents(playedEvents());
+  });
+
+  it('stays silent on rejected turns and pause', async () => {
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    clearPlayedEvents();
+
+    // The opening snake faces right, so a left turn is rejected while ready.
+    press(button(root, '[data-direction="left"]'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(playedEvents()).toEqual([]);
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(playedEvents()).toEqual(['start']);
+    clearPlayedEvents();
+
+    // The same reversal is rejected while running.
+    press(button(root, '[data-direction="left"]'));
+    expect(playedEvents()).toEqual([]);
+
+    press(button(root, '[data-action="pause"]'));
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(playedEvents()).toEqual([]);
+    expect(audio.play).not.toHaveBeenCalled();
+  });
+
+  it('keeps eat, die, win and start pairwise distinct', async () => {
+    const events: SoundEvent[] = [];
+
+    const eating = await mountStarted();
+    expect(stepOnce(eating.scene)).toBe('ate');
+    events.push(...playedEvents());
+    eating.handle.destroy();
+    eating.root.remove();
+    store.removeItem(RUN_SAVE_KEY);
+    mounted = null;
+
+    const dying = await mountStarted('#/games/snake?debug=1&food=0,0');
+    dieAgainstTopWall(dying.scene);
+    events.push(...playedEvents());
+    dying.handle.destroy();
+    dying.root.remove();
+    store.removeItem(RUN_SAVE_KEY);
+    mounted = null;
+
+    const winning = await mountStarted();
+    const won: SnakeSnapshot = {
+      ...winning.scene.engine.state,
+      status: 'won',
+      score: 40,
+    };
+    Object.defineProperty(winning.scene.engine, 'state', {
+      configurable: true,
+      get: () => won,
+    });
+    winning.scene.callbacks.onStep('won');
+    events.push(...playedEvents());
+    winning.handle.destroy();
+    winning.root.remove();
+    mounted = null;
+
+    clearPlayedEvents();
+    const starting = await mount('#/games/snake?debug=1&food=11,10&seed=7');
+    press(
+      button(starting.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    events.push(...playedEvents());
+
+    expect(events).toEqual(['eat', 'die', 'win', 'start']);
+    expect(new Set(events).size).toBe(events.length);
+    expectNoLegacyActionEvents(events);
   });
 });
