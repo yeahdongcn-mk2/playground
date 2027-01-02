@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { runtimeImportsFrom } from './import-helpers';
 
 /**
  * Cross-module guard for the shared strict date-key contract (#1573).
@@ -9,13 +10,15 @@ import { describe, expect, it } from 'vitest';
  * `daily.ts`, `daily-record.ts` and `run-save.ts` must all reuse the single
  * implementation in `date-key.ts`. The guard reads the production sources,
  * strips comments so prose cannot satisfy or trip a check, and verifies both
- * the imports and the absence of a second date pattern / low-year offset /
- * local validator anywhere under `src/`.
+ * the named runtime imports (however many symbols a caller imports) and the
+ * absence of a second date pattern / low-year offset / local validator
+ * anywhere under `src/`.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SRC_DIR = join(ROOT, 'src');
 const DATE_KEY_PATH = join(SRC_DIR, 'share', 'date-key.ts');
+const DATE_KEY_SPECIFIER = './date-key';
 
 const CALLERS = [
   { path: 'src/share/daily.ts', symbol: 'parseDateKey' },
@@ -28,6 +31,32 @@ function stripComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
+}
+
+/**
+ * Why `symbol` is not properly reused by `source`, or an empty list when the
+ * module both imports it as a runtime named binding from `./date-key` and
+ * calls it. Importing sibling symbols alongside it is allowed.
+ */
+function dateKeyCallerProblems(source: string, symbol: string): string[] {
+  const problems: string[] = [];
+  if (!runtimeImportsFrom(source, DATE_KEY_SPECIFIER).includes(symbol)) {
+    problems.push(`must import ${symbol} from ${DATE_KEY_SPECIFIER}`);
+  }
+  const callPattern = new RegExp(`(?<![\\w$])${symbol}\\s*\\(`);
+  if (!callPattern.test(stripComments(source))) {
+    problems.push(`must call ${symbol}()`);
+  }
+  return problems;
+}
+
+/** Assert one source module imports and calls the shared date-key symbol. */
+function expectDateKeyCaller(
+  source: string,
+  symbol: string,
+  label: string,
+): void {
+  expect(dateKeyCallerProblems(source, symbol), label).toEqual([]);
 }
 
 /** Every non-test production TypeScript file under `src/`. */
@@ -61,14 +90,89 @@ describe('date-key cross-module deduplication guard', () => {
     '$path imports $symbol from ./date-key and calls it',
     ({ path, symbol }) => {
       const source = readFileSync(join(ROOT, path), 'utf8');
-      expect(source).toMatch(
-        new RegExp(
-          `import\\s*\\{\\s*${symbol}\\s*\\}\\s*from\\s*['"]\\.\\/date-key['"];`,
-        ),
-      );
-      expect(stripComments(source)).toContain(`${symbol}(`);
+      expectDateKeyCaller(source, symbol, path);
     },
   );
+
+  describe('caller import and call assertion on synthetic sources', () => {
+    const symbols = [
+      {
+        symbol: 'parseDateKey',
+        call: "const parsed = parseDateKey('2026-01-02');",
+      },
+      {
+        symbol: 'isCalendarDateKey',
+        call: "const isReal = isCalendarDateKey('2026-01-02');",
+      },
+    ] as const;
+
+    it.each(symbols)(
+      'accepts a single-symbol $symbol import that calls it',
+      ({ symbol, call }) => {
+        const source = [
+          `import { ${symbol} } from './date-key';`,
+          `export ${call}`,
+        ].join('\n');
+        expect(() =>
+          expectDateKeyCaller(source, symbol, `single-symbol ${symbol}`),
+        ).not.toThrow();
+      },
+    );
+
+    it.each(symbols)(
+      'accepts a multi-symbol import that calls $symbol',
+      ({ symbol, call }) => {
+        const sibling =
+          symbol === 'parseDateKey' ? 'isCalendarDateKey' : 'parseDateKey';
+        const source = [
+          `import { ${sibling}, ${symbol} } from './date-key';`,
+          `export const siblingUsed = ${sibling}('2026-01-02');`,
+          `export ${call}`,
+        ].join('\n');
+        expect(() =>
+          expectDateKeyCaller(source, symbol, `multi-symbol ${symbol}`),
+        ).not.toThrow();
+      },
+    );
+
+    it.each(symbols)(
+      'fails when the $symbol import is removed',
+      ({ symbol, call }) => {
+        const sibling =
+          symbol === 'parseDateKey' ? 'isCalendarDateKey' : 'parseDateKey';
+        const source = [
+          `import { ${sibling} } from './date-key';`,
+          `export const siblingUsed = ${sibling}('2026-01-02');`,
+          `export ${call}`,
+        ].join('\n');
+        expect(dateKeyCallerProblems(source, symbol)).toContain(
+          `must import ${symbol} from ./date-key`,
+        );
+        expect(() =>
+          expectDateKeyCaller(source, symbol, `missing-import ${symbol}`),
+        ).toThrow();
+      },
+    );
+
+    it.each(symbols)(
+      'fails when the $symbol call is removed',
+      ({ symbol }) => {
+        const sibling =
+          symbol === 'parseDateKey' ? 'isCalendarDateKey' : 'parseDateKey';
+        const source = [
+          `import { ${sibling}, ${symbol} } from './date-key';`,
+          `export const siblingUsed = ${sibling}('2026-01-02');`,
+          `export const reference = ${symbol};`,
+        ].join('\n');
+        expect(dateKeyCallerProblems(source, symbol)).toContain(
+          `must call ${symbol}()`,
+        );
+        expect(() =>
+          expectDateKeyCaller(source, symbol, `missing-call ${symbol}`),
+        ).toThrow();
+      },
+    );
+  });
 
   it('leaves no duplicate date-key pattern, year offset or local validator in src', () => {
     const files = productionSources(SRC_DIR).filter(
