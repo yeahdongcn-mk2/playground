@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-2399-minesweeper/capture.mjs",
   "baselineCommit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
   "baselineShort": "d11de418",
-  "afterProductCommit": "01d6adeb4424374438609474601da1f1b8b7df1c",
-  "afterProductShort": "01d6adeb",
+  "afterProductCommit": "95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b",
+  "afterProductShort": "95bcbb8c",
   "beforeMode": "baseline product tree d11de418 with the root font size set inline in the page (large 20px / xlarge 24px)",
   "afterMode": "this task product tree with localStorage settings.textScale seeded to the tier and html[data-text-scale] applied by the app",
   "onlineMode": "real #/online/minesweeper route with deterministic protocol frames through page.routeWebSocket; no room server, random room id or wall clock",
@@ -20,11 +20,11 @@
       "fileCount": 204
     },
     "after": {
-      "commit": "01d6adeb4424374438609474601da1f1b8b7df1c",
-      "short": "01d6adeb",
+      "commit": "95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b",
+      "short": "95bcbb8c",
       "root": ".plan/plan-2399-minesweeper-after",
-      "productTreeSha256": "0df785b1a3acad4b95975346b01900208c20e37863f7e95d5295d6fe679b0c8a",
-      "fileCount": 205
+      "productTreeSha256": "cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf",
+      "fileCount": 206
     }
   },
   "environment": {

@@ -5,13 +5,13 @@
 ## 固定产品 revision
 
 - **Before 基线**：`d11de418ed4fbd340b3dc2888e278b8d7804f26d`（`d11de418`）。基线树没有 `settings.textScale` / `html[data-text-scale]` 契约，因此采集脚本保留产品原始样式，并在页面把根字号设为 `large` 20px / `xlarge` 24px 来复现大字档的裁切和溢出（Before 的 `body` 仍是固定的 16px）。
-- **After 产品提交**：`01d6adeb4424374438609474601da1f1b8b7df1c`（`01d6adeb`）。`src/games/minesweeper/minesweeper.css`、`online/client/board.css`、`online/client/room-view.css` 增加 `html[data-text-scale="large" | "xlarge"]` 作用域内的大字重排、换行、可滚动覆盖层和 ≥44px 命中区规则；After 由应用真实读取 `settings.textScale` 并写入 `html[data-text-scale]`。证据提交不改变产品树，因此最终 head 的产品树与 After 产品提交逐字节一致。
+- **After 产品提交**：`95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b`（`95bcbb8c`）。`src/games/minesweeper/minesweeper.css`、`online/client/board.css`、`online/client/room-view.css` 增加 `html[data-text-scale="large" | "xlarge"]` 作用域内的大字重排、换行、可滚动覆盖层和 ≥44px 命中区规则；After 由应用真实读取 `settings.textScale` 并写入 `html[data-text-scale]`。证据提交不改变产品树，因此最终 head 的产品树与 After 产品提交逐字节一致。
 - **证据守卫**：本目录、采集报告与只读守卫 `tests/unit/evidence-plan-2399-minesweeper.test.ts`；静态 CSS 契约守卫为 `src/games/minesweeper/large-text-css.test.ts`。
 
 | 阶段 | 产品提交 | 产品树 sha256 | 产品文件数 |
 | --- | --- | --- | --- |
 | Before | `d11de418ed4fbd340b3dc2888e278b8d7804f26d` | `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` | 204 |
-| After | `01d6adeb4424374438609474601da1f1b8b7df1c` | `0df785b1a3acad4b95975346b01900208c20e37863f7e95d5295d6fe679b0c8a` | 205 |
+| After | `95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b` | `cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf` | 206 |
 
 ## 采集环境与场景
 
@@ -84,12 +84,12 @@
 ```sh
 mkdir -p .plan/plan-2399-minesweeper-before .plan/plan-2399-minesweeper-after
 git archive d11de418ed4fbd340b3dc2888e278b8d7804f26d | tar -x -C .plan/plan-2399-minesweeper-before
-git archive 01d6adeb4424374438609474601da1f1b8b7df1c | tar -x -C .plan/plan-2399-minesweeper-after
+git archive 95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b | tar -x -C .plan/plan-2399-minesweeper-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2399-minesweeper/capture.mjs
 ```
 
-脚本会先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `0df785b1a3acad4b95975346b01900208c20e37863f7e95d5295d6fe679b0c8a` / 205 个文件），再在容器中分别构建并启动本地 preview，按固定场景表重新生成 28 张 PNG 与 `capture-report.json`。After 产品提交尚未合入 `main`，因此复现 After 需要该提交对象在当前仓库对象库中可用（分支或合并后的历史均可）。
+脚本会先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf` / 206 个文件），再在容器中分别构建并启动本地 preview，按固定场景表重新生成 28 张 PNG 与 `capture-report.json`。After 产品提交尚未合入 `main`，因此复现 After 需要该提交对象在当前仓库对象库中可用（分支或合并后的历史均可）。
 
 ## 守卫测试
 

@@ -31,13 +31,13 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
-const AFTER_PRODUCT_COMMIT = '01d6adeb4424374438609474601da1f1b8b7df1c';
+const AFTER_PRODUCT_COMMIT = '95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b';
 const BEFORE_TREE_SHA256 =
   '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
 const AFTER_TREE_SHA256 =
-  '0df785b1a3acad4b95975346b01900208c20e37863f7e95d5295d6fe679b0c8a';
+  'cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf';
 const BEFORE_PRODUCT_FILE_COUNT = 204;
-const AFTER_PRODUCT_FILE_COUNT = 205;
+const AFTER_PRODUCT_FILE_COUNT = 206;
 const SHOT_COUNT = 28;
 const COMPARISON_COUNT = 14;
 const SCENE_COUNT = 8;
@@ -424,7 +424,7 @@ describe('evidence/plan-2399-minesweeper inventory', () => {
     expect(script).toContain('44');
     expect(extractEvidenceReproPins(readme)).toEqual([
       { commit: BEFORE_COMMIT, short: 'd11de418' },
-      { commit: AFTER_PRODUCT_COMMIT, short: '01d6adeb' },
+      { commit: AFTER_PRODUCT_COMMIT, short: '95bcbb8c' },
     ]);
   });
 
