@@ -744,6 +744,21 @@ describe('evidence/plan-2399-minesweeper screenshots', () => {
     expect(afterFlagMode.height).toBeGreaterThanOrEqual(44);
     expect(afterFlagMode.hitTarget44).toBe(true);
 
+    const beforeResumeDiscard = shotNamed(
+      'before-minesweeper-resume-xlarge-320x640.png',
+    ).state.keyActionGroup.find((item) => item.text === '重新开始');
+    expect(beforeResumeDiscard).toBeDefined();
+    expect(beforeResumeDiscard?.fullyVisible).toBe(false);
+    expect(beforeResumeDiscard?.bottom ?? 0).toBeGreaterThan(640);
+    expect(beforeResumeDiscard?.bottom).toBeCloseTo(651.4, 1);
+    const afterResumeDiscard = shotNamed(
+      'after-minesweeper-resume-xlarge-320x640.png',
+    ).state.keyActionGroup.find((item) => item.text === '重新开始');
+    expect(afterResumeDiscard).toBeDefined();
+    expect(afterResumeDiscard?.fullyVisible).toBe(true);
+    expect(afterResumeDiscard?.bottom ?? 0).toBeLessThanOrEqual(640);
+    expect(afterResumeDiscard?.bottom).toBeCloseTo(466.5, 1);
+
     for (const shot of narrowShots.filter((item) => item.phase === 'before')) {
       expect(shot.state.rootScrollWidth, shot.file).toBeGreaterThan(320);
       expect(shot.state.rootOverflowX, shot.file).toBe(true);
