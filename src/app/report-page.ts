@@ -25,7 +25,10 @@ import {
 import { drawReportCard } from '../share/report-card-renderer';
 import type { ReportLinkErrorCode } from '../share/report-link';
 import { decodeReportLink } from '../share/report-link';
-import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
+import {
+  REPORT_SUMMARY_GAME_IDS,
+  isReportSummaryGameId,
+} from '../share/report-summary';
 import {
   actionsMarkup,
   buttonMarkup,
@@ -101,10 +104,6 @@ interface RenderedReportPage {
    * card pixels.
    */
   readonly canvas: HTMLCanvasElement | null;
-}
-
-function isReportSummaryGameId(value: string): value is ReportSummaryGameId {
-  return (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(value);
 }
 
 /**
