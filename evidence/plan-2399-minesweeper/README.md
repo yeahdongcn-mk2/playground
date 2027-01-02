@@ -5,19 +5,19 @@
 ## 固定产品 revision
 
 - **Before 基线**：`d11de418ed4fbd340b3dc2888e278b8d7804f26d`（`d11de418`）。基线树没有 `settings.textScale` / `html[data-text-scale]` 契约，因此采集脚本保留产品原始样式，并在页面把根字号设为 `large` 20px / `xlarge` 24px 来复现大字档的裁切和溢出（Before 的 `body` 仍是固定的 16px）。
-- **After 产品提交**：`95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b`（`95bcbb8c`）。`src/games/minesweeper/minesweeper.css`、`online/client/board.css`、`online/client/room-view.css` 增加 `html[data-text-scale="large" | "xlarge"]` 作用域内的大字重排、换行、可滚动覆盖层和 ≥44px 命中区规则；After 由应用真实读取 `settings.textScale` 并写入 `html[data-text-scale]`。证据提交不改变产品树，因此最终 head 的产品树与 After 产品提交逐字节一致。
+- **After 产品提交**：`378f6fb6b480194f461ea5390ecef284ce1ea2f6`（`378f6fb6`）。`src/games/minesweeper/minesweeper.css`、`online/client/board.css`、`online/client/room-view.css` 增加 `html[data-text-scale="large" | "xlarge"]` 作用域内的大字重排、换行、可滚动覆盖层和 ≥44px 命中区规则；After 由应用真实读取 `settings.textScale` 并写入 `html[data-text-scale]`。证据提交不改变产品树，因此最终 head 的产品树与 After 产品提交逐字节一致。
 - **证据守卫**：本目录、采集报告与只读守卫 `tests/unit/evidence-plan-2399-minesweeper.test.ts`；静态 CSS 契约守卫为 `src/games/minesweeper/large-text-css.test.ts`。
 
 | 阶段 | 产品提交 | 产品树 sha256 | 产品文件数 |
 | --- | --- | --- | --- |
 | Before | `d11de418ed4fbd340b3dc2888e278b8d7804f26d` | `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` | 204 |
-| After | `95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b` | `cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf` | 206 |
+| After | `378f6fb6b480194f461ea5390ecef284ce1ea2f6` | `3187d098feac35a10517e3ce640537a3d67d79ed886e764690aa22bc7ce06554` | 207 |
 
 ## 采集环境与场景
 
 - 固定 Playwright 容器：`mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`，平台 `linux/amd64`，Chromium `156.0.8078.80`，Playwright `1.64.1`，Node `v26.13.0`。
 - 浏览器上下文：desktop target、DPR `1`、`colorScheme: dark`、`reducedMotion: reduce`（冻结画布脉冲与转场）、`locale: zh-CN`、`timezone: UTC`，固定时钟 `2026-12-28T12:00:00.000Z`。除触屏场景外 `hasTouch: false`；`minesweeper-touch` 在同一 desktop 320×640 上下文打开 `hasTouch: true`，让真实的 `touch hint` 与触屏重开按钮进入截图。
-- Before / After 同场景、同档位、同视口使用相同的上下文、路由和滚动目标（脚本把目标元素滚动到视口中央后再截图）。截图前会记录根字号、控件矩形/高度、可见视口溢出、横向滚动容器、文本裁切、`elementFromPoint` 命中测试、可见控件两两重叠、关键动作可见性和棋盘几何，写入 `capture-report.json`。
+- Before / After 同场景、同档位、同视口使用相同的上下文、路由和滚动目标（脚本对可滚动页面把目标元素滚动到视口中央；固定/不可滚动覆盖层保留其真实位置）。截图前会记录根字号、控件矩形/高度、可见视口溢出、横向滚动容器、文本裁切、`elementFromPoint` 命中测试、可见控件两两重叠、关键动作可见性和棋盘几何，写入 `capture-report.json`。
 - 联机房间使用真实 `#/online/minesweeper` 路由，通过 `page.routeWebSocket` 注入固定的 `room_state` / `snapshot` / `end` 协议帧（固定房间号 `room_2399_minesweeper`、玩家、棋局和截止时间），不依赖线上房间服务器、随机房间号或系统时钟；等待场景提交真实加入表单后渲染，对局与结算场景来自同一真实房间视图。
 
 | 场景 id | 路由 | 说明 |
@@ -71,8 +71,8 @@
 
 ## Before 缺陷与 After 修复结论
 
-- **Before 基线复现**：Before 的 320px 场景页面 `scrollWidth` 为 327（large）/355（xlarge），After 为 320。基线中共享游戏壳层的大字适配属于 Issue #2398 子任务 t1 并已在 After 主线合入；本任务范围内部还可直接读到这些缺陷：`minesweeper-ready` large 320×640 与 1440×1000 的 `custom-rows` / `custom-cols` / `custom-mines` 输入高度只有 42.8px；`online-waiting` xlarge 320×640 的 `[data-testid="room-share-link"]` 右边界达到 342px（视口宽 320），`viewOverflow` 为 1；`online-playing` xlarge 320×640 的 `online-board-flag-mode` 高度 43.9px。After 对应值分别 ≥44px、视口溢出 0、按钮高度 44px。
-- **After 全部通过**：16 张 After 截图（及 16 张 Before 对照）全部通过单图断言：`rootScrollWidth === rootClientWidth`（320 或 1440）；`#view` 内无横向溢出、无横向滚动容器（忽略 `sr-only` 的屏幕阅读器 announcer）、无被裁切文本；可见控件全部 ≥44×44px、水平完整位于视口内、未被祖先裁切；关键动作整体可见且 ≥44px（自定义难度提交、结算覆盖层按钮、续玩提示的继续上一局/重新开始、触屏重开、联机创建/加入、准备/开始/离房、插旗模式、再来一轮系列赛/返回大厅），且关键动作中心点通过 `elementFromPoint` 命中测试、命中测试控件之间无重叠。
+- **Before 基线复现**：Before 的 320px 场景页面 `scrollWidth` 为 327（large）/355（xlarge），After 为 320。基线中共享游戏壳层的大字适配属于 Issue #2398 子任务 t1 并已在 After 主线合入；本任务范围内部还可直接读到这些缺陷：`minesweeper-ready` large 320×640 与 1440×1000 的 `custom-rows` / `custom-cols` / `custom-mines` 输入高度只有 42.8px；`online-waiting` xlarge 320×640 的 `[data-testid="room-share-link"]` 右边界达到 342px（视口宽 320），`viewOverflow` 为 1；`online-playing` xlarge 320×640 的 `online-board-flag-mode` 高度 43.9px；`minesweeper-resume` xlarge 320×640 的“重新开始”按钮底部到达 651.4px（超出 640 视口），After 对应按钮底部为 466.5px。After 对应值分别 ≥44px、视口溢出 0、按钮高度 44px。
+- **After 全部通过**：16 张 After 截图（及 16 张 Before 对照）全部通过单图断言：`rootScrollWidth === rootClientWidth`（320 或 1440）；`#view` 内无横向溢出、无横向滚动容器（忽略 `sr-only` 的屏幕阅读器 announcer）、无被裁切文本；可见控件全部 ≥44×44px、水平完整位于视口内、未被祖先裁切；关键动作整体可见且 ≥44px（自定义难度提交、结算覆盖层按钮、续玩提示的继续上一局/重新开始、触屏重开、联机创建/加入、准备/开始/离房、插旗模式、再来一轮系列赛/返回大厅），且关键动作中心点通过 `elementFromPoint` 命中测试、命中测试控件之间无重叠；非覆盖层场景中完整位于视口的控件均通过命中测试。
 - **几何不变**：16 组 Before / After 棋盘几何检查全部相等（仅比较宽高，不比较页面顶部偏移）：单机 320×640 xlarge 棋盘宽 316px、格子 34.2px，1440×1000 xlarge 棋盘宽 474px、格子 50px；联机 `online-playing` xlarge 320×640 棋盘 238px、格子 24.9px，81 个格子。没有改变棋盘逻辑尺寸、像素、规则、计分、难度参数、存储键或联机协议。
 - **报告汇总断言**（全部通过）：
   - `all 32 screenshots pass their per-shot DOM, layout and state assertions`：通过（32 shots across 2 phases x 16 scene/tier/viewport combinations）
@@ -89,12 +89,12 @@
 ```sh
 mkdir -p .plan/plan-2399-minesweeper-before .plan/plan-2399-minesweeper-after
 git archive d11de418ed4fbd340b3dc2888e278b8d7804f26d | tar -x -C .plan/plan-2399-minesweeper-before
-git archive 95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b | tar -x -C .plan/plan-2399-minesweeper-after
+git archive 378f6fb6b480194f461ea5390ecef284ce1ea2f6 | tar -x -C .plan/plan-2399-minesweeper-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-2399-minesweeper/capture.mjs
 ```
 
-脚本会先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf` / 206 个文件），再在容器中分别构建并启动本地 preview，按固定场景表重新生成 32 张 PNG 与 `capture-report.json`。After 产品提交尚未合入 `main`，因此复现 After 需要该提交对象在当前仓库对象库中可用（分支或合并后的历史均可）。
+脚本会先按固定 sha256 与文件数校验两棵树（Before `657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd` / 204 个文件，After `3187d098feac35a10517e3ce640537a3d67d79ed886e764690aa22bc7ce06554` / 207 个文件），再在容器中分别构建并启动本地 preview，按固定场景表重新生成 32 张 PNG 与 `capture-report.json`。After 产品提交尚未合入 `main`，因此复现 After 需要该提交对象在当前仓库对象库中可用（分支或合并后的历史均可）。
 
 ## 守卫测试
 

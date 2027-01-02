@@ -77,14 +77,14 @@ const DEFAULT_PREVIEW_PORT = 4821;
 
 const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
 const BEFORE_SHORT = 'd11de418';
-const AFTER_PRODUCT_COMMIT = '95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b';
-const AFTER_PRODUCT_SHORT = '95bcbb8c';
+const AFTER_PRODUCT_COMMIT = '378f6fb6b480194f461ea5390ecef284ce1ea2f6';
+const AFTER_PRODUCT_SHORT = '378f6fb6';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
 const AFTER_PRODUCT_TREE_SHA256 =
-  'cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf';
+  '3187d098feac35a10517e3ce640537a3d67d79ed886e764690aa22bc7ce06554';
 const BEFORE_PRODUCT_FILE_COUNT = 204;
-const AFTER_PRODUCT_FILE_COUNT = 206;
+const AFTER_PRODUCT_FILE_COUNT = 207;
 
 const DPR = 1;
 const SCHEME = 'dark';
@@ -361,7 +361,7 @@ const SCENES = Object.freeze({
     fixture: null,
     route: '#/online/minesweeper',
     waitFor: '[data-testid="create-form"]',
-    label: '联机扫雷入口（创建房间/加入房间表单、难度选择与自定义字段）',
+    label: '联机扫雷入口（创建房间/加入房间表单与难度预设选择）',
     scrollTo: '.online-room__forms',
     keyActionGroup: '.online-room__forms .button',
   },
@@ -390,7 +390,7 @@ const SCENES = Object.freeze({
     route: `#/online/minesweeper?room=${ONLINE_ROOM_ID}`,
     waitFor: '[data-testid="online-room"][data-phase="finished"]',
     extraWaitFor: '[data-testid="result-outcome"]',
-    label: '联机扫雷结算界面（胜负、统计、系列比分与下一局/返回大厅）',
+    label: '联机扫雷结算界面（胜负、统计、系列比分与再来一轮系列赛/返回大厅）',
     scrollTo: '[data-testid="finished"] .online-room__actions',
     keyActionGroup: '[data-testid="finished"] .online-room__actions .button',
   },
@@ -572,7 +572,7 @@ function expectedRootFontPx(tier) {
   return tier === 'xlarge' ? 24 : 20;
 }
 
-async function prepareScene(page, scene) {
+async function prepareScene(page, scene, beforeFontPx = null) {
   if (scene.prepare === 'explode') {
     await page.getByTestId('cell-0-0').click();
     await page.locator('.minesweeper-overlay:not([hidden])').waitFor({
@@ -591,6 +591,11 @@ async function prepareScene(page, scene) {
     await page.waitForSelector('[data-testid="run-resume-prompt"]', {
       state: 'visible',
     });
+    if (beforeFontPx !== null) {
+      await page.evaluate((px) => {
+        document.documentElement.style.fontSize = `${String(px)}px`;
+      }, beforeFontPx);
+    }
   }
   if (scene.kind === 'online' && scene.fixture !== null) {
     await page.getByTestId('join-room').click();
@@ -707,10 +712,7 @@ async function readPageState(page, spec, scene) {
           return false;
         }
         const hit = document.elementFromPoint(centerX, centerY);
-        return (
-          hit !== null &&
-          (hit === node || node.contains(hit) || hit.contains(node))
-        );
+        return hit !== null && (hit === node || node.contains(hit));
       };
 
       const controls = [];
@@ -1207,6 +1209,20 @@ function buildShotAssertions(phase, spec, scene, viewport, state, errors) {
         )
         .join(', ') || `${String(state.hitTestableControls.length)} controls checked`,
     );
+    const coveredInView = state.controls.filter(
+      (control) =>
+        control.withinViewportX &&
+        control.withinViewportY &&
+        !control.hitTestable,
+    );
+    add(
+      'outside overlays every in-viewport control is hit-testable',
+      state.sceneState.overlayVisible || coveredInView.length === 0,
+      coveredInView
+        .slice(0, 5)
+        .map((control) => `${control.selector} ${control.text}`)
+        .join(', ') || `${String(state.controls.length)} controls checked`,
+    );
     const outOfXV = state.controls.filter(
       (control) => !control.withinViewportX,
     );
@@ -1340,12 +1356,11 @@ async function captureShot(browser, phase, origin, spec, viewport, scene) {
         : scene.waitFor,
       { state: 'visible' },
     );
-    await prepareScene(page, scene);
-    if (phase === 'before') {
-      await page.evaluate((px) => {
-        document.documentElement.style.fontSize = `${String(px)}px`;
-      }, expectedRootFontPx(spec.tier));
-    }
+    await prepareScene(
+      page,
+      scene,
+      phase === 'before' ? expectedRootFontPx(spec.tier) : null,
+    );
     await settleCapturePaint(page);
 
     const state = await readPageState(

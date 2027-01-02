@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-2399-minesweeper/capture.mjs",
   "baselineCommit": "d11de418ed4fbd340b3dc2888e278b8d7804f26d",
   "baselineShort": "d11de418",
-  "afterProductCommit": "95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b",
-  "afterProductShort": "95bcbb8c",
+  "afterProductCommit": "378f6fb6b480194f461ea5390ecef284ce1ea2f6",
+  "afterProductShort": "378f6fb6",
   "beforeMode": "baseline product tree d11de418 with the root font size set inline in the page (large 20px / xlarge 24px)",
   "afterMode": "this task product tree with localStorage settings.textScale seeded to the tier and html[data-text-scale] applied by the app",
   "onlineMode": "real #/online/minesweeper route with deterministic protocol frames through page.routeWebSocket; no room server, random room id or wall clock",
@@ -20,11 +20,11 @@
       "fileCount": 204
     },
     "after": {
-      "commit": "95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b",
-      "short": "95bcbb8c",
+      "commit": "378f6fb6b480194f461ea5390ecef284ce1ea2f6",
+      "short": "378f6fb6",
       "root": ".plan/plan-2399-minesweeper-after",
-      "productTreeSha256": "cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf",
-      "fileCount": 206
+      "productTreeSha256": "3187d098feac35a10517e3ce640537a3d67d79ed886e764690aa22bc7ce06554",
+      "fileCount": 207
     }
   },
   "environment": {
@@ -78,7 +78,7 @@
       "id": "online-landing",
       "kind": "online",
       "route": "#/online/minesweeper",
-      "label": "联机扫雷入口（创建房间/加入房间表单、难度选择与自定义字段）"
+      "label": "联机扫雷入口（创建房间/加入房间表单与难度预设选择）"
     },
     {
       "id": "online-waiting",
@@ -96,7 +96,7 @@
       "id": "online-finished",
       "kind": "online",
       "route": "#/online/minesweeper?room=room_2399_minesweeper",
-      "label": "联机扫雷结算界面（胜负、统计、系列比分与下一局/返回大厅）"
+      "label": "联机扫雷结算界面（胜负、统计、系列比分与再来一轮系列赛/返回大厅）"
     }
   ],
   "viewports": [
@@ -5606,6 +5606,11 @@
           "detail": "1 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "10 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -5986,6 +5991,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "1 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "10 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -6370,6 +6380,11 @@
           "detail": "1 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "10 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "10 controls checked"
@@ -6750,6 +6765,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "1 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "10 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -7152,6 +7172,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "7 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "10 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -7642,6 +7667,11 @@
           "detail": "3 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "a.back-link ← 返回大厅"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "13 controls checked"
@@ -8074,6 +8104,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "1 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "11 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -8530,6 +8565,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "2 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "a.back-link ← 返回大厅"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -8993,6 +9033,11 @@
           "detail": "2 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "a.back-link ← 返回大厅"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "12 controls checked"
@@ -9306,6 +9351,11 @@
         },
         {
           "name": "hit-testable visible controls do not overlap",
+          "pass": true,
+          "detail": "6 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
           "pass": true,
           "detail": "6 controls checked"
         },
@@ -9627,6 +9677,11 @@
           "detail": "6 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "6 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "6 controls checked"
@@ -9940,6 +9995,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "4 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "6 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",
@@ -10257,6 +10317,11 @@
           "detail": "4 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "6 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "6 controls checked"
@@ -10553,6 +10618,11 @@
           "detail": "3 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "4 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "4 controls checked"
@@ -10829,6 +10899,11 @@
           "detail": "1 controls checked"
         },
         {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "3 controls checked"
+        },
+        {
           "name": "every visible control stays inside the viewport horizontally",
           "pass": true,
           "detail": "3 controls checked"
@@ -11086,6 +11161,11 @@
           "name": "hit-testable visible controls do not overlap",
           "pass": true,
           "detail": "2 controls checked"
+        },
+        {
+          "name": "outside overlays every in-viewport control is hit-testable",
+          "pass": true,
+          "detail": "3 controls checked"
         },
         {
           "name": "every visible control stays inside the viewport horizontally",

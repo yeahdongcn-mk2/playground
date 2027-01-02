@@ -31,13 +31,13 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BEFORE_COMMIT = 'd11de418ed4fbd340b3dc2888e278b8d7804f26d';
-const AFTER_PRODUCT_COMMIT = '95bcbb8c9a6272fe00273f5bad7ea02dc2f1c61b';
+const AFTER_PRODUCT_COMMIT = '378f6fb6b480194f461ea5390ecef284ce1ea2f6';
 const BEFORE_TREE_SHA256 =
   '657740384fb50d87538ffa62797bbaf603c37888e5403d5d46598335dfb6b8bd';
 const AFTER_TREE_SHA256 =
-  'cff08e583a82fbd82b253ce49c0de6ec0e6cc15afd1db87b5e37f5dec75dbccf';
+  '3187d098feac35a10517e3ce640537a3d67d79ed886e764690aa22bc7ce06554';
 const BEFORE_PRODUCT_FILE_COUNT = 204;
-const AFTER_PRODUCT_FILE_COUNT = 206;
+const AFTER_PRODUCT_FILE_COUNT = 207;
 const SHOT_COUNT = 32;
 const COMPARISON_COUNT = 16;
 const SCENE_COUNT = 9;
@@ -434,11 +434,11 @@ describe('evidence/plan-2399-minesweeper inventory', () => {
     );
     expect(readme).toContain('16 张 After');
     expect(readme).toContain('16 张 Before');
-    expect(readme).toContain('327');
-    expect(readme).toContain('355');
-    expect(readme).toContain('42.8');
-    expect(readme).toContain('342');
-    expect(readme).toContain('43.9');
+    expect(readme).toContain('`scrollWidth` 为 327（large）/355（xlarge）');
+    expect(readme).toContain('输入高度只有 42.8px');
+    expect(readme).toContain('右边界达到 342px');
+    expect(readme).toContain('高度 43.9px');
+    expect(readme).toContain('“重新开始”按钮底部到达 651.4px');
     for (const text of [
       BEFORE_COMMIT,
       AFTER_PRODUCT_COMMIT,
@@ -450,7 +450,7 @@ describe('evidence/plan-2399-minesweeper inventory', () => {
     expect(script).toContain('box.width >= 44 && box.height >= 44');
     expect(extractEvidenceReproPins(readme)).toEqual([
       { commit: BEFORE_COMMIT, short: 'd11de418' },
-      { commit: AFTER_PRODUCT_COMMIT, short: '95bcbb8c' },
+      { commit: AFTER_PRODUCT_COMMIT, short: '378f6fb6' },
     ]);
   });
 
@@ -647,9 +647,10 @@ describe('evidence/plan-2399-minesweeper screenshots', () => {
     expect(resume.state.sceneState.overlayVisible).toBe(true);
     expect(resume.state.sceneState.overlayActions).toBeGreaterThanOrEqual(2);
     expect(resume.state.keyActionGroup).toHaveLength(2);
-    for (const item of resume.state.keyActionGroup) {
-      expect(item.text).toMatch(/继续上一局|重新开始/);
-    }
+    expect(resume.state.keyActionGroup.map((item) => item.text)).toEqual([
+      '继续上一局',
+      '重新开始',
+    ]);
     const resumeWide = shotNamed(
       'after-minesweeper-resume-xlarge-1440x1000.png',
     );
