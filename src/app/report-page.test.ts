@@ -13,6 +13,7 @@ import {
   REPORT_LINK_VERSION,
   encodeReportLink,
 } from '../share/report-link';
+import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
 import {
   REPORT_PAGE_ERROR_TITLE,
   renderReportPage,
@@ -507,16 +508,21 @@ describe('report page error state', () => {
 });
 
 describe('report page shared game-id predicate', () => {
-  it('accepts every legal report-summary game id', () => {
-    for (const fixture of FIXTURES) {
-      const card = cardFor(fixture);
+  it('accepts every legal id from the shared report-summary registry', () => {
+    // Drive the loop from the shared registry so a newly added report-summary
+    // game fails here until the page's fixture and narrowing stay in sync.
+    for (const gameId of REPORT_SUMMARY_GAME_IDS) {
+      const fixture = FIXTURES.find((candidate) => candidate.gameId === gameId);
+      if (fixture === undefined) {
+        throw new Error(`missing report-page fixture for ${gameId}`);
+      }
       const state = resolveReportPageState(
-        `#/report/${fixture.gameId}/${encodeReportLink(card)}`,
+        `#/report/${gameId}/${encodeReportLink(cardFor(fixture))}`,
       );
 
       expect(state).toMatchObject({
         kind: 'ready',
-        card: { gameId: fixture.gameId },
+        card: { gameId },
       });
     }
   });
