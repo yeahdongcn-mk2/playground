@@ -20,6 +20,7 @@
 
 import {
   REPORT_SUMMARY_GAME_IDS,
+  isReportSummaryGameId,
   reportSummaryPlaceholder,
   type ReportSummary,
 } from '../share/report-summary';
@@ -66,16 +67,6 @@ const ADAPTERS: Readonly<Record<ReportSummaryGameId, ReportSummaryDispatch>> =
     'zhen-sha': (finalState, timeLabel) =>
       toZhenShaReportSummary(finalState as ZhenShaReportState, timeLabel),
   };
-
-/** True when `value` is one of the ids the shared contract publishes. */
-function isReportSummaryGameId(
-  value: unknown,
-): value is ReportSummaryGameId {
-  return (
-    typeof value === 'string' &&
-    (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(value)
-  );
-}
 
 /**
  * True when a value can carry a snapshot.

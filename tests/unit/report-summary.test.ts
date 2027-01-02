@@ -23,6 +23,7 @@ import type { ZhenShaReportState } from '../../src/games/zhen-sha/report';
 import {
   REPORT_SUMMARY_GAME_IDS,
   REPORT_SUMMARY_PLACEHOLDER,
+  isReportSummaryGameId,
   reportSummaryPlaceholder,
   type ReportSummary,
 } from '../../src/share/report-summary';
@@ -691,6 +692,34 @@ describe('toReportSummary purity', () => {
   });
 });
 
+describe('toReportSummary shared game id predicate', () => {
+  it('accepts every valid id the shared predicate accepts', () => {
+    for (const [gameId, fixture] of FIXTURES) {
+      expect(isReportSummaryGameId(gameId)).toBe(true);
+      expect(toReportSummary(gameId, fixture, TIME_LABEL).gameId).toBe(gameId);
+    }
+  });
+
+  it('returns the placeholder for unknown and non-string ids the shared predicate rejects', () => {
+    for (const gameId of [
+      'unknown',
+      'blank',
+      'SNAKE',
+      'snake ',
+      0,
+      1,
+      true,
+      null,
+      undefined,
+      {},
+      [],
+    ]) {
+      expect(isReportSummaryGameId(gameId)).toBe(false);
+      expectPlaceholder(toReportSummary(gameId, SNAKE_FIXTURE, TIME_LABEL));
+    }
+  });
+});
+
 describe('report summary source constraints', () => {
   const paths: readonly (readonly [string, string])[] = [
     ['snake', join(ROOT, 'src', 'games', 'snake', 'report.ts')],
@@ -748,5 +777,18 @@ describe('report summary source constraints', () => {
       return;
     }
     expect(dispatch[1]).not.toMatch(/\bimport\s*\(/);
+  });
+
+  it('imports the shared game id predicate instead of a local copy', () => {
+    const dispatch = sources.find(([name]) => name === 'dispatch');
+    expect(dispatch).toBeDefined();
+    if (dispatch === undefined) {
+      return;
+    }
+    expect(dispatch[1]).not.toMatch(/\bfunction\s+isReportSummaryGameId\b/);
+    expect(dispatch[1]).toMatch(
+      /import\s*\{[\s\S]*?\bisReportSummaryGameId\b[\s\S]*?\}\s*from\s*'\.\.\/share\/report-summary'/,
+    );
+    expect(dispatch[1]).toMatch(/\bisReportSummaryGameId\s*\(\s*gameId\s*\)/);
   });
 });
